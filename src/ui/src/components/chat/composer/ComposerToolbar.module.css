@@ -1,0 +1,17 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  min-width: 0;
+}
+
+.modelPillWrap {
+  position: relative;
+}
+
+
+.extraUsage {
+  color: var(--text-dim);
+}

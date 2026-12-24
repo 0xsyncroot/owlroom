@@ -1,0 +1,18 @@
+/* `[Image #3]` in a text, for a picture the app can show. */
+.mark {
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--text-dim);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.mark:hover {
+  color: var(--text-primary);
+}
+
+.mark:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

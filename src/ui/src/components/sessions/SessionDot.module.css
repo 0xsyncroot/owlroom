@@ -1,0 +1,45 @@
+.sign {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--type-caption-lh);
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.running { color: var(--session-running); }
+.done { color: var(--session-done); }
+.needsYou { color: var(--session-needs-you); }
+.tagged { color: var(--session-tagged); }
+.failed { color: var(--session-failed); }
+
+/* The one sign that moves, with the beat of the seconds. */
+.running .dot {
+  animation: sessionBeat 2s step-end infinite;
+}
+
+@keyframes sessionBeat {
+  0% { opacity: 1; }
+  50% { opacity: var(--session-beat-low); }
+  100% { opacity: var(--session-beat-low); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running .dot {
+    animation: none;
+  }
+}
+
+.word {
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  white-space: nowrap;
+}

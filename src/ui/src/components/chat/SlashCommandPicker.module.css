@@ -1,0 +1,137 @@
+.picker {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 100;
+  margin-bottom: 4px;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.picker[data-placement="below"] {
+  top: 100%;
+  bottom: auto;
+  margin: 4px 0 0;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.list,
+.about {
+  box-sizing: border-box;
+  border: 1px solid var(--sidebar-border);
+  background: var(--sidebar-bg);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+}
+
+.list {
+  position: relative;
+  flex: 0 1 320px;
+  min-width: 0;
+  max-height: min(400px, 50vh);
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  overflow-y: auto;
+}
+
+.group + .group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--divider);
+}
+
+.title {
+  padding: 4px 10px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.item[aria-selected="true"] {
+  background: var(--picker-selected, var(--selected-bg));
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name strong {
+  font-weight: 700;
+}
+
+.terminal {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.about {
+  display: flex;
+  flex: 0 1 240px;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--line, 0);
+  max-height: 200px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.about[data-empty] {
+  visibility: hidden;
+}
+
+/* No room beside it: below it, always as high, so the list stays put. */
+@container (max-width: 460px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .list {
+    flex: none;
+  }
+
+  .about {
+    flex: none;
+    height: 50px;
+    margin-top: 0;
+  }
+
+  .what {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.hint {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}

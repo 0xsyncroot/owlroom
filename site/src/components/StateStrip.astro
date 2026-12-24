@@ -1,0 +1,25 @@
+---
+// The dot of a session and its words, as in the app (`SessionDot`): no dot
+// when there is no news.
+const states = [
+  { id: 'running', name: 'Running', desc: 'Claude is working' },
+  { id: 'done', name: 'Done', desc: 'Finished, not opened yet' },
+  { id: 'needs-you', name: 'Needs you', desc: 'A question, plan or permission' },
+  { id: 'tagged', name: 'Tagged', desc: 'A person is asked' },
+  { id: 'failed', name: 'Failed', desc: 'Ended with an error' },
+] as const;
+---
+
+<section class="states" aria-labelledby="states-title">
+  <div class="wrap states-inner">
+    <h2 id="states-title">One glance answers<br />"who needs me?"</h2>
+    <ul class="state-list">
+      {states.map((s) => (
+        <li>
+          <span class="session-dot" style={`background: var(--session-${s.id})`} aria-hidden="true"></span>
+          <span class="state-text"><strong>{s.name}</strong><span>{s.desc}</span></span>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,46 @@
+.marks {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  height: 16px;
+}
+
+.people {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Apart from the names that may follow. */
+.named {
+  margin-right: 8px;
+}
+
+.clock {
+  margin-right: 4px;
+  color: var(--text-muted);
+}
+
+.name {
+  max-width: 120px;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.more {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.scope {
+  display: inline-flex;
+  color: var(--text-muted);
+}

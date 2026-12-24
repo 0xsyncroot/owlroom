@@ -1,0 +1,97 @@
+---
+title: Notifications and sounds
+description: When Coclaude calls you, a sound for each kind of event, and OpenPeon sound packs.
+---
+
+Coclaude calls you when an agent needs an answer, when it finishes and when something goes wrong. It stays quiet about the session you are looking at. You can choose a sound for each kind of event, or use a sound pack from [OpenPeon](https://peonping.github.io/registry/packs/).
+
+## Events
+
+Five events can play a sound:
+
+| Event | Setting key | Fires when… |
+|-------|-------------|-------------|
+| **Agent question** | `notification_sound_ask` | An agent waits for you: a question, a plan, or a permission in a [Claude session](/co-claude/features/claude-sessions/#answer-claude). Also when somebody [tags you](/co-claude/features/working-together/#tag-people). |
+| **Plan ready** | `notification_sound_plan` | An agent has a plan for you to review. |
+| **Work complete** | `notification_sound_finished` | The agent has finished its turn. |
+| **Error** | `notification_sound_error` | The agent run failed. |
+| **New session** | `notification_sound_session_start` | A new agent session has been kicked off. |
+
+## Tags
+
+When somebody tags you with `@`, a notice such as "Mai tagged you in Checkout" appears at the top right of the Coclaude window for 12 seconds. A click opens the session. While the window is hidden, the notice comes from the system. The session also gets a purple dot. See [Tag people](/co-claude/features/working-together/#tag-people).
+
+## Settings
+
+Open **Settings → Keyboard and notifications**:
+
+- **Sound source**: system sounds or an OpenPeon sound pack
+- **Volume** (0–100%)
+- **Mute all sounds**, which keeps your choices
+- **Event sounds**: one sound for each event above. **None** turns one off.
+- **Notification command**: your own command, see [below](#custom-notification-command)
+
+## Which sound plays
+
+For each event Coclaude uses the first of these that is set:
+
+1. The **per-event** setting (e.g. `notification_sound_finished`)
+2. The **global** notification sound, if set
+3. The legacy `audio_notifications` toggle, if it's set to `false` (silences notifications)
+4. The built-in **Default** sound
+
+## OpenPeon sound packs
+
+[OpenPeon](https://peonping.github.io/registry/packs/) is a community sound-pack registry. Each pack ships a set of category-tagged sound files that map onto Coclaude's notification events (`input.required`, `task.acknowledge`, `task.complete`, `task.error`, `session.start`).
+
+Switching the **sound source** in Settings to "OpenPeon" reveals a pack browser that lets you:
+
+- Search the public registry by name, language, or category
+- **Install** a pack (Coclaude downloads a tarball of the pack's source ref from GitHub and extracts it locally)
+- **Update** an installed pack by re-downloading its current source ref
+- **Delete** an installed pack
+- Switch the **active pack** from the list of installed ones
+
+The relevant settings keys (for the curious) are `cesp_active_pack`, `cesp_volume`, and `cesp_muted`.
+
+### Recommended packs
+
+Two community packs made by Utensils, the authors of the original Claudette. Both are listed in the OpenPeon registry, so you can find them in the in-app browser:
+
+- **[Alan Rickman](https://github.com/utensils/openpeon-alan-rickman-soundpack)** — voice clips from the late great Alan Rickman.
+- **[Elise](https://github.com/utensils/openpeon-elise-soundpack)** — a more melodic pack built around Beethoven's *Für Elise*.
+
+## Tray and system notifications
+
+Notifications also work while Coclaude is minimised, hidden behind another app, or in the system tray.
+
+Native notifications are integrated with the system tray:
+
+- macOS uses `mac-notification-sys` for click-to-navigate banners
+- Linux uses `tauri-plugin-notification`
+- Windows shows them at the bottom right, under the name Coclaude. A click opens the session, also later in the notification center, where a missed notice stays. **Settings → System → Notifications** in Windows can turn them off
+
+The tray icon and the dots in the sidebar show which sessions need you, also with the sound off.
+
+## Sounds by platform
+
+Sound playback is platform-specific and uses each OS's native audio path:
+
+- **macOS** — plays AIFF files from `/System/Library/Sounds` via `afplay`. The sound dropdown enumerates the same directory.
+- **Linux** — plays via `canberra-gtk-play` (with `paplay` as fallback) using freedesktop sound names.
+- **Windows** — has two paths depending on which kind of sound is playing:
+  - **System sounds** (the dropdown items resolved from `%WINDIR%\Media`, typically `C:\Windows\Media`) play via the `PlaySoundW` Win32 API. "Default" maps to the system Notification Default alias, which respects whatever you've picked in **Settings → System → Sound → More sound settings**. PlaySoundW plays at the user's system volume — fine for short beeps, no decoder cost.
+  - **Sound packs (OpenPeon)** decode in-process via [`rodio`](https://crates.io/crates/rodio) (cpal + Symphonia). WAV, MP3, and OGG all work, and the volume slider attenuates per-call playback exactly the way it does on macOS / Linux.
+
+The split is intentional: short system beeps don't need a decoder pipeline, and rodio is only spun up when a user actually opts into a sound pack.
+
+## Custom notification command
+
+**Settings → Keyboard and notifications → Notification command** runs a command of your own for each notification, for example to send a message to a chat. The command gets the [environment variables](/co-claude/features/settings/#environment-variables) of the session.
+
+The command runs in your platform's default shell:
+
+- **macOS / Linux** — `sh -c "<your command>"`
+- **Windows** — `cmd.exe /S /C "<your command>"`. If you need bash semantics, just call it explicitly: `bash -c "..."` (e.g. via Git Bash or WSL).
+
+This is independent of the sound system: you can use it together with sound packs, or instead of them.

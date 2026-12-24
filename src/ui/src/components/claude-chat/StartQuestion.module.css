@@ -1,0 +1,109 @@
+/* Over its session, not over the whole window. */
+.over {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--overlay-bg);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 480px;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 20px;
+  border-radius: var(--radius-xl);
+
+}
+
+.title {
+  margin: 0;
+  font-size: var(--type-title-size);
+  font-weight: var(--fw-semibold);
+  line-height: var(--type-title-lh);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  min-height: 0;
+  margin-top: 6px;
+  overflow-y: auto;
+  color: var(--text-muted);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+}
+
+.text p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.text p + p {
+  margin-top: 6px;
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--hover-bg);
+}
+
+.path {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.machine {
+  overflow-wrap: anywhere;
+}
+
+.guide {
+  margin-top: 12px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.guide:hover {
+  color: var(--text-primary);
+}
+
+.hint,
+.failed {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.failed {
+  color: var(--diff-removed-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* The buttons show where the keyboard is; the card itself needs no ring. */
+.over .card:focus {
+  outline: none;
+}

@@ -1,0 +1,178 @@
+.pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--terminal-bg);
+}
+
+/* News */
+.strip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 4px 8px 4px 16px;
+  background: var(--app-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  color: var(--text-muted);
+}
+
+.strip[data-tone="error"] {
+  color: var(--status-stopped);
+}
+
+/* Under the screen the line belongs above it. */
+.body ~ .strip {
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: none;
+}
+
+.stripText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Screen */
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.layer,
+.covered {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* Keeps its size, so reading the history doesn't resize Claude for
+   everyone. */
+.covered {
+  visibility: hidden;
+  /* Nothing in it is laid out or drawn: the terminal behind the chat would
+     otherwise draw every line Claude prints. */
+  content-visibility: hidden;
+}
+
+.terminal {
+  min-width: 0;
+}
+
+.screenHost {
+  position: absolute;
+  inset: 8px 4px 8px 16px;
+  overflow: hidden;
+}
+
+.screen {
+  width: 100%;
+  height: 100%;
+}
+
+/* Someone's smaller window sets the size: show where the terminal ends. */
+[data-cramped] .screen :global(.xterm-screen) {
+  outline: 1px solid var(--border-subtle);
+  outline-offset: 4px;
+}
+
+.starting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* No terminal to show */
+.end {
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--app-bg);
+}
+
+.endTitle {
+  margin: 8px 0 0;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-lh);
+  font-weight: var(--type-title-weight);
+  color: var(--text-primary);
+}
+
+.endHint {
+  margin: 0;
+  max-width: 56ch;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.endActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Messages from before */
+.history {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--app-bg);
+}
+
+.historyLoading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.historyNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 8px 28px;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  color: var(--text-dim);
+}
+
+/* Sign on a session's tab */
+.notSent {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--status-stopped);
+}
+
+.tabSign {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro-size);
+  font-variant-numeric: tabular-nums;
+}

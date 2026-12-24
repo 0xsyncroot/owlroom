@@ -1,0 +1,22 @@
+{
+  "name": "env-mise",
+  "display_name": "mise",
+  "version": "1.0.0",
+  "description": "Activate mise-managed environment (tools + env vars) for workspace subprocesses",
+  "kind": "env-provider",
+  "required_clis": ["mise"],
+  "operations": ["detect", "export"],
+  "settings": [
+    {
+      "type": "number",
+      "key": "timeout_seconds",
+      "label": "Timeout (seconds)",
+      "description": "Maximum time to wait for `mise env`. Heavy mise toolchains that pull missing runtimes on first hit can exceed 60 seconds; raise this when a workspace fails with `mise timed out`. Per-repo overrides live in Repo Settings → Environment.",
+      "default": 120,
+      "min": 5,
+      "max": 600,
+      "step": 5,
+      "unit": "seconds"
+    }
+  ]
+}

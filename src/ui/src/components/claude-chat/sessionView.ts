@@ -1,0 +1,67 @@
+/** Which of its two views a Claude session shows. */
+export type ClaudeView = "chat" | "terminal";
+
+export const DEFAULT_VIEW: ClaudeView = "chat";
+
+/** The stored setting. Anything but "terminal" is the default. */
+export function claudeViewSetting(stored: string | null): ClaudeView {
+  return stored === "terminal" ? "terminal" : DEFAULT_VIEW;
+}
+
+/** Why the terminal came up by itself: Claude asks something at its start
+ *  (trust, login), or a command that was sent opened a menu there. */
+export type TerminalReason = "start" | "command";
+
+export interface SessionViewState {
+  /** By hand. Null follows the setting. */
+  chosen: ClaudeView | null;
+  called: TerminalReason | null;
+  /** Went back to the chat by hand though this reason was not over. */
+  declined: TerminalReason | null;
+}
+
+export const FRESH_VIEW: SessionViewState = { chosen: null, called: null, declined: null };
+
+export function shownView(state: SessionViewState, byDefault: ClaudeView): ClaudeView {
+  return state.called ? "terminal" : (state.chosen ?? byDefault);
+}
+
+export function chooseView(state: SessionViewState, view: ClaudeView): SessionViewState {
+  return {
+    chosen: view,
+    called: null,
+    declined: view === "chat" ? (state.called ?? state.declined) : null,
+  };
+}
+
+export function callTerminal(state: SessionViewState, reason: TerminalReason): SessionViewState {
+  return state.called || state.declined === reason ? state : { ...state, called: reason };
+}
+
+/** The reason is over: back to what was there before. */
+export function reasonOver(state: SessionViewState, reason: TerminalReason): SessionViewState {
+  if (state.called !== reason && state.declined !== reason) return state;
+  return {
+    ...state,
+    called: state.called === reason ? null : state.called,
+    declined: state.declined === reason ? null : state.declined,
+  };
+}
+
+/** A command of Claude's own (`/model`), which may open a menu that only the
+ *  terminal shows. A path like `/etc/hosts` is not one. */
+export function isClaudeCommand(text: string): boolean {
+  return /^\/[\w:.-]+(\s|$)/.test(text.trimStart());
+}
+
+/** Commands of Claude Code that open a menu or page in its terminal. Any other
+ *  one that does is found out a moment later. */
+const PANELS = new Set(
+  "add-dir agents bashes config hooks ide install-github-app login mcp memory model output-style permissions plugin plugins resume rewind settings skills status statusline tasks theme usage".split(" "),
+);
+
+export function opensPanel(command: string): boolean {
+  const [, name, argument] = /^\/([\w:.-]+)(\s+\S)?/.exec(command.trim()) ?? [];
+  // With an argument it does the thing itself. A folder is always asked about.
+  return PANELS.has(name) && (!argument || name === "add-dir");
+}

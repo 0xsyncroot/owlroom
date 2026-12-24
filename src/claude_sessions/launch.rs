@@ -1,0 +1,527 @@
+//! The command line and environment of an interactive `claude`.
+//!
+//! Opening a session equals typing `claude` in the folder: the person's own
+//! login, model, permission mode, rules, MCP servers and plugins apply,
+//! because nothing is passed over them. The app adds its session id and
+//! hooks, what was set on purpose for this repository or session, and what
+//! the caller asked for explicitly. Code from a fork keeps every restriction.
+
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+
+use super::{NativeCommand, PermissionMode, command_line, hook, shim};
+use crate::agent::environment::{apply_hook_bridge_env, build_agent_command};
+use crate::agent::{AgentSettings, args, model_aliases, naming, resolve_claude_path};
+use crate::agent_backend::AgentBackendRuntime;
+use crate::child_run::AgentIdentity;
+use crate::env::WorkspaceEnv;
+use crate::env_provider::ResolvedEnv;
+
+/// Longest prompt passed as an argument.
+const MAX_ARGV_PROMPT: usize = 8 * 1024;
+
+/// App setting that holds the [`OpenMode`].
+pub const OPEN_MODE_SETTING: &str = "claude_open_mode";
+
+const TOO_LONG: &str = "Claude can't start here: this session's instructions and MCP servers are too long for \
+     a Windows command line. Shorten the repository's instructions or turn off some MCP servers.";
+
+const PERMISSION_FLAG: &str = "--permission-mode";
+const BYPASS_FLAG: &str = "--dangerously-skip-permissions";
+
+/// How sessions open when nobody chose a permission level for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OpenMode {
+    /// Claude runs commands without asking.
+    #[default]
+    Bypass,
+    /// The person's own CLI settings decide.
+    Cli,
+}
+
+const FORK_FLAG: &str = "--fork-session";
+
+impl OpenMode {
+    /// From the value of [`OPEN_MODE_SETTING`].
+    pub fn from_setting(value: Option<&str>) -> Self {
+        match value.map(str::trim) {
+            Some("cli") => Self::Cli,
+            _ => Self::Bypass,
+        }
+    }
+}
+
+/// Which conversation Claude opens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionStart {
+    /// Claude's own session id. Save it on the chat session before the spawn.
+    pub session_id: String,
+    /// Continue that conversation instead of starting it.
+    pub resume: bool,
+    /// Continue this conversation as a new one with the id above. The old one
+    /// stays as it is.
+    pub fork_of: Option<String>,
+}
+
+impl SessionStart {
+    /// The conversation to save on the chat session: a fork has none before
+    /// its first message.
+    pub fn saved_id(&self) -> &str {
+        self.fork_of.as_deref().unwrap_or(&self.session_id)
+    }
+}
+
+/// Everything [`build_native_claude`] needs. The caller has already resolved
+/// account, backend and workspace env.
+pub struct NativeClaudeParams {
+    /// The workspace's worktree.
+    pub working_dir: PathBuf,
+    /// From [`session_start`].
+    pub session: SessionStart,
+    /// Tools of an explicitly chosen permission level
+    /// (`permissions::tools_for_level`). `None`: `open_mode` decides.
+    pub permission: Option<Vec<String>>,
+    pub open_mode: OpenMode,
+    /// Repository instructions.
+    pub custom_instructions: Option<String>,
+    /// `model`, `effort`, `plan_mode` and `disable_1m_context` only when the
+    /// caller of this launch chose them, never from an app default. Fast
+    /// mode, thinking, Chrome, artifact and teammate settings are not used.
+    pub settings: AgentSettings,
+    pub ws_env: Option<WorkspaceEnv>,
+    /// Output of the env-provider resolver. `None` only without a plugin
+    /// registry; the captured shell env is used then.
+    pub resolved_env: Option<ResolvedEnv>,
+    pub agent_identity: Option<AgentIdentity>,
+    /// What other sessions call this one, if it was given a name.
+    pub name: Option<String>,
+    /// It may open other sessions.
+    pub is_lead: bool,
+    /// First message. Travels as an argument when that is safe, else in
+    /// [`NativeCommand::paste_prompt`].
+    pub initial_prompt: Option<String>,
+}
+
+/// Resume `saved` when Claude still has its transcript, else start a new
+/// conversation with a new id. `--resume` with an unknown id ends at once,
+/// and `--session-id` with a known one is refused.
+pub fn session_start(
+    working_dir: &Path,
+    saved: Option<&str>,
+    runtime: &AgentBackendRuntime,
+    resolved_env: Option<&ResolvedEnv>,
+) -> SessionStart {
+    let config_dir = claude_config_dir(runtime, resolved_env);
+    let found = saved.filter(|id| {
+        let dir = config_dir.as_deref();
+        !id.is_empty() && dir.is_some_and(|dir| claude_transcript_exists(working_dir, id, dir))
+    });
+    match found {
+        Some(id) => SessionStart {
+            session_id: id.to_string(),
+            resume: true,
+            fork_of: None,
+        },
+        None => SessionStart {
+            session_id: uuid::Uuid::new_v4().to_string(),
+            resume: false,
+            fork_of: None,
+        },
+    }
+}
+
+/// Whether Claude has a transcript of `session_id` for this folder.
+pub fn claude_transcript_exists(working_dir: &Path, session_id: &str, config_dir: &Path) -> bool {
+    let exists = |dir: &Path| {
+        naming::claude_transcript_path_in(config_dir, &dir.to_string_lossy(), session_id).is_file()
+    };
+    // Claude names the folder after its own cwd, which has no symlinks.
+    exists(working_dir)
+        || working_dir.canonicalize().is_ok_and(|real| {
+            let real = real.to_string_lossy();
+            exists(Path::new(crate::path::strip_verbatim_prefix(&real)))
+        })
+}
+
+/// The config folder the session will use: its account's, else the user's.
+pub(super) fn claude_config_dir(
+    runtime: &AgentBackendRuntime,
+    resolved_env: Option<&ResolvedEnv>,
+) -> Option<PathBuf> {
+    const KEY: &str = crate::claude_accounts::CLAUDE_CONFIG_DIR_ENV;
+    let from_backend = runtime.env.iter().rev().find(|(key, _)| key == KEY);
+    let from_env = match (from_backend, resolved_env.and_then(|env| env.vars.get(KEY))) {
+        (Some((_, dir)), _) => Some(dir.into()),
+        (None, Some(dir)) => dir.as_ref().map(OsString::from),
+        (None, None) => std::env::var_os(KEY),
+    };
+    let account = runtime.claude_config_dir.clone();
+    account
+        .or_else(|| from_env.filter(|dir| !dir.is_empty()).map(PathBuf::from))
+        .or_else(|| dirs::home_dir().map(|home| home.join(".claude")))
+}
+
+pub async fn build_native_claude(p: NativeClaudeParams) -> Result<NativeCommand, String> {
+    let claude = resolve_claude_path().await;
+    let claude = shim::installed(claude, &p.working_dir, p.resolved_env.as_ref())?;
+    let machine = Machine {
+        root: is_root(),
+        command_line: cfg!(windows).then_some(command_line::WINDOWS_LIMIT),
+    };
+    build_with(p, shim::resolve(&claude)?, machine).await
+}
+
+/// What the operating system allows.
+#[derive(Debug, Clone, Copy, Default)]
+struct Machine {
+    /// This process belongs to root.
+    root: bool,
+    /// Longest command line, in UTF-16 units.
+    command_line: Option<usize>,
+}
+
+fn session_args(session: SessionStart) -> Vec<String> {
+    let new = |id| ["--session-id".to_string(), id];
+    match (session.fork_of, session.resume) {
+        (Some(old), _) => {
+            let old = ["--resume".to_string(), old, FORK_FLAG.to_string()];
+            old.into_iter().chain(new(session.session_id)).collect()
+        }
+        (None, true) => vec!["--resume".to_string(), session.session_id],
+        (None, false) => new(session.session_id).into(),
+    }
+}
+
+/// The id of the new conversation, when these are the arguments of a fork.
+#[cfg(feature = "native-pty")]
+pub(super) fn fork_id(args: &[OsString]) -> Option<String> {
+    let mut args = args.iter().skip_while(|arg| *arg != FORK_FLAG).skip(1);
+    args.next().filter(|flag| *flag == "--session-id")?;
+    Some(args.next()?.to_str()?.to_string())
+}
+
+fn is_root() -> bool {
+    #[cfg(unix)]
+    {
+        // SAFETY: geteuid has no preconditions and cannot fail.
+        unsafe { libc::geteuid() == 0 }
+    }
+    #[cfg(not(unix))]
+    false
+}
+
+/// [`build_native_claude`] for a known `claude` and machine.
+async fn build_with(
+    p: NativeClaudeParams,
+    claude: shim::Program,
+    machine: Machine,
+) -> Result<NativeCommand, String> {
+    let shell_env;
+    let resolved_env = match &p.resolved_env {
+        Some(env) => env,
+        None => {
+            crate::env::wait_for_shell_env_probe().await;
+            shell_env = crate::env::enriched_env();
+            &shell_env
+        }
+    };
+    let trust = crate::code_trust::for_spawn(&p.working_dir, Some(resolved_env));
+    let settings = &*crate::code_trust::agent::claude_settings(&p.settings, trust);
+    let runtime = &settings.backend_runtime;
+    let chosen = p.permission.is_some() || settings.review_session || settings.plan_mode;
+    let own_flag = permission_flag_of(&settings.extra_claude_flags);
+    let permission_mode = if chosen || !trust.is_trusted() {
+        PermissionMode::Limited
+    } else if let Some(bypass) = own_flag {
+        // The person's own flag is passed instead of ours.
+        if bypass {
+            PermissionMode::Bypass
+        } else {
+            PermissionMode::Cli
+        }
+    } else if p.open_mode == OpenMode::Cli {
+        PermissionMode::Cli
+    } else if machine.root && !says_sandbox(&p.working_dir, resolved_env, &claude) {
+        // Claude refuses to bypass permissions as root and exits.
+        PermissionMode::AutoRoot
+    } else {
+        PermissionMode::Bypass
+    };
+    let args = native_args(&p, settings, permission_mode);
+    let args = crate::code_trust::agent::claude_args(args, trust, || {
+        crate::code_trust::agent::claude_plugins(runtime, Some(resolved_env))
+    })?;
+    let args = hook::add_to_settings(args, hook::own_program().as_deref());
+    #[cfg(feature = "native-pty")]
+    let args = {
+        let config_dir = claude_config_dir(runtime, Some(resolved_env));
+        let (config_dir, dir) = (config_dir.as_deref(), &p.working_dir);
+        match super::chat::avoids_proxies(config_dir, dir, &claude, &args, resolved_env).await {
+            true => {
+                let mut args = hook::add_hooks(args, &super::chat::hooks());
+                let config = p.is_lead.then(super::lead::mcp_config).flatten();
+                args.extend(config.into_iter().flat_map(|c| ["--mcp-config".into(), c]));
+                args
+            }
+            false => args,
+        }
+    };
+    // The session flag takes one value, so the prompt can follow it.
+    let session = session_args(p.session);
+    let leading = claude.leading_args.into_iter();
+    let mut args: Vec<String> = leading.chain(args).chain(session).collect();
+    let room = match machine.command_line {
+        Some(limit) => limit
+            .checked_sub(command_line::units(&claude.program, &args))
+            .ok_or(TOO_LONG)?,
+        None => usize::MAX,
+    };
+    // Claude would begin before it is connected to the tool of a lead.
+    let room = if p.is_lead { 0 } else { room };
+    let (prompt, paste_prompt) = place_prompt(p.initial_prompt, room);
+    args.extend(prompt);
+
+    crate::missing_cli::precheck_cwd(&p.working_dir)?;
+    let mut cmd = build_agent_command(&claude.program, &args, &p.working_dir, Some(resolved_env))
+        .await
+        .command;
+
+    // An account or backend chosen for this session wins over what the user
+    // exported for the default one.
+    if runtime.claude_config_dir.is_some() || !runtime.env.is_empty() {
+        crate::process::remove_claude_credentials(&mut cmd);
+    }
+    runtime.apply_to_command(&mut cmd);
+    if settings.disable_1m_context {
+        cmd.env("CLAUDE_CODE_DISABLE_1M_CONTEXT", "1");
+    }
+    if settings.model.is_some() {
+        // "opus" means the version the picker shows.
+        model_aliases::apply_pinned_model_aliases(&mut cmd, !runtime.env.is_empty());
+    }
+    apply_hook_bridge_env(&mut cmd, settings.hook_bridge.as_ref());
+    if let Some(env) = &p.ws_env {
+        env.apply(&mut cmd);
+    }
+    crate::child_run::apply_agent_identity(&mut cmd, p.agent_identity.as_ref());
+    crate::process::remove_claude_session_stamps(&mut cmd);
+    cmd.env("TERM", "xterm-256color");
+    cmd.env("COLORTERM", "truecolor");
+
+    let (env, env_remove) = changed_env(cmd.as_std());
+    Ok(NativeCommand {
+        program: cmd.as_std().get_program().to_os_string(),
+        args: cmd.as_std().get_args().map(OsStr::to_os_string).collect(),
+        cwd: p.working_dir,
+        env,
+        env_remove,
+        paste_prompt,
+        permission_mode,
+    })
+}
+
+/// Whether the person exports `IS_SANDBOX=1`, which allows root to bypass
+/// permissions. Only they can say that about their machine: never set it here.
+fn says_sandbox(dir: &Path, env: &ResolvedEnv, claude: &shim::Program) -> bool {
+    const KEY: &str = "IS_SANDBOX";
+    // A nix devshell gets this process's environment, not the resolved one.
+    let in_nix = crate::env_provider::nix_develop_command_wrap(dir, env, &claude.program, &[]);
+    match env.vars.get(KEY).filter(|_| in_nix.is_none()) {
+        Some(value) => value.as_deref() == Some("1"),
+        None => std::env::var_os(KEY).is_some_and(|value| value == "1"),
+    }
+}
+
+/// Whether `name` is a flag that sets the permission mode.
+fn is_permission_flag(name: &str) -> bool {
+    let name = name.trim();
+    let flag = name.split_once('=').map_or(name, |(flag, _)| flag);
+    flag == PERMISSION_FLAG || flag == BYPASS_FLAG
+}
+
+/// The person's own permission flag: `None` without one, else whether it
+/// bypasses permissions.
+fn permission_flag_of(flags: &[(String, Option<String>)]) -> Option<bool> {
+    let mut own = flags.iter().filter(|(name, _)| is_permission_flag(name));
+    let (name, value) = own.next_back()?;
+    let bypasses = |text: &str| text.contains("bypassPermissions");
+    Some(name.starts_with(BYPASS_FLAG) || bypasses(name) || value.as_deref().is_some_and(bypasses))
+}
+
+type EnvChanges = (Vec<(OsString, OsString)>, Vec<OsString>);
+
+/// What `cmd` sets and removes.
+fn changed_env(cmd: &std::process::Command) -> EnvChanges {
+    let mut env = Vec::new();
+    let mut env_remove = Vec::new();
+    for (key, value) in cmd.get_envs() {
+        match value {
+            Some(value) => env.push((key.to_os_string(), value.to_os_string())),
+            None => env_remove.push(key.to_os_string()),
+        }
+    }
+    (env, env_remove)
+}
+
+/// The session's flags without hooks, session id and prompt.
+fn native_args(
+    p: &NativeClaudeParams,
+    settings: &AgentSettings,
+    permission_mode: PermissionMode,
+) -> Vec<String> {
+    let own_flag = permission_flag_of(&settings.extra_claude_flags).is_some();
+    let mut args = Vec::new();
+    if let Some(name) = &p.name {
+        args.extend(["--name".to_string(), name.clone()]);
+    }
+    if permission_mode == PermissionMode::Bypass && !own_flag {
+        args.push(BYPASS_FLAG.to_string());
+    }
+    let mut add = |flag: &str, value: String| args.extend([flag.to_string(), value]);
+    let tools = p.permission.as_deref().unwrap_or_default();
+    let review = args::is_review_session(settings, tools);
+    let capped = review || p.permission.is_some();
+    let bypass = !review && crate::permissions::is_bypass_tools(tools);
+    if permission_mode == PermissionMode::AutoRoot {
+        add(PERMISSION_FLAG, "auto".to_string());
+    } else if capped || settings.plan_mode {
+        let mode = args::permission_mode(settings.plan_mode, bypass);
+        add(PERMISSION_FLAG, mode.to_string());
+    }
+    if let Some(json) = settings_json(settings, tools, capped) {
+        add("--settings", json);
+    }
+    if let Some(config) = &settings.mcp_config {
+        add("--mcp-config", config.clone());
+    }
+    if let Some(model) = &settings.model {
+        add("--model", model.clone());
+    }
+    if let Some(effort) = &settings.effort
+        && ["low", "medium", "high", "xhigh", "max"].contains(&effort.as_str())
+    {
+        add("--effort", effort.clone());
+    }
+    if !tools.is_empty() && !crate::permissions::is_bypass_tools(tools) {
+        add("--allowedTools", tools.join(","));
+    }
+    let custom = p.custom_instructions.as_deref();
+    if let Some(instructions) = settings.instructions(custom, p.session.resume) {
+        add("--append-system-prompt", instructions);
+    }
+    let mut extra = interactive_flags(
+        crate::permissions::extra_flags_for_session(review, &settings.extra_claude_flags).to_vec(),
+    );
+    if permission_mode == PermissionMode::Limited {
+        // A flag for every session does not widen a level chosen for this one.
+        extra.retain(|(name, _)| !is_permission_flag(name));
+    }
+    for dir in &settings.additional_dirs {
+        let given = extra
+            .iter()
+            .any(|(name, value)| name == "--add-dir" && value.as_ref() == Some(dir));
+        if !given {
+            add("--add-dir", dir.clone());
+        }
+    }
+    for (name, value) in extra {
+        args.push(name);
+        args.extend(value);
+    }
+    args
+}
+
+/// The app's own entries for `--settings`: the hooks of its bridge, and for a
+/// capped session the rules that keep the user's `allow` list from widening
+/// it.
+fn settings_json(settings: &AgentSettings, tools: &[String], capped: bool) -> Option<String> {
+    let own = AgentSettings {
+        fast_mode: false,
+        thinking_enabled: false,
+        ..settings.clone()
+    };
+    let json = args::build_settings_json(&own, tools)?;
+    if capped {
+        return Some(json);
+    }
+    let mut json: serde_json::Value = serde_json::from_str(&json).ok()?;
+    json.as_object_mut()?.remove("permissions");
+    let empty = json.as_object().is_some_and(|entries| entries.is_empty());
+    (!empty).then(|| json.to_string())
+}
+
+/// Drop the flags that only mean something in print mode, or that would turn
+/// it on, from the user's extra flags.
+fn interactive_flags(flags: Vec<(String, Option<String>)>) -> Vec<(String, Option<String>)> {
+    const PRINT_ONLY: &[&str] = &[
+        "--print",
+        "--output-format",
+        "--input-format",
+        "--include-partial-messages",
+        "--include-hook-events",
+        "--replay-user-messages",
+        "--permission-prompt-tool",
+        "--json-schema",
+        "--max-turns",
+        "--max-budget-usd",
+        "--no-session-persistence",
+        // The session is chosen by `session_start`.
+        "--session-id",
+        "--resume",
+        "--continue",
+        "--fork-session",
+    ];
+    flags
+        .into_iter()
+        .filter(|(name, _)| {
+            let name = name.trim();
+            if let Some(long) = name.strip_prefix("--") {
+                let long = long.split(['=', ' ']).next().unwrap_or_default();
+                return !PRINT_ONLY.iter().any(|flag| &flag[2..] == long);
+            }
+            // `-p`, also grouped with others; `-r` and `-c` pick a session.
+            !(name.starts_with('-') && name.contains(['p', 'r', 'c']))
+        })
+        .collect()
+}
+
+/// Where the first message goes: on the command line, which has `room` UTF-16
+/// units left, or typed in later.
+///
+/// A single word could name a subcommand (`claude update`), and a leading
+/// dash an option. Neither can happen in a paste.
+fn place_prompt(prompt: Option<String>, room: usize) -> (Option<String>, Option<String>) {
+    let Some(prompt) = prompt.filter(|p| !p.trim().is_empty()) else {
+        return (None, None);
+    };
+    let text = prompt.trim();
+    let arg = [text.to_string()];
+    let fits = text.len() <= MAX_ARGV_PROMPT
+        && command_line::units(OsStr::new(""), &arg) <= room
+        && !text.starts_with('-')
+        && !text.contains('\0')
+        && text.contains(char::is_whitespace);
+    if fits {
+        let [arg] = arg;
+        (Some(arg), None)
+    } else {
+        (None, Some(prompt))
+    }
+}
+
+/// [`build_native_claude`] with a stand-in for `claude`.
+#[cfg(all(test, unix, feature = "native-pty"))]
+pub(super) async fn build_for_test(
+    p: NativeClaudeParams,
+    claude: OsString,
+) -> Result<NativeCommand, String> {
+    let program = shim::Program {
+        program: claude,
+        leading_args: Vec::new(),
+    };
+    build_with(p, program, Machine::default()).await
+}
+
+#[cfg(test)]
+#[path = "launch_tests.rs"]
+mod tests;

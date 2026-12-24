@@ -1,0 +1,55 @@
+---
+title: Diff viewer
+description: Real-time git diff tracking with unified and side-by-side views, syntax highlighting, and markdown preview.
+---
+
+The diff viewer shows you exactly what the agent changed in your codebase, updated in real time as the agent works.
+
+## Viewing changes
+
+After an agent completes work (or while it's still running), the diff panel shows all modified files with syntax highlighting, line numbers, and a choice of two layouts:
+
+### Unified view
+
+Added lines in green, removed lines in red, displayed as a single column — the classic `git diff` format.
+
+### Side-by-side view
+
+The removed version on the left, the added version on the right. Corresponding changed lines are paired on the same row, making it easier to compare before and after at a glance. Toggle between layouts using the toolbar icons in the top-right corner of the diff panel.
+
+## Changed files list
+
+The **right sidebar** (`⌘/Ctrl + D` to toggle) displays a list of all files that have been changed in the current workspace. Click any file to jump to its diff.
+
+The top of the **Changes** tab sums the workspace's churn against the base branch (`vs main +120 −45`) and offers two actions:
+
+- **Commit…** puts a commit request in the message box of the active session, so you can review it and send it to the agent.
+- **Review diff** opens the diff of the first changed file.
+
+Each row shows the status letter (**A** added in green, **M** modified in amber, **D** deleted in red), the file name, its folder, and its added and removed line counts.
+
+When the agent edits files, the chat timeline also shows a compact change summary: live edit tool calls include the file path plus added/removed line counts, and the completed turn ends with a collapsible per-file summary card. Click the "N files changed" header to expand the file list, then click any file row to see a lightweight inline diff preview. Open the diff panel for a full review.
+
+## Change groups
+
+The changed files list organizes files into collapsible sections, one per git layer. **Staged**, **Unstaged** and **Untracked** sit under **Uncommitted**; **Committed** and the branch's commit history sit under **Committed on this branch**:
+
+- **Committed** — files changed on this branch compared to the base branch
+- **Staged** — files added to the git index (`git add`)
+- **Unstaged** — tracked files with working tree modifications
+- **Untracked** — new files not yet tracked by git
+
+Each section has a colored left border for quick visual scanning. A file can appear in more than one group — for example, a file with both staged and unstaged changes shows up in both sections. Clicking a file opens the diff for that specific layer, not the combined diff.
+
+## How it works
+
+Coclaude uses separate git operations per layer to build the changed-files list and to render the diff for a selected file. In some cases these are the same base command with different flags, and for untracked files the list and diff steps are different commands entirely:
+
+| Layer | Changed-files list | Per-file diff |
+|-------|--------------------|---------------|
+| Committed | `git diff <merge-base>..HEAD --name-status` / `--numstat` | `git diff <merge-base>..HEAD -- <path>` |
+| Staged | `git diff --cached --name-status` / `--numstat` | `git diff --cached -- <path>` |
+| Unstaged | `git diff --name-status` / `--numstat` | `git diff -- <path>` |
+| Untracked | `git ls-files --others --exclude-standard` | `git diff --no-index -- /dev/null <path>` |
+
+The list updates automatically as the agent writes code, so you can watch changes appear in real time during streaming.

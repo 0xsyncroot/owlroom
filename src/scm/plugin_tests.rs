@@ -1,0 +1,410 @@
+//! Unit tests for the bundled SCM Lua plugins.
+//!
+//! Mirrors `crate::env_provider::plugin_tests`: each plugin's `init.lua` is
+//! loaded into a sandboxed Lua VM and its operations are invoked directly,
+//! with `host.exec` stubbed to return canned `gh` JSON. No external
+//! CLI is required.
+//!
+//! Loading the source at all is half the value — before this file, a syntax
+//! error in a bundled SCM plugin compiled fine and only surfaced at runtime
+//! as a plugin-load failure. The rest pins the `merged_at` mapping that
+//! `crate::scm::auto_archive` depends on to tell a workspace's own merge from
+//! one it inherited through a branch-name collision.
+
+use mlua::{Lua, LuaSerdeExt};
+
+use crate::plugin_runtime::host_api::{HostContext, WorkspaceInfo, create_lua_vm};
+use crate::plugin_runtime::manifest::PluginKind;
+use crate::scm::types::{
+    CiOverallStatus, PrState, PullRequest, ReviewDecision, ReviewState, ReviewerKind,
+};
+
+const GITHUB_SRC: &str = include_str!("../../plugins/scm-github/init.lua");
+
+/// Build a VM for an SCM plugin with `host.exec` replaced by a stub that
+/// always returns `stdout` and a zero exit code.
+fn vm_with_stubbed_exec(plugin: &str, cli: &str, stdout: &str) -> Lua {
+    let ctx = HostContext {
+        plugin_name: plugin.to_string(),
+        kind: PluginKind::Scm,
+        allowed_clis: vec![cli.to_string()],
+        workspace_info: WorkspaceInfo {
+            id: "ws-1".into(),
+            name: "test".into(),
+            branch: "doomspork/fix-insights-rendering".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let lua = create_lua_vm(ctx).expect("create vm");
+    // Long-bracket string so the canned JSON needs no escaping.
+    let stub = format!(
+        r#"
+        host.exec = function(cmd, args)
+            return {{ code = 0, stdout = [==[{stdout}]==], stderr = "" }}
+        end
+        "#
+    );
+    lua.load(&stub).exec().expect("install host.exec stub");
+    lua
+}
+
+/// Invoke `M.<op>(args)` on the plugin source and decode the result as a
+/// list of [`PullRequest`], exactly as `PluginRegistry::call_operation`
+/// would before handing it to the SCM poller.
+fn call_list_prs(plugin: &str, src: &str, cli: &str, stdout: &str) -> Vec<PullRequest> {
+    let lua = vm_with_stubbed_exec(plugin, cli, stdout);
+    let script = format!(
+        r#"
+        local M = (function() {src} end)()
+        return M.list_pull_requests({{ branch = "doomspork/fix-insights-rendering" }})
+        "#
+    );
+    let value: mlua::Value = lua.load(&script).eval().expect("list_pull_requests call");
+    let json: serde_json::Value = lua.from_value(value).expect("lua -> json");
+    serde_json::from_value(json).expect("json -> Vec<PullRequest>")
+}
+
+const GH_PR_LIST: &str = r#"[
+    {"number":1016,"title":"Fix insights","state":"MERGED","url":"https://example.test/1016",
+     "author":{"login":"doomspork"},"headRefName":"doomspork/fix-insights-rendering",
+     "baseRefName":"main","isDraft":false,"statusCheckRollup":[],
+     "mergedAt":"2026-08-05T22:54:34Z"},
+    {"number":1017,"title":"Still open","state":"OPEN","url":"https://example.test/1017",
+     "author":{"login":"doomspork"},"headRefName":"doomspork/other",
+     "baseRefName":"main","isDraft":false,"statusCheckRollup":[],
+     "mergedAt":null}
+]"#;
+
+#[test]
+fn github_list_pull_requests_maps_merged_at() {
+    let prs = call_list_prs("scm-github", GITHUB_SRC, "gh", GH_PR_LIST);
+    assert_eq!(prs.len(), 2);
+
+    assert_eq!(prs[0].state, PrState::Merged);
+    assert_eq!(prs[0].merged_at.as_deref(), Some("2026-08-05T22:54:34Z"));
+
+    // An unmerged PR's `mergedAt` is JSON null; the plugin must leave the
+    // key absent so it round-trips to `None` rather than failing to decode.
+    assert_eq!(prs[1].state, PrState::Open);
+    assert_eq!(prs[1].merged_at, None);
+}
+
+#[test]
+fn github_get_pull_request_maps_merged_at() {
+    let stdout = r#"{"number":1016,"title":"Fix insights","state":"MERGED",
+        "url":"https://example.test/1016","author":{"login":"doomspork"},
+        "headRefName":"doomspork/fix-insights-rendering","baseRefName":"main",
+        "isDraft":false,"statusCheckRollup":[],"mergedAt":"2026-08-05T22:54:34Z"}"#;
+    let lua = vm_with_stubbed_exec("scm-github", "gh", stdout);
+    let script = format!(
+        r#"
+        local M = (function() {GITHUB_SRC} end)()
+        return M.get_pull_request({{ number = 1016 }})
+        "#
+    );
+    let value: mlua::Value = lua.load(&script).eval().expect("get_pull_request call");
+    let json: serde_json::Value = lua.from_value(value).expect("lua -> json");
+    let pr: PullRequest = serde_json::from_value(json).expect("json -> PullRequest");
+
+    assert_eq!(pr.merged_at.as_deref(), Some("2026-08-05T22:54:34Z"));
+}
+
+/// What `get_pull_request` returns for the CLI output `stdout`.
+fn call_get_pr(plugin: &str, src: &str, cli: &str, stdout: &str) -> serde_json::Value {
+    let lua = vm_with_stubbed_exec(plugin, cli, stdout);
+    let script =
+        format!("local M = (function() {src} end)() return M.get_pull_request({{ number = 7 }})");
+    let value: mlua::Value = lua.load(&script).eval().expect("get_pull_request call");
+    lua.from_value(value).expect("lua -> json")
+}
+
+/// The head commit and the fork status a review workspace is made from. An
+/// origin the CLI does not state must stay absent, which the host treats as a
+/// fork.
+#[test]
+fn get_pull_request_reports_head_and_fork_status() {
+    let sha = "a".repeat(40);
+    let gh = |extra: &str| {
+        let stdout = format!(
+            r#"{{"number":7,"title":"T","state":"OPEN","url":"u","author":{{"login":"a"}},
+                "headRefName":"b","baseRefName":"main","isDraft":false,
+                "statusCheckRollup":[],"mergedAt":null{extra}}}"#
+        );
+        call_get_pr("scm-github", GITHUB_SRC, "gh", &stdout)
+    };
+    for fork in [true, false] {
+        let pr = gh(&format!(
+            r#","headRefOid":"{sha}","isCrossRepository":{fork},"headRepositoryOwner":{{"login":"o"}}"#
+        ));
+        assert_eq!(pr["is_fork"], fork);
+        assert_eq!(pr["head_sha"], sha.as_str());
+        assert_eq!(pr["head_owner"], "o");
+    }
+    // An older gh, or a deleted head repository.
+    for extra in [
+        "",
+        r#","isCrossRepository":null,"headRepositoryOwner":null"#,
+    ] {
+        let pr = gh(extra);
+        assert!(
+            pr.get("is_fork").is_none() && pr.get("head_owner").is_none(),
+            "{pr}"
+        );
+    }
+}
+
+/// A review workspace asks for checks by number: its own branch is not the
+/// pull request's.
+#[test]
+fn github_ci_status_prefers_the_number_over_the_branch() {
+    let lua = vm_with_stubbed_exec("scm-github", "gh", "[]");
+    let selector = |args: &str| -> String {
+        let script = format!(
+            r#"
+            local seen
+            local exec = host.exec
+            host.exec = function(cmd, argv) seen = argv[3]; return exec(cmd, argv) end
+            local M = (function() {GITHUB_SRC} end)()
+            M.ci_status({args})
+            host.exec = exec
+            return seen
+            "#
+        );
+        lua.load(&script).eval().expect("ci_status call")
+    };
+    assert_eq!(selector(r#"{ number = 7, branch = "feature" }"#), "7");
+    assert_eq!(selector(r#"{ branch = "feature" }"#), "feature");
+}
+
+/// End-to-end over the seam this change exists to close: a merged PR
+/// resolved for a branch the workspace only just adopted must not archive
+/// it, while the same PR merged after creation must.
+#[test]
+fn merged_at_from_the_github_plugin_drives_the_auto_archive_gate() {
+    use crate::scm::auto_archive::{AutoArchiveVerdict, evaluate};
+
+    let prs = call_list_prs("scm-github", GITHUB_SRC, "gh", GH_PR_LIST);
+    let merged = &prs[0];
+
+    assert_eq!(
+        evaluate(merged, "2026-08-07 17:06:00", None),
+        AutoArchiveVerdict::PrPredatesWorkspace
+    );
+    assert_eq!(
+        evaluate(merged, "2026-08-04 09:00:00", None),
+        AutoArchiveVerdict::Archive
+    );
+}
+
+/// Run `M.<op>(<args>)` with a stub that records each CLI call. Returns the
+/// operation's result and the recorded argument lists.
+fn call_recording(
+    src: &str,
+    cli: &str,
+    stdout: &str,
+    call: &str,
+) -> (serde_json::Value, Vec<Vec<String>>) {
+    let lua = vm_with_stubbed_exec("scm-test", cli, stdout);
+    let script = format!(
+        r#"
+        local calls = {{}}
+        local stub = host.exec
+        host.exec = function(cmd, args)
+            table.insert(calls, args)
+            return stub(cmd, args)
+        end
+        local M = (function() {src} end)()
+        return M.{call}, calls
+        "#
+    );
+    let (result, calls): (mlua::Value, mlua::Value) = lua.load(&script).eval().expect(call);
+    (
+        lua.from_value(result).expect("lua -> json"),
+        lua.from_value(calls).expect("recorded calls"),
+    )
+}
+
+const GH_PROJECT_VIEW: &str = r#"[
+    {"number":1,"title":"Full","state":"OPEN","url":"https://example.test/1",
+     "author":{"login":"maya"},"headRefName":"main","baseRefName":"main","isDraft":false,
+     "mergedAt":null,
+     "statusCheckRollup":[
+        {"__typename":"CheckRun","name":"build","conclusion":"FAILURE","status":"COMPLETED"},
+        {"__typename":"CheckRun","name":"e2e","conclusion":"TIMED_OUT","status":"COMPLETED"},
+        {"__typename":"CheckRun","name":"lint","conclusion":"SUCCESS","status":"COMPLETED"},
+        {"__typename":"CheckRun","name":"slow","conclusion":"","status":"IN_PROGRESS"},
+        {"__typename":"StatusContext","context":"ci/ext","state":"ERROR"},
+        {"__typename":"StatusContext","context":"ci/ok","state":"SUCCESS"}],
+     "labels":[{"id":"L1","name":"bug","description":"","color":"d73a4a"}],
+     "assignees":[{"id":"U1","login":"tess","name":"Tess"}],
+     "reviewRequests":[{"__typename":"User","login":"jonas"},
+        {"__typename":"Team","name":"Core","slug":"acme/core"}],
+     "reviews":[
+        {"author":{"login":"ines"},"body":"LONG BODY","state":"CHANGES_REQUESTED",
+         "submittedAt":"2026-12-20T10:00:00Z"},
+        {"author":{"login":"ines"},"body":"","state":"APPROVED",
+         "submittedAt":"2026-12-21T10:00:00Z"},
+        {"author":{"login":"ines"},"body":"","state":"COMMENTED",
+         "submittedAt":"2026-12-22T10:00:00Z"},
+        {"author":{"login":"omar"},"body":"","state":"COMMENTED",
+         "submittedAt":"2026-12-19T10:00:00Z"},
+        {"author":{"login":"omar"},"body":"","state":"COMMENTED",
+         "submittedAt":"2026-12-20T10:00:00Z"},
+        {"author":{"login":"lea"},"body":"","state":"APPROVED",
+         "submittedAt":"2026-12-19T10:00:00Z"},
+        {"author":{"login":"lea"},"body":"","state":"DISMISSED",
+         "submittedAt":"2026-12-20T10:00:00Z"},
+        {"author":{"login":"tess"},"body":"","state":"PENDING","submittedAt":null},
+        {"author":{"login":"maya"},"body":"","state":"COMMENTED",
+         "submittedAt":"2026-12-21T10:00:00Z"},
+        {"author":null,"body":"","state":"COMMENTED","submittedAt":null}],
+     "reviewDecision":"CHANGES_REQUESTED","additions":120,"deletions":7,
+     "updatedAt":"2026-12-22T09:00:00Z","headRefOid":"6adb5a778a82",
+     "isCrossRepository":true,"headRepositoryOwner":{"id":"U2","login":"maya"}},
+    {"number":2,"title":"Bare","state":"OPEN","url":"https://example.test/2",
+     "author":{"login":"tess"},"headRefName":"x","baseRefName":"main","isDraft":true,
+     "mergedAt":null,"statusCheckRollup":null,"labels":[],"assignees":null,
+     "reviewRequests":[],"reviews":[],"reviewDecision":"","additions":0,"deletions":0,
+     "updatedAt":null,"headRefOid":"","isCrossRepository":null,"headRepositoryOwner":null}
+]"#;
+
+#[test]
+fn github_project_view_maps_review_fields_from_one_request() {
+    let (json, calls) = call_recording(
+        GITHUB_SRC,
+        "gh",
+        GH_PROJECT_VIEW,
+        r#"list_pull_requests({ scope = "open", limit = 50 })"#,
+    );
+    assert_eq!(calls.len(), 1, "one request for the whole list: {calls:?}");
+    assert_eq!(calls[0][..2], ["pr", "list"]);
+    assert!(calls[0].iter().any(|arg| arg.contains("isCrossRepository")));
+    assert!(calls[0].windows(2).any(|w| w == ["--limit", "50"]));
+    assert!(!json.to_string().contains("LONG BODY"));
+
+    let prs: Vec<PullRequest> = serde_json::from_value(json).unwrap();
+    let full = &prs[0];
+    assert_eq!(full.labels[0].name, "bug");
+    assert_eq!(full.labels[0].color, "d73a4a");
+    assert_eq!(full.assignees, ["tess"]);
+    assert_eq!(full.requested_reviewers.len(), 2);
+    assert_eq!(full.requested_reviewers[0].login, "jonas");
+    assert_eq!(full.requested_reviewers[0].kind, ReviewerKind::User);
+    assert_eq!(full.requested_reviewers[1].login, "acme/core");
+    assert_eq!(full.requested_reviewers[1].name.as_deref(), Some("Core"));
+    assert_eq!(full.requested_reviewers[1].kind, ReviewerKind::Team);
+    // A later comment doesn't hide a verdict; drafts, the PR's author and
+    // deleted accounts are left out.
+    let reviews: Vec<_> = full
+        .latest_reviews
+        .iter()
+        .flatten()
+        .map(|r| (r.login.as_str(), r.state, r.submitted_at.as_deref()))
+        .collect();
+    assert_eq!(
+        reviews,
+        [
+            ("ines", ReviewState::Approved, Some("2026-12-21T10:00:00Z")),
+            ("omar", ReviewState::Commented, Some("2026-12-20T10:00:00Z")),
+            ("lea", ReviewState::Dismissed, Some("2026-12-20T10:00:00Z")),
+        ]
+    );
+    assert_eq!(full.review_decision, Some(ReviewDecision::ChangesRequested));
+    assert_eq!((full.additions, full.deletions), (Some(120), Some(7)));
+    assert_eq!(full.updated_at.as_deref(), Some("2026-12-22T09:00:00Z"));
+    assert_eq!(full.head_sha.as_deref(), Some("6adb5a778a82"));
+    assert_eq!(full.is_fork, Some(true));
+    assert_eq!(full.head_owner.as_deref(), Some("maya"));
+    assert_eq!(full.failing_checks, Some(3));
+    assert_eq!(full.ci_status, Some(CiOverallStatus::Failure));
+
+    let bare = &prs[1];
+    assert!(bare.labels.is_empty() && bare.assignees.is_empty());
+    assert!(bare.requested_reviewers.is_empty());
+    assert_eq!(
+        bare.latest_reviews,
+        Some(vec![]),
+        "nobody, not \"not reported\""
+    );
+    assert_eq!(bare.review_decision, None);
+    assert_eq!(bare.additions, Some(0));
+    assert_eq!(bare.head_sha, None);
+    assert_eq!(bare.is_fork, None, "unknown, not \"not a fork\"");
+    assert_eq!(bare.head_owner, None);
+    assert_eq!(bare.failing_checks, None);
+}
+
+/// The branch lookup polls every workspace, so it must not pay for the
+/// project view's fields.
+#[test]
+fn github_branch_lookup_request_is_unchanged() {
+    let (_, calls) = call_recording(
+        GITHUB_SRC,
+        "gh",
+        GH_PR_LIST,
+        r#"list_pull_requests({ branch = "b" })"#,
+    );
+    assert_eq!(
+        calls,
+        [[
+            "pr",
+            "list",
+            "--json",
+            "number,title,state,url,author,headRefName,baseRefName,isDraft,statusCheckRollup,mergedAt",
+            "--limit",
+            "30",
+            "--state",
+            "all",
+            "--head",
+            "b",
+        ]]
+    );
+}
+
+/// `gh api` doesn't look at the repository, so without `--hostname` an
+/// Enterprise project would get the user's github.com login.
+#[test]
+fn github_current_user_asks_the_repos_own_host() {
+    // One canned response serves both calls.
+    let (json, calls) = call_recording(
+        GITHUB_SRC,
+        "gh",
+        r#"{"url":"https://ghe.example.test/acme/app","login":"tess-corp"}"#,
+        "current_user({})",
+    );
+    assert_eq!(json, serde_json::json!({ "login": "tess-corp" }));
+    assert_eq!(
+        calls,
+        [
+            vec!["repo", "view", "--json", "url"],
+            vec!["api", "--hostname", "ghe.example.test", "user"],
+        ]
+    );
+}
+
+#[test]
+fn github_current_user_is_absent_when_the_host_is_unclear() {
+    for url in [
+        "null",
+        r#""""#,
+        r#""not a url""#,
+        r#""https://--help/acme/app""#,
+        r#""https://user@ghe.example.test/acme/app""#,
+        r#""https://ghe.example.test evil/acme/app""#,
+    ] {
+        let stdout = format!(r#"{{"url":{url},"login":"tess"}}"#);
+        let (json, calls) = call_recording(GITHUB_SRC, "gh", &stdout, "current_user({})");
+        assert_eq!(json.get("login"), None, "{url}");
+        assert_eq!(calls.len(), 1, "must not ask a guessed host: {url}");
+    }
+}
+
+/// `call_operation` refuses an operation the manifest doesn't list.
+#[test]
+fn the_bundled_manifest_declares_current_user() {
+    let manifest = include_str!("../../plugins/scm-github/plugin.json");
+    let manifest: serde_json::Value = serde_json::from_str(manifest).unwrap();
+    let operations = manifest["operations"].as_array().unwrap();
+    assert!(operations.iter().any(|op| op == "current_user"));
+}

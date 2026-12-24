@@ -1,0 +1,17 @@
+---
+const values = [
+  { title: 'Local-first', desc: 'Your data stays on your machine' },
+  { title: 'Open source', desc: 'MIT licensed on GitHub' },
+  { title: 'No telemetry', desc: 'No accounts, no tracking' },
+  { title: 'Translated', desc: 'UI in many languages' },
+  { title: 'Native', desc: 'Tauri 2, Rust and React' },
+];
+---
+
+<section class="values" aria-label="What Coclaude stands for">
+  <ul class="wrap values-list">
+    {values.map((v) => (
+      <li><strong>{v.title}</strong><span>{v.desc}</span></li>
+    ))}
+  </ul>
+</section>

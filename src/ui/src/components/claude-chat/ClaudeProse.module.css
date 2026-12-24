@@ -1,0 +1,96 @@
+/* The app's markdown, without its accents: colour here belongs to what
+   Claude does, not to what it writes. */
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  border-bottom: none;
+  color: var(--text-primary);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.prose h1 {
+  padding-bottom: 0;
+}
+
+.prose code {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.prose pre {
+  border: 1px solid var(--border-subtle);
+}
+
+.prose ul > li::before,
+.prose li ul > li::before {
+  content: "•";
+  color: var(--text-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.prose ol > li::before {
+  color: var(--text-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.prose a,
+.prose a:hover {
+  border-bottom: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 3px;
+}
+
+.prose :global(.cc-file-path-link),
+.prose :global(.cc-file-path-link:hover) {
+  color: inherit;
+  text-decoration-color: var(--text-faint);
+}
+
+.prose a:hover,
+.prose :global(.cc-file-path-link:hover) {
+  text-decoration-color: currentColor;
+}
+
+.prose hr {
+  background: var(--border-subtle);
+}
+
+.prose :global(.cc-callout) {
+  border-color: var(--border-subtle);
+  border-left-color: var(--text-faint);
+  box-shadow: none;
+}
+
+.prose :global(.cc-callout-header) {
+  border-bottom: none;
+  color: var(--text-primary);
+  letter-spacing: normal;
+  padding-bottom: 0;
+  text-transform: none;
+}
+
+.prose :global(.cc-callout) code {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.prose :global(.cc-callout-icon) {
+  filter: none;
+}
+
+.prose :global(hr.cc-callout-rule) {
+  border-top-color: var(--border-subtle);
+}
+
+/* A picture of the page opens in the viewer. */
+.prose :global(img[src^="data:"]) {
+  cursor: pointer;
+}

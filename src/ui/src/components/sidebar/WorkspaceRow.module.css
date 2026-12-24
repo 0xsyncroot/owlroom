@@ -1,0 +1,35 @@
+/* Workspace row pieces that are new with the refresh. The row chrome
+   (.wsItem, .wsSelected, .iconBtn …) stays in Sidebar.module.css because
+   RemoteSections renders the same rows. */
+
+/* What stands in for the dot at the right end, like the archive icon. */
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* Repo header count of workspaces needing attention. Dim mono until one
+   of them is waiting on a question. */
+.attentionCount {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-lh);
+  font-weight: var(--type-meta-weight);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.attentionAsk {
+  color: var(--badge-ask);
+}
+
+/* Non-agent waits in the glyph slot (env provider resolving): a static,
+   muted glyph; never a spinner, never coral. */
+.pendingGlyph {
+  color: var(--text-muted);
+}

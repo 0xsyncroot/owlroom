@@ -1,0 +1,83 @@
+/* Folds are plain rows between dividers, so the cards inside an open one never
+   sit on another card. */
+
+.folds {
+  border-top: 1px solid var(--divider);
+}
+
+.fold {
+  border-bottom: 1px solid var(--divider);
+}
+
+.heading {
+  margin: 0;
+  font: inherit;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.header:hover {
+  background: var(--hover-bg);
+}
+
+.header:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.chevron {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  color: var(--text-primary);
+  font-size: var(--type-body-strong-size);
+  line-height: var(--type-body-strong-lh);
+  font-weight: var(--type-body-strong-weight);
+}
+
+.description {
+  color: var(--text-muted);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  font-weight: var(--type-body-weight);
+}
+
+.modified {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-lh);
+}
+
+/* Lines the content up with the title, past the chevron. */
+.body {
+  padding: var(--space-2) var(--space-2) var(--space-5) calc(var(--space-2) + 14px + var(--space-3));
+}
+
+/* The fold has its own space below; a group at its end adds none. */
+.body :global([data-setting-group]:last-child) {
+  margin-bottom: 0;
+}

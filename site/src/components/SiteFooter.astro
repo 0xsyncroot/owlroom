@@ -1,0 +1,47 @@
+---
+const columns = [
+  {
+    title: 'Project',
+    links: [
+      { label: 'GitHub', href: 'https://github.com/0xsyncroot/co-claude' },
+      { label: 'Issues', href: 'https://github.com/0xsyncroot/co-claude/issues' },
+      { label: 'Changelog', href: 'https://github.com/0xsyncroot/co-claude/blob/main/CHANGELOG.md' },
+      { label: 'License', href: 'https://github.com/0xsyncroot/co-claude/blob/main/LICENSE' },
+    ],
+  },
+  {
+    title: 'Docs',
+    links: [
+      { label: 'Install', href: '/co-claude/getting-started/installation/' },
+      { label: 'Claude sessions', href: '/co-claude/features/claude-sessions/' },
+      { label: 'Worktrees', href: '/co-claude/features/git-worktrees/' },
+      { label: 'Working together', href: '/co-claude/features/working-together/' },
+      { label: 'Themes', href: '/co-claude/features/theming/' },
+    ],
+  },
+];
+
+---
+
+<footer class="site-footer">
+  <div class="wrap footer-top">
+    <div class="footer-brand">
+      <span class="wordmark">Coclaude</span>
+      <p>
+        Based on <a href="https://github.com/utensils/Claudette">Claudette</a> by Utensils. MIT licensed.
+      </p>
+    </div>
+    {columns.map((c) => (
+      <nav class="footer-col" aria-label={c.title}>
+        <span class="footer-col-title">{c.title}</span>
+        {c.links.map((l) => <a href={l.href}>{l.label}</a>)}
+      </nav>
+    ))}
+  </div>
+  <div class="wrap footer-bottom">
+    <span>
+      Original work © 2026 Utensils · MIT licensed. Claude® and Claude Code® are trademarks of Anthropic, PBC. Coclaude is not affiliated with Anthropic.
+    </span>
+    <span class="mono">Tauri 2 · Rust · React</span>
+  </div>
+</footer>

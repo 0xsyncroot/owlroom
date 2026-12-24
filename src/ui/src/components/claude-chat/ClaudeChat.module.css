@@ -1,0 +1,141 @@
+/* The whole of it takes files. */
+.view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* One scroller for the whole pane: the wheel works wherever the pointer is,
+   also over the message box, which stays at the bottom. */
+.scroller {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* The place is kept in useChatScroll, in every web view the same. */
+  overflow-anchor: none;
+  background: var(--app-bg);
+  color: var(--text-primary);
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.column {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 768px;
+  margin: 0 auto;
+  padding: 24px 24px 16px;
+  display: flex;
+  flex-direction: column;
+  /* A message has room above it for the name of who sent it. */
+  gap: 14px;
+}
+
+.older {
+  display: flex;
+  justify-content: center;
+}
+
+.middle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  color: var(--text-muted);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+}
+
+.middle p {
+  margin: 0;
+}
+
+.trouble {
+  display: flex;
+  justify-content: center;
+}
+
+.failed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+}
+
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 798px;
+  margin: auto auto 0;
+  padding: 0 24px 12px;
+  background: var(--app-bg);
+}
+
+/* Text runs out under the message box instead of being cut off. */
+.dock::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 24px;
+  background: linear-gradient(to bottom, transparent, var(--app-bg));
+  pointer-events: none;
+}
+
+.toEnd {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-overlay);
+  box-shadow: var(--edge-highlight), var(--shadow-md);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  cursor: pointer;
+}
+
+.toEnd span {
+  padding-right: 6px;
+}
+
+.toEnd:hover {
+  background: linear-gradient(var(--hover-bg), var(--hover-bg)), var(--surface-overlay);
+}
+
+.toEnd:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

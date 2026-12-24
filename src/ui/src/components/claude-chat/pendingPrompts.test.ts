@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import type { StoredAttachment } from "../../types/chat";
+import { onTheWay, stillPending } from "./pendingPrompts";
+import { prompt, text } from "./testing";
+
+const file: StoredAttachment = {
+  id: "f",
+  filename: "a.png",
+  media_type: "image/png",
+  data_base64: "AA==",
+  size_bytes: 1,
+  text_content: null,
+};
+const sent = (id: string, body: string, after: string | null = "a") => ({ id, text: body, after });
+
+describe("stillPending", () => {
+  it("keeps a message until Claude's record has it", () => {
+    const pending = [sent("1", "run  the\ntests")];
+    expect(stillPending(pending, [text("a")]).left).toBe(pending);
+    expect(stillPending(pending, [text("a"), prompt("p", "run the tests\n[file.txt]")]).left).toEqual([]);
+  });
+
+  it("does not take an old message of the same text for it", () => {
+    const pending = [sent("1", "go on")];
+    expect(stillPending(pending, [prompt("p", "go on"), text("a")]).left).toBe(pending);
+  });
+
+  it("needs one entry for each of two equal messages", () => {
+    const pending = [sent("1", "go on"), sent("2", "go on")];
+    expect(stillPending(pending, [text("a"), prompt("p", "go on")]).left).toEqual([pending[1]]);
+  });
+
+  it("drops what was sent to a conversation that is over", () => {
+    expect(stillPending([sent("1", "hello")], [text("other")]).left).toEqual([]);
+  });
+
+  it("knows files without words by the message that has some", () => {
+    const pending = [{ ...sent("1", ""), files: [file] }];
+    expect(stillPending(pending, [text("a"), prompt("p", "something else")]).left).toBe(pending);
+    const withPicture = prompt("q", "", { images: 1 });
+    expect(stillPending(pending, [text("a"), prompt("p", "else"), withPicture])).toEqual({
+      left: [],
+      arrived: [[pending[0], withPicture]],
+    });
+  });
+});
+
+describe("onTheWay", () => {
+  const sent = (text: string) => ({ id: text, text, after: null });
+  it("shows a message once that waits in Claude's queue as well", () => {
+    const queued = [{ text: "Fix  it", from: null }, { text: "Fix it", from: "Lead" }];
+    expect(onTheWay([sent("Fix it"), sent("Then test")], queued)).toEqual([
+      ...queued.map((message) => ({ ...message, inQueue: true })),
+      { text: "Then test", from: null, inQueue: false },
+    ]);
+  });
+  it("keeps the files and the words of what Claude has in its queue", () => {
+    const queued = [{ text: "/tmp/a.png Look at this", from: null }];
+    expect(onTheWay([{ ...sent("Look at this"), files: [file] }], queued)).toEqual([
+      { text: "Look at this", from: null, files: [file], inQueue: true },
+    ]);
+  });
+  it("shows two equal messages twice", () => {
+    expect(onTheWay([sent("go"), sent("go")], [{ text: "go", from: null }])).toHaveLength(2);
+  });
+});

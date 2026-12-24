@@ -1,0 +1,12 @@
+{
+  "identifier": "default",
+  "description": "Default capability set for Coclaude",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "dialog:allow-open",
+    "updater:default",
+    "process:default"
+  ]
+}

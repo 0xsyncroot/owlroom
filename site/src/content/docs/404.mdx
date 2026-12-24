@@ -1,0 +1,20 @@
+---
+title: Page not found
+description: This page doesn't exist, or it moved.
+template: splash
+editUrl: false
+pagefind: false
+tableOfContents: false
+---
+
+import SiteMascot from '../../components/SiteMascot.astro';
+import '../../styles/not-found.css';
+
+<div class="not-found">
+  <SiteMascot pose="offline" width={128} alt="The Coclaude mascot, asleep" />
+  <p class="not-found-lede">Nothing is running here. This page doesn't exist, or it moved.</p>
+  <p class="not-found-links">
+    <a href="/co-claude/">Go home</a>
+    <a href="/co-claude/getting-started/installation/">Install Coclaude</a>
+  </p>
+</div>

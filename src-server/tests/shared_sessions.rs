@@ -1,0 +1,315 @@
+//! What the transport adds to a shared Claude session: who the other person
+//! is, the encoding of the output, and the end of a connection.
+
+mod common;
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use claudette::claude_sessions::{OutSink, PtyOut, Viewer};
+use claudette::rpc::RpcError;
+use claudette::transport::Transport;
+use claudette::transport::ws::WebSocketTransport;
+use claudette_server::host::RpcHost;
+use common::{Server, call, event, output_bytes, request};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use tokio::sync::broadcast;
+
+/// Records who calls. Opening `slow` takes a while.
+struct FakeHost {
+    calls: Mutex<Vec<(String, Viewer)>>,
+    left: Mutex<Vec<String>>,
+    removed: Mutex<Vec<String>>,
+    events: broadcast::Sender<Value>,
+}
+
+impl FakeHost {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            calls: Mutex::default(),
+            left: Mutex::default(),
+            removed: Mutex::default(),
+            events: broadcast::channel(16).0,
+        })
+    }
+
+    fn viewers(&self) -> Vec<Viewer> {
+        let calls = self.calls.lock().unwrap();
+        calls.iter().map(|(_, viewer)| viewer.clone()).collect()
+    }
+
+    fn left(&self) -> Vec<String> {
+        self.left.lock().unwrap().clone()
+    }
+
+    fn record(&self, method: &str, viewer: &Viewer) {
+        let mut calls = self.calls.lock().unwrap();
+        calls.push((method.to_string(), viewer.clone()));
+    }
+}
+
+#[async_trait::async_trait]
+impl RpcHost for FakeHost {
+    async fn dispatch(&self, method: &str, _: Value) -> Result<Value, String> {
+        Ok(json!(method))
+    }
+
+    async fn dispatch_as(
+        &self,
+        method: &str,
+        params: Value,
+        sender: Viewer,
+    ) -> Result<Value, RpcError> {
+        self.record(method, &sender);
+        self.dispatch_rpc(method, params).await
+    }
+
+    async fn claude_call(
+        &self,
+        method: &str,
+        params: Value,
+        viewer: Viewer,
+        out: OutSink,
+    ) -> Result<Value, RpcError> {
+        if params["chat_session_id"] == "slow" {
+            tokio::time::sleep(Duration::from_millis(400)).await;
+        }
+        self.record(method, &viewer);
+        if method != "open_claude_session" {
+            return Ok(Value::Null);
+        }
+        // The screen is on its way before the answer is.
+        let snapshot = PtyOut::Snapshot {
+            pty_id: 77,
+            offset: 2,
+            bytes: Arc::from(&b"hi"[..]),
+            reset: false,
+        };
+        // Fails once the connection is gone.
+        let _ = out.send(snapshot).await;
+        let late = params["chat_session_id"] == "late answer";
+        let wait = if late { 250 } else { 50 };
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+        Ok(json!({"session": {"pty_id": 77}, "reused": false, "viewer_id": viewer.id}))
+    }
+
+    async fn viewer_left(&self, viewer_id: &str) {
+        self.left.lock().unwrap().push(viewer_id.to_string());
+    }
+
+    async fn pairing_removed(&self, pairing: &str) {
+        self.removed.lock().unwrap().push(pairing.to_string());
+    }
+
+    fn subscribe(&self) -> broadcast::Receiver<Value> {
+        self.events.subscribe()
+    }
+}
+
+fn person(viewer: &Viewer) -> (&str, &str) {
+    (&viewer.name, &viewer.role)
+}
+
+/// So that nothing it left behind goes on, such as a scheduled prompt.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_host_learns_which_pairing_was_given_up() {
+    let host = FakeHost::new();
+    let server = Server::start(host.clone()).await;
+    let (one, other) = (server.pair("a").await, server.pair("b").await);
+    for client in [&one, &other] {
+        call(client, "list_claude_sessions", json!({})).await;
+    }
+    let pairings: Vec<_> = host.viewers().iter().map(|v| v.pairing().into()).collect();
+    let [first, second]: [String; 2] = pairings.try_into().unwrap();
+    assert!(!first.is_empty() && first != second);
+    call(&one, "revoke_session", json!({})).await;
+    assert_eq!(*host.removed.lock().unwrap(), [first]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_host_learns_who_the_other_person_is() {
+    let host = FakeHost::new();
+    let server = Server::start(host.clone()).await;
+    let list = async |client: &WebSocketTransport| {
+        // An identity in the call itself means nothing.
+        let params = json!({"viewer": {"id": "local", "name": "Boss"}, "viewer_id": "local"});
+        call(client, "list_claude_sessions", params).await;
+        host.viewers().pop().unwrap()
+    };
+
+    // A client from before roles: the name it paired with.
+    let old = server.connect().await;
+    let auth = old
+        .authenticate_pairing(&server.pairing_token, "phone")
+        .await
+        .unwrap();
+    let first = list(&old).await;
+    assert_eq!(person(&first), ("phone", ""));
+    let token = auth.session_token.unwrap();
+    let old = server.connect().await;
+    old.authenticate_session(&token).await.unwrap();
+    let second = list(&old).await;
+    assert_eq!(person(&second), ("phone", ""));
+    assert_ne!(first.id, second.id);
+    assert!(!first.is_local() && !second.is_local());
+
+    // A new client, with a name that tries things.
+    let new = server.connect().await;
+    let name = format!("  Bach\n\u{1b}[31m\u{202e}{}", "x".repeat(300));
+    let auth = new
+        .authenticate_pairing_as(&server.pairing_token, &name, "Dev\r\n")
+        .await
+        .unwrap();
+    let viewer = list(&new).await;
+    assert!(viewer.name.starts_with("Bach [31mxxx"), "{viewer:?}");
+    assert_eq!(viewer.name.chars().count(), 40);
+    assert_eq!(viewer.role, "Dev");
+
+    // It takes a new name and role along when it reconnects.
+    let token = auth.session_token.unwrap();
+    let again = server.connect().await;
+    let auth = again.authenticate_session_as(&token, "Bách", "BA").await;
+    assert!(auth.unwrap().session_token.is_none());
+    assert_eq!(person(&list(&again).await), ("Bách", "BA"));
+    let later = server.connect().await;
+    later.authenticate_session(&token).await.unwrap();
+    assert_eq!(person(&list(&later).await), ("Bách", "BA"));
+    let saved = std::fs::read_to_string(&server.config_path).unwrap();
+    assert!(saved.contains("role = \"BA\""));
+
+    // Prompts are sent in the person's name too.
+    call(&later, "send_chat_message", json!({"chat_session_id": "a"})).await;
+    let (method, sender) = host.calls.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(method, "send_chat_message");
+    assert_eq!(person(&sender), ("Bách", "BA"));
+}
+
+/// What a server from before roles reads, and what an old client sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_fields_of_older_versions_stay_as_they_were() {
+    use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let key = rcgen::KeyPair::generate().unwrap();
+    let names = vec!["localhost".to_string()];
+    let cert = rcgen::CertificateParams::new(names).unwrap();
+    let cert = cert.self_signed(&key).unwrap();
+    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der()));
+    let config = rustls::ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(vec![cert.der().clone()], key)
+        .unwrap();
+    let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let old_server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let tls = acceptor.accept(stream).await.unwrap();
+        let mut ws = tokio_tungstenite::accept_async(tls).await.unwrap();
+        let mut seen = Vec::new();
+        while seen.len() < 4 {
+            let text = ws.next().await.unwrap().unwrap().into_text().unwrap();
+            let request: Value = serde_json::from_str(&text).unwrap();
+            let params = request["params"].clone();
+            let result = match params.get("session_token") {
+                Some(_) => json!({"server_name": "old"}),
+                None => json!({"server_name": "old", "session_token": "t"}),
+            };
+            let answer = json!({"id": request["id"], "result": result}).to_string();
+            ws.send(answer.into()).await.unwrap();
+            seen.push(params);
+        }
+        seen
+    });
+    let t = WebSocketTransport::connect("127.0.0.1", port, None).await;
+    let t = t.unwrap().transport;
+    t.authenticate_pairing("p", "n").await.unwrap();
+    t.authenticate_session("t").await.unwrap();
+    let paired = t.authenticate_pairing_as("p", "n", "r").await.unwrap();
+    assert_eq!(paired.session_token.as_deref(), Some("t"));
+    assert_eq!(paired.server_name, "old");
+    t.authenticate_session_as("t", "n", "r").await.unwrap();
+    assert_eq!(
+        old_server.await.unwrap(),
+        [
+            json!({"pairing_token": "p", "client_name": "n"}),
+            json!({"session_token": "t"}),
+            json!({"pairing_token": "p", "client_name": "n", "client_role": "r"}),
+            json!({"session_token": "t", "client_name": "n", "client_role": "r"}),
+        ]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn output_follows_the_answer_in_the_encoding_that_was_asked_for() {
+    let server = Server::start(FakeHost::new()).await;
+    for encoding in ["base64", "none"] {
+        let client = server.pair("a").await;
+        let mut events = client.event_stream();
+        let params = json!({"chat_session_id": "late answer", "encoding": encoding});
+        let opening = call(&client, "open_claude_session", params);
+        let early = async {
+            // The host has shown something and not answered yet.
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert!(events.try_recv().is_err());
+        };
+        let (reply, ()) = tokio::join!(opening, early);
+        assert_eq!(reply["session"]["pty_id"], 77);
+        let shown = event(&mut events, |e| e.event == "pty-output")
+            .await
+            .payload;
+        assert_eq!(output_bytes(&shown), b"hi");
+        assert_eq!(shown.get("b64").is_some(), encoding == "base64");
+        assert_eq!(shown.get("snapshot").is_some(), encoding == "base64");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_slow_open_does_not_hold_up_other_sessions() {
+    let server = Server::start(FakeHost::new()).await;
+    let client = server.pair("a").await;
+    let slow = request(
+        &client,
+        "open_claude_session",
+        json!({"chat_session_id": "slow"}),
+    );
+    let key = async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let start = std::time::Instant::now();
+        call(
+            &client,
+            "write_claude_session",
+            json!({"chat_session_id": "b"}),
+        )
+        .await;
+        start.elapsed()
+    };
+    let (slow, key) = tokio::join!(slow, key);
+    slow.unwrap();
+    assert!(key < Duration::from_millis(200), "waited {key:?}");
+}
+
+/// The host hears of the end, also from an open that finishes after it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_viewer_leaves_with_its_connection() {
+    let host = FakeHost::new();
+    let server = Server::start(host.clone()).await;
+    let client = server.pair("a").await;
+    call(&client, "list_claude_sessions", json!({})).await;
+    let id = host.viewers()[0].id.clone();
+    let slow = client.send(json!({
+        "method": "open_claude_session",
+        "params": {"chat_session_id": "slow"},
+    }));
+    let closing = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        client.close().await.unwrap();
+    };
+    let _ = tokio::join!(slow, closing);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while host.left().len() < 2 {
+        assert!(tokio::time::Instant::now() < deadline, "{:?}", host.left());
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(host.left(), [id.clone(), id]);
+}

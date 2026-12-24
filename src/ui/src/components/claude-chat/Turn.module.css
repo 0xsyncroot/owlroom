@@ -1,0 +1,329 @@
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  /* What changes in one moves the others, but lays nothing out in them. */
+  contain: layout style;
+}
+
+/* Its shadows and focus rings would be cut off at the edge. */
+.turn > * {
+  min-width: 0;
+}
+
+/* What a person sent */
+.prompt {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 75%;
+  position: relative;
+  padding-top: 24px;
+}
+
+/* Its files take the width they need, its words the usual one. */
+.prompt[data-files] {
+  width: 100%;
+  max-width: 100%;
+  gap: 10px;
+}
+
+.prompt[data-files] .bubble {
+  max-width: 75%;
+}
+
+.prompt[data-files] .promptFoot {
+  margin-top: -6px;
+}
+
+.sender {
+  /* In room that is always there: the name can come later without a jump. */
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  width: max-content;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.senderName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prompt time,
+.duration {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.bubble {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-radius: var(--radius-xl);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.bubbleText {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.bubbleText[data-clamped] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 12;
+  line-clamp: 12;
+}
+
+.images {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--lh-body);
+}
+
+.more {
+  margin-top: 4px;
+  padding: 2px 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--text-primary);
+}
+
+.promptFoot,
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.promptFoot {
+  margin: 4px 0 -14px;
+}
+
+.foot {
+  margin: -8px 0 -14px -5px;
+}
+
+.prompt:hover .promptFoot,
+.promptFoot:focus-within,
+.turn:hover .foot,
+.foot:focus-within {
+  opacity: 1;
+}
+
+.sendNow {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--hover-bg);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  cursor: pointer;
+}
+
+.sendNow:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.sendNow:disabled {
+  cursor: default;
+}
+
+.sendNow:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.queued {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.copy {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.more:focus-visible,
+.copy:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* What another session wrote: no more than a frame. */
+.peer {
+  margin-top: 14px;
+  padding: 10px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.peerFrom {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+/* On its way */
+.prompt[data-pending],
+.fromPeer {
+  color: var(--text-muted);
+}
+
+/* What Claude said */
+.text {
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.note::before,
+.note::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.command {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-code-size);
+  line-height: var(--type-code-lh);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.error {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--error-border);
+  border-radius: var(--radius-lg);
+  background: var(--error-bg);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  overflow-wrap: anywhere;
+}
+
+.error > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.error strong {
+  display: block;
+  font-weight: var(--type-body-strong-weight);
+}
+
+.errorText {
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--border-subtle);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+}
+
+.answers dt {
+  color: var(--text-muted);
+}
+
+.answers dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: none) {
+  .promptFoot,
+  .foot {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promptFoot,
+  .foot {
+    transition: none;
+  }
+}

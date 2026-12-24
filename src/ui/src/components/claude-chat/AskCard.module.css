@@ -1,0 +1,247 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 10px;
+  padding: 16px;
+  border-radius: var(--radius-xl);
+}
+
+/* It holds the keyboard, but Enter does nothing here: no ring. */
+.card:focus-visible {
+  outline: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.chip {
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: var(--radius-md);
+  background: var(--hover-bg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-lh);
+  font-weight: var(--type-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.extras {
+  margin: 12px 0 0;
+  color: var(--text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+}
+
+/* Reaches out so that the texts of the rows line up with the question. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  max-height: 46vh;
+  margin: 12px -12px 0;
+  overflow-y: auto;
+}
+
+.choice {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice:hover:not(:disabled),
+.choice:focus {
+  background: var(--hover-bg);
+}
+
+.choice[aria-pressed="true"] {
+  background: var(--hover-bg);
+}
+
+.choice:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.choiceText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.choiceLabel {
+  display: block;
+  font-weight: var(--type-body-strong-weight);
+}
+
+.choiceDescription {
+  display: block;
+  color: var(--text-muted);
+}
+
+.preview {
+  max-height: 160px;
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--type-code-size);
+  line-height: var(--type-code-lh);
+}
+
+.number {
+  flex-shrink: 0;
+  min-width: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro-size);
+  line-height: 18px;
+  text-align: center;
+}
+
+.check {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--text-faint);
+  border-radius: var(--radius-sm);
+}
+
+.check[data-on] {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  color: var(--surface-raised);
+}
+
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.choices + .actions {
+  margin-top: 8px;
+}
+
+/* A quiet button whose text starts where the question does. */
+.skip {
+  margin-left: -13px;
+}
+
+.gap {
+  flex: 1;
+}
+
+.plan,
+.detail {
+  margin: 12px 0 0;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--app-bg);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.plan {
+  max-height: 50vh;
+  padding: 14px 16px;
+  font-size: var(--type-body-size);
+  line-height: var(--lh-body);
+}
+
+.detail {
+  max-height: 180px;
+  padding: 10px 14px;
+}
+
+.detailText {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-code-size);
+  line-height: var(--type-code-lh);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.plan:focus-visible,
+.detail:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.failed {
+  margin: 10px 0 0;
+  color: var(--diff-removed-text);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.sending {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .number {
+    display: none;
+  }
+}

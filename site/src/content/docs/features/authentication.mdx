@@ -1,0 +1,74 @@
+---
+title: Authentication
+description: How Coclaude delegates Claude authentication to the official CLI and what that means for Pro/Max plans, API keys, and stored credentials.
+---
+
+Coclaude **does not authenticate to Anthropic on your behalf for agent runs**. It spawns the official `claude` CLI you have installed locally as a subprocess; the CLI authenticates itself using credentials you've already configured. This is intentional: a tool that orchestrates Claude Code shouldn't have to be trusted with the tokens that drive agent traffic.
+
+## Where Coclaude does and doesn't touch your credentials
+
+For agent traffic — the bulk of what Coclaude does — credentials are off-limits:
+
+- Coclaude does **not** read or forward your Claude OAuth tokens to spawned agent subprocesses.
+- A [Claude session](/co-claude/features/claude-sessions/) gets the sign-in variables of your own environment unchanged (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and the Bedrock and Foundry keys), so an internal gateway works as it does in your terminal. When the session uses an [extra Claude account](/co-claude/features/claude-accounts/), inherited sign-in variables are left out so that account is the one used.
+- Your Claude Code credentials live where the official CLI puts them: macOS Keychain entry **`Claude Code-credentials`**, or `~/.claude/.credentials.json` on Linux.
+- [Extra Claude accounts](/co-claude/features/claude-accounts/) each sign in with the same CLI inside their own config directory, so their logins are stored separately by Claude Code and are never read by Coclaude.
+
+There is one exception: the **Usage panel**. To surface your subscription type, rate-limit tier, and current consumption, Coclaude reads the OAuth tokens from the keychain / credentials file and calls Anthropic's usage API directly. It never refreshes or rewrites them: when the stored access token has expired, the Usage panel says so and updates after the CLI renews it. Tokens never leave the local process boundary except as the standard `Authorization` header on those requests. This runs when you open the Usage panel or when a usage meter in the app refreshes.
+
+If you sign in or out of Claude Code outside Coclaude, Coclaude picks it up automatically the next time it spawns an agent (and the next time the Usage panel refreshes).
+
+## Signing in from inside Coclaude
+
+The **Settings > Claude > Claude Code** row checks `claude auth status --json` with the same resolved Claude binary and sanitized subprocess environment used for agent runs, then triggers `claude auth login` from inside Coclaude when you need to sign in again. In a Claude session you can also type `/login`, as usual. In the chat view, `/login` starts the sign-in for the current provider; for Codex it runs `codex login`. The row's refresh button performs a small authenticated Claude CLI request, so it can catch a revoked token that still exists locally. Chat auth failures route you to that row and carry the latest failure message with them, so a revoked token or 401 stays visible even if the CLI still has local credentials. Usage panel credential failures reuse the same sign-in flow. There is no automatic workspace-creation login flow; if you create a workspace before signing in, Claude asks you to sign in when its session starts. You can do it there, in **Settings > Agents and providers**, or with `claude auth login` in any terminal.
+
+When Coclaude triggers the Claude Code sign-in flow, the CLI:
+
+1. Starts a localhost HTTP listener.
+2. Opens your browser to the OAuth URL.
+3. Captures the authorization code via the local callback, or asks you to paste the browser code into Coclaude when Claude Code prompts for manual entry.
+4. Writes the resulting credentials to the keychain (or `.credentials.json` on Linux).
+
+Two events stream from the Tauri backend to the Claude Code sign-in panel while this runs:
+
+- `auth://login-progress` — one entry per line of stdout/stderr from the CLI subprocess.
+- `auth://login-complete` — fired once when the process exits, indicating success or the error message.
+
+Cancel via the in-panel cancel button (kills the subprocess) or by closing the browser tab; the panel surfaces the error and you can retry.
+
+## Pro and Max plans (OAuth)
+
+If you've authenticated `claude` with a Pro or Max subscription, Coclaude's spawned agents use that authentication. Token usage shows up under your Anthropic account at [claude.ai/settings/usage](https://claude.ai/settings/usage), and the Usage panel inside Coclaude can deep-link there.
+
+### Parallel agents and your plan
+
+Per the [Claude Code legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance):
+
+> Advertised usage limits for Pro and Max plans assume ordinary, individual usage of Claude Code and the Agent SDK.
+
+Coclaude can run multiple agents in parallel git worktrees. **We recommend keeping default parallelism low (1–3 simultaneous agents)** and treating heavier use as something you explicitly opt into. Whether running N parallel agents counts as "ordinary, individual usage" under your plan is a judgment Anthropic reserves for itself; Coclaude is the affordance, but the responsibility for staying within your plan's terms is yours.
+
+If you need higher throughput, the supported path is API-key authentication via [Claude Console](https://platform.claude.com/), which is governed by Anthropic's [Commercial Terms](https://www.anthropic.com/legal/commercial-terms).
+
+## API keys
+
+To use an API key instead of (or alongside) OAuth, follow the official Claude Code setup — Coclaude will pick up whatever credentials the CLI is configured with. There's no Coclaude-specific API-key configuration to set.
+
+## Plugin secrets
+
+Claude Code plugins may require their own secrets (API keys, OAuth tokens for third-party services, etc.). Coclaude stores these in the same secure-storage object Claude Code itself uses — the macOS Keychain entry `Claude Code-credentials` or `~/.claude/.credentials.json` on Linux — but only under its own `pluginSecrets` namespace.
+
+Your Claude OAuth tokens (`claudeAiOauth.*`) are never read or written by Coclaude's plugin code. The two namespaces are isolated by key prefix.
+
+## Agent providers
+
+Coclaude supports running an agent against [agent providers](/co-claude/features/providers/) (Ollama, OpenAI, Codex) via **Settings > Agents and providers**. Each provider has its own credential expectations — see the per-provider docs. The Anthropic Pro/Max OAuth flow described above only applies when the active provider is the official `claude` CLI.
+
+## Signing out
+
+To sign out, run `claude auth logout` in a terminal — Coclaude has no separate sign-out UI because it would only duplicate what the CLI already does. Signing out invalidates the credentials on disk; the next time Coclaude spawns an agent, you'll be prompted to sign in again.
+
+## See also
+
+- [Usage & Metrics](/co-claude/features/usage-and-metrics/) — viewing your token consumption and quota
+- [Privacy](/co-claude/privacy/) — what Coclaude stores locally and what flows over the network

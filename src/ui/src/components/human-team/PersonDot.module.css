@@ -1,0 +1,26 @@
+.dot {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--person);
+  color: var(--app-bg);
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 600;
+  user-select: none;
+}
+
+.dot[data-size="16"] {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+
+/* The second person of a colour. */
+.dot[data-ring] {
+  outline: 1px solid var(--person);
+  outline-offset: 1px;
+}

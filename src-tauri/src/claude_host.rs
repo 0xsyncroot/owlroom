@@ -1,0 +1,640 @@
+//! What the desktop provides for native Claude sessions: how to start
+//! `claude` for a chat session ([`prepare`](ClaudeHost::prepare)) and what
+//! happens when a session changes. The sessions themselves live in
+//! `claudette::claude_sessions`.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use tauri::{AppHandle, Emitter, Manager};
+
+use claudette::agent::AgentSettings;
+use claudette::claude_sessions::activity::{ACTIVITY_EVENT, Activity};
+use claudette::claude_sessions::launch::{OPEN_MODE_SETTING, OpenMode};
+use claudette::claude_sessions::{
+    self, ActivityState, ClaudeHost, LiveSession, NOT_CLAUDE, NOT_FOUND, NativeClaudeParams,
+    NativeCommand, SessionStart,
+};
+use claudette::db::Database;
+use claudette::env::WorkspaceEnv;
+use claudette::env_provider::ResolvedEnv;
+use claudette::factory::orchestration::SessionFactoryInfo;
+use claudette::model::{Repository, SessionStatus, Workspace};
+
+use crate::claude_attention::Attention;
+use crate::commands::agent_backends;
+use crate::commands::claude_session::{local_viewer, machine_name};
+use crate::state::{AppState, ClaudeFlagDiscovery};
+
+/// Payload: [`LiveSession`], or `{chat_session_id, workspace_id, shared}` for
+/// a session that is not running.
+pub(crate) const CLAUDE_SESSION_CHANGED: &str = "claude-session-changed";
+
+/// What the caller of one launch chose on purpose. `None` fields leave the
+/// decision to the person's own CLI settings.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct LaunchChoice {
+    /// The backend the send resolved to, and the model for one that is not
+    /// Claude's own.
+    pub backend_id: Option<String>,
+    pub backend_model: Option<String>,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub plan_mode: bool,
+    pub disable_1m_context: bool,
+    pub permission_level: Option<String>,
+}
+
+/// What a process may not do, because its launch asked for less than the
+/// person's own setup allows.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Limits {
+    pub level: Option<String>,
+    pub plan_mode: bool,
+}
+
+impl Limits {
+    pub(crate) fn of(factory: &SessionFactoryInfo, choice: &LaunchChoice) -> Self {
+        let requested = choice.permission_level.as_deref();
+        Self {
+            level: factory
+                .level_cap(requested)
+                .or(requested)
+                .map(str::to_string),
+            plan_mode: choice.plan_mode,
+        }
+    }
+
+    /// Whether a process started with `self` is as restricted as `wanted`.
+    fn covers(&self, wanted: &Self) -> bool {
+        (wanted.level.is_none() || wanted.level == self.level)
+            && (!wanted.plan_mode || self.plan_mode)
+    }
+}
+
+/// A launch that began this long ago has failed.
+const LAUNCH_TIME: Duration = Duration::from_secs(120);
+
+/// What sends and launches tell each other about a session.
+#[derive(Default)]
+pub(crate) struct Launches(Mutex<Notes>);
+
+#[derive(Default)]
+struct Notes {
+    chosen: HashMap<String, LaunchChoice>,
+    /// Limits of the last launch, and when it began.
+    limits: HashMap<String, (Limits, Instant)>,
+    /// Sessions whose current turn must not announce that it finished.
+    quiet: HashSet<String>,
+}
+
+impl Launches {
+    fn notes(&self) -> MutexGuard<'_, Notes> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Leave `choice` for the launch a send is about to cause, until
+    /// [`Self::withdraw`]. Fails when a process that runs, or is starting
+    /// right now, may do more than `wanted`: the prompt must not reach it.
+    pub(crate) fn choose(
+        &self,
+        chat_session_id: &str,
+        choice: LaunchChoice,
+        wanted: &Limits,
+        runs: bool,
+    ) -> Result<(), String> {
+        let mut notes = self.notes();
+        let current = match notes.limits.get(chat_session_id) {
+            Some((limits, began)) if runs || began.elapsed() < LAUNCH_TIME => Some(limits.clone()),
+            _ => runs.then(Limits::default),
+        };
+        if current.is_some_and(|limits| !limits.covers(wanted)) {
+            return Err(MORE_ALLOWED.into());
+        }
+        if !runs {
+            notes.chosen.insert(chat_session_id.into(), choice);
+        }
+        Ok(())
+    }
+
+    /// What `lead` opens may do no more than `lead` itself.
+    fn opened_by(&self, chat_session_id: &str, lead: &str) {
+        let mut notes = self.notes();
+        let limits = notes.limits.get(lead).map(|(limits, _)| limits.clone());
+        if let Some(limits) = limits.filter(|limits| *limits != Limits::default()) {
+            let choice = LaunchChoice {
+                permission_level: limits.level,
+                plan_mode: limits.plan_mode,
+                ..LaunchChoice::default()
+            };
+            notes.chosen.insert(chat_session_id.into(), choice);
+        }
+    }
+
+    pub(crate) fn withdraw(&self, chat_session_id: &str) {
+        self.notes().chosen.remove(chat_session_id);
+    }
+
+    /// A launch begins. In one step with [`Self::choose`]: a send either
+    /// leaves its choice in time or sees what the launch may do.
+    fn begin(&self, chat_session_id: &str, factory: &SessionFactoryInfo) -> Option<LaunchChoice> {
+        let mut notes = self.notes();
+        let choice = notes.chosen.remove(chat_session_id);
+        let limits = Limits::of(factory, &choice.clone().unwrap_or_default());
+        notes
+            .limits
+            .insert(chat_session_id.into(), (limits, Instant::now()));
+        choice
+    }
+
+    /// The process is gone, or never started.
+    fn over(&self, chat_session_id: &str) {
+        self.notes().limits.remove(chat_session_id);
+    }
+
+    pub(crate) fn set_quiet(&self, chat_session_id: &str, quiet: bool) {
+        let mut notes = self.notes();
+        if quiet {
+            notes.quiet.insert(chat_session_id.into());
+        } else {
+            notes.quiet.remove(chat_session_id);
+        }
+    }
+
+    pub(crate) fn is_quiet(&self, chat_session_id: &str) -> bool {
+        self.notes().quiet.contains(chat_session_id)
+    }
+}
+
+/// A prompt that asks for less than the running process may do.
+pub(crate) const MORE_ALLOWED: &str = "Claude already runs in this session with more permissions than this prompt asks for. \
+     Stop the session first, then send it again.";
+
+/// Everything the database says about one launch.
+pub(crate) struct Plan {
+    workspace: Workspace,
+    repo: Option<Repository>,
+    worktree: PathBuf,
+    /// Claude's id of the conversation so far.
+    saved: Option<String>,
+    turn_count: u32,
+    factory: SessionFactoryInfo,
+    backend_id: Option<String>,
+    /// The backend's model. Only passed on for a backend other than Claude's
+    /// own; see `settings.model` for an explicit choice.
+    backend_model: Option<String>,
+    /// The permission level this launch is limited to.
+    pub(crate) level: Option<String>,
+    /// Without backend and extra flags, which need the app state.
+    pub(crate) settings: AgentSettings,
+    pub(crate) open_mode: OpenMode,
+    instructions: Option<String>,
+    /// What other sessions call this one.
+    name: Option<String>,
+    is_lead: bool,
+}
+
+impl Plan {
+    /// Read the plan for `id`. Without a `choice` nothing but what was set on
+    /// purpose for this session or repository goes in: the app's defaults and
+    /// the old chat's `permission_level:<session>` are not looked at.
+    pub(crate) fn read(
+        db: &Database,
+        id: &str,
+        factory: SessionFactoryInfo,
+        choice: Option<LaunchChoice>,
+    ) -> Result<Self, String> {
+        let text = |e: &dyn std::fmt::Display| e.to_string();
+        let session = db
+            .get_chat_session(id)
+            .map_err(|e| text(&e))?
+            .ok_or(NOT_FOUND)?;
+        if choice.is_none() && agent_backends::session_runs_other_harness(db, id) {
+            return Err(NOT_CLAUDE.into());
+        }
+        if session.status == SessionStatus::Archived {
+            return Err("This session is archived. Restore it first.".into());
+        }
+        let workspace = db
+            .list_workspaces()
+            .map_err(|e| text(&e))?
+            .into_iter()
+            .find(|w| w.id == session.workspace_id)
+            .ok_or("Workspace not found")?;
+        let worktree = workspace
+            .worktree_path
+            .as_ref()
+            .map(PathBuf::from)
+            .ok_or("Workspace has no worktree")?;
+        let repo = db
+            .get_repository(&workspace.repository_id)
+            .map_err(|e| text(&e))?;
+        let own_backend = |key: &str| {
+            db.get_app_setting(&format!("{key}:{id}"))
+                .map(|value| value.filter(|v| !v.trim().is_empty()))
+                .map_err(|e| e.to_string())
+        };
+        let (backend_id, backend_model) = match &choice {
+            Some(choice) => (choice.backend_id.clone(), choice.backend_model.clone()),
+            None => (own_backend("model_provider")?, None),
+        };
+        let backend_model = match (&backend_id, backend_model) {
+            (Some(_), None) => own_backend("model")?,
+            (_, model) => model,
+        };
+        let (backend_id, backend_model) = agent_backends::resolve_backend_request_defaults(
+            db,
+            backend_id.as_deref(),
+            backend_model.as_deref(),
+        )?;
+
+        let choice = choice.unwrap_or_default();
+        let level = Limits::of(&factory, &choice).level;
+        if let Some(level) = level.as_deref()
+            && !claudette::permissions::is_known_level(level)
+        {
+            tracing::warn!(target: "claudette::chat", level, "unknown permission level — falling back to readonly");
+        }
+        let mcp_rows = db
+            .list_repository_mcp_servers(&workspace.repository_id)
+            .map_err(|e| text(&e))?;
+        let settings = AgentSettings {
+            model: choice.model,
+            effort: choice.effort,
+            plan_mode: choice.plan_mode,
+            disable_1m_context: choice.disable_1m_context,
+            mcp_config: claudette::mcp::cli_config_from_rows(&mcp_rows),
+            review_session: level.as_deref() == Some("review"),
+            additional_dirs: claudette::session_dirs::list_session_dirs(db, id).unwrap_or_default(),
+            session_rules: claudette::pr_review::rules::session_rules(db, id)
+                .map_err(|e| text(&e))?,
+            ..Default::default()
+        };
+        let open_mode = OpenMode::from_setting(
+            db.get_app_setting(OPEN_MODE_SETTING)
+                .map_err(|e| text(&e))?
+                .as_deref(),
+        );
+        let instructions = repo.as_ref().and_then(|repo| {
+            claudette::config::load_config(Path::new(&repo.path))
+                .ok()
+                .flatten()
+                .and_then(|config| config.instructions)
+                .or_else(|| repo.custom_instructions.clone())
+        });
+        Ok(Self {
+            worktree,
+            repo,
+            saved: session.session_id.filter(|id| !id.trim().is_empty()),
+            turn_count: session.turn_count,
+            name: session.claude_name,
+            is_lead: session.is_lead,
+            factory,
+            backend_id,
+            backend_model,
+            level,
+            settings,
+            open_mode,
+            instructions,
+            workspace,
+        })
+    }
+
+    /// What to start, still without the workspace's environment.
+    fn params(self, session: SessionStart) -> NativeClaudeParams {
+        NativeClaudeParams {
+            permission: self.permission(),
+            working_dir: self.worktree,
+            session,
+            open_mode: self.open_mode,
+            custom_instructions: self.instructions,
+            settings: self.settings,
+            ws_env: None,
+            resolved_env: None,
+            agent_identity: None,
+            name: self.name,
+            is_lead: self.is_lead,
+            initial_prompt: None,
+        }
+    }
+
+    fn permission(&self) -> Option<Vec<String>> {
+        self.level
+            .as_deref()
+            .map(claudette::permissions::tools_for_level)
+    }
+}
+
+/// The desktop's [`ClaudeHost`].
+pub struct DesktopClaudeHost {
+    app: AppHandle,
+    attention: Attention,
+}
+
+impl DesktopClaudeHost {
+    /// Connect the app's Claude sessions to this window. Called once, when
+    /// the app starts.
+    pub fn attach(app: &AppHandle) {
+        let sessions = app.state::<AppState>().claude_sessions.clone();
+        sessions.set_host(Arc::new(Self {
+            app: app.clone(),
+            attention: Attention::new(app.clone()),
+        }));
+        sessions.set_me(&local_viewer(&app.state::<AppState>()));
+    }
+
+    async fn command(
+        &self,
+        id: &str,
+        prompt: Option<&str>,
+    ) -> Result<(String, NativeCommand), String> {
+        let app = &self.app;
+        let state = app.state::<AppState>();
+        let mut plan = {
+            let db = open_db(&state)?;
+            let factory = crate::commands::factory::orchestrator::factory_session(&db, id)?;
+            let choice = state.claude_launches.begin(id, &factory);
+            Plan::read(&db, id, factory, choice)?
+        };
+        let workspace_id = plan.workspace.id.clone();
+        if plan.workspace.sleeping {
+            crate::commands::workspace_sleep::wake_workspace_inner(&workspace_id, app, &state)
+                .await?;
+        }
+        claudette::missing_cli::precheck_cwd(&plan.worktree)?;
+
+        let mut runtime = agent_backends::resolve_backend_runtime(
+            &state,
+            plan.backend_id.as_deref(),
+            plan.backend_model.as_deref(),
+        )
+        .await?;
+        if runtime.harness != claudette::agent_backend::AgentBackendRuntimeHarness::ClaudeCode {
+            return Err(NOT_CLAUDE.into());
+        }
+        if !runtime.env.is_empty() {
+            // Another provider's model has no other way to be named.
+            plan.settings.model = plan.settings.model.or(plan.backend_model.take());
+        }
+        {
+            let db = open_db(&state)?;
+            claudette::claude_accounts::apply_workspace_account(&db, &workspace_id, &mut runtime)?;
+        }
+        plan.settings.extra_claude_flags = extra_flags(&state, &plan.workspace.repository_id).await;
+        plan.settings.backend_runtime = runtime;
+
+        let resolved_env = resolve_env(app, &state, &plan).await?;
+        if !claude_is_installed(&plan.worktree, &resolved_env).await {
+            return Err(claudette::missing_cli::format_err("claude"));
+        }
+        let start = claude_sessions::fork::start_for(
+            &open_db(&state)?,
+            id,
+            &plan.worktree,
+            plan.saved.as_deref(),
+            &plan.settings.backend_runtime,
+            Some(&resolved_env),
+        )?;
+        let ws_env = workspace_env(&plan, id).await;
+        // Before the process starts: a crash must not lose the conversation.
+        {
+            let db = open_db(&state)?;
+            db.save_chat_session_state(id, start.saved_id(), plan.turn_count)
+                .map_err(|e| e.to_string())?;
+            // Marks the session as Claude's once and for all.
+            db.set_chat_session_cli_invocation(id, "claude")
+                .map_err(|e| e.to_string())?;
+        }
+        // What an earlier agent of this session left for the next one.
+        let agents = state.agents.read().await;
+        let prelude = agents
+            .get(id)
+            .and_then(|agent| agent.pending_history_prelude.clone());
+        drop(agents);
+        let hands_over = prompt.is_some() && prelude.is_some();
+        let initial_prompt = prompt.map(|prompt| match prelude {
+            Some(prelude) => {
+                claudette::agent::history_seeder::merge_prelude_with_user_message(&prelude, prompt)
+            }
+            None => prompt.to_string(),
+        });
+
+        let command = claude_sessions::build_native_claude(NativeClaudeParams {
+            ws_env: Some(ws_env),
+            resolved_env: Some(resolved_env),
+            agent_identity: Some(state.child_auth.identity_for(id)),
+            initial_prompt,
+            ..plan.params(start)
+        })
+        .await?;
+        if hands_over && let Some(agent) = state.agents.write().await.get_mut(id) {
+            agent.pending_history_prelude = None;
+        }
+        Ok((workspace_id, command))
+    }
+}
+
+fn open_db(state: &AppState) -> Result<Database, String> {
+    Database::open(&state.db_path).map_err(|e| e.to_string())
+}
+
+/// The extra CLI flags from Settings.
+async fn extra_flags(state: &AppState, repo_id: &str) -> Vec<(String, Option<String>)> {
+    let flags = state.claude_flag_defs.read().await;
+    let ClaudeFlagDiscovery::Ok(defs) = &*flags else {
+        return Vec::new();
+    };
+    let resolved = open_db(state).and_then(|db| {
+        claudette::claude_flags_store::resolve_for_repo(&db, defs, Some(repo_id))
+            .map_err(|e| e.to_string())
+    });
+    resolved.unwrap_or_else(|e| {
+        tracing::warn!(target: "claudette::chat", repo_id, error = %e, "failed to resolve claude flags");
+        Vec::new()
+    })
+}
+
+/// The workspace's environment: shell, env providers, input values.
+async fn resolve_env(
+    app: &AppHandle,
+    state: &AppState,
+    plan: &Plan,
+) -> Result<ResolvedEnv, String> {
+    use crate::commands::env;
+    let ws = &plan.workspace;
+    let info = claudette::plugin_runtime::host_api::WorkspaceInfo {
+        id: ws.id.clone(),
+        name: ws.name.clone(),
+        branch: ws.branch_name.clone(),
+        worktree_path: plan.worktree.to_string_lossy().into_owned(),
+        repo_path: plan.repo.as_ref().map_or(String::new(), |r| r.path.clone()),
+        repo_id: plan.repo.as_ref().map(|r| r.id.clone()),
+        code_trust: Some(claudette::code_trust::for_workspace_at(
+            &state.db_path,
+            &ws.id,
+        )),
+    };
+    let disabled = {
+        let repo_id = info.repo_id.as_deref().unwrap_or_default();
+        env::load_disabled_providers(&open_db(state)?, repo_id)
+    };
+    let registry = state.plugins_snapshot().await;
+    let (progress, output) = env::make_env_sinks(app.clone(), ws.id.clone());
+    let mut resolved = claudette::env_provider::resolve_with_registry_streaming(
+        &registry,
+        &state.env_cache,
+        &plan.worktree,
+        &info,
+        &disabled,
+        Some(&progress),
+        Some(output),
+    )
+    .await;
+    if plan.factory.project_review.is_some() {
+        resolved.keep_users_gh_target();
+    }
+    env::merge_workspace_input_env(&open_db(state)?, &ws.id, &mut resolved);
+    env::register_resolved_with_watcher(state, &plan.worktree, &resolved.sources).await;
+    Ok(resolved)
+}
+
+async fn workspace_env(plan: &Plan, id: &str) -> WorkspaceEnv {
+    let repo_path = plan.repo.as_ref().map_or("", |r| r.path.as_str());
+    let default_branch = match plan.repo.as_ref().and_then(|r| r.base_branch.clone()) {
+        Some(branch) => branch,
+        None => {
+            let remote = plan.repo.as_ref().and_then(|r| r.default_remote.as_deref());
+            claudette::git::default_branch(repo_path, remote)
+                .await
+                .unwrap_or_else(|_| "main".into())
+        }
+    };
+    let mut env = WorkspaceEnv::from_workspace(&plan.workspace, repo_path, default_branch);
+    env.session_vars = crate::commands::factory::orchestrator::session_env_vars(&plan.factory, id);
+    env
+}
+
+/// Whether there is a `claude` to start. Asked before the terminal opens, so
+/// the user gets the install options instead of an empty terminal.
+async fn claude_is_installed(worktree: &Path, env: &ResolvedEnv) -> bool {
+    let claude = claudette::agent::resolve_claude_path().await;
+    let path = Path::new(&claude);
+    if path.is_absolute() {
+        return path.is_file();
+    }
+    // A nix shell brings its own programs; only it can tell.
+    if claudette::env_provider::nix_develop_command_wrap(worktree, env, &claude, &[]).is_some() {
+        return true;
+    }
+    let workspace_path = env.vars.get("PATH").cloned().flatten();
+    claudette::env::which_in_enriched_path("claude").is_ok()
+        || workspace_path.is_some_and(|dirs| on_path(&dirs))
+}
+
+fn on_path(dirs: &str) -> bool {
+    let names: &[&str] = if cfg!(windows) {
+        &["claude.exe", "claude.cmd"]
+    } else {
+        &["claude"]
+    };
+    std::env::split_paths(dirs).any(|dir| names.iter().any(|name| dir.join(name).is_file()))
+}
+
+#[async_trait::async_trait]
+impl ClaudeHost for DesktopClaudeHost {
+    async fn prepare(
+        &self,
+        chat_session_id: &str,
+        initial_prompt: Option<&str>,
+    ) -> Result<(String, NativeCommand), String> {
+        let command = self.command(chat_session_id, initial_prompt).await;
+        if command.is_err() {
+            self.app
+                .state::<AppState>()
+                .claude_launches
+                .over(chat_session_id);
+        }
+        command
+    }
+
+    fn changed(&self, session: &LiveSession) {
+        if session.state == ActivityState::Exited {
+            let state = self.app.state::<AppState>();
+            state.claude_launches.over(&session.chat_session_id);
+        }
+        let _ = self.app.emit(CLAUDE_SESSION_CHANGED, session);
+        self.attention.changed(session);
+    }
+
+    fn claude_session_id(&self, chat_session_id: &str, claude_session_id: &str) {
+        let state = self.app.state::<AppState>();
+        let saved =
+            open_db(&state).and_then(|db| save_claude_id(&db, chat_session_id, claude_session_id));
+        if let Err(e) = saved {
+            tracing::warn!(target: "claudette::chat", chat_session_id, error = %e, "could not save Claude's session id");
+        }
+    }
+
+    fn not_started(&self, chat_session_id: &str) {
+        let state = self.app.state::<AppState>();
+        state.claude_launches.over(chat_session_id);
+    }
+
+    fn renamed(&self, chat_session_id: &str, name: &str) {
+        let payload = serde_json::json!({ "session_id": chat_session_id, "name": name });
+        let _ = self.app.emit("session-renamed", payload);
+    }
+
+    fn opened_by(&self, chat_session_id: &str, lead: &str) {
+        let state = self.app.state::<AppState>();
+        state.claude_launches.opened_by(chat_session_id, lead);
+        let copied = open_db(&state).and_then(|db| {
+            for key in ["model_provider", "model"] {
+                let of = |id: &str| format!("{key}:{id}");
+                let chosen = db.get_app_setting(&of(lead)).map_err(|e| e.to_string())?;
+                if let Some(chosen) = chosen {
+                    db.set_app_setting(&of(chat_session_id), &chosen)
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+            Ok(())
+        });
+        if let Err(e) = copied {
+            tracing::warn!(target: "claudette::chat", "a new session keeps the default model: {e}");
+        }
+    }
+
+    fn emit(&self, event: &str, payload: serde_json::Value) {
+        crate::tag_notice::follow(&self.app, event, &payload);
+        let _ = self.app.emit(event, payload);
+    }
+
+    fn activity(&self, entry: &Activity) {
+        let _ = self.app.emit(ACTIVITY_EVENT, entry.event());
+    }
+
+    fn own_names(&self) -> Vec<String> {
+        let me = local_viewer(&self.app.state::<AppState>());
+        vec![me.name, machine_name()]
+    }
+
+    fn open_db(&self) -> Result<Database, String> {
+        open_db(&self.app.state::<AppState>())
+    }
+}
+
+fn save_claude_id(db: &Database, id: &str, claude_id: &str) -> Result<(), String> {
+    let session = db.get_chat_session(id).map_err(|e| e.to_string())?;
+    match session {
+        Some(session) if session.session_id.as_deref() != Some(claude_id) => db
+            .save_chat_session_state(id, claude_id, session.turn_count)
+            .map_err(|e| e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+#[path = "claude_host_tests.rs"]
+mod tests;

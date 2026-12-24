@@ -1,0 +1,463 @@
+//! Leads, what they open, and the people they mention.
+
+use super::history_tests::{Claude, enter, rig_with};
+use super::*;
+use crate::claude_sessions::chat::{Receiver as _, Reply};
+use crate::claude_sessions::lead;
+use crate::claude_sessions::sharing::Scope;
+use crate::claude_sessions::tagging::By;
+use crate::claude_sessions::team::Personal;
+use crate::model::{ChatSession, SessionStatus};
+use serde_json::{Value, json};
+use tokio::sync::broadcast;
+
+const TAGGED: &str = "claude-session-tagged";
+
+fn tool_call(name: &str, task: &str) -> Value {
+    json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params":
+        {"name": "open_session", "arguments": {"name": name, "task": task}}})
+}
+
+/// What Claude reads as the answer of the tool.
+async fn call(rig: &Rig, lead: &str, message: Value) -> String {
+    let pty_id = rig.sessions.get(lead).map_or(0, |live| live.pty_id);
+    let answer = match lead::tool_of(&rig.sessions, lead, pty_id).receive(message) {
+        Reply::Later { answer, .. } => answer.await.unwrap(),
+        Reply::With(answer) => answer,
+        _ => panic!("no answer"),
+    };
+    answer["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .into()
+}
+
+fn events(rig: &Rig, name: &str) -> Vec<Value> {
+    let emitted = lock(&rig.host.emitted);
+    let of_name = emitted.iter().filter(|(event, _)| event == name);
+    of_name.map(|(_, payload)| payload.clone()).collect()
+}
+
+/// The next event `name` as `viewer` gets it, if there is one.
+fn told(
+    rig: &Rig,
+    events: &mut broadcast::Receiver<Value>,
+    name: &str,
+    viewer: &Viewer,
+) -> Option<Value> {
+    while let Ok(event) = events.try_recv() {
+        if event["event"] == name
+            && let Personal::Changed(event) = rig.sessions.personal(viewer, &event)
+        {
+            return Some(event["payload"].clone());
+        }
+    }
+    None
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lead_opens_sessions_that_begin_with_their_task() {
+    // The task is an argument of the start.
+    let (rig, plain) = rig_with("", |host| host.paste = false);
+    let sessions = &rig.sessions;
+    sessions.viewer_joined(Viewer::new("c1", "Analysis", "BA"));
+    let first = sessions.create_lead("w1").await.unwrap();
+    let second = sessions.create_lead("w1").await.unwrap();
+    assert_eq!([&*first.name, &*second.name], ["Lead", "Lead 2"]);
+    let _in_plain = enter(&rig, &plain, "Mai").await;
+    let refused = call(&rig, &plain, tool_call("More", "work")).await;
+    assert_eq!(refused, "Not opened: This session is not a lead");
+
+    let lead = second.id;
+    let ended = call(&rig, &lead, tool_call("More", "work")).await;
+    assert_eq!(ended, "Not opened: This session is not a lead");
+    let _in_lead = enter(&rig, &lead, "Mai").await;
+    assert!(sessions.get(&lead).unwrap().is_lead);
+    lock(&rig.host.prompts).clear();
+    // A person is called so already.
+    let answer = call(&rig, &lead, tool_call("Analysis", "find it, +Analysis")).await;
+    assert_eq!(answer, "Opened. Its name is \"Analysis 2\".");
+    // The task stays word for word.
+    let prompt = Some("find it, +Analysis".to_string());
+    assert_eq!(*lock(&rig.host.prompts), [prompt]);
+    let row = events(&rig, "chat-session-created").remove(0);
+    assert_eq!(row["parent_session_id"], *lead);
+    assert_eq!(row["claude_name"], "Analysis 2");
+    let child = sessions.get(row["id"].as_str().unwrap()).unwrap();
+    assert_eq!(child.parent_session_id, Some(lead.clone()));
+    assert!(!child.is_lead);
+
+    let host = Viewer::new(LOCAL_VIEWER, "Host", "");
+    sessions.stop_with_children(&lead, host).await;
+    let left: Vec<String> = sessions
+        .list()
+        .into_iter()
+        .map(|s| s.chat_session_id)
+        .collect();
+    assert_eq!(left, [plain]);
+    sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_person_who_is_asked_is_told() {
+    let (rig, id) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let join = |id: &str, name: &str| sessions.viewer_joined(Viewer::new(id, name, "SA"));
+    let (hieu, phuoc) = (join("c1", "Hieu"), join("c2", "Phuoc"));
+    assert_ne!(hieu.color, phuoc.color);
+    let _mai = enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    let mut team = sessions.team_events();
+    let mut asked_team = sessions.team_events();
+    let asks = json!({"event": "PermissionRequest", "reason": "question", "call": "t1",
+                      "detail": "Which one, @Hieu?", "said": "Which one, @Hieu?"});
+    claude.note(asks.clone()).await;
+    let tag = told(&rig, &mut team, TAGGED, &hieu).expect("Hieu is told");
+    assert_eq!(tag["text"], "Which one, @Hieu?");
+    assert_eq!(
+        (&tag["by"], &tag["workspace_id"]),
+        (&Value::Null, &json!("w1"))
+    );
+    assert_eq!(told(&rig, &mut asked_team, TAGGED, &phuoc), None);
+
+    let seen_by = |viewer: &Viewer| {
+        let rows = sessions.list().into_iter();
+        let row = rows.map(|row| sessions.as_seen_by(row, viewer)).next();
+        let row = row.unwrap();
+        let names: Vec<String> = row.waiting_for.into_iter().map(|one| one.name).collect();
+        (row.tagged, names)
+    };
+    assert_eq!(seen_by(&hieu), (true, vec!["Hieu".to_string()]));
+    assert_eq!(seen_by(&phuoc), (false, vec!["Hieu".to_string()]));
+    let done = json!({"event": "PostToolUse", "call": "t1", "reason": "question"});
+    claude.note(done).await;
+    assert_eq!(seen_by(&phuoc).1, Vec::<String>::new());
+
+    // Nobody at another machine learns of a session that isn't shared.
+    sessions.set_shared(&id, false);
+    claude.note(asks).await;
+    assert_eq!(told(&rig, &mut team, TAGGED, &hieu), None);
+    assert_eq!(sessions.get(&id).unwrap().waiting_for, []);
+    sessions.stop_all().await;
+}
+
+/// A lead often asks several people in one message.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_ends_the_wait_for_its_writer_only() {
+    let (rig, id) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let join = |id: &str, name: &str| sessions.viewer_joined(Viewer::new(id, name, "SA"));
+    let (hieu, phuoc, thao) = (join("c1", "Hieu"), join("c2", "Phuoc"), join("c3", "Thao"));
+    let _mai = enter(&rig, &id, "Mai").await;
+    let pty_id = sessions.get(&id).unwrap().pty_id;
+    let says = |text: &str, by: By<'_>| {
+        sessions.mentions(&id, pty_id, text, by, None, Moment::now());
+        let asked = sessions.get(&id).unwrap().waiting_for.into_iter();
+        asked.map(|one| one.name).collect::<Vec<_>>()
+    };
+    let all = "Which database, @Hieu? How many people, @Phuoc?";
+    assert_eq!(says(all, By::Claude), ["Hieu", "Phuoc"]);
+    assert_eq!(says("Postgres", By::Person(Some(&hieu))), ["Phuoc"]);
+    assert_eq!(says("I pass it on", By::Claude), ["Phuoc"]);
+    assert!(says("50", By::Person(Some(&phuoc))).is_empty());
+
+    assert_eq!(says(all, By::Claude), ["Hieu", "Phuoc"]);
+    assert_eq!(says("Ask @Hieu only", By::Person(Some(&thao))), ["Hieu"]);
+    assert!(says("Never mind", By::Person(None)).is_empty());
+    sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_lead_opens_is_shared_with_its_workspace() {
+    let (rig, plain) = rig_with("", |_| {});
+    // Everything is private at first, as in the app.
+    let sessions = ClaudeSessions::new(false);
+    sessions.set_host(rig.host.clone());
+    let host = Viewer::new(LOCAL_VIEWER, "Host", "");
+    let lead = sessions.create_lead("w1").await.unwrap().id;
+    assert!(!sessions.is_shared(&lead));
+    sessions.set_shared(&plain, false);
+    let workspace = || Scope::Workspace("w1".into());
+    let on = sessions.share_all(workspace(), true, &host).await.unwrap();
+    let on: Vec<String> = on.into_iter().map(|one| one.chat_session_id).collect();
+    assert!(on.contains(&lead) && !on.contains(&plain), "{on:?}");
+    assert!(sessions.is_shared(&lead) && !sessions.is_shared(&plain));
+    // Later ones too.
+    let next = sessions.create_lead("w1").await.unwrap().id;
+    assert!(sessions.is_shared(&next));
+    sessions.share_all(workspace(), false, &host).await.unwrap();
+    assert!(!sessions.is_shared(&next));
+    let project = Scope::Project("r1".into());
+    sessions.share_all(project, true, &host).await.unwrap();
+    assert!(sessions.is_shared(&next) && !sessions.is_shared(&plain));
+}
+
+/// A lead that runs and is seen by nobody else.
+async fn private_lead(change: impl FnOnce(&mut FakeHost)) -> (Rig, String) {
+    let (rig, _) = rig_with("", |host| {
+        host.paste = false;
+        change(host);
+    });
+    let lead = rig.sessions.create_lead("w1").await.unwrap().id;
+    let _ = enter(&rig, &lead, "Host").await;
+    rig.sessions.set_shared(&lead, false);
+    (rig, lead)
+}
+
+fn row(rig: &Rig, id: &str) -> ChatSession {
+    let db = rig.host.open_db().unwrap();
+    db.get_chat_session(id).unwrap().unwrap()
+}
+
+fn last_opened(rig: &Rig) -> String {
+    let created = events(rig, "chat-session-created");
+    created[0]["id"].as_str().unwrap().to_string()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_private_lead_has_no_name_on_other_machines() {
+    let (rig, lead) = private_lead(|_| {}).await;
+    let sessions = &rig.sessions;
+    // The next one there is the child's.
+    Claude::of(&rig).await;
+    std::fs::remove_file(rig.file("hook")).unwrap();
+    call(&rig, &lead, tool_call("Analysis", "find it")).await;
+    let child = last_opened(&rig);
+    sessions.set_shared(&child, true);
+    let claude = Claude::of(&rig).await;
+    let taken = json!({"event": "UserPromptSubmit", "prompt": "find it", "prompt_id": "p1"});
+    claude.note(taken).await;
+    until("it is in the history", || {
+        sessions.get(&child).unwrap().last_prompt.is_some()
+    })
+    .await;
+
+    let mai = sessions.viewer_joined(Viewer::new("c1", "Mai", "BA"));
+    let seen_by = async |viewer: &Viewer, remote: bool| {
+        let (out, _seen) = out_channel();
+        let of = json!({"chat_session_id": child, "with_children": true});
+        let mut all = Vec::new();
+        for method in [
+            "list_claude_sessions",
+            "list_claude_session_prompts",
+            "list_claude_session_activity",
+            "open_claude_session",
+            "open_claude_chat",
+        ] {
+            let answer = sessions.rpc(method, &of, viewer, &out, remote).await;
+            all.push(answer.unwrap().unwrap().to_string());
+        }
+        all
+    };
+    let host = Viewer::new(LOCAL_VIEWER, "", "");
+    assert!(seen_by(&host, false).await[0].contains("\"Lead\""));
+    for (at, seen) in seen_by(&mai, true).await.iter().enumerate() {
+        assert!(!seen.contains("Lead"), "{at}: {seen}");
+        assert!(!seen.contains(&lead), "{at}: {seen}");
+    }
+    let payload = json!(sessions.get(&child).unwrap());
+    assert!(payload.to_string().contains("\"Lead\""));
+    let event = json!({"event": "claude-session-changed", "payload": payload});
+    let Personal::Changed(told) = sessions.personal(&mai, &event) else {
+        panic!("as it is");
+    };
+    assert!(!told["payload"]["last_send"].to_string().contains("Lead"));
+    assert_eq!(told["payload"]["last_prompt"]["name"], "");
+    assert_eq!(told["payload"]["first_prompt"]["name"], "");
+
+    // The same for what sessions write to each other.
+    let chat = json!({
+        "entries": [{"kind": "peer", "from": "Lead", "session_id": lead, "text": "hi"}],
+        "queued": [{"from": "Lead", "text": "and"}, {"from": "Analysis", "text": "done"}],
+    });
+    let mut hidden = chat.clone();
+    assert!(sessions.hide_names(&mut hidden));
+    let nobody = json!({"kind": "peer", "from": "", "session_id": null, "text": "hi"});
+    assert_eq!(hidden["entries"], json!([nobody]));
+    assert_eq!(hidden["queued"][0]["from"], "");
+    assert_eq!(hidden["queued"][1], chat["queued"][1]);
+    // Once the lead is shared, everybody may know it.
+    sessions.set_shared(&lead, true);
+    assert!(!sessions.hide_names(&mut chat.clone()));
+    sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_name_may_begin_another() {
+    let (rig, id) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let join = |id: &str, name: &str| sessions.viewer_joined(Viewer::new(id, name, "BA"));
+    let (mai, mai_anh) = (join("c1", "Mai"), join("c2", "Mai Anh"));
+    let _in = enter(&rig, &id, "Host").await;
+    let pty_id = sessions.get(&id).unwrap().pty_id;
+    let mut team = sessions.team_events();
+    let says = |by| {
+        let now = Moment::now();
+        sessions.mentions(&id, pty_id, "I am @Mai Anh", by, None, now);
+    };
+    says(By::Person(Some(&mai_anh)));
+    assert_eq!(told(&rig, &mut team, TAGGED, &mai), None);
+    says(By::Claude);
+    assert!(told(&rig, &mut team, TAGGED, &mai_anh).is_some());
+
+    // In a private session only the host is told.
+    sessions.set_me(&Viewer::new(LOCAL_VIEWER, "Mai", ""));
+    sessions.set_shared(&id, false);
+    lock(&rig.host.emitted).clear();
+    says(By::Claude);
+    assert_eq!(events(&rig, TAGGED), Vec::<Value>::new());
+    sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_left_of_a_session_that_did_not_start() {
+    let (rig, lead) = private_lead(|_| {}).await;
+    rig.host.broken.store(true, Ordering::SeqCst);
+    let answer = call(&rig, &lead, tool_call("Analysis", "find it")).await;
+    assert_eq!(answer, "Not opened: Claude is not installed");
+    let child = row(&rig, &last_opened(&rig));
+    assert_eq!(child.status, SessionStatus::Archived);
+    let told = events(&rig, "chat-session-created");
+    assert_eq!(
+        told.last().unwrap()["status"],
+        json!(SessionStatus::Archived)
+    );
+    let page = rig.sessions.list_activity(&lead, true, None, None, false);
+    let kinds: Vec<String> = page
+        .await
+        .unwrap()
+        .entries
+        .into_iter()
+        .map(|e| e.kind)
+        .collect();
+    assert!(!kinds.contains(&"opened_session".to_string()), "{kinds:?}");
+    rig.sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_that_is_being_opened_ends_with_its_lead() {
+    let (rig, lead) = private_lead(|host| host.prepare_delay = Duration::from_millis(400)).await;
+    let opening = call(&rig, &lead, tool_call("Analysis", "find it"));
+    let stopping = async {
+        until("it is being opened", || {
+            !events(&rig, "chat-session-created").is_empty()
+        })
+        .await;
+        let host = Viewer::new(LOCAL_VIEWER, "Host", "");
+        rig.sessions.stop_with_children(&lead, host).await;
+    };
+    let (answer, ()) = tokio::join!(opening, stopping);
+    assert!(answer.starts_with("Not opened"), "{answer}");
+    assert!(rig.sessions.list().is_empty());
+    let child = row(&rig, &last_opened(&rig));
+    assert_eq!(child.status, SessionStatus::Archived);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_removed_lead_opened_stands_alone_and_stays_private() {
+    let (rig, lead) = private_lead(|_| {}).await;
+    let sessions = &rig.sessions;
+    call(&rig, &lead, tool_call("Analysis", "find it")).await;
+    let child = last_opened(&rig);
+    let host = Viewer::new(LOCAL_VIEWER, "Host", "");
+    let share = async |scope| sessions.share_all(scope, true, &host).await.unwrap();
+    share(Scope::Workspace("w1".into())).await;
+    assert!(!sessions.is_shared(&child));
+    sessions.stop(&lead).await;
+    sessions.removed(&lead).await;
+    assert_eq!(row(&rig, &child).parent_session_id, None);
+    assert_eq!(sessions.get(&child).unwrap().parent_session_id, None);
+    assert!(!sessions.is_shared(&child), "nothing shows by removing it");
+
+    // Another lead that was never private: its child goes with the workspace.
+    let open = sessions.create_lead("w1").await.unwrap().id;
+    let _in = enter(&rig, &open, "Host").await;
+    call(&rig, &open, tool_call("Second", "find it")).await;
+    let second = events(&rig, "chat-session-created").pop().unwrap();
+    let second = second["id"].as_str().unwrap();
+    sessions.removed(&open).await;
+    assert!(sessions.is_shared(second));
+    sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_people_never_have_one_name() {
+    let (rig, id) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let join = |id: &str, pairing: &str| {
+        sessions.viewer_joined(Viewer::new(id, "Mai", "").paired_as(pairing.into()))
+    };
+    assert_eq!(join("c1", "a").name, "Mai");
+    sessions.left_team("c1");
+    assert_eq!(join("c2", "b").name, "Mai 2", "Mai may come back");
+    assert_eq!(join("c3", "a").name, "Mai");
+    // The host takes the name of somebody who is here.
+    let host = Viewer::new(LOCAL_VIEWER, "mai", "");
+    sessions.set_me(&host);
+    let names: Vec<String> = sessions.team.people().into_iter().map(|p| p.name).collect();
+    assert_eq!(names, ["mai 3", "Mai 2", "Mai"]);
+    // Also in what they send.
+    assert_eq!(sessions.colored(host).name, "mai 3");
+    // Another name counts at once, for the others too.
+    let renamed = Viewer::new(LOCAL_VIEWER, "Long", "Lead");
+    assert_eq!(sessions.person_here(renamed).name, "Long");
+    let host = sessions.team.people().into_iter().find(|p| p.is_local());
+    assert_eq!(host.unwrap().name, "Long");
+
+    // Also in the sessions that are open already.
+    let _in = enter(&rig, &id, LOCAL_VIEWER).await;
+    lock(&rig.host.changes).clear();
+    let renamed = Viewer::new(LOCAL_VIEWER, "Phuoc", "SA");
+    let host = sessions.person_here(renamed.clone());
+    let own = |s: &LiveSession| s.viewers.iter().find(|v| v.is_local()).cloned();
+    assert_eq!(own(&sessions.get(&id).unwrap()), Some(host.clone()));
+    until("the others are told", || {
+        let changes = lock(&rig.host.changes);
+        changes.last().and_then(own) == Some(host.clone())
+    })
+    .await;
+    sessions.write(&id, LOCAL_VIEWER, b"hello\r").await.unwrap();
+    let sent = sessions.get(&id).unwrap().last_send.unwrap();
+    assert_eq!(sent.viewer.name, "Phuoc");
+    lock(&rig.host.changes).clear();
+    sessions.person_here(renamed);
+    assert!(lock(&rig.host.changes).is_empty(), "nothing new");
+    let long = "x".repeat(1_000_001);
+    let refused = sessions.send_prompt(&id, &long, join("c4", "a")).await;
+    assert!(refused.unwrap_err().contains("too long"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lead_gets_its_first_prompt_when_it_knows_its_tool() {
+    let (rig, id) = rig_with("", |host| host.args = vec!["COCLAUDE_LEAD_TOKEN".into()]);
+    let sessions = &rig.sessions;
+    let _in = enter(&rig, &id, LOCAL_VIEWER).await;
+    let hello = json!({"event": "SessionStart"});
+    Claude::of(&rig).await.note(hello.clone()).await;
+    let me = || Viewer::new(LOCAL_VIEWER, "Host", "");
+    let shown = |text: &str| {
+        let shown = crate::claude_sessions::prompt::shown_text(&sessions.hub, &id, 100_000);
+        shown.is_some_and(|all| all.contains(text))
+    };
+    let first = tokio::spawn({
+        let (sessions, id, me) = (sessions.clone(), id.clone(), me());
+        async move { sessions.send_prompt(&id, "split this up", me).await }
+    });
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!shown("splitthisup") && !first.is_finished());
+    let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
+    let pty_id = sessions.get(&id).unwrap().pty_id;
+    lead::tool_of(sessions, &id, pty_id).receive(list);
+    first.await.unwrap().unwrap();
+    assert!(shown("splitthisup"));
+
+    // One that never asks gets it all the same, and waits only once.
+    std::fs::remove_file(rig.dir.path().join("hook")).unwrap();
+    sessions.stop(&id).await;
+    let _in = enter(&rig, &id, LOCAL_VIEWER).await;
+    Claude::of(&rig).await.note(hello).await;
+    sessions.send_prompt(&id, "go on now", me()).await.unwrap();
+    let begun = Instant::now();
+    sessions.send_prompt(&id, "and then", me()).await.unwrap();
+    assert!(begun.elapsed() < Duration::from_millis(1500));
+}

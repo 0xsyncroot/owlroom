@@ -1,0 +1,203 @@
+/* A picture, as large as its place says */
+.picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.picture:hover {
+  border-color: var(--text-faint);
+}
+
+.picture:focus-visible,
+.remove:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.noPicture {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.noPicture[data-failed] {
+  color: var(--status-stopped);
+}
+
+/* Any other file */
+.card {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 260px;
+  height: 48px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+}
+
+.cardText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+/* The end of the name stays, its middle gives way. */
+.cardName {
+  display: flex;
+  color: var(--text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  white-space: pre;
+}
+
+.cardName span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardName span:last-child {
+  flex-shrink: 0;
+}
+
+.cardSize {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+/* With a message */
+.sent {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+
+.sent .picture {
+  width: 300px;
+  max-width: 100%;
+  height: 150px;
+}
+
+/* In the message box */
+.adding {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  /* Two rows of pictures. */
+  max-height: 192px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 14px 14px 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  height: 80px;
+}
+
+.item:has(.picture) {
+  width: 142px;
+}
+
+.item:has(.card) {
+  height: 48px;
+}
+
+.adding .card {
+  background: var(--app-bg);
+}
+
+.remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.item:hover .remove,
+.item:focus-within .remove {
+  opacity: 1;
+}
+
+.item:has(.card) .remove {
+  top: -6px;
+  right: -6px;
+}
+
+.notAdded {
+  margin: 0;
+  padding: 8px 14px 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  overflow-wrap: anywhere;
+}
+
+/* Files are over the session */
+.drop {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px solid var(--focus-ring);
+  background: color-mix(in srgb, var(--app-bg) 85%, transparent);
+  color: var(--text-primary);
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-lh);
+  pointer-events: none;
+}
+
+/* In a low window the text needs the room more. */
+@media (max-height: 700px) {
+  .adding {
+    max-height: 102px;
+  }
+}
+
+@media (hover: none) {
+  .remove {
+    opacity: 1;
+  }
+}

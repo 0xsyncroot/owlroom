@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import {
+  callTerminal,
+  chooseView,
+  FRESH_VIEW,
+  isClaudeCommand,
+  opensPanel,
+  reasonOver,
+  shownView,
+} from "./sessionView";
+
+describe("the view of a session", () => {
+  it("follows the setting until one is chosen", () => {
+    expect(shownView(FRESH_VIEW, "chat")).toBe("chat");
+    expect(shownView(FRESH_VIEW, "terminal")).toBe("terminal");
+    expect(shownView(chooseView(FRESH_VIEW, "chat"), "terminal")).toBe("chat");
+  });
+
+  it("shows the terminal while Claude needs it, then the chat again", () => {
+    const called = callTerminal(FRESH_VIEW, "start");
+    expect(shownView(called, "chat")).toBe("terminal");
+    expect(shownView(reasonOver(called, "start"), "chat")).toBe("chat");
+    // Something else being over says nothing about it.
+    expect(shownView(reasonOver(called, "command"), "chat")).toBe("terminal");
+  });
+
+  it("stays in the terminal when it was chosen by hand meanwhile", () => {
+    const chosen = chooseView(callTerminal(FRESH_VIEW, "command"), "terminal");
+    expect(shownView(reasonOver(chosen, "command"), "chat")).toBe("terminal");
+  });
+
+  it("does not come back for a reason the person went away from", () => {
+    const declined = chooseView(callTerminal(FRESH_VIEW, "start"), "chat");
+    expect(shownView(callTerminal(declined, "start"), "chat")).toBe("chat");
+    // The next start is another matter.
+    const next = callTerminal(reasonOver(declined, "start"), "start");
+    expect(shownView(next, "chat")).toBe("terminal");
+  });
+});
+
+it("tells Claude's commands from paths and other text", () => {
+  expect(isClaudeCommand("/model")).toBe(true);
+  expect(isClaudeCommand(" /plugin:do it now")).toBe(true);
+  expect(isClaudeCommand("/etc/hosts is wrong")).toBe(false);
+  expect(isClaudeCommand("see /model")).toBe(false);
+});
+
+it("knows the commands that continue in the terminal", () => {
+  expect(["/mcp", "/model ", "/rewind", "/add-dir /work/my docs"].map(opensPanel)).toEqual([
+    true, true, true, true,
+  ]);
+  expect(["/model opus", "/compact", "/add-dirs x", "hello"].map(opensPanel)).toEqual([
+    false, false, false, false,
+  ]);
+});

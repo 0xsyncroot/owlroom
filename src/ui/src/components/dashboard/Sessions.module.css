@@ -1,0 +1,390 @@
+/* The dashboard's session monitor: count row, the session list and the usage
+   block. Colour repeats what a word already says. */
+
+/* Counts ----------------------------------------------------------------- */
+
+.counts {
+  display: flex;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.count {
+  flex: 1 1 0;
+  /* A long word gets its room from the shorter ones. */
+  min-width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-4);
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.count + .count {
+  border-left: 1px solid var(--divider);
+}
+
+.count:hover {
+  background: var(--hover-bg-subtle);
+}
+
+.count[aria-pressed="true"] {
+  background: var(--selected-bg);
+  box-shadow: inset 0 -2px 0 var(--text-primary);
+}
+
+.count:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.countNumber {
+  font-size: var(--type-metric-size);
+  line-height: var(--type-metric-lh);
+  font-weight: var(--type-metric-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.countLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.countZero .countNumber {
+  color: var(--text-dim);
+}
+
+.countWaiting .countLabel {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Five long words don't fit beside their figures: the words go below. */
+@container (max-width: 760px) {
+  .count {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: var(--space-3) var(--space-4);
+  }
+}
+
+@media (max-height: 860px) {
+  .count {
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+}
+
+/* Sessions --------------------------------------------------------------- */
+
+/* Its parts are parts of the page's column: the title keeps its place and
+   the list takes what is left. */
+.sessions {
+  display: contents;
+}
+
+.toolbar {
+  flex-shrink: 0;
+  /* 8px to the list it heads. */
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+/* As high as its rows, at most what is left, at least `--lines` of them. */
+.scroller {
+  --line: 36px;
+  flex: 0 1 auto;
+  min-height: calc(var(--lines) * var(--line) + 2px);
+  overflow-y: auto;
+  scroll-padding-block: var(--line) var(--space-1);
+  container-type: inline-size;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.group + .group {
+  border-top: 1px solid var(--divider);
+}
+
+/* Stays while the rows of its group pass under it. */
+.groupHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-wrap: nowrap;
+  height: var(--line);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  background: var(--surface-raised);
+  white-space: nowrap;
+}
+
+.groupHeader:focus-visible {
+  outline-offset: -2px;
+}
+
+.quietCards {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  column-gap: var(--space-4);
+  box-sizing: border-box;
+  height: var(--line);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-top: 1px solid var(--divider);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--hover-bg-subtle);
+}
+
+.name,
+.activity,
+.where,
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: var(--type-body-strong-weight);
+  color: var(--text-primary);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+/* Keeps the words in line. */
+.noSign {
+  flex-shrink: 0;
+  width: 8px;
+}
+
+.session,
+.company {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.nameButton {
+  composes: name;
+  flex: 0 1 auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  text-align: left;
+  cursor: pointer;
+}
+
+.unnamed {
+  font-weight: 400;
+}
+
+.nameButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.agent {
+  flex-shrink: 0;
+  font-size: var(--type-caption-size);
+  color: var(--text-muted);
+}
+
+.renameInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-xs);
+  background: var(--app-bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
+}
+
+.renameInput:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
+}
+
+.activity,
+.where,
+.company {
+  color: var(--text-muted);
+}
+
+.activity.want,
+.state.want {
+  color: var(--text-primary);
+}
+
+.branch {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+}
+
+.companyPart {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--type-caption-size);
+}
+
+.companyPart > svg {
+  flex-shrink: 0;
+}
+
+.changes,
+.figure {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.changes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+
+.added { color: var(--diff-added-text); }
+.removed { color: var(--diff-removed-text); }
+
+.menuButton {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+@container (max-width: 900px) {
+  .row {
+    grid-template-columns: var(--columns-narrow);
+    column-gap: var(--space-2);
+  }
+
+  .changes {
+    display: none;
+  }
+}
+
+.nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+
+.nothingTitle {
+  margin: 0;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-lh);
+  font-weight: var(--type-title-weight);
+}
+
+/* Usage ------------------------------------------------------------------ */
+
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.usageHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-height: 28px;
+}
+
+.usageToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.usageToggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.usageBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Comes after the part that fills the window, so it takes no room there:
+   its height is none, and the page scrolls to what stands out of it. */
+.after {
+  height: 0;
+}
+
+.afterBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.afterBody:not(:empty) {
+  /* Begins where a full window ends. */
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-6);
+}

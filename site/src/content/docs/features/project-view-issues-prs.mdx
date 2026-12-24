@@ -1,0 +1,124 @@
+---
+title: Project page
+description: The page behind a project in the sidebar, with its active workspaces, open pull requests, one-click reviews and archived workspaces.
+---
+
+Click a project in the sidebar to open its page. From top to bottom it has:
+
+- **Header**: the project's name, path and base branch, with buttons to open the repository on GitHub, open the project's settings, and start a **New session**.
+- **Active sessions**: those that need you come first (a plan waiting for approval counts), then running ones, then the rest. Four show, or more if more need you or are running; **Show all** shows every one. A card shows the status, the pending question or latest message, lines changed and the pull request. With no active workspaces you get a **Start a session** card instead.
+- **Issues**: only if you [turn them on](#issues).
+- **Tabs**: **Pull requests** and **Archived sessions**. The second lets you restore a workspace or clean up old ones.
+
+Pull requests come from your `gh` CLI through the project's [SCM provider](/co-claude/features/scm-providers/). Projects without a provider, and projects on a remote server, show a short note instead.
+
+## The pull request table
+
+| Column | Shows |
+| --- | --- |
+| **Pull request** | Open or draft, the title (opens it in your browser; hover for the branches), number, lines changed, checks, **From a fork**, and labels. |
+| **People** | The author, then reviewers and assignees, marked approved, changes requested, review requested or commented. You appear as **you**. |
+| **Review** | Where it stands, such as **Your review requested**, **Changes requested**, **Approved** or **Waiting on review**. |
+| **Updated** | How long ago it last changed. |
+| **Your session** | Where you stand with it, and the [**Review**](#review-a-pull-request) button. |
+
+A cell stays blank when your provider doesn't report that information.
+
+Above the table:
+
+- **All open**, **Needs my review** and **Mine**, each with a count. **Needs my review** asks the provider, so requests to your teams count.
+- **Label** and **Person** filters, and a search over title, number and branch.
+- **Updated … ago** and a refresh button. The list also refreshes every minute while you are looking at it.
+
+Coclaude asks for at most 50 pull requests. When there may be more, the page says **Showing the 50 most recently opened** and the count reads **50+**. Filters and search cover those 50 only. Ten rows show at first, plus any that have a workspace; **Show all** shows the rest.
+
+If a refresh fails, the earlier rows stay on screen under **Couldn't refresh**, with their age when it is known, and a retry button. If `gh` isn't signed in, the page tells you which command to run.
+
+## Review a pull request
+
+**Review** starts an agent on the pull request in the background. You stay on the page, so you can start several. If the project has [required inputs](/co-claude/features/required-inputs/), Coclaude asks for them before it makes a new review workspace, one prompt at a time. Cancelling starts nothing. Reviewing again in an existing workspace doesn't ask.
+
+The arrow beside it changes this one review: the model, the effort (if the model has one), and a note added to the prompt. It also says whose prompt will run and links to the project's review settings.
+
+The prompt and model come from [your project settings, then `.claudette.json`, then the defaults](/co-claude/features/per-repo-settings/#pull-request-reviews).
+
+| The row shows | Meaning | What you can do |
+| --- | --- | --- |
+| **Review** | No review of yours is known. | Start one. |
+| **Starting review…** | You just clicked. | Wait. |
+| **Reviewing · 4m** | A review is running. | Open the workspace. |
+| **Has a question for you**, **Has a plan for you to approve**, **Waiting for your approval**, **Waiting for you** | The review is waiting for you. **Waiting for you** means Coclaude can't tell what kind of request it is. | Open the workspace to answer. |
+| **Reviewed yesterday, nothing new** | Nothing was pushed since. Without a latest commit from the provider, only the date shows. | Open the workspace. |
+| **Review 3 new commits** | The pull request moved on since the review. | Review what's new. |
+| **Review new changes** | It moved on, but the commits can't be counted, for example after a force push. | Review again. |
+| **Review was stopped**, **Review didn't finish** | The last review ended early. | **Review again**, or open the workspace. |
+| **Review session** | There is a review workspace, but no record of how its review went. | **Review again**, or open it. |
+| **You reviewed this Dec 18** | You reviewed it on the provider, or in a workspace that is now archived. | **Review again**. |
+| **Your session** | You have a workspace on its branch, or one you sent it to. There is no **Review** button then. | Open it. |
+| **Couldn't start the review** | The reason is shown. | **Try again** with the same options and inputs. |
+| **This review's session is busy with another task** | Something else is running there, such as a message you sent. Nothing started. | **Try again** when it finishes. Your options and inputs are kept. |
+
+Rows from a fork also say **Its code won't run until you allow it**. **Setup script not run** marks a review you started from this page whose setup script was skipped; the note goes away when you restart Coclaude.
+
+## Review workspaces
+
+A review runs in its own workspace, named `review-<N>` (or `review-<N>-2` and so on if that is taken), on a new local branch at the pull request's latest commit. The pull request's own branch is never checked out or moved. You can also start one with [`claudette rpc create_review_workspace`](/co-claude/features/cli-client/#escape-hatch-raw-rpc).
+
+- **One per pull request.** Reviewing again reuses the workspace and moves it to the latest commit. Nothing moves while an agent is still working there, or if it would lose changes or commits made there, including ignored files the pull request now adds.
+- **Only what's new.** After new commits, the agent is asked to review just those since the last finished review. After a force push it reviews the whole pull request. The count on the button follows the branch itself, so merging `main` into it counts as one commit.
+- **Finished means reviewed.** A commit counts as reviewed only when the review ends successfully, including work its subagents do afterwards. A stopped or failed review doesn't count.
+- **Setup script.** It runs only if you set it to run automatically, and never on code from a fork.
+- **Forks.** A fork's code is [untrusted](/co-claude/features/untrusted-code/): its scripts, environment, git hooks, MCP servers and agent settings stay off until you choose **Allow for this workspace**. Reviewing again after new commits turns them off again. If the provider can't say whether a pull request is from a fork, Coclaude treats it as one.
+- **Limits.** You can't fork a review workspace. You can't restore an archived one while another workspace reviews the same pull request. [Archive on merge](/co-claude/features/scm-providers/#auto-archive-on-merge) applies to them too.
+
+## What a reviewer can and can't do
+
+A review is **read-only**, with [the exceptions below](#exceptions). The agent can read files and run a few read-only shell commands, such as `gh pr view`, `gh pr diff` and `git log`. Claude reviewers can also search and read the web. It isn't allowed to edit files, commit or push, and you can't raise its permission level. Your extra CLI flags are left out.
+
+**Posting with `gh` needs your approval.** Ask the agent to post, or say so in your prompt. Each `gh pr comment` or `gh pr review` asks for approval with the exact command: Codex on a card, a Claude session in its terminal. It must name this pull request by its full URL. A shell command that posts any other way is refused. Posting works for GitHub pull requests only, and not from a paired remote server.
+
+### Exceptions
+
+:::caution
+Your own agent settings stay in force.
+
+- **Codex rules** (`~/.codex/rules`): a rule that allows a command lets a Codex reviewer run it without asking. A rule that allows `git push` lets it push. One that allows `gh pr comment` lets it post without the approval card.
+- **Claude allow rules for MCP tools**: the approval and the refusals above cover shell commands and Claude's own file tools. If your settings allow an MCP tool, such as a GitHub server's comment or merge tool, a Claude reviewer can use it without asking. This applies to forks too, where your settings and MCP servers reached by URL stay on.
+:::
+
+**Pull requests from the same repository are trusted**, because their authors can already push to the repository. Their project agent settings and `.env` load for the reviewer. So the pull request's own hooks run as ordinary commands, outside the review limits. Its `.claude/` settings can allow MCP tools, and Codex can load its `.codex/`, including its rules. Coclaude can't guarantee read-only or approval before posting against what such a pull request contains.
+
+`GH_REPO`, `GH_HOST` and `GH_CONFIG_DIR` from environment files such as `.env` are ignored for the reviewer. That doesn't cover a `nix develop` shell or the `env` section of `.claude/settings.json`.
+
+Claude Code and Codex can run reviews. [ACP agents can't](/co-claude/features/per-repo-settings/#pull-request-reviews).
+
+## Right-click actions
+
+Right-click a pull request or issue row for:
+
+- **Open in browser** and **Copy URL**.
+- **New session in this project** (pull requests only): a normal session on the default base branch, not the pull request's. A message names the pull request's branch.
+- **Go to session**, if you already sent this item to one.
+- **Send to new session**: pick a model, and Coclaude creates a session and sends a starter prompt asking the agent to work on the issue or pull request. This is a normal session, not a read-only review.
+
+A workspace you send an item to stays linked to it: its chat header shows the number and title, its sidebar row gets a link icon, and the project page points back to it. The link survives archive and restore. Deleting the workspace removes it.
+
+## Issues
+
+Turn on **Settings > Git and worktrees > Show open issues in project view** to list open issues above the tabs. It is off by default.
+
+Choose **Open**, **Mine** (issues you opened) or **Assigned** (issues assigned to you). Click an issue to open it in your browser. Issues you have sent to a workspace are grouped under **In progress** and show the workspace's name. Ten rows show at first; **Show all** shows up to 50. Turning the setting off also hides issue links on workspaces.
+
+## Known limits
+
+- After you restart Coclaude, a review that was still running or waiting for you shows as **Review didn't finish**.
+- A custom SCM plugin must report a pull request's [`head_sha`](/co-claude/features/scm-providers/#optional-pull-request-data), or it can't be reviewed. Without `is_fork`, Coclaude treats it as a fork.
+
+## Troubleshooting
+
+- **No pull requests or issues**: check that the repository's remote matches an SCM plugin under **Settings > Advanced > Plugins and voice**, and that `gh` is installed and signed in.
+- **Issues are not supported by this provider**: the plugin doesn't offer `list_issues`. Pull requests still work.
+
+## Privacy
+
+Coclaude reads lists with your own `gh` sign-in and doesn't store a token or send the data through its own servers. It keeps the latest lists in its local database so the page opens quickly, and may fetch new commits into your repository to count them.

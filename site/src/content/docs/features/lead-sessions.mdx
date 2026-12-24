@@ -1,0 +1,46 @@
+---
+title: Lead sessions
+description: Give one Claude session a list of work. It splits the work and opens the sessions it needs.
+---
+
+A lead session is a Claude session that can open other sessions. You give it a list of work. Claude decides how to split it, opens a session for each part and talks to them.
+
+Claude Code does this work itself. Coclaude shows you the sessions and brings people to the questions they are asked.
+
+## Start a lead
+
+1. Right-click a project and choose **New lead session…** to work in a new copy of its code. Right-click a session instead to work on the same files.
+2. Under **What there is to do**, write one task on each line.
+3. Under **Who takes part**, choose the people who can help and write what each one is responsible for. The list shows who is connected to your computer; from 12 people on it has a search. You can also tag people later.
+4. Read the **First message to Claude**. Claude gets exactly this text.
+5. Click **Start**.
+
+When you choose somebody, **Remote for all sessions here** turns on, because people can only answer in a session they can see. It needs **Share this machine**. You can turn it off again. See [Working together](/co-claude/features/working-together/#remote-for-several-sessions).
+
+You can start a lead only on your own computer, and only with Claude.
+
+## While it works
+
+- The sessions that a lead opens stand below it in the sidebar. They work on the same files as the lead. Fold them with the arrow on the lead's row.
+- They are normal Claude sessions. You can open one, read along, write to it and answer its questions. Each has its own name, so that the lead and the others can write to it.
+- The top of such a session has a link back to its lead.
+- The lead's chat shows each session it opened and the messages between them.
+- When Claude needs a person, it names them. That person gets [a notice](/co-claude/features/working-together/#tag-people).
+- **History** in the lead has **Include sessions it opened**, to see who decided what in all of them.
+
+:::note
+Each session is a Claude Code process of its own. It needs memory and uses your plan's limits. See [Many sessions on small machines](/co-claude/features/many-sessions/).
+:::
+
+## Stop a lead
+
+Right-click the lead and choose **Stop Claude**. When sessions that it opened are still running, Coclaude asks what to do:
+
+- **Stop all** stops the lead and its sessions.
+- **Only this one** stops only the lead. The others go on.
+
+Stopping keeps every conversation. **Restart Claude** continues it.
+
+## Lead sessions and factories
+
+A [factory](/co-claude/features/factories/) also gives work to several agents. It has a board, fixed roles and reviews, and it works with agents other than Claude. A lead session has none of that: it is Claude Code with one more tool, and Claude decides how to work.

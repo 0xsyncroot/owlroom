@@ -1,0 +1,415 @@
+---
+title: Theming
+description: 14 built-in themes plus custom theme support for Coclaude.
+---
+
+Coclaude ships with 14 built-in themes — built on the Claude Design token system — and supports custom themes you can create and share.
+
+## Switching themes
+
+Open `Settings > Appearance and editor` (or press `⌘/Ctrl + ,`) and select a theme from the dropdown.
+
+### Follow system
+
+Enable **Follow system** to let Coclaude automatically switch themes based on your OS light/dark preference. When active, two independent theme selectors appear — one for dark mode and one for light mode — so you can pair any built-in or custom theme with either OS state.
+
+The switch takes effect immediately whenever your OS preference changes, with no restart required.
+
+## Built-in themes
+
+| Theme | Style |
+|-------|-------|
+| **Default Dark** | Coclaude's signature theme — coral on warm charcoal (default) |
+| **Default Light** | Cream paper with a deep coral accent (`#b4502d`, which keeps AA contrast on cream) |
+| **Jellybeans** | Dark Vim-inspired palette with cool slate accent |
+| **High Contrast** | Maximum legibility with cyan accent |
+| **Rosé Pine** | Soho-vibes dark with iris accent |
+| **Rosé Pine Moon** | Rosé Pine on warmer navy base |
+| **Rosé Pine Dawn** | Rosé Pine light — cream parchment with iris accent |
+| **Solarized Dark** | Schoonover's canonical dark with blue accent |
+| **Solarized Light** | Solarized inverted monotones with identical accents |
+| **Brink** | Mid-tone warm chrome with Ristretto-style gold accent |
+| **Jellybeans Muted** | Softer, desaturated take on Jellybeans |
+| **Midnight Blue** | Cool blue-tinted dark theme |
+| **Warm Ember** | Warm amber-toned dark theme |
+| **Sidekick** | Deep ink with violet |
+
+## Custom themes
+
+Create your own themes by placing JSON files in:
+
+```
+~/.claudette/themes/
+```
+
+Each file must be valid JSON with the following structure:
+
+```json
+{
+  "id": "my-custom-theme",
+  "name": "My Custom Theme",
+  "author": "Your Name",
+  "description": "A brief description of the theme",
+  "colors": {
+    "color-scheme": "dark",
+    "accent-primary": "#e07850",
+    "accent-primary-rgb": "224, 120, 80",
+    "app-bg": "rgb(28, 24, 21)",
+    "text-primary": "rgb(240, 235, 229)"
+  }
+}
+```
+
+### Required fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | string | Unique identifier (used internally) |
+| `name` | string | Display name shown in the theme picker |
+| `colors` | object | Map of CSS custom property names to values |
+
+### Optional fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `author` | string | Theme author name |
+| `description` | string | Brief description |
+
+### Theme file limits
+
+- Maximum file size: **1 MB**
+- File format: **JSON** (`.json` extension)
+- Custom themes with the same `id` as a built-in theme will override the built-in
+
+### Fallbacks
+
+Any property you omit inherits the value from the **Default Dark** theme. You only need to specify the tokens you want to change — a theme file containing a single accent override is valid and will render correctly, with every other surface falling back to the default palette.
+
+## Importing Base16 themes
+
+Coclaude auto-detects and imports themes from the [Base16](https://github.com/tinted-theming/schemes) family — a community palette format that defines a theme with just 16 colors (`base00`–`base0F`). Drop a canonical Base16 JSON file into `~/.claudette/themes/`, restart, and it shows up in the theme picker alongside any native Coclaude themes.
+
+Two on-disk shapes are recognized:
+
+1. **Flat** — `base00`, `base01`, ... directly at the top level. This is the legacy Base16 JSON shape used by many community generators.
+
+2. **Nested under `palette`** — the current Tinted Theming spec (0.11+) wraps the base keys in a `palette` object alongside top-level `system`, `name`, `variant`, `author` fields:
+
+   ```json
+   {
+     "system": "base16",
+     "name": "Tomorrow Night",
+     "variant": "dark",
+     "palette": {
+       "base00": "1d1f21",
+       "base01": "282a2e",
+       "...": "...",
+       "base0F": "a3685a"
+     }
+   }
+   ```
+
+   YAML schemes from `tinted-theming/schemes` use this shape; running them through any YAML→JSON converter and dropping the result into `~/.claudette/themes/` works directly.
+
+Detection is automatic: a file is treated as Base16 if it provides all 16 `base00`–`base0F` slots (either shape, hex values 3- or 6-char with or without a leading `#`) and does **not** also declare any native Coclaude tokens like `accent-primary` or `app-bg`. A file with both is treated as a Coclaude theme — its author already chose what to map.
+
+The 16 base colors map onto Coclaude's token vocabulary as follows:
+
+| Base16 | Role | → Coclaude tokens |
+|---|---|---|
+| `base00` | default background | `app-bg`, `terminal-bg` |
+| `base01` | lighter background | `sidebar-bg`, `chat-header-bg`, `terminal-tab-bg` |
+| `base02` | selection background | `selected-bg`, `terminal-tab-active-bg`, `divider` |
+| `base03` | comments / faint | `text-faint`, `text-dim`, `syntax-comment`, `diff-line-number` |
+| `base04` | dimmer foreground | `text-muted`, `accent-neutral` |
+| `base05` | default foreground | `text-primary`, `terminal-fg` |
+| `base06` | bright foreground emphasis | _unmapped — see note below_ |
+| `base07` | lightest | `on-accent` |
+| `base08` | red | `accent-error` family, `status-stopped`, `diff-removed-text`, `syntax-variable` |
+| `base09` | orange | `accent-warning` family, `syntax-number` |
+| `base0A` | yellow | `badge-ask`, `syntax-type` |
+| `base0B` | green | `accent-success` family, `badge-done`, `diff-added-text`, `syntax-string` |
+| `base0C` | cyan | `syntax-operator` |
+| `base0D` | blue | `accent-info` family, `badge-plan`, `diff-hunk-header`, `syntax-function` |
+| `base0E` | purple | `accent-primary`, `accent-tertiary` family, `syntax-keyword` |
+| `base0F` | brown | `accent-dim`, `accent-secondary` family |
+
+"family" above means the base color plus its derived `-bg` / `-border` / `-hover` / `-fg` companions. The base16 converter sets only the base; the companions derive in `:root` via `color-mix()`, so the whole family adapts together.
+
+:::note
+**Text ramp mapping** — Coclaude's `text-primary` → `text-muted` → `text-dim` → `text-faint` is a hierarchy of decreasing contrast against the background. In Base16's "ramp" (`base03`–`base06`), `base06` is actually *brighter* than `base05` (it's an emphasis tone, not a muted one), so it doesn't fit the "muted" role and is left unmapped. The muted/dim steps use `base04` and `base03` instead.
+:::
+
+The light/dark `color-scheme` is read from an optional `variant: "light"` or `variant: "dark"` field if present, otherwise inferred from `base00`'s relative luminance. Base key names are case-insensitive (`base0A` and `base0a` both work). The conversion happens in-memory at load time — no Coclaude-format file is written back to disk.
+
+## Color properties reference
+
+You can customize any of the following CSS custom properties.
+
+### Scheme
+
+| Property | Description |
+|----------|-------------|
+| `color-scheme` | `"dark"` or `"light"` — controls native UI elements and syntax highlighting |
+
+### Accent colors
+
+| Property | Description |
+|----------|-------------|
+| `accent-primary` | Primary accent color (e.g., `#e07850`) |
+| `accent-primary-rgb` | RGB values for opacity variants (e.g., `224, 120, 80`) |
+| `accent-dim` | Dimmed accent for less prominent elements |
+| `accent-bg` | Transparent accent background (e.g., `rgba(224, 120, 80, 0.08)`) |
+| `accent-bg-strong` | Stronger accent background |
+| `accent-glow` | Glow/shadow effect (e.g., `0 0 12px rgba(224, 120, 80, 0.25)`) |
+| `mascot-pink` | Secondary brand pink used for the mascot and highlight accents |
+| `mascot-pink-dim` | Dimmed mascot pink for subtler highlights |
+
+### Text
+
+| Property | Description |
+|----------|-------------|
+| `text-primary` | Main text color |
+| `text-muted` | Secondary text |
+| `text-dim` | Tertiary text |
+| `text-faint` | Very subtle text |
+| `text-separator` | Separator/divider text color |
+
+### Backgrounds
+
+| Property | Description |
+|----------|-------------|
+| `app-bg` | Main application background |
+| `sidebar-bg` | Sidebar background |
+| `sidebar-border` | Sidebar border color |
+| `chat-input-bg` | Chat input field background |
+| `chat-header-bg` | Chat panel header |
+| `chat-user-bg` | User message bubble background |
+| `chat-system-bg` | System message background |
+
+### Surfaces, focus and data
+
+Coclaude stacks its surfaces in four levels: the app background, the sidebar, raised cards, and overlays such as menus and modals. Charts use one neutral color for most marks and a single highlight. These tokens are optional in a theme file. A user theme that leaves one out gets a value derived from its own palette, so a theme that only sets `accent-primary` and the base surfaces still looks consistent.
+
+| Property | Description | Derived from (if you omit it) |
+|----------|-------------|-------------------------------|
+| `accent-text` | Accent color for links and inline words. Brighter than `accent-primary`, which is a fill color and too low-contrast as small text | 75% `accent-primary`, 25% `text-primary` |
+| `focus-ring` | The 2px outline on keyboard focus | `accent-text` |
+| `surface-raised` | Cards and stat tiles (level 2) | 95% `sidebar-bg`, 5% `text-primary`. Light themes: `app-bg` lifted toward white |
+| `surface-overlay` | Menus, popovers and modals (level 3) | 90% `sidebar-bg`, 10% `text-primary`. Light themes: same lift as `surface-raised` |
+| `border-subtle` | Edge of raised cards and overlays | 95% `surface-raised`, 5% `text-primary` |
+| `edge-highlight` | Inset 1px top highlight on raised cards (a `box-shadow` value) | 4% `text-primary` |
+| `data-highlight` | The one chart mark you are meant to see (today, the current repository, the top bar) | `accent-primary` |
+| `data-base` | Neutral chart marks | 85% `text-muted`, 15% `app-bg` |
+| `data-track` | Empty chart track behind a mark | 92% `surface-raised`, 8% `text-primary` |
+
+A theme is treated as light when its `color-scheme` is `"light"`. Base16 imports get the same derivation, so imported palettes need no extra mapping.
+
+### Terminal
+
+| Property | Description |
+|----------|-------------|
+| `terminal-tab-bg` | Inactive terminal tab background |
+| `terminal-tab-active-bg` | Active terminal tab background |
+| `terminal-bg` | Terminal panel background color |
+| `terminal-fg` | Terminal text (foreground) color |
+| `terminal-cursor` | Terminal cursor color |
+| `terminal-selection` | Terminal text selection background |
+
+### Interactive states
+
+| Property | Description |
+|----------|-------------|
+| `hover-bg` | Hover background |
+| `hover-bg-subtle` | Subtle hover background |
+| `selected-bg` | Selected item background |
+
+### Status indicators
+
+| Property | Description |
+|----------|-------------|
+| `status-running` | Running/active agent color |
+| `status-idle` | Idle agent color |
+| `status-stopped` | Stopped/error color |
+
+### Attention badges
+
+| Property | Description |
+|----------|-------------|
+| `badge-done` | Agent finished badge color |
+| `badge-plan` | Plan awaiting review badge color |
+| `badge-ask` | Agent question badge color |
+
+### Semantic accents
+
+Semantic tokens express **meaning**, not color. New consumers should prefer these over the older `badge-*`, `status-*`, and `error-*` tokens. Each family is a **five-token group**: the base color, plus pre-derived `-bg` / `-border` / `-hover` / `-fg` layers. A chip-style component can compose a filled-and-bordered surface (with a hover state) from tokens alone — no `color-mix()` calls or per-component alpha math.
+
+| Property | Description |
+|----------|-------------|
+| `accent-success` | Successful action / positive confirmation. Aliases `--badge-done` by default. |
+| `accent-success-bg` | Tinted surface (10% alpha of base, via `color-mix()`) |
+| `accent-success-border` | Outline (30% alpha) |
+| `accent-success-hover` | Hover state for interactive surfaces (15% alpha) |
+| `accent-success-fg` | Foreground text color when used on `accent-success-bg` |
+| `accent-warning` | Caution / non-fatal warning (and `-bg`, `-border`, `-hover`, `-fg`) |
+| `accent-error` | Error / destructive action. Aliases `--status-stopped` by default. (and `-bg`, `-border`, `-hover`, `-fg`) |
+| `accent-info` | Informational / neutral notice. Aliases `--badge-plan` by default. (and `-bg`, `-border`, `-hover`, `-fg`) |
+| `accent-neutral` | Muted emphasis text or icon — aliases `--text-muted` |
+| `accent-secondary` | Secondary brand accent. Aliases `--mascot-pink` by default. (and `-bg`, `-border`, `-fg` — no `-hover`) |
+| `accent-tertiary` | Tertiary brand accent (and `-bg`, `-border`, `-fg` — no `-hover`) |
+
+:::tip
+Overriding an accent in a custom theme is a **single-token change**: set the base color. The `-bg` / `-border` / `-hover` / `-fg` layers are derived from the base via `color-mix(in srgb, var(--accent-X) N%, transparent)` in `:root`, so they automatically pick up your override.
+
+```json
+"accent-success": "#1a7f37"
+```
+
+Because `--accent-success` aliases `--badge-done`, a theme that overrides only `--badge-done` *also* gets a matching success family for free. If you want to break that link, override `--accent-success` explicitly. If you want to override the derived layers directly with literal `rgba()`/`color-mix()` values, your overrides win — the derivation only applies when those tokens aren't set.
+:::
+
+### Category slots (A–H)
+
+Eight pre-styled chip palettes for "item N of a set" UI — plugin badges, env-provider chips, future workspace tags. The default palette is brand-invariant: the same eight hues appear across most themes so the color identity of "category C" stays recognizable when users switch theme.
+
+Themes with a strong canonical palette (Rosé Pine, Solarized) deliberately override these slots in their `[data-theme]` block so chips render in the theme's own native colors. If you're authoring a custom theme and your palette has its own identity, follow that pattern.
+
+Each slot ships as a `-bg` / `-border` / `-fg` triplet (no `-rgb` companion — these aren't expected to be alpha-composed at the call site). Use them directly:
+
+```css
+.workspace-tag {
+  background: var(--category-c-bg);
+  border: 1px solid var(--category-c-border);
+  color:  var(--category-c-fg);
+}
+```
+
+| Property | Default hue |
+|----------|-------------|
+| `category-a-bg` / `-border` / `-fg` | Rose |
+| `category-b-bg` / `-border` / `-fg` | Orange |
+| `category-c-bg` / `-border` / `-fg` | Amber |
+| `category-d-bg` / `-border` / `-fg` | Green |
+| `category-e-bg` / `-border` / `-fg` | Teal |
+| `category-f-bg` / `-border` / `-fg` | Blue |
+| `category-g-bg` / `-border` / `-fg` | Purple |
+| `category-h-bg` / `-border` / `-fg` | Pink |
+
+### Syntax highlights
+
+Eight tokens that mirror Base16's `base08`–`base0F` semantic roles so syntax-highlight surfaces can share a vocabulary with imported Base16 themes. These are intentionally **brand-invariant** — they ship on `:root` and most themes inherit them unchanged.
+
+| Property | Description |
+|----------|-------------|
+| `syntax-keyword` | Control flow / `if`, `for`, `return` (base0E — purple) |
+| `syntax-string` | String literals (base0B — green) |
+| `syntax-number` | Numeric and boolean constants (base09 — orange) |
+| `syntax-comment` | Comments and docs (base03 — faint) |
+| `syntax-function` | Function and method names (base0D — blue) |
+| `syntax-type` | Types, classes, search highlights (base0A — yellow) |
+| `syntax-variable` | Variables (base08 — red) |
+| `syntax-operator` | Operators, punctuation, separators, terminators, braces, regexp (base0C — cyan) |
+
+### Diff view
+
+| Property | Description |
+|----------|-------------|
+| `diff-added-bg` | Added line background |
+| `diff-removed-bg` | Removed line background |
+| `diff-added-text` | Added line text color |
+| `diff-removed-text` | Removed line text color |
+| `diff-hunk-header` | Hunk header color |
+| `diff-line-number` | Line number color |
+
+### Chrome
+
+| Property | Description |
+|----------|-------------|
+| `divider` | Divider/separator lines |
+| `toolbar-active` | Active toolbar button background |
+| `toolbar-active-text` | Active toolbar button text |
+| `error-bg` | Error surface background |
+| `error-border` | Error surface border |
+| `error-hover` | Error surface hover state |
+| `overlay-bg` | Scrim behind modals and popovers |
+| `overlay-bg-heavy` | Stronger scrim for opaque overlays |
+| `shadow-sm` | Small box shadow |
+| `shadow-md` | Medium box shadow |
+| `shadow-lg` | Large box shadow |
+| `shadow-card-hover` | Card hover shadow |
+
+### Typography
+
+Typography tokens are themeable but most themes leave them at the Default Dark stacks. Override them to ship a theme with its own typographic voice — user-level font preferences set in `Settings > Appearance and editor` still take precedence over whatever a theme specifies.
+
+| Property | Description |
+|----------|-------------|
+| `font-sans` | UI sans-serif font stack (e.g., `"Inter", system-ui, sans-serif`) |
+| `font-mono` | Monospace font stack used by code blocks and terminal tabs |
+| `font-display` | Display font stack for headings and brand surfaces |
+
+Coclaude bundles Inter, JetBrains Mono and Silkscreen, so the default fonts render offline and never trigger a network request. A theme or user font that names a font you have installed still works; other families fall through the rest of the stack.
+
+## Example: Creating a theme
+
+Here's a complete example based on the built-in Warm Ember theme:
+
+```json
+{
+  "id": "warm-ember",
+  "name": "Warm Ember",
+  "author": "Coclaude",
+  "description": "A warm amber-toned dark theme",
+  "colors": {
+    "color-scheme": "dark",
+    "accent-primary": "#f0a050",
+    "accent-primary-rgb": "240, 160, 80",
+    "accent-dim": "#cc8840",
+    "accent-bg": "rgba(240, 160, 80, 0.08)",
+    "accent-bg-strong": "rgba(240, 160, 80, 0.15)",
+    "accent-glow": "0 0 12px rgba(240, 160, 80, 0.25)",
+    "sidebar-bg": "rgb(26, 22, 18)",
+    "sidebar-border": "rgb(48, 40, 32)",
+    "text-primary": "rgb(240, 232, 220)",
+    "text-muted": "rgb(160, 145, 130)",
+    "text-dim": "rgb(130, 118, 105)",
+    "text-faint": "rgb(100, 90, 78)",
+    "text-separator": "rgb(75, 65, 55)",
+    "hover-bg": "rgba(255, 200, 120, 0.06)",
+    "hover-bg-subtle": "rgba(255, 200, 120, 0.04)",
+    "selected-bg": "rgba(240, 160, 80, 0.1)",
+    "divider": "rgb(50, 42, 34)",
+    "status-running": "#f0a050",
+    "status-idle": "rgb(120, 110, 100)",
+    "status-stopped": "#e85050",
+    "diff-added-bg": "rgba(0, 180, 80, 0.12)",
+    "diff-removed-bg": "rgba(220, 40, 40, 0.12)",
+    "diff-added-text": "rgb(80, 210, 110)",
+    "diff-removed-text": "rgb(235, 100, 100)",
+    "diff-hunk-header": "rgb(120, 170, 230)",
+    "diff-line-number": "rgb(100, 90, 78)",
+    "chat-user-bg": "rgba(240, 160, 80, 0.05)",
+    "chat-system-bg": "rgba(240, 180, 60, 0.08)",
+    "chat-input-bg": "rgb(30, 26, 20)",
+    "chat-header-bg": "rgb(26, 22, 18)",
+    "terminal-tab-bg": "rgb(30, 26, 20)",
+    "terminal-tab-active-bg": "rgb(44, 38, 30)",
+    "terminal-bg": "rgb(18, 15, 12)",
+    "terminal-fg": "rgb(240, 232, 220)",
+    "terminal-cursor": "rgb(240, 232, 220)",
+    "terminal-selection": "rgba(240, 160, 80, 0.25)",
+    "toolbar-active": "rgba(240, 160, 80, 0.12)",
+    "toolbar-active-text": "#f0a050",
+    "app-bg": "rgb(18, 15, 12)",
+    "shadow-sm": "0 1px 2px rgba(0, 0, 0, 0.3)",
+    "shadow-md": "0 4px 12px rgba(0, 0, 0, 0.4)",
+    "shadow-lg": "0 8px 24px rgba(0, 0, 0, 0.5)",
+    "shadow-card-hover": "0 8px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(240, 160, 80, 0.15)",
+    "badge-done": "#50d8a0",
+    "badge-plan": "rgb(120, 170, 230)",
+    "badge-ask": "#f0a050"
+  }
+}
+```
+
+Save this file to `~/.claudette/themes/warm-ember.json`, then select it from `Settings > Appearance and editor`. Most custom themes are much shorter — only the tokens you want to change need to appear.

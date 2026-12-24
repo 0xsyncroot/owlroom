@@ -1,0 +1,165 @@
+[workspace]
+members = ["src-tauri", "src-server", "src-cli", "src-mobile"]
+resolver = "2"
+
+[package]
+name = "claudette"
+version = "0.30.0"
+edition = "2024"
+description = "Claude's missing better half — a companion tool for Claude Code"
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+base64 = "0.22"
+futures = "0.3"
+rusqlite = { version = "0.34", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["process", "fs", "io-util", "io-std", "time", "sync", "rt", "net", "macros"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+which = "7"
+dirs = "6"
+open = "5"
+mlua = { version = "0.10", features = ["luau", "serialize", "async", "send"] }
+flate2 = "1"
+# Letters without their marks; `url` brings it along anyway.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+# Pure-Rust minisign signature verification. Already in our dep tree
+# transitively via tauri-plugin-updater; pulling it in directly so the
+# community-registry signature check has a stable, named dep. We only
+# verify (never sign) on the client, so the verifier-only crate is the
+# right shape and keeps the binary slim.
+minisign-verify = "0.2"
+# Cross-platform filesystem watcher used by env-provider reactive
+# invalidation. RecommendedWatcher picks FSEvents (macOS), inotify
+# (Linux), and ReadDirectoryChangesW (Windows) — single API across all
+# three target platforms.
+notify = "7"
+rand = "0.8"
+sha2 = "0.10"
+tar = "0.4"
+tempfile = "3"
+# WSS client transport shared between the desktop binary (`claudette-tauri`)
+# and the mobile binary (`claudette-mobile`). Lives in `src/transport/`.
+# `rustls-tls-webpki-roots` matches the existing `claudette-tauri` setup so
+# feature unification keeps a single tokio-tungstenite build across the
+# workspace.
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+# Direct `rustls` for the TOFU `ServerCertVerifier` in `transport::ws`.
+# `aws-lc-rs` matches the crypto provider already installed at desktop /
+# server startup, so we don't end up with two providers in the same binary.
+rustls = { version = "0.23", features = ["aws-lc-rs"] }
+hex = "0.4"
+async-trait = "0.1"
+futures-util = "0.3"
+# Cross-platform local IPC: Unix domain sockets on macOS/Linux, Named Pipes
+# on Windows. One async API for both, used by `agent_mcp::bridge` to talk to
+# the Claudette-hosted MCP grandchild that the Claude CLI spawns over stdio.
+interprocess = { version = "2", features = ["tokio"] }
+# Dated, source-cited per-model API prices (OpenAI, Anthropic, ...). Backs
+# `usage::pricing::lookup` so the Codex / OpenRouter cost estimate tracks the
+# providers' pricing pages instead of a hand-maintained table.
+llm-prices = "1.8.0"
+# Structured, span-aware logging. We use `tracing` macros across the
+# library and binary crates and configure the subscriber from
+# `claudette::logging::init` (called once from src-tauri/src/main.rs).
+# `tracing-subscriber` provides the layered filter + format pipeline;
+# `tracing-appender` adds non-blocking, daily-rotated file output that
+# `claudette::logging` pairs with a startup retention sweep so old log
+# files are reaped without an external cron.
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json", "registry"] }
+tracing-appender = "0.2"
+chrono = "0.4"
+# Line diffs between document versions (`documents::diff`). Zero
+# dependencies; `text` is off because only the slice API is used.
+similar = { version = "2", default-features = false }
+glob = "0.3"
+# HTTP client for the multi-provider usage source
+# (`src/usage/anthropic_oauth.rs` + `openrouter.rs`). `rustls` keeps the
+# build platform-agnostic; `json` enables `Response::json` for the
+# small response bodies these endpoints return.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
+
+# Owns the pseudo-terminal of each native Claude CLI session
+# (`claude_sessions::manager`). Optional: the mobile client has no PTYs.
+portable-pty = { version = "0.8", optional = true }
+
+[features]
+# Run Claude's interactive CLI in a PTY on this host. Enabled by the desktop
+# app and `claudette-server`.
+native-pty = ["dep:portable-pty"]
+
+[target.'cfg(windows)'.dependencies]
+# Read fresh PATH from HKCU + HKLM Environment registry keys so we pick up
+# PATH updates made after claudette started (winget/installer edits) without
+# forcing the user to log out and back in.
+winreg = "0.55"
+# `PlaySoundW` for Windows notification audio (see `audio.rs`); plus
+# `OpenProcess + GetExitCodeProcess` used by `ops::workspace`'s
+# script-timeout test to assert the subtree-kill helper actually
+# terminated the root PID; plus the Toolhelp32 snapshot `process_tree`
+# reads a process's descendants with, and the socket option that keeps the
+# chat hooks' port ours (`claude_sessions::chat::http`). Tiny — we only enable the bound
+# submodules, no extra runtime.
+windows-sys = { version = "0.61", features = [
+    "Win32_Media_Audio",
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_System_Diagnostics_ToolHelp",
+    # The job object of `process::ends_with_us`, which needs both.
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+# Pure-Rust audio playback, Windows-only (macOS/Linux already shell out
+# to native players). Used for OpenPeon sound packs that ship MP3 / OGG
+# — `PlaySoundW` only handles PCM WAV. Default features pull in legacy
+# decoders (minimp3, lewton, claxon); we route everything through
+# Symphonia instead for one decoder pipeline and a smaller binary.
+rodio = { version = "0.22", default-features = false, features = ["playback", "symphonia-wav", "symphonia-mp3", "symphonia-vorbis"] }
+
+[target.'cfg(unix)'.dependencies]
+# Used by `ops::workspace` to SIGKILL the process group of a setup script
+# whose 5-minute deadline elapses, so grandchild processes (`npm install`,
+# build helpers) don't survive the kill of the immediate `sh -c` parent.
+# Also `process_tree`'s libproc / sysctl reads on macOS.
+libc = "0.2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+# Launches its own binary as the `--agent-mcp` stdio server, so `main`
+# dispatches that flag before running the tests.
+[[test]]
+name = "agent_mcp_harness_reach"
+harness = false
+
+[build-dependencies]
+# Probes PATH for direnv/mise/nix so env-provider integration tests
+# can compile-out when the tool isn't installed on the build host.
+which = "7"
+
+# Small and quick to start. Panics must unwind: a task that panics is
+# reported and must not take the app with it.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Keep `target/` small. Every workspace is its own git worktree with its own
+# `target/`, so debug info is paid for once per worktree. Line tables keep
+# file and line numbers in panic backtraces for our crates; dependencies get
+# no debug info. To step through our crates in a debugger, override for one
+# build (dependencies stay without debug info):
+#   CARGO_PROFILE_DEV_DEBUG=full cargo build
+# The `test` profile inherits these settings.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

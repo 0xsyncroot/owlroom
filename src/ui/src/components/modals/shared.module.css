@@ -1,0 +1,151 @@
+.field {
+  margin-bottom: 12px;
+}
+
+.label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.input {
+  width: 100%;
+  background: var(--chat-input-bg);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  /* 32px on one line, like the buttons beside it. */
+  padding: 6px 12px;
+  line-height: 18px;
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+}
+
+.inputRow {
+  display: flex;
+  gap: 8px;
+}
+
+.inputRow .input {
+  flex: 1;
+}
+
+.error {
+  /* The plain red is under 4.5:1 on a dialog; mixed toward the text colour. */
+  color: color-mix(in srgb, var(--status-stopped) 70%, var(--text-primary));
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: var(--space-5);
+}
+
+/* The look of the `Button` primitive at md: secondary, and primary below. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--hover-bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-strong-size);
+  line-height: var(--type-body-strong-lh);
+  font-weight: var(--type-body-strong-weight);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.btn:hover:not(:disabled) {
+  background-image: linear-gradient(var(--hover-bg), var(--hover-bg));
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btnDanger {
+  composes: btn;
+  color: color-mix(in srgb, var(--status-stopped) 70%, var(--text-primary));
+  border-color: var(--accent-error);
+}
+
+.btnPrimary {
+  composes: btn;
+  border-color: transparent;
+  background: var(--accent-primary);
+  color: var(--on-accent);
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--accent-dim);
+}
+
+.warning {
+  background: var(--chat-system-bg);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.checkboxRow input:disabled + span {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.smallHint {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  margin-top: var(--space-1);
+}
+
+.scriptPreview {
+  background: var(--chat-input-bg);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 200px;
+  overflow: auto;
+  margin: 0;
+}
+
+.quoteLine {
+  margin-top: var(--space-2);
+  opacity: 0.7;
+  font-style: italic;
+}

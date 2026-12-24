@@ -1,0 +1,36 @@
+/* Four dots in a square. Once a second they turn by one step: corners, then
+   sides. Drawn for a line of 20px. */
+.sign {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--status-running);
+  animation: workingTurn 2s step-end infinite;
+}
+
+.sign i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.sign i:nth-child(1) { top: 1px; left: 1px; }
+.sign i:nth-child(2) { top: 1px; right: 1px; }
+.sign i:nth-child(3) { bottom: 1px; left: 1px; }
+.sign i:nth-child(4) { bottom: 1px; right: 1px; }
+
+@keyframes workingTurn {
+  0% { transform: none; }
+  50% { transform: rotate(45deg); }
+  100% { transform: rotate(45deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign {
+    animation: none;
+  }
+}

@@ -1,0 +1,33 @@
+---
+title: "Coclaude: manage and share Claude Code sessions"
+description: A desktop app that runs the real Claude Code CLI in all your projects and lets you share a session with other machines. For Windows, macOS and Linux.
+template: splash
+tableOfContents: false
+pagefind: false
+---
+
+{/*
+  Page-scoped imports: the CSS below ships only with this route.
+  `customCss` in astro.config.mjs would ship it on every docs page.
+*/}
+
+import Hero from '../../components/Hero.astro';
+import StateStrip from '../../components/StateStrip.astro';
+import Pillars from '../../components/Pillars.astro';
+import FeatureCards from '../../components/FeatureCards.astro';
+import ValuesStrip from '../../components/ValuesStrip.astro';
+import HowItWorks from '../../components/HowItWorks.astro';
+import CTASection from '../../components/CTASection.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import '../../styles/homepage.css';
+
+<div class="home">
+  <Hero />
+  <StateStrip />
+  <Pillars />
+  <FeatureCards />
+  <ValuesStrip />
+  <HowItWorks />
+  <CTASection />
+  <SiteFooter />
+</div>

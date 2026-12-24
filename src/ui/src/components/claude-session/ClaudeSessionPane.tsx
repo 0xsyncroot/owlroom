@@ -1,0 +1,506 @@
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ClaudeChatView } from "../claude-chat/ClaudeChatView";
+import {
+  callTerminal,
+  chooseView,
+  reasonOver,
+  type SessionViewState,
+} from "../claude-chat/sessionView";
+import { StartQuestion } from "../claude-chat/StartQuestion";
+import { DropPlace } from "../claude-chat/files/DropPlace";
+import { DockNote } from "../claude-chat/DockNote";
+import { useClaudeChat } from "../claude-chat/useClaudeChat";
+import { useClaudeSending } from "../claude-chat/useClaudeSending";
+import { LOCAL_VIEWER } from "../../types/claudeSession";
+import { selectClaudeView } from "../../stores/slices/claudeChatSlice";
+import { selectClaudeSession } from "../../stores/slices/claudeSessionsSlice";
+import { selectTerminalViewActive } from "../../stores/slices/terminalSlice";
+import { selectActiveFileTabPath, useAppStore } from "../../stores/useAppStore";
+import { usePendingChatPrompt } from "../chat/usePendingChatPrompt";
+import { Button, LoadingLabel } from "../ui";
+import { LazyFactoryView, lazyView } from "../factory/lazyView";
+import type { ClaudeHistoryProps } from "./ClaudeHistory";
+import { ClaudeSessionEndCard, exitTitle } from "./ClaudeSessionEndCard";
+import { claudeStatusState } from "./claudeStatus";
+import { interruptClaude } from "./membership";
+import { useChatMember } from "./useChatMember";
+import { ClaudeSessionHeader } from "./ClaudeSessionHeader";
+import { ClaudeTerminal, type ClaudeTerminalHandle, type TerminalSize } from "./ClaudeTerminal";
+import { anyPersonLabel, otherViewers, ownViewerId } from "./people";
+import { notSentText, waitsInTerminal } from "./openError";
+import { SentPromptsPanel } from "./SentPromptsPanel";
+import { Strip } from "./Strip";
+import { useStays } from "./useStays";
+import { useSettled } from "./useSettled";
+import styles from "./ClaudeSession.module.css";
+
+// Only for sessions from before they were terminals: loaded when it is opened.
+const ClaudeHistory = lazyView(() => import("./ClaudeHistory").then((m) => m.ClaudeHistory));
+const HISTORY = [ClaudeHistory];
+
+const SIZE_NOTE_DELAY_MS = 1000;
+/** Without a sign of its start for this long, Claude asks something first. */
+const START_QUESTION_MS = 2500;
+/** Shorter than this on screen is only passing by. */
+const PASSING_MS = 250;
+
+interface ClaudeSessionPaneProps extends ClaudeHistoryProps {
+  isRemote: boolean;
+  /** Why the workspace's own setup failed, when it did. */
+  environmentError: string | null;
+  onRetryEnvironment: () => void;
+}
+
+const TEXT_SHOWN = 80;
+
+function firstLine(text: string): string {
+  const whole = text.trim();
+  const line = whole.split("\n", 1)[0].slice(0, TEXT_SHOWN);
+  return line === whole ? line : `${line}…`;
+}
+
+/**
+ * A Claude Code session: the real `claude`, in a terminal that fills the
+ * pane. Mount it with the session's id as `key`.
+ */
+export function ClaudeSessionPane({
+  sessionId,
+  workspaceId,
+  isRemote,
+  environmentError,
+  onRetryEnvironment,
+  ...historyProps
+}: ClaudeSessionPaneProps) {
+  const { t } = useTranslation(["chat", "common"]);
+  const session = useAppStore(selectClaudeSession(sessionId));
+  const end = useAppStore((s) => s.claudeSessionEnds[sessionId]);
+  const hasHistory = useAppStore((s) => (s.chatMessages[sessionId]?.length ?? 0) > 0);
+  const historyWanted = useAppStore((s) => s.claudeHistoryOpen[sessionId] === true);
+  const setHistoryOpen = useAppStore((s) => s.setClaudeHistoryOpen);
+  const clearEnd = useAppStore((s) => s.clearClaudeSessionEnd);
+  const historyOpen = hasHistory && historyWanted;
+  const uncovered = useAppStore(
+    (s) =>
+      s.selectedWorkspaceId === workspaceId &&
+      s.diffSelectedFile === null &&
+      selectActiveFileTabPath(s) === null &&
+      !selectTerminalViewActive(s),
+  );
+
+  // Another machine shows it only while it shares the session, and an older
+  // one doesn't keep it.
+  const keepsSent = !session || session.last_prompt !== undefined;
+  const mayReadSent =
+    !isRemote || (keepsSent && end?.kind !== "unshared" && end?.kind !== "old-peer");
+  const sentOpen = useAppStore((s) => s.claudeSentOpen[sessionId] === true) && mayReadSent;
+  // False for a list that was open when the person came to this session.
+  const [sentAsked, setSentAsked] = useState(false);
+  const sentId = useId();
+  const sentButtonRef = useRef<HTMLButtonElement>(null);
+  const showSent = (open: boolean) => {
+    setSentAsked(open);
+    useAppStore.getState().setClaudeSentOpen(sessionId, open);
+    if (open) return;
+    if (terminalRef.current && view === "terminal" && !historyOpen) terminalRef.current.focus();
+    else sentButtonRef.current?.focus();
+  };
+
+  const terminalRef = useRef<ClaudeTerminalHandle>(null);
+  const terminalLayerRef = useRef<HTMLDivElement>(null);
+  // One terminal per run of Claude: a new one mounts when an end is over.
+  const [run, setRun] = useState({ count: 0, end });
+  if (run.end !== end) {
+    setRun({ count: run.end && !end ? run.count + 1 : run.count, end });
+  }
+  const runs = !!session && !end;
+  // The run whose screen is drawn here. Its last lines stay readable after
+  // Claude ended.
+  const [drawnRun, setDrawnRun] = useState<number | null>(null);
+  const drawn = drawnRun === run.count;
+  const lastScreen = drawn && end?.kind === "exited";
+  const [room, setRoom] = useState<TerminalSize | null>(null);
+  // On its way from the old run to the next: no end to show.
+  const busy = useAppStore((s) => s.claudeRestarting[sessionId] === true);
+  const [notice, setNotice] = useState<{
+    text: string;
+    about: "keys" | "action";
+    /** What to do about it is in the terminal. */
+    inTerminal?: boolean;
+  } | null>(null);
+
+  const { chat, reload } = useClaudeChat(sessionId);
+  const wantedView = useAppStore(selectClaudeView(sessionId));
+  // The run whose conversation this pane has shown: it can be read on after
+  // Claude ended, also when its terminal was never built.
+  const [talkedRun, setTalkedRun] = useState<number | null>(null);
+  const talks = runs && chat.status === "ready" && chat.started;
+  if (talks && talkedRun !== run.count) setTalkedRun(run.count);
+  const chatStays = talkedRun === run.count && end?.kind === "exited";
+  // Instead of a terminal there may be only the reason why there is none.
+  const view = end && !lastScreen && !(chatStays && wantedView === "chat") ? "terminal" : wantedView;
+  const { question } = chat;
+  const [putAway, setPutAway] = useState<string | null>(null);
+  const questionOpen = runs && view === "chat" && !historyOpen && !!question && putAway !== question.id;
+  const hostName = useAppStore((s) => {
+    const connection = s.workspaces.find((w) => w.id === workspaceId)?.remote_connection_id;
+    return connection ? s.remoteConnections.find((c) => c.id === connection)?.name : undefined;
+  });
+  const refused = useAppStore((s) => s.claudeTrustRefused[sessionId] === true);
+  // Before that, a message would answer what Claude asks at its start.
+  const takesMessages =
+    !question && (talks || (runs && (chat.status === "missing" || chat.status === "failed")));
+  const working = !!session && claudeStatusState(session) === "running";
+  const interrupt = () =>
+    void interruptClaude(sessionId).catch((error) => {
+      console.error("[claude-session]", error);
+      setNotice({ text: t("claude_keys_failed"), about: "keys" });
+    });
+  const send = useClaudeSending(sessionId, chat, working, interrupt);
+  const updateView = (change: (view: SessionViewState) => SessionViewState) =>
+    useAppStore.getState().updateClaudeView(sessionId, change);
+
+  // Claude may ask things at its start that only its own screen can show.
+  const asksAtStart = useSettled(
+    runs && chat.status === "ready" && !chat.started && !question,
+    START_QUESTION_MS,
+  );
+  const { started } = chat;
+  // What can be shown here needs no terminal.
+  const questionId = question?.id;
+  useEffect(() => {
+    if (!questionId) return;
+    const store = useAppStore.getState();
+    store.setClaudeTrustRefused(sessionId, false);
+    store.updateClaudeView(sessionId, (v) => reasonOver(reasonOver(v, "start"), "command"));
+  }, [questionId, sessionId]);
+  // Why the terminal came up by itself.
+  const calledBy = useAppStore((s) =>
+    view === "terminal" ? s.claudeViews[sessionId]?.called : null,
+  );
+  useEffect(() => {
+    const { updateClaudeView } = useAppStore.getState();
+    if (started) updateClaudeView(sessionId, (v) => reasonOver(v, "start"));
+    else if (asksAtStart) updateClaudeView(sessionId, (v) => callTerminal(v, "start"));
+  }, [asksAtStart, started, sessionId]);
+
+  const sendFailed = (error: unknown) => {
+    setNotice({ text: notSentText(t, error), about: "action", inTerminal: waitsInTerminal(error) });
+  };
+  const openTerminal = () => {
+    setHistoryOpen(sessionId, false);
+    updateView((v) => chooseView(v, "terminal"));
+  };
+
+  // One failed while the person was elsewhere.
+  const notSent = useAppStore((s) => s.claudeNotSent[sessionId] === true) && uncovered;
+  useEffect(() => {
+    if (!notSent) return;
+    const why = useAppStore.getState().claudeNotSentWhy[sessionId];
+    useAppStore.getState().setClaudeNotSent(sessionId, false);
+    setNotice({ text: notSentText(t, why), about: "action", inTerminal: waitsInTerminal(why) });
+  }, [notSent, sessionId, t]);
+
+  const markDrawn = useCallback(() => setDrawnRun(run.count), [run.count, setDrawnRun]);
+
+  const ownId = useAppStore((s) => (session ? ownViewerId(s, session) : null));
+  const others = session ? otherViewers(session, ownId) : [];
+  const host = session?.viewers.find((viewer) => viewer.id === LOCAL_VIEWER);
+  const hostPerson = host && anyPersonLabel(t, { ...host, role: "" });
+
+  const retry = () => {
+    useAppStore.getState().setClaudeTrustRefused(sessionId, false);
+    clearEnd(sessionId);
+  };
+
+  // Prompts the app was asked to start this session with.
+  usePendingChatPrompt(takesMessages ? sessionId : null, async (content) => {
+    try {
+      await send(content);
+    } catch (error) {
+      sendFailed(error);
+      if (view === "chat") useAppStore.getState().setChatInputPrefill(content);
+      else terminalRef.current?.insert(content);
+      throw error;
+    }
+  });
+
+  // Text other parts of the app put "in the message box". The chat has a real one.
+  const prefill = useAppStore((s) => s.chatInputPrefill);
+  const append = useAppStore((s) => s.chatInputAppend);
+  useEffect(() => {
+    if (!drawn || end || view === "chat" || (!prefill && !append)) return;
+    const store = useAppStore.getState();
+    if (prefill) store.setChatInputPrefill(null);
+    if (append) store.setChatInputAppend(null);
+    terminalRef.current?.insert([prefill, append].filter(Boolean).join("\n"));
+    terminalRef.current?.focus();
+  }, [drawn, end, view, prefill, append]);
+
+  // Either starts Claude when none runs: not for someone who clicks past.
+  // Behind the chat there is no terminal, because drawing what Claude prints
+  // is most of the work of a session, seen or not. The last screen of a Claude
+  // that ended draws nothing any more, and can't be had again.
+  const stays = useStays(PASSING_MS);
+  const showTerminal = end ? lastScreen : view === "terminal" && (runs || stays);
+  if (drawn && !showTerminal) setDrawnRun(null);
+  useChatMember({
+    sessionId,
+    workspaceId,
+    isRemote,
+    wanted: view === "chat" && !end && stays,
+    run: run.count,
+  });
+
+  // "Search in chat" searches the terminal while that is what's on screen.
+  const searchAsked = useAppStore((s) => s.chatSearch[workspaceId]?.open === true);
+  useEffect(() => {
+    if (!searchAsked || historyOpen) return;
+    const store = useAppStore.getState();
+    store.updateClaudeView(sessionId, (v) => chooseView(v, "terminal"));
+    // This runs again when it is built.
+    if (!terminalRef.current && !end) return;
+    store.closeChatSearch(workspaceId);
+    terminalRef.current?.openSearch();
+  }, [searchAsked, historyOpen, workspaceId, sessionId, showTerminal, end]);
+
+  // A message queued for this session that could not be sent.
+  const unsent = useAppStore((s) => s.queuedMessages[sessionId]?.find((m) => m.failed));
+
+  const noticeSeen = useAppStore((s) => s.claudeNoticesSeen[sessionId] === true);
+  const markNoticeSeen = useAppStore((s) => s.markClaudeNoticeSeen);
+
+  const cramped =
+    !!session &&
+    !!room &&
+    others.length > 0 &&
+    (session.cols < room.cols || session.rows < room.rows);
+  const showSizeNote = useSettled(cramped, SIZE_NOTE_DELAY_MS);
+
+  const endNote =
+    (lastScreen || chatStays) && !busy && end?.kind === "exited"
+      ? refused
+        ? t("start_refused")
+        : exitTitle(t, end)
+      : null;
+  return (
+    <section className={styles.pane} aria-label={t("claude_session_label")}>
+      <ClaudeSessionHeader
+        sessionId={sessionId}
+        workspaceId={workspaceId}
+        view={chat.status === "missing" || (end && !lastScreen && !chatStays) ? null : view}
+        onViewChange={(next) => {
+          setHistoryOpen(sessionId, false);
+          updateView((v) => chooseView(v, next));
+        }}
+        session={session}
+        end={busy ? undefined : end}
+        historyOpen={historyOpen}
+        cramped={showSizeNote && view === "terminal"}
+        sent={mayReadSent ? { id: sentId, open: sentOpen } : null}
+        sentButtonRef={sentButtonRef}
+        onSentChange={showSent}
+      />
+      {environmentError && (
+        <Strip
+          role="alert"
+          action={
+            <Button size="sm" onClick={onRetryEnvironment}>
+              {t("retry_environment")}
+            </Button>
+          }
+        >
+          {environmentError}
+        </Strip>
+      )}
+      {unsent && (
+        <Strip
+          role="alert"
+          action={
+            <Button
+              size="sm"
+              onClick={() => useAppStore.getState().retryQueuedMessage(sessionId, unsent.id)}
+            >
+              {t("common:retry")}
+            </Button>
+          }
+          onDismiss={() => useAppStore.getState().removeQueuedMessage(sessionId, unsent.id)}
+        >
+          {t("claude_not_sent", { text: firstLine(unsent.content) })}
+        </Strip>
+      )}
+      {notice && (
+        <Strip
+          role="alert"
+          action={
+            notice.inTerminal &&
+            view === "chat" && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setNotice(null);
+                  openTerminal();
+                }}
+              >
+                {t("claude_ask_open_terminal")}
+              </Button>
+            )
+          }
+          onDismiss={() => setNotice(null)}
+        >
+          {notice.text}
+        </Strip>
+      )}
+      {session?.permission_mode === "auto_root" && !noticeSeen && (
+        <Strip role="note" onDismiss={() => markNoticeSeen(sessionId)}>
+          {t("claude_auto_root")}
+        </Strip>
+      )}
+
+      {runs && calledBy && (
+        <Strip role="note">
+          {calledBy === "start" ? t("start_in_terminal") : t("command_in_terminal")}
+        </Strip>
+      )}
+
+      <div className={styles.body}>
+        {/* First, so that a search for the message box finds the chat's before
+            the terminal's, which is there too. */}
+        {chat.status !== "missing" && (!end || lastScreen || chatStays) && (
+          <div
+            className={historyOpen || view !== "chat" ? styles.covered : styles.layer}
+            inert={historyOpen || view !== "chat" || questionOpen}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape" || e.defaultPrevented || !working) return;
+              // Not for the app, which knows nothing of Claude's own ways to stop.
+              e.preventDefault();
+              e.stopPropagation();
+              interrupt();
+            }}
+          >
+            <ClaudeChatView
+              sessionId={sessionId}
+              workspaceId={workspaceId}
+              isRemote={isRemote}
+              chat={chat}
+              onScreen={uncovered && !historyOpen && view === "chat" && !questionOpen}
+              ready={takesMessages}
+              working={working}
+              onReload={reload}
+              onSend={send}
+              onSendFailed={sendFailed}
+              onStop={interrupt}
+              onOpenTerminal={openTerminal}
+              ended={lastScreen || chatStays}
+            >
+              {endNote && (
+                <DockNote
+                  title={endNote}
+                  action={t(refused ? "start_ask_again" : "claude_restart")}
+                  onAction={retry}
+                />
+              )}
+              {runs && question && !questionOpen && (
+                <DockNote
+                  title={t("start_put_away")}
+                  action={t("start_show")}
+                  onAction={() => setPutAway(null)}
+                />
+              )}
+            </ClaudeChatView>
+          </div>
+        )}
+        {showTerminal && (
+          <div
+            className={historyOpen || view === "chat" ? styles.covered : styles.layer}
+            ref={terminalLayerRef}
+            inert={historyOpen || view === "chat"}
+            data-cramped={showSizeNote || undefined}
+          >
+            {/* As a terminal does: the path is what is put there. Paths of this
+                machine say nothing on another one. */}
+            <DropPlace
+              target={terminalLayerRef}
+              active={!isRemote && uncovered && !historyOpen && view === "terminal"}
+              onPaths={(paths) => terminalRef.current?.insert(paths.join("\n"))}
+            />
+            <ClaudeTerminal
+              key={run.count}
+              ref={terminalRef}
+              sessionId={sessionId}
+              workspaceId={workspaceId}
+              isRemote={isRemote}
+              onScreen={uncovered && !historyOpen && view === "terminal"}
+              onRoomChange={setRoom}
+              onReady={markDrawn}
+              onWriteResult={(delivered) =>
+                setNotice((current) =>
+                  delivered
+                    ? current?.about === "keys"
+                      ? null
+                      : current
+                    : { text: t("claude_keys_failed"), about: "keys" },
+                )
+              }
+            />
+          </div>
+        )}
+        {questionOpen && (
+          <StartQuestion
+            key={question.id}
+            sessionId={sessionId}
+            question={question}
+            machine={hostName ?? t("start_this_machine")}
+            waitsFor={isRemote ? (hostPerson ?? hostName ?? t("start_the_host")) : null}
+            onScreen={uncovered}
+            onRefused={() => useAppStore.getState().setClaudeTrustRefused(sessionId, true)}
+            onClose={() => setPutAway(question.id)}
+            onTerminal={() => updateView((v) => callTerminal(v, "start"))}
+          />
+        )}
+        {end && !lastScreen && !historyOpen && view === "terminal" && (
+          <ClaudeSessionEndCard end={end} isRemote={isRemote} refused={refused} onRetry={retry} />
+        )}
+        {historyOpen && (
+          <LazyFactoryView
+            views={HISTORY}
+            fallback={
+              <div className={styles.historyLoading}>
+                <LoadingLabel />
+              </div>
+            }
+          >
+            <ClaudeHistory
+              sessionId={sessionId}
+              workspaceId={workspaceId}
+              onBack={() => setHistoryOpen(sessionId, false)}
+              {...historyProps}
+            />
+          </LazyFactoryView>
+        )}
+        {sentOpen && (
+          <SentPromptsPanel
+            id={sentId}
+            sessionId={sessionId}
+            latest={session?.last_prompt?.id ?? null}
+            takeFocus={sentAsked}
+            onClose={() => showSent(false)}
+          />
+        )}
+      </div>
+
+      {endNote && lastScreen && !historyOpen && view === "terminal" && (
+        <Strip
+          role="status"
+          action={
+            <Button variant="primary" size="sm" onClick={retry}>
+              {t("claude_restart")}
+            </Button>
+          }
+        >
+          {endNote}
+        </Strip>
+      )}
+    </section>
+  );
+}

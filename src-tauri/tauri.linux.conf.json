@@ -1,0 +1,19 @@
+{
+  "app": {
+    "windows": [
+      {
+        "title": "Coclaude",
+        "width": 1200,
+        "height": 800,
+        "center": true,
+        "maximized": false,
+        "visible": false,
+        "transparent": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 16, "y": 28 },
+        "dragDropEnabled": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+.search {
+  margin: 2px 12px 6px;
+}
+
+.group {
+  padding: 6px 8px 2px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.group span {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+}

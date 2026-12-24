@@ -1,0 +1,8 @@
+.loading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  /* Nearly always the page is there before anybody could read it. */
+  animation: global(fadeIn) var(--transition-normal) 200ms both;
+}

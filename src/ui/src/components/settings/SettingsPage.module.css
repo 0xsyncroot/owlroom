@@ -1,0 +1,29 @@
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* A search hit flashes its row, whatever component renders it. */
+.page :global([data-setting-id][data-highlight="true"]),
+.pageWide :global([data-setting-id][data-highlight="true"]) {
+  background: var(--selected-bg);
+  border-radius: var(--radius-md);
+}
+
+.pageWide {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+/* A page made of several former sections: each part has its own heading. */
+.part {
+  margin-top: var(--space-8);
+}
+
+.partTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-lh);
+  font-weight: var(--type-title-weight);
+  color: var(--text-primary);
+}

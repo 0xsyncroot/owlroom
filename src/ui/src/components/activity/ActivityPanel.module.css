@@ -1,0 +1,327 @@
+/* Over the session's right side. The gap below keeps the message box in view,
+   so a person can read here and type there. */
+.panel {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 16px;
+  width: min(440px, calc(100% - 32px));
+  height: min(640px, calc(100% - 136px));
+  min-height: min(240px, calc(100% - 16px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  color: var(--text-primary);
+}
+
+.panel:focus {
+  outline: none;
+}
+
+.head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 8px 24px;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-lh);
+  font-weight: var(--type-title-weight);
+}
+
+.head > :last-child {
+  margin-left: auto;
+}
+
+.controls {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 24px 12px;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.filters:empty {
+  display: none;
+}
+
+.person {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 26px 0 8px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-overlay);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-caption-size);
+  text-overflow: ellipsis;
+}
+
+.children {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px 0 30px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--hover-bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
+  text-overflow: ellipsis;
+}
+
+.searchInput::placeholder {
+  color: var(--text-dim);
+}
+
+.searchInput:focus-visible,
+.person:focus-visible,
+.scroller:focus-visible,
+.action:focus-visible,
+.more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Its own scroll steps hold the place, in every webview. */
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  padding: 0 24px 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.scroller:focus-visible {
+  outline-offset: -2px;
+}
+
+.older {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 40px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -12px;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  padding: 12px 12px 4px;
+}
+
+.day h3 {
+  margin: 0;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  font-weight: var(--type-caption-weight);
+  color: var(--text-muted);
+}
+
+.row {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+}
+
+.row[data-opens] {
+  cursor: pointer;
+}
+
+.row[data-opens]:hover {
+  background: var(--hover-bg);
+}
+
+.dot {
+  margin-top: 1px;
+}
+
+.rowBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 22px;
+}
+
+/* Wraps: who did what must be there in full. */
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: var(--type-body-strong-weight);
+}
+
+.session,
+.verb {
+  color: var(--text-muted);
+}
+
+.session {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session + .name::before {
+  content: "· ";
+  color: var(--text-muted);
+}
+
+.time {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Beside the time, over the end of a long name. */
+.actions {
+  position: absolute;
+  right: 84px;
+  display: flex;
+  border-radius: var(--radius-sm);
+  background: var(--surface-overlay);
+  opacity: 0;
+}
+
+.row:hover .actions,
+.row:focus-within .actions {
+  opacity: 1;
+}
+
+.action {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.action:hover {
+  color: var(--text-primary);
+}
+
+.detail {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.text[data-expanded] {
+  display: block;
+}
+
+.more {
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--text-primary);
+}
+
+.note {
+  margin: 0;
+  padding: 24px 0;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.failed {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px 8px 24px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  color: var(--status-stopped);
+}

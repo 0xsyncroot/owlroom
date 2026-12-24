@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { selectClaudeSession } from "../../stores/slices/claudeSessionsSlice";
+import { useAppStore } from "../../stores/useAppStore";
+import { claudeNeedsYou, claudeStatusLabel } from "../claude-session/claudeStatus";
+import { mayTakeFocus } from "../claude-session/terminalFocus";
+import { useSettled } from "../claude-session/useSettled";
+import { useTranslation } from "react-i18next";
+import { AskCard } from "./AskCard";
+import type { ClaudeChatEntry } from "../../types/claudeChat";
+import type { ShownChat } from "./chatState";
+import { BackgroundLine } from "./BackgroundLine";
+import { ClaudeChat } from "./ClaudeChat";
+import { ClaudeComposer, type ClaudeComposerHandle, type ComposerPurpose } from "./ClaudeComposer";
+import { ComposerFooter } from "./ComposerFooter";
+import { DockNote } from "./DockNote";
+import { DropPlace } from "./files/DropPlace";
+import { PictureNames } from "./files/PictureNames";
+import { Pictures } from "./files/Pictures";
+import { useClaudeFiles } from "./files/useClaudeFiles";
+import { useMessageMenu } from "./MessageMenu";
+import { PeopleProvider, usePeopleOf } from "./People";
+import { useTeam } from "../human-team/useTeam";
+import { useAsk } from "./useAsk";
+import type { SendToClaude } from "./useClaudeSending";
+import styles from "./ClaudeChat.module.css";
+
+/** The question reaches the chat a moment after the session says it waits. */
+const ASK_DELAY_MS = 700;
+
+interface ClaudeChatViewProps {
+  sessionId: string;
+  workspaceId: string;
+  isRemote: boolean;
+  chat: ShownChat;
+  /** It is what the person looks at. */
+  onScreen: boolean;
+  /** Claude's process is there and takes input. */
+  ready: boolean;
+  working: boolean;
+  /** Claude's process is over. */
+  ended?: boolean;
+  onReload: () => void;
+  onSend: SendToClaude;
+  onSendFailed: (error: unknown) => void;
+  onStop: () => void;
+  onOpenTerminal: () => void;
+  /** Above the message box, like how Claude ended. */
+  children?: ReactNode;
+}
+
+/** What this person sent, to get it back into the message box. */
+function useSent(entries: ClaudeChatEntry[]): string[] {
+  const [known, setKnown] = useState<{ entries: ClaudeChatEntry[]; sent: string[] }>({ entries: [], sent: [] });
+  if (known.entries === entries) return known.sent;
+  let sent = entries.flatMap((e) =>
+    e.kind === "prompt" && !e.sender && !e.unknown_sender && e.text ? [e.text] : [],
+  );
+  if (sent.length === known.sent.length && sent.every((words, i) => words === known.sent[i])) {
+    sent = known.sent;
+  }
+  setKnown({ entries, sent });
+  return sent;
+}
+
+/** A session as a chat: the conversation, what Claude asks, the message box. */
+export function ClaudeChatView({
+  sessionId,
+  workspaceId,
+  isRemote,
+  chat,
+  onScreen,
+  ready,
+  working,
+  ended = false,
+  onReload,
+  onSend,
+  onSendFailed,
+  onStop,
+  onOpenTerminal,
+  children,
+}: ClaudeChatViewProps) {
+  const { t } = useTranslation("chat");
+  const session = useAppStore(selectClaudeSession(sessionId));
+  const asks = !!session && claudeNeedsYou(session.waiting);
+  const askHidden = useSettled(asks && !chat.ask, ASK_DELAY_MS);
+  const open = useAsk(sessionId, chat.ask);
+  const files = useClaudeFiles(sessionId, onScreen);
+  const viewRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<ClaudeComposerHandle>(null);
+  const sent = useSent(chat.entries);
+  const team = useTeam(session?.connectionId ?? null);
+  const people = usePeopleOf(team, chat.entries);
+  const messageMenu = useMessageMenu(sessionId, workspaceId, chat.entries, people, !isRemote);
+
+  // While Claude asks something, a message would land in its answer.
+  const purpose: ComposerPurpose = open
+    ? open.ask.kind === "confirm"
+      ? { kind: "wait", reason: t("claude_ask_allow_first") }
+      : {
+          kind: "answer",
+          askId: open.ask.id,
+          answer: open.answerInWords,
+          ...(open.ask.kind === "plan"
+            ? { placeholder: t("claude_ask_change_here"), sendLabel: t("claude_ask_sends_change") }
+            : { placeholder: t("claude_ask_answer_here"), sendLabel: t("claude_ask_sends_answer") }),
+        }
+    : ended
+      ? { kind: "wait", reason: t("claude_ended_hint") }
+      : asks
+      ? { kind: "wait", reason: t("claude_ask_terminal_first") }
+      : { kind: "message" };
+
+  // The keyboard goes to the message box when the chat shows, and comes back
+  // to it from an answered question. An open question takes it itself.
+  const askId = open?.ask.id ?? null;
+  const wasOnScreen = useRef(false);
+  useEffect(() => {
+    const opened = onScreen && !wasOnScreen.current;
+    wasOnScreen.current = onScreen;
+    if (!onScreen || askId) return;
+    if (opened ? mayTakeFocus() : document.activeElement === document.body) composerRef.current?.focus();
+  }, [onScreen, askId]);
+
+  return (
+    <PeopleProvider people={people}>
+      <Pictures>
+        <PictureNames sessionId={sessionId} entries={chat.entries}>
+          <div ref={viewRef} className={styles.view} onContextMenu={messageMenu.onContextMenu}>
+            <DropPlace target={viewRef} active={onScreen} onPaths={files.addPaths} onFiles={files.addFiles} />
+            <ClaudeChat sessionId={sessionId} workspaceId={workspaceId} chat={chat} onReload={onReload} onSendNow={ready && !open ? onStop : null}>
+              {children}
+              {ready && open && <AskCard open={open} onScreen={onScreen} />}
+              {ready && askHidden && session && (
+                <DockNote
+                  title={t("claude_ask_in_terminal")}
+                  detail={
+                    session.waiting?.reason === "question"
+                      ? session.waiting.detail
+                      : claudeStatusLabel(t, session)
+                  }
+                  action={t("claude_ask_open_terminal")}
+                  onAction={onOpenTerminal}
+                />
+              )}
+              {ready && onScreen && !working && !open && (
+                <BackgroundLine sessionId={sessionId} workspaceId={workspaceId} />
+              )}
+              {onScreen && (
+                <ClaudeComposer
+                  ref={composerRef}
+                  sessionId={sessionId}
+                  workspaceId={workspaceId}
+                  isRemote={isRemote}
+                  ready={ready}
+                  purpose={purpose}
+                  working={working}
+                  onScreen={onScreen}
+                  onSend={onSend}
+                  onFailed={onSendFailed}
+                  onStop={onStop}
+                  sent={sent}
+                  files={files}
+                  team={team}
+                />
+              )}
+              <ComposerFooter
+                sessionId={sessionId}
+                workspaceId={workspaceId}
+                model={chat.model}
+                effort={chat.effort}
+              />
+            </ClaudeChat>
+            {messageMenu.menu}
+          </div>
+        </PictureNames>
+      </Pictures>
+    </PeopleProvider>
+  );
+}

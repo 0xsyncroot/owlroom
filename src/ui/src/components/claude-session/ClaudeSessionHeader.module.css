@@ -1,0 +1,295 @@
+/* One row. The height comes from PanelHeader. */
+.header {
+  position: relative;
+  /* What it opens lies over the conversation. */
+  z-index: 3;
+  flex-shrink: 0;
+  container-type: inline-size;
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Without room for a part of the words that says something, they wrap out of
+   sight and the dot stands alone; the tooltip has them. */
+.status {
+  display: flex;
+  flex: 0 20 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: var(--type-caption-lh);
+  min-width: 8px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.statusText {
+  flex: 1 0 60px;
+  min-width: 0;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.iconButton {
+  min-width: 28px;
+  padding: 0 6px;
+}
+
+.iconButton svg {
+  flex-shrink: 0;
+}
+
+.iconButton[data-on] {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+/* On, not just open: the wash of a panel toggle that is on. */
+.iconButton[data-remote] {
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-primary);
+}
+
+.remoteCount {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Menus and panels */
+.floating {
+  position: relative;
+  display: flex;
+}
+
+.sharePanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 300px;
+  padding: 14px 16px;
+}
+
+.shareRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-primary);
+  font-size: var(--type-body-strong-size);
+  font-weight: var(--type-body-strong-weight);
+  line-height: var(--type-body-strong-lh);
+}
+
+.machineOff {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.machineOff p,
+.here {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.here {
+  margin-top: 10px;
+}
+
+.here ul {
+  max-height: 160px;
+  margin: 2px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--text-primary);
+  list-style: none;
+}
+
+.here li {
+  overflow-wrap: anywhere;
+}
+
+.shareText {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+/* Who else is here */
+.company {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-right: 4px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.activity {
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Opens the list of sent messages. */
+.lastSent {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lastSent:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lastSent:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.people {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+}
+
+.peopleButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: default;
+}
+
+.peopleButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* A dot and the name it belongs to stay together. */
+.person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.peopleNames {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peopleMore {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.peopleList {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  visibility: hidden;
+  width: max-content;
+  max-width: 320px;
+  margin-top: 4px;
+  padding: 8px 12px;
+  color: var(--text-primary);
+}
+
+.people:hover .peopleList,
+.peopleButton:focus-visible + .peopleList {
+  visibility: visible;
+}
+
+.peopleList ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.peopleList li {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  overflow-wrap: anywhere;
+}
+
+.peopleLast {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+
+.peopleNames {
+  max-width: 220px;
+}
+
+@container (max-width: 1000px) {
+  .activity,
+  .lastSent {
+    display: none;
+  }
+}
+
+@container (max-width: 760px) {
+  .peopleNames {
+    max-width: 110px;
+  }
+}
+
+@container (max-width: 620px) {
+  .remoteWord {
+    display: none;
+  }
+}

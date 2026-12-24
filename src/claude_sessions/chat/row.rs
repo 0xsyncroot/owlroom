@@ -1,0 +1,524 @@
+//! One line of Claude's transcript, as the chat shows it.
+//!
+//! The format belongs to Claude Code and changes between versions, so every
+//! field is optional here and what is unknown is left out.
+
+use serde_json::Value;
+
+use super::super::clean_identity;
+use super::super::history::{clean_prompt, clean_text, is_from_a_person, peer_message};
+use super::background::note_of;
+use super::text::{
+    MAX_ID, MAX_TOOL_NAME, MAX_TOOL_TEXT, cap, inside, result_text, short, shorten_json, title,
+    without_escapes,
+};
+use super::{Body, ChatEntry, ChatFile, NoteKind, Queued, ToolStatus, files};
+
+/// Longest text of one entry, in bytes.
+const MAX_TEXT: usize = 256 * 1024;
+const MAX_NOTE: usize = 4 * 1024;
+
+/// The links and the visible parts of one line.
+#[derive(Debug, Default)]
+pub(super) struct Row {
+    pub uuid: String,
+    pub parent: Option<String>,
+    /// Lines of one answer share it.
+    pub message_id: Option<String>,
+    pub items: Vec<Item>,
+    /// Sent to Claude from outside, or where it compacted: it may go on from
+    /// somewhere earlier.
+    pub starts_turn: bool,
+    /// Of a kind that is known. The others only lead on to the next one.
+    pub known: bool,
+    /// The turn before it is over: no tool of it still runs.
+    pub ends_tools: bool,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+}
+
+#[derive(Debug)]
+pub(super) enum Item {
+    Entry(ChatEntry),
+    Tool { call: String, entry: ChatEntry },
+    Result(ToolResult),
+}
+
+/// What a tool answered.
+#[derive(Debug)]
+pub(super) struct ToolResult {
+    pub call: String,
+    pub text: String,
+    pub cut: bool,
+    pub failed: bool,
+    pub at_ms: i64,
+}
+
+impl ToolResult {
+    pub(super) fn complete(self, entry: &mut ChatEntry) {
+        let started = entry.at_ms;
+        if let Body::Tool {
+            result,
+            status,
+            duration_ms,
+            cut,
+            ..
+        } = &mut entry.body
+        {
+            *result = Some(self.text);
+            *status = match self.failed {
+                true => ToolStatus::Failed,
+                false => ToolStatus::Done,
+            };
+            *duration_ms = u64::try_from(self.at_ms - started).ok();
+            *cut |= self.cut;
+        }
+    }
+}
+
+/// A change to the messages that wait until Claude takes them.
+#[derive(Debug)]
+pub(super) enum QueueChange {
+    Add {
+        raw: String,
+        at_ms: i64,
+    },
+    /// The one with this text, or the first.
+    Take(Option<String>),
+    Clear,
+}
+
+/// The messages that wait, oldest first.
+#[derive(Debug, Default)]
+pub(super) struct Queue(Vec<Waiting>);
+
+#[derive(Debug)]
+struct Waiting {
+    raw: String,
+    at_ms: i64,
+    /// `None`: Claude Code wrote it for itself.
+    shown: Option<Queued>,
+}
+
+/// More than anybody would wait with.
+const MAX_QUEUED: usize = 50;
+
+impl Queue {
+    pub(super) fn apply(&mut self, change: QueueChange) {
+        match change {
+            QueueChange::Add { raw, at_ms } => {
+                if self.0.len() < MAX_QUEUED {
+                    let shown = match peer_message(&raw) {
+                        Some((from, text)) => Some(Queued {
+                            text: clean_prompt(text),
+                            from: Some(clean_identity(&from)),
+                        }),
+                        None => is_from_a_person(&raw).then(|| Queued {
+                            text: clean_prompt(&raw),
+                            from: None,
+                        }),
+                    };
+                    self.0.push(Waiting { raw, at_ms, shown });
+                }
+            }
+            QueueChange::Take(raw) => {
+                let at = match raw {
+                    Some(raw) => self.0.iter().position(|one| one.raw == raw),
+                    None => (!self.0.is_empty()).then_some(0),
+                };
+                if let Some(at) = at {
+                    self.0.remove(at);
+                }
+            }
+            QueueChange::Clear => self.0.clear(),
+        }
+    }
+
+    /// Those of a process that began at `since_ms`: an earlier one took its
+    /// queue with it.
+    pub(super) fn shown(&self, since_ms: i64) -> Vec<Queued> {
+        let waiting = self.0.iter().filter(|one| one.at_ms >= since_ms);
+        waiting.filter_map(|one| one.shown.clone()).collect()
+    }
+}
+
+/// A line about the queue. These have no place in the chain.
+pub(super) fn parse_queue(line: &[u8]) -> Option<QueueChange> {
+    // Most lines are not about it, and may be large.
+    let start = &line[..line.len().min(200)];
+    let mark = b"\"queue-operation\"";
+    start.windows(mark.len()).find(|part| part == mark)?;
+    let row: Value = serde_json::from_slice(line).ok()?;
+    if row["type"] != "queue-operation" {
+        return None;
+    }
+    let raw = row["content"].as_str().map(str::to_string);
+    match row["operation"].as_str()? {
+        "enqueue" => Some(QueueChange::Add {
+            raw: raw?,
+            at_ms: row["timestamp"].as_str().map_or(0, millis),
+        }),
+        "remove" | "dequeue" => Some(QueueChange::Take(raw)),
+        "popAll" | "clear" => Some(QueueChange::Clear),
+        _ => None,
+    }
+}
+
+/// Read the line that begins at `offset`. `None` when it is not a part of the
+/// conversation: bookkeeping, a subagent's line, or not JSON at all.
+pub(super) fn parse(line: &[u8], offset: u64) -> Option<Row> {
+    read(&serde_json::from_slice(line).ok()?, offset)
+}
+
+/// The same for a line that was parsed before.
+pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
+    let text = |key: &str| row.get(key).and_then(Value::as_str);
+    let uuid = text("uuid").filter(|id| id.len() <= MAX_ID)?.to_string();
+    if row["isSidechain"] == true {
+        return None;
+    }
+    let mut made = Made {
+        uuid: &uuid,
+        offset,
+        at_ms: text("timestamp").map_or(0, millis),
+        // The hook of a queued one named the turn that was on.
+        prompt_id: text("promptId").filter(|_| text("promptSource") != Some("queued")),
+        items: Vec::new(),
+    };
+    let (mut starts_turn, mut ends_tools, mut known) = (false, false, true);
+    let message = &row["message"];
+    let (mut model, mut effort) = (None, None);
+    match text("type")? {
+        "user" => {
+            starts_turn = made.user(row);
+            ends_tools = starts_turn || made.was_interrupted();
+        }
+        "assistant" => {
+            let name = message["model"].as_str().filter(|m| !m.starts_with('<'));
+            model = name.map(short);
+            effort = text("effort").map(short);
+            made.assistant(message, row["isApiErrorMessage"] == true);
+        }
+        "system" => {
+            starts_turn = text("subtype") == Some("compact_boundary");
+            ends_tools = made.system(row);
+        }
+        "attachment" => made.attachment(&row["attachment"]),
+        _ => known = false,
+    }
+    let items = made.items;
+    Some(Row {
+        // A compacted conversation goes on after what it was made from.
+        parent: text("parentUuid")
+            .or_else(|| text("logicalParentUuid"))
+            .map(str::to_string),
+        message_id: message["id"].as_str().map(str::to_string),
+        uuid,
+        items,
+        starts_turn,
+        known,
+        ends_tools,
+        model,
+        effort,
+    })
+}
+
+struct Made<'a> {
+    uuid: &'a str,
+    offset: u64,
+    at_ms: i64,
+    prompt_id: Option<&'a str>,
+    items: Vec<Item>,
+}
+
+impl Made<'_> {
+    fn entry(&self, body: Body) -> ChatEntry {
+        ChatEntry {
+            id: entry_id(self.offset, self.items.len(), self.uuid),
+            at_ms: self.at_ms,
+            prompt_id: None,
+            body,
+        }
+    }
+
+    fn push(&mut self, body: Body) {
+        let entry = self.entry(body);
+        self.items.push(Item::Entry(entry));
+    }
+
+    fn note(&mut self, note: NoteKind, text: &str, duration_ms: Option<u64>) {
+        let text = cap(&without_escapes(text), MAX_NOTE).0;
+        self.push(Body::Note {
+            note,
+            text,
+            duration_ms,
+        });
+    }
+
+    fn was_interrupted(&self) -> bool {
+        self.items.iter().any(|item| {
+            matches!(item, Item::Entry(entry)
+                if matches!(entry.body, Body::Note { note: NoteKind::Interrupted, .. }))
+        })
+    }
+
+    fn prompt(&mut self, text: &str, files: Vec<ChatFile>) {
+        let (text, files) = files::of_prompt(text, files);
+        let mut entry = self.entry(Body::Prompt {
+            text,
+            images: files
+                .iter()
+                .filter(|file| file.media_type.is_some())
+                .count() as u32,
+            files,
+            sender: None,
+            unknown_sender: false,
+        });
+        entry.prompt_id = self.prompt_id.map(str::to_string);
+        self.items.push(Item::Entry(entry));
+    }
+
+    /// A message of another Claude session.
+    fn peer(&mut self, origin: &Value, raw: &str) {
+        let wrapped = peer_message(raw);
+        let name = origin["name"].as_str().map(str::to_string);
+        let name = name.or_else(|| wrapped.as_ref().map(|(from, _)| from.clone()));
+        let text = origin["body"].as_str();
+        let text = text.or(wrapped.as_ref().map(|(_, text)| *text));
+        self.push(Body::Peer {
+            from: clean_identity(&name.unwrap_or_default()),
+            session_id: None,
+            text: clean_prompt(text.unwrap_or(raw)),
+            agent: origin["senderTaskId"].is_string(),
+        });
+    }
+
+    /// Claude Code tells Claude that something in the background has ended.
+    fn task(&mut self, note: &str) {
+        let Some((_, _, status)) = note_of(note) else {
+            return;
+        };
+        let summary = clean_text(inside(note, "summary").unwrap_or_default());
+        // `Background command "Run the tests" completed (exit code 0)`
+        let named = summary
+            .split_once('"')
+            .and_then(|(_, rest)| rest.rsplit_once('"'));
+        let title = named.map_or(&*summary, |(title, _)| title).to_string();
+        self.push(Body::Task { title, status });
+    }
+
+    /// True when it is something that was sent to Claude.
+    fn user(&mut self, row: &Value) -> bool {
+        let origin = &row["origin"];
+        let from = origin["kind"].as_str();
+        let content = &row["message"]["content"];
+        if from == Some("peer") {
+            self.peer(origin, &said(content, &Value::Null).0);
+            return true;
+        }
+        if from == Some("task-notification") {
+            self.task(&said(content, &Value::Null).0);
+            return false;
+        }
+        if row["isCompactSummary"] == true || row["isMeta"] == true {
+            return false;
+        }
+        for block in blocks(content) {
+            if let Some(call) = block["tool_use_id"].as_str() {
+                let (text, cut) = result_text(&block["content"]);
+                self.items.push(Item::Result(ToolResult {
+                    call: call.to_string(),
+                    text,
+                    cut,
+                    failed: block["is_error"] == true,
+                    at_ms: self.at_ms,
+                }));
+            }
+        }
+        if !self.items.is_empty() {
+            return false;
+        }
+        let (text, sent) = said(content, &row["imagePasteIds"]);
+        let start = text.trim_start();
+        if start.starts_with("[Request interrupted by user") {
+            self.note(NoteKind::Interrupted, "", None);
+            return false;
+        }
+        if start.starts_with("<command-name>") || start.starts_with("<command-message>") {
+            let command = inside(start, "command-name").unwrap_or_default().trim();
+            let args = inside(start, "command-args").unwrap_or_default().trim();
+            let line = format!("{command} {args}");
+            if from == Some("human") {
+                // A command that is a prompt for Claude.
+                self.prompt(line.trim(), Vec::new());
+            } else if command != "/compact" {
+                self.note(NoteKind::Command, line.trim(), None);
+            }
+            return true;
+        }
+        if let Some(command) = inside(start, "bash-input").filter(|_| start.starts_with('<')) {
+            self.prompt(&format!("!{}", command.trim()), Vec::new());
+            return true;
+        }
+        if start.starts_with('<') && self.command_output(start) {
+            return false;
+        }
+        // Written by Claude Code itself, for Claude.
+        let by_harness = from.is_some_and(|kind| kind != "human")
+            || start.starts_with("<system-reminder>")
+            || start.starts_with("<local-command-");
+        if by_harness || (sent.is_empty() && !is_from_a_person(&text)) {
+            return false;
+        }
+        self.prompt(&text, sent);
+        true
+    }
+
+    /// What a command printed that Claude did not run. True when it was one.
+    fn command_output(&mut self, text: &str) -> bool {
+        let shown: Vec<&str> = [
+            "local-command-stdout",
+            "local-command-stderr",
+            "bash-stdout",
+            "bash-stderr",
+        ]
+        .iter()
+        .filter_map(|tag| inside(text, tag))
+        .collect();
+        let output = without_escapes(&shown.join("\n"));
+        // The note about compacting says enough.
+        if !output.trim().is_empty() && !output.starts_with("Compacted ") {
+            self.note(NoteKind::Command, output.trim(), None);
+        }
+        !shown.is_empty()
+    }
+
+    fn assistant(&mut self, message: &Value, is_error: bool) {
+        let blocks = message["content"].as_array();
+        for block in blocks.map(Vec::as_slice).unwrap_or_default() {
+            let text = |key: &str| block[key].as_str().unwrap_or_default();
+            match text("type") {
+                "text" if is_error => self.note(NoteKind::Error, text("text"), None),
+                "text" => {
+                    let said = text("text").trim();
+                    let nothing = message["model"] == "<synthetic>" || said == "(no content)";
+                    if !said.is_empty() && !nothing {
+                        let text = cap(said, MAX_TEXT).0;
+                        self.push(Body::Text { text });
+                    }
+                }
+                "thinking" if !text("thinking").trim().is_empty() => {
+                    let text = cap(text("thinking").trim(), MAX_TEXT).0;
+                    self.push(Body::Thinking { text });
+                }
+                "tool_use" | "server_tool_use" => {
+                    let (name, input) = (text("name"), &block["input"]);
+                    let (shown, cut) = shorten_json(input, MAX_TOOL_TEXT);
+                    let name = cap(name, MAX_TOOL_NAME).0;
+                    let entry = self.entry(Body::Tool {
+                        title: title(&name, input),
+                        name,
+                        input: shown,
+                        result: None,
+                        status: ToolStatus::Running,
+                        duration_ms: None,
+                        cut,
+                    });
+                    self.items.push(Item::Tool {
+                        call: text("id").to_string(),
+                        entry,
+                    });
+                }
+                // What a tool found that runs at Anthropic, such as a search.
+                kind if kind.ends_with("_tool_result") => {
+                    let content = &block["content"];
+                    let error = content["error_code"].as_str();
+                    let (text, cut) = match error {
+                        Some(code) => (code.to_string(), false),
+                        None => result_text(content),
+                    };
+                    self.items.push(Item::Result(ToolResult {
+                        call: text_of(block, "tool_use_id"),
+                        text,
+                        cut,
+                        failed: error.is_some() || block["is_error"] == true,
+                        at_ms: self.at_ms,
+                    }));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// True when the turn is over.
+    fn system(&mut self, row: &Value) -> bool {
+        match row["subtype"].as_str().unwrap_or_default() {
+            "compact_boundary" => self.note(NoteKind::Compacted, "", None),
+            "turn_duration" => {
+                self.note(NoteKind::TurnEnd, "", row["durationMs"].as_u64());
+                return true;
+            }
+            "local_command" => {
+                self.command_output(row["content"].as_str().unwrap_or_default());
+            }
+            _ => {}
+        }
+        false
+    }
+
+    /// A message that arrived in the middle of a turn has no line of its own.
+    fn attachment(&mut self, attachment: &Value) {
+        if attachment["type"] != "queued_command" {
+            return;
+        }
+        let origin = &attachment["origin"];
+        let (text, sent) = said(&attachment["prompt"], &attachment["imagePasteIds"]);
+        match origin["kind"].as_str() {
+            Some("peer") => self.peer(origin, &text),
+            Some("task-notification") => self.task(&text),
+            None | Some("human") if !sent.is_empty() || is_from_a_person(&text) => {
+                self.prompt(&text, sent);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn text_of(block: &Value, key: &str) -> String {
+    block[key].as_str().unwrap_or_default().to_string()
+}
+
+/// `<offset>.<n>.<uuid>`: where the entry is, and proof that it still is.
+fn entry_id(offset: u64, n: usize, uuid: &str) -> String {
+    format!("{offset}.{n}.{uuid}")
+}
+
+pub(super) fn read_id(id: &str) -> Option<(u64, usize, &str)> {
+    let mut parts = id.splitn(3, '.');
+    let offset = parts.next()?.parse().ok()?;
+    let n = parts.next()?.parse().ok()?;
+    parts.next().map(|uuid| (offset, n, uuid))
+}
+
+pub(super) fn millis(timestamp: &str) -> i64 {
+    chrono::DateTime::parse_from_rfc3339(timestamp).map_or(0, |at| at.timestamp_millis())
+}
+
+/// The text a person sent, and the files that are in the message itself.
+fn said(content: &Value, numbers: &Value) -> (String, Vec<ChatFile>) {
+    if let Some(text) = content.as_str() {
+        return (text.to_string(), Vec::new());
+    }
+    let mut text = Vec::new();
+    for block in blocks(content) {
+        let part = block["text"].as_str().unwrap_or_default();
+        if block["type"] == "text" && !part.trim_start().starts_with("<system-reminder>") {
+            text.push(part);
+        }
+    }
+    (text.join("\n"), files::in_message(content, numbers))
+}
+
+pub(super) fn blocks(content: &Value) -> &[Value] {
+    content.as_array().map(Vec::as_slice).unwrap_or_default()
+}

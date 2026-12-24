@@ -1,0 +1,28 @@
+.chip {
+  display: inline-flex;
+  flex: 0 4 auto;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 34px;
+  max-width: 260px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--person) 14%, transparent);
+  color: var(--person);
+  font-family: var(--font-sans);
+  font-size: var(--type-caption-size);
+  font-weight: 500;
+  line-height: var(--type-caption-lh);
+}
+
+.chip svg {
+  flex-shrink: 0;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,147 @@
+---
+title: Working together
+description: Let people on other machines into a session, tag them when you need an answer, and see who asked and decided what.
+---
+
+Several people can work in the same Claude session, each on their own computer. The session runs on one computer, the **host**. The others see it live and can type in it.
+
+Nobody sees your Claude sessions until you turn on **Remote** for them.
+
+:::caution[What others can do]
+People on paired machines can read the whole conversation, type and run commands here.
+
+By default Claude does not ask before it runs a command. Let in only people you would give a terminal on your computer.
+:::
+
+## Let somebody in
+
+You do this on the computer that runs the session.
+
+### 1. Share the machine
+
+1. Click **Share this machine** at the bottom of the sidebar.
+2. Copy the **connection string** and send it to the other person. It looks like `claudette://work-laptop.local:7683/aBcDeFgH1234`.
+
+Treat this string like a password. Anyone who has it can connect. **Reset pairing** in the same window makes a new one and disconnects everybody.
+
+### 2. Turn on Remote
+
+Click **Remote** at the top of the session and turn on **This session**. You can also right-click the session in the sidebar or on the Dashboard.
+
+If the machine isn't shared yet, the same place has the button **Turn on Share this machine**.
+
+### 3. The other person joins
+
+1. In Coclaude on the other computer, click **Add remote machine** at the bottom of the sidebar.
+2. Paste the connection string. On the same network the computer also appears under **Nearby**; there you enter only the last part of the string, the pairing token.
+3. Check **Your name**. It starts as the name of the computer.
+4. Add **Your role** if you like, for example `BA`. Others then see you as "Mai - BA".
+5. Click **Connect**, or **Pair** for a machine under **Nearby**.
+
+Your computer now appears in their sidebar with its projects and the sessions they may see. A click opens one.
+
+### What they see in the sidebar
+
+- Every computer is a group: **This machine** first, then the paired ones. Click a header to fold its group.
+- Each group scrolls by itself, so a computer with many sessions doesn't push the others away.
+- The header shows how many sessions there are, and how many wait for an answer.
+- What you haven't shared is behind a line such as "3 not shared with you". **Show** lists it, but your Claude conversations there stay hidden.
+
+Name and role can have up to 40 characters each. They are what people typed; Coclaude does not check them. You can change them each time you connect to a new machine.
+
+See [Remote machines](/co-claude/features/remote-workspaces/) for connections, servers without a screen and security.
+
+## What each person can do
+
+| | Host | Others |
+|---|---|---|
+| Read the conversation and the history | Yes | While Remote is on |
+| Send messages, pictures and files | Yes | Yes |
+| Answer questions, plans and permissions | Yes | Yes |
+| Stop the work, or stop and restart Claude | Yes | Yes |
+| Start new sessions in the host's projects | Yes | Yes |
+| Answer **Trust this folder?** when a session starts | Yes | No |
+| Turn Remote on or off | Yes | No |
+
+A session that somebody starts from another machine is open to others from the beginning.
+
+Everybody has their own view: one person can use the chat while another uses the terminal. A terminal has one size, so people who use the terminal view at the same time all get the size of the smallest window.
+
+When several people send at the same moment, the messages go in one after the other. A message waits up to 15 seconds for its turn. After that it comes back into the box with "Not sent: other messages go in first", and you can send it again. It also comes back when somebody has typed text in the terminal and not sent it.
+
+## Remote for several sessions
+
+**Remote** has wider switches too:
+
+- **All sessions here, also new ones**: every session on the same files. You see it when a session has others below it, or is a [lead](/co-claude/features/lead-sessions/).
+- **All sessions in this project, also new ones**: every session of the project, in all its copies. You can also right-click the project and choose **Remote for all sessions in this project**. The project then has a Remote sign in the sidebar.
+
+Before one of these turns on, Coclaude names the sessions that others will see. Click **Turn on** to agree. Claude in a shared session can also see the names of your other Claude sessions on this computer and write to them.
+
+## Turn it off
+
+Turn the switch off and the others leave at once. You can turn off a single session while its project stays on.
+
+After Coclaude restarts on the host, Remote is off for everything. Turn it on again when you need it.
+
+## Human Team
+
+**Human Team** in the right panel, under **Overview**, lists the people at the computer that runs the session. The host sees everybody who is connected. The others see the host and the people in sessions they may open themselves. Each person has their own colour, everywhere in the app.
+
+Who is in the session you have open comes first. From 12 people on, **In this session** and **Elsewhere** have their own headings, and you can search for a name or a role.
+
+Below each name you see the sessions that person is looking at, or typing in. Click one to open it.
+
+The top of a session also shows who is in it.
+
+## Tag people
+
+Type `@` in the message box and choose a name to ask somebody something:
+
+> @Mai is this error text correct for new customers?
+
+People come first in the list, before files. Claude can tag people too, in its questions and answers. When two people have the same name, the one who comes later gets a number, such as "Mai 2". So a tag always means one person.
+
+In the terminal you see `+Mai` instead of `@Mai`. Claude Code reads `@` as a file, so Coclaude sends the name with `+`. In the terminal view you can type `+Mai` yourself.
+
+The person who is tagged gets:
+
+- a purple dot on the session;
+- a notice at the top right, such as "Mai tagged you in Checkout", for 12 seconds. A click opens the session at the question;
+- the sound for **Agent question** from [Notifications](/co-claude/features/notifications/).
+
+When the Coclaude window is hidden, the notice comes from the system. Nothing appears for a session you are looking at.
+
+The purple dot goes away when the person opens the session.
+
+Everybody who sees the session also sees who it waits for: that person's coloured mark is on its row, on the Dashboard and at the top of the session. It goes away when that person answers, when Claude's question is answered, or when somebody who wasn't asked sends the next message.
+
+You can tag only people who are connected and may open the session. So turn on Remote before you tag somebody on another computer.
+
+## What Claude knows about people
+
+Claude gets the text that was typed, and nothing about who typed it. Names, roles, colours and the history are for people only. If it matters who says something, write it in the message.
+
+## History
+
+**History** at the top of a session lists what people and Claude did, by day: messages, tags, answers to questions, plans that were approved or sent back, permissions, work that was stopped, Remote turned on or off, who joined or left, and sessions that Claude opened. Each entry has the person's name and role at that moment, and the time.
+
+- **All**, **Messages** and **Decisions** choose what you see. Decisions are answers, plans and permissions.
+- A tag says who was asked, such as "Claude asked Mai".
+- Choose one person to see what they did and what they were asked, or search for a name or for words. Older entries load when you scroll up.
+- Click an entry to see its place in the chat.
+- For a session that opened others, **Include sessions it opened** adds what happened there.
+- `Escape` closes the list.
+
+Good to know:
+
+- Nobody can change or remove an entry in the app. The list is on the computer that runs the session. It goes away when you delete the session.
+- When Coclaude can't tell who did something, for example because two people pressed `Enter` at the same moment, it says **Unknown**.
+- A computer with an older version lists only the messages.
+
+## Limits
+
+- **Remote is not a security boundary.** It hides sessions from paired machines, but a paired machine can still open a terminal on the host. Pair only with people you trust.
+- **Accounts.** Everybody in a session uses the Claude account of the host. Read [who may use your account](/co-claude/features/remote-workspaces/) first. For a team, sign the host in with an API key or your company's gateway.
+- **Versions.** Both computers need a version with this feature. Otherwise you see "That machine needs an update".
+- **Standalone server.** A [`claudette-server`](/co-claude/features/remote-workspaces/#headless-server-standalone) has no Remote switch. Every paired machine sees every Claude session on it.

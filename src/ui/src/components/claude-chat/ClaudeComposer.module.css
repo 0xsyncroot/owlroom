@@ -1,0 +1,224 @@
+.box {
+  /* The lists for / and @ keep the accent for what Claude does. */
+  --picker-mark: var(--text-primary);
+  --picker-selected: var(--hover-bg);
+  --line: 22px;
+  /* How much of the window it may take. */
+  --most: 40vh;
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--edge-highlight);
+  transition: border-color var(--transition-fast);
+}
+
+.box[data-files] {
+  --most: 50vh;
+}
+
+.box:focus-within {
+  border-color: var(--text-faint);
+}
+
+.purpose {
+  padding: 8px 14px 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 7px;
+}
+
+/* More than a line: the text over the whole width, the buttons below. */
+.bar[data-tall] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.bar[data-tall] .textWrap {
+  order: -1;
+  flex: 1 0 100%;
+  padding: 8px 3px 5px 9px;
+  box-sizing: border-box;
+}
+
+.bar[data-tall] .highlight {
+  inset: 8px 3px 5px 9px;
+}
+
+.bar[data-tall] .attach {
+  margin-right: auto;
+}
+
+.attach {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.voice {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+
+/* As quiet as the "+" until it listens. */
+.voice[data-idle] > button:not(:hover) {
+  border-color: transparent;
+  background: none;
+}
+
+.tool,
+.send {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.tool:hover,
+.tool[aria-expanded="true"] {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.send {
+  margin-left: 4px;
+  background: var(--accent-primary);
+  color: var(--on-accent);
+}
+
+.send:hover:not(:disabled) {
+  background: var(--accent-dim);
+}
+
+.send:disabled {
+  background: var(--hover-bg);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* A plain square. Coral is for sending. */
+.send[data-stop] {
+  background: none;
+  color: var(--text-primary);
+}
+
+.send[data-stop]:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.stop {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: currentColor;
+}
+
+.tool:focus-visible,
+.send:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.textWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 0 5px 6px;
+}
+
+/* No room above and below inside: so its height is full lines only. */
+.input,
+.highlight {
+  box-sizing: border-box;
+  padding: 0 6px 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: var(--line);
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+/* As high as its text up to eight lines, then it scrolls. In a low window
+   less, so that the box takes at most `--most` of it: never under three. */
+.input {
+  --lines: max(3 * var(--line), min(8 * var(--line), var(--most) - var(--above, 0px) - 67px));
+
+  display: block;
+  width: 100%;
+  field-sizing: content;
+  min-height: var(--line);
+  max-height: var(--lines);
+  margin: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--text-primary);
+  resize: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: var(--text-faint) transparent;
+}
+
+/* Full lines also in a low window. */
+@supports (width: round(down, 1px, 1px)) {
+  .input {
+    max-height: round(down, var(--lines), var(--line));
+  }
+}
+
+/* Its width stays the same when the scroll bar comes. */
+.bar[data-tall] .input,
+.bar[data-tall] .highlight {
+  scrollbar-gutter: stable;
+}
+
+/* The box around it shows the focus. */
+.input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+}
+
+.input[data-highlight] {
+  color: transparent;
+  caret-color: var(--text-primary);
+}
+
+.highlight {
+  position: absolute;
+  inset: 5px 0 5px 6px;
+  overflow: hidden;
+  color: var(--text-primary);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box,
+  .tool,
+  .send {
+    transition: none;
+  }
+}

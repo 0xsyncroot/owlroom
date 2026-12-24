@@ -1,0 +1,129 @@
+---
+title: Pinned prompts
+description: Named prompt shortcuts that appear above the chat composer for fast, repeatable workflows.
+---
+
+:::note
+The pills are for agents other than Claude, such as Codex. A [Claude session](/co-claude/features/claude-sessions/#what-claude-sessions-do-not-use) does not show them. A pinned prompt that opens its own chat can start a Claude session: use **New session with** in the menu of a project or session. The plan and fast mode choices do not apply there.
+:::
+
+Pinned prompts are named shortcuts that appear as clickable pills above the chat composer. Use them to send recurring instructions, slash commands, or multi-line prompts in a single click — without retyping or scrolling through history.
+
+## The prompt bar
+
+When at least one pinned prompt is configured, a row of pills appears above the chat input. Each pill shows the prompt's **display name** and an icon for what a click does: send it, open it in a new chat, or insert it into the composer. Clicking a pill either sends the prompt immediately or inserts it into the composer, depending on the prompt's **When clicked** setting.
+
+The first five prompts (repository prompts first, then global ones) show as pills. The rest are under a **+N** button at the end of the row, in the same order. Prompts that open their own chat are also listed under **Start from a pinned prompt** in the tab strip's `+` menu.
+
+## Auto-send vs insert
+
+Each pinned prompt has a **When clicked** choice:
+
+| Mode | Behavior |
+|------|----------|
+| **Send right away** | Clicking the pill sends the prompt immediately, as if you had typed it and pressed Enter |
+| **Insert to edit** | Clicking the pill inserts the prompt text into the composer so you can review or edit before sending |
+
+Use **Send right away** for prompts you always want to run as-is. Leave it on **Insert to edit** for templates you customize each time.
+
+## Toolbar overrides
+
+These live under **Before it runs** in the prompt editor.
+
+Each pinned prompt can also carry an opinion about the four chat-toolbar toggles:
+
+- **Plan mode**
+- **Fast mode** (Codex)
+
+Each override is **tri-state**: `Inherit`, `On`, or `Off`.
+
+For Codex, **Plan mode** starts its plan collaboration mode.
+
+| Setting | Behavior on click |
+|---------|-------------------|
+| **Inherit** (default) | The toolbar toggle is left at whatever you've selected for the session |
+| **On** | The toolbar toggle is flipped on before the prompt runs |
+| **Off** | The toolbar toggle is flipped off before the prompt runs |
+
+Overrides are applied to the live toolbar — the change is **sticky**, not per-turn. After clicking the pinned prompt, the toolbar shows the new state and follow-up turns inherit it until you flip the toggle back yourself.
+
+A typical use: an "Incorporate feedback" prompt that must run outside plan mode can pin **Plan mode: Off**, so clicking the pill always disables plan mode before sending — even if you forgot the toolbar was still on plan.
+
+Overrides apply whether the prompt sends right away or inserts to edit. With **Insert to edit** you'll see the toolbar update *before* you edit the inserted prompt.
+
+## Launch options
+
+Beyond the toolbar toggles, a pinned prompt can decide **where** it runs and **on which model**. **Runs in** is its own control in the prompt editor; **Model** sits under **Before it runs**. They are independent of each other.
+
+### Runs in a new chat
+
+With **Runs in** set to **A new chat**, clicking the pill:
+
+1. Creates a fresh chat session in the current workspace
+2. Names that tab after the prompt's display name
+3. Applies the prompt's toolbar overrides and model to it
+4. Switches to it and runs the prompt there
+
+The tab you clicked from is left untouched — its conversation, toolbar state, and any in-progress turn all continue undisturbed.
+
+Because the tab is explicitly named after the prompt, Coclaude's automatic session naming is skipped for it. You can still rename it by double-clicking the tab.
+
+With **Insert to edit**, the new tab opens with the prompt text already in its composer instead of sending it.
+
+### Model
+
+The **Model** dropdown selects a model before the prompt runs. Leave it on **Inherit (don't change)** — the default — for the prompt to use whatever model the target session already has.
+
+| Combination | What happens |
+|-------------|--------------|
+| Model + **new chat** | The fresh tab starts on that model. Nothing to migrate, so switching backends here is free |
+| Model, **this chat** | The active session switches models before the prompt runs — exactly like the `/model` slash command, including its context handling |
+
+Switching model in the active session follows the same rules as the toolbar picker: a swap within the same runtime (say from one Codex model to another) keeps the conversation, while a swap across runtimes (say Codex to Antigravity) carries the prior turns over as a summary prelude.
+
+If a pinned prompt's model becomes unavailable — you disabled its backend, or the provider stopped offering it — the prompt still runs, on the session's own model. The editor keeps your choice and flags it as unavailable so re-enabling the backend restores it.
+
+:::tip[The review-in-Codex workflow]
+A common setup: a global **Review** prompt with the body `/code-review`, **Send right away**, **A new chat**, and **Model** set to a Codex model. One click on the pill while you're mid-implementation opens a separate, named review tab on a second opinion — without disturbing the session doing the work.
+:::
+
+## Using "/" in prompt bodies
+
+When creating or editing a pinned prompt, the **Prompt** field supports the same **/** slash command picker as the main chat composer. Type `/` to open the picker and select a command to insert it.
+
+This lets you build prompts that combine slash commands with custom context — for example, a "Review changes" prompt that runs `/review` followed by project-specific instructions.
+
+## The pinned prompts page
+
+Manage prompts at **Settings → Pinned prompts**. The page has two panes.
+
+**The list** shows prompts in the order they appear above the composer. Repository prompts come first, then **All projects** prompts, and prompts past the fifth sit under **More**. Each row shows a behavior icon (insert, send, or new chat), the name, a summary such as "Sends · new chat · gpt-5-codex", and the slot it occupies (**Pill 1** to **Pill 5**, or **More**). Drag a row, or use its up and down buttons, to reorder it within its group. A global prompt hidden by a same-named repository prompt is listed last as **Overridden**.
+
+**The editor** edits the selected prompt:
+
+1. **In the composer** shows how the pill will look.
+2. **Name** is the pill label, unique within its scope.
+3. **Available in** is **All projects** or a single repository. It is chosen when the prompt is created.
+4. **Prompt** accepts a slash command (type **/** for the picker) or any prompt text.
+5. **When clicked** is **Insert to edit** or **Send right away**.
+6. **Runs in** is **This chat** or **A new chat**.
+7. **Before it runs** holds the **Model** and the **Plan mode** and **Fast mode** overrides, each `Inherit`, `On`, or `Off` (see [Toolbar Overrides](#toolbar-overrides) and [Launch Options](#launch-options)).
+8. **Duplicate** copies the prompt under a new name; **Delete** removes it after a confirmation.
+
+Click **New prompt** to start a draft. It is created as soon as it has a name and a prompt body. After that, changes save automatically: text fields save when you leave them (or press `⌘/Ctrl + Enter`), and the other controls save as soon as you change them. Press `Esc` to drop unsaved text. A prompt is never saved with an empty name or body.
+
+When a repository is selected with the scope switch, the list shows that repository's prompts followed by the global ones.
+
+## Repo-specific prompts
+
+Each repository can have its own pinned prompts that appear only when working in that repo. Manage them at **Settings → Projects → [project name] → Pinned prompts**, or pick the repository with the scope switch on **Settings → Pinned prompts**.
+
+Repo prompts appear **before** global prompts in the pill bar. See [Per-repo settings](/co-claude/features/per-repo-settings/) for other repository-level configuration.
+
+## Inheritance and overrides
+
+Repositories inherit all global pinned prompts automatically. If a repo defines a prompt with the **same display name** as a global prompt, the repo's version takes precedence and the global one is hidden.
+
+In repo settings, inherited global prompts are listed below the repo-specific prompts. Any global prompt that is being overridden by a repo prompt of the same display name shows an **Overridden** badge.
+
+This lets you define a common baseline globally while tailoring specific prompts per project — for example, a global "Run tests" prompt that a repo overrides with its specific test command.

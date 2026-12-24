@@ -1,0 +1,69 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rowTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.name {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.harness {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  margin-left: 6px;
+}
+
+.cost {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.estimated {
+  cursor: help;
+}
+
+.bar {
+  /* A fixed height: only the width tracks the row's share of tokens. */
+  height: 8px;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--data-base);
+}
+
+.sub {
+  display: flex;
+  gap: 8px;
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-lh);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.error {
+  font-size: var(--type-caption-size);
+  color: var(--text-muted);
+}

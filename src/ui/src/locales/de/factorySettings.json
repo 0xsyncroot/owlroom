@@ -1,0 +1,9 @@
+{
+  "silence": {
+    "label": "Schwellwert für Stille (Sekunden)",
+    "description": "Wie lange ein Fabriklauf still bleiben darf, bevor die Fabrik ihn anstößt. Standard {{default}}, Minimum {{min}}.",
+    "too_low": "Der Schwellwert muss mindestens {{min}} Sekunden betragen. Der gespeicherte Wert bleibt unverändert.",
+    "invalid": "Gib eine ganze Zahl in Sekunden ein. Der gespeicherte Wert bleibt unverändert.",
+    "too_high": "Der Schwellwert darf höchstens {{max}} Sekunden (ein Tag) betragen. Der gespeicherte Wert bleibt unverändert."
+  }
+}

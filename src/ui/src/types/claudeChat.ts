@@ -1,0 +1,199 @@
+/** What Claude Code reports about a session, for showing it as a chat. The
+ *  real `claude` runs in a terminal; this is only its record. Mirrors the
+ *  Rust side. */
+
+export interface ClaudeChatSender {
+  name: string;
+  role: string | null;
+}
+
+interface EntryBase {
+  id: string;
+  at_ms: number;
+}
+
+/** A file that went with a message. */
+export interface ClaudePromptFile {
+  /** Its place in the message, for `load_claude_chat_file`. */
+  index: number;
+  name: string;
+  kind: "image" | "file";
+  media_type: string | null;
+  /** The 3 of `[Image #3]`, as texts name it. Null when it isn't known. */
+  number?: number | null;
+}
+
+export interface ClaudePromptEntry extends EntryBase {
+  kind: "prompt";
+  /** What was typed, without how the files were handed to Claude. */
+  text: string;
+  images: number;
+  /** An older host only counts the pictures. */
+  files?: ClaudePromptFile[];
+  /** Null when it was sent on the machine that runs the session. */
+  sender: ClaudeChatSender | null;
+  /** Someone on another machine sent it, but not who. */
+  unknown_sender?: boolean;
+  /** Claude's own id of the message. Not known of one that was sent while
+   *  Claude was working. */
+  prompt_id?: string | null;
+}
+
+/** What another Claude session wrote to this one. */
+export interface ClaudePeerEntry extends EntryBase {
+  kind: "peer";
+  from: string;
+  text: string;
+  /** From a subagent of this session. */
+  agent?: boolean;
+  /** The session of ours that sent it, when this person may see it. */
+  session_id?: string | null;
+}
+
+/** Something that ran in the background is over. */
+export interface ClaudeTaskEntry extends EntryBase {
+  kind: "task";
+  title: string;
+  status: "completed" | "failed" | "stopped";
+}
+
+export interface ClaudeTextEntry extends EntryBase {
+  kind: "text";
+  /** Markdown. */
+  text: string;
+}
+
+export interface ClaudeThinkingEntry extends EntryBase {
+  kind: "thinking";
+  text: string;
+}
+
+export interface ClaudeToolEntry extends EntryBase {
+  kind: "tool";
+  name: string;
+  title: string;
+  /** JSON, not complete when `cut`. */
+  input: string;
+  result: string | null;
+  status: "running" | "done" | "failed";
+  duration_ms: number | null;
+  /** The input or the result was shortened. */
+  cut: boolean;
+}
+
+export type ClaudeNote = "compacted" | "interrupted" | "error" | "command" | "turn_end";
+
+export interface ClaudeNoteEntry extends EntryBase {
+  kind: "note";
+  note: ClaudeNote;
+  text: string;
+  duration_ms: number | null;
+}
+
+export type ClaudeChatEntry =
+  | ClaudePromptEntry
+  | ClaudePeerEntry
+  | ClaudeTaskEntry
+  | ClaudeTextEntry
+  | ClaudeThinkingEntry
+  | ClaudeToolEntry
+  | ClaudeNoteEntry;
+
+/** A message that waits until Claude takes it. */
+export interface ClaudeQueued {
+  text: string;
+  /** The Claude session that sent it, null for a person's. */
+  from: string | null;
+}
+
+/** The text Claude is writing right now. */
+export interface ClaudeLiveText {
+  message_id: string;
+  text: string;
+}
+
+export interface ClaudeAskOption {
+  label: string;
+  description: string;
+  preview: string | null;
+}
+
+export interface ClaudeAskQuestion {
+  question: string;
+  header: string;
+  multi_select: boolean;
+  options: ClaudeAskOption[];
+}
+
+/** What Claude waits for, when it can be answered outside its terminal. */
+export interface ClaudeAsk {
+  id: string;
+  at_ms: number;
+  kind: "question" | "plan" | "confirm";
+  questions: ClaudeAskQuestion[];
+  /** Markdown, for "plan". */
+  plan: string | null;
+  tool: string | null;
+  detail: string | null;
+  /** The whole input of `tool` as JSON; missing on an older machine. */
+  input?: string | null;
+  /** `input` or `detail` is shorter than what Claude wants to do. */
+  cut?: boolean;
+}
+
+export type ClaudeAskAnswer =
+  /** Several choices as "A, B", or the person's own words. */
+  | { type: "answers"; answers: Record<string, string> }
+  | { type: "allow" }
+  | { type: "deny"; message?: string };
+
+/** One of the lists Claude Code shows before its input box is there, or after
+ *  a command like `/add-dir`. The words are its own. */
+export interface ClaudeStartQuestion {
+  id: string;
+  kind: "trust" | "other";
+  title: string;
+  lines: string[];
+  path: string | null;
+  options: string[];
+}
+
+interface ClaudeChatNow {
+  live: ClaudeLiveText | null;
+  ask: ClaudeAsk | null;
+  queued: ClaudeQueued[];
+  /** Missing on an older machine, whose questions only its terminal shows. */
+  question?: ClaudeStartQuestion | null;
+  /** Claude is past the questions it asks at its own start (trust, login). */
+  started: boolean;
+  model: string | null;
+  effort: string | null;
+  /** How much Claude asks, by its own names. Missing on an older machine, and
+   *  null while nothing runs. */
+  permission_mode?: string | null;
+}
+
+export interface ClaudeChatPage extends ClaudeChatNow {
+  /** Changes with the conversation: /clear, /resume, rewind. */
+  epoch: number;
+  /** Of the last event this page contains. */
+  seq: number;
+  /** Oldest first. */
+  entries: ClaudeChatEntry[];
+  has_more: boolean;
+}
+
+export interface ClaudeOlderEntries {
+  entries: ClaudeChatEntry[];
+  has_more: boolean;
+}
+
+/** Payload of the `claude-session-chat` event. */
+export interface ClaudeChatChanged extends ClaudeChatNow {
+  chat_session_id: string;
+  epoch: number;
+  seq: number;
+  /** Each replaces the entry with its id, or comes after the last one. */
+  upserts: ClaudeChatEntry[];
+  remote_connection_id?: string | null;
+}

@@ -1,0 +1,220 @@
+---
+title: Installation
+description: Build Coclaude from source on Windows, macOS or Linux.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+There are no prebuilt downloads yet, and the app does not update itself. You build it from source, and you update it by pulling the new code and building again.
+
+## What you need
+
+- **Windows 10 or 11** with the WebView2 runtime, **macOS**, or **Linux**.
+- **Claude Code**, installed and signed in.
+- **git**.
+
+A graphics card is not needed. See [Many sessions on small machines](/co-claude/features/many-sessions/).
+
+:::note[WebView2 on Windows]
+Coclaude draws its window with Microsoft's WebView2 runtime. It is part of Windows 11 and of most Windows 10 systems. **Windows 10 LTSC does not have it**, so [install it from Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) first. When it is missing, Coclaude says so at the start and can open the download page.
+:::
+
+## 1. Install Claude Code
+
+Coclaude runs the `claude` CLI that is on your machine. Install it and sign in once:
+
+1. Follow the [Claude Code setup guide](https://code.claude.com/docs/en/setup).
+2. Run `claude` in a terminal and finish the sign-in.
+
+If `claude` is missing, a session shows "Claude is not installed". Other agents, such as Codex, need their own CLI; see [Agent providers](/co-claude/features/providers/).
+
+## 2. Install the build tools
+
+On every system you need:
+
+- git
+- [Rust](https://rustup.rs/)
+- [Bun](https://bun.sh/)
+- The [Tauri](https://tauri.app/start/) command line: `cargo install tauri-cli --version "^2" --locked`
+
+Then install what your system needs:
+
+<Tabs>
+  <TabItem label="macOS">
+    ```bash
+    xcode-select --install
+    ```
+  </TabItem>
+  <TabItem label="Linux (Debian/Ubuntu)">
+    ```bash
+    sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
+      libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+      libasound2-dev
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    Install [Visual Studio C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **Desktop development with C++** workload, then install the Rust toolchain via [rustup](https://rustup.rs/).
+
+    On ARM64, also install Clang/LLVM (e.g. `scoop install llvm`) — the `ring` build script requires `clang` on PATH for its ARM assembly.
+
+    For development, use **PowerShell 7 (`pwsh`)** rather than Windows PowerShell 5.1 — the dev launcher and the recommended profile function lean on pwsh-only conveniences.
+  </TabItem>
+</Tabs>
+
+## 3. Build
+
+```bash
+git clone https://github.com/0xsyncroot/co-claude.git
+cd co-claude
+
+# Fetch the Rust and frontend dependencies
+make setup
+
+# Build the app
+make build
+```
+
+On Windows, run these in Git Bash. If you do not have `make`, run `bun install` in `src/ui` instead of `make setup`, and `scripts/stage-cli-sidecar.sh && cargo tauri build` instead of `make build`.
+
+The first build takes a while. The program is in `target/release/`, and the installers for your system are in `target/release/bundle/`.
+
+Your build is not signed. **Microsoft Defender SmartScreen** may warn the first time you run it on Windows: click **More info → Run anyway**.
+
+## Update
+
+```bash
+git pull
+make setup
+make build
+```
+
+Install the new build over the old one. Your projects, sessions and settings are kept in the data folder, not in the app. See [Privacy](/co-claude/privacy/) for where that is.
+
+## Linux: native file dialogs
+
+Coclaude's **Browse** buttons (add a project, attach files, settings) call into Tauri's dialog plugin, which on Linux routes through `org.freedesktop.portal.FileChooser`. The portal needs a running daemon **and** a backend implementing the FileChooser interface — full desktop environments (GNOME, KDE, Cinnamon, MATE, XFCE with its goodies) pull these in transitively, but minimal installs (Openbox-only, i3, sway with no DE) usually do not.
+
+```bash
+# Most desktops on Arch — install one matching your DE:
+sudo pacman -S xdg-desktop-portal xdg-desktop-portal-gtk      # GTK-based (XFCE, MATE, Cinnamon)
+sudo pacman -S xdg-desktop-portal xdg-desktop-portal-gnome    # GNOME
+sudo pacman -S xdg-desktop-portal xdg-desktop-portal-kde      # KDE Plasma
+sudo pacman -S xdg-desktop-portal xdg-desktop-portal-hyprland # Hyprland
+```
+
+When no portal is detected, Coclaude hides the Browse buttons and shows a hint. You can still paste paths into the text fields and drag files into the composer. Coclaude checks once at startup, so restart it after you install the portal.
+
+## macOS permission prompts
+
+macOS asks before an app uses some features. Two prompts, **Local Network** and **Notifications**, can appear at or shortly after the first launch. The others appear when you first use the feature that needs them.
+
+### "Coclaude would like to find and connect to devices on your local network."
+
+This is macOS's **Local Network** prompt (Sonoma 14+). It appears shortly after first launch because Coclaude runs an mDNS browser that discovers other Coclaude instances on your LAN to populate the **Nearby** section of the sidebar (used by [remote machines](/co-claude/features/remote-workspaces/)). The app only listens for others at this point. It announces itself when you click **Share this machine** or run `claudette-server`.
+
+- **Grant it** to see nearby Coclaude machines in the sidebar.
+- **Deny it** and the app keeps working — the Nearby list just stays empty. Direct connections to a server by IP/hostname still work, since those don't need mDNS.
+- Toggle later in **System Settings → Privacy & Security → Local Network → Coclaude**.
+
+### "Coclaude would like to send you notifications."
+
+The standard macOS notification prompt. It fires at first launch so the app can post native banners later for events like *agent finished a turn*, *agent is asking a question*, and *plan needs review*. See [Notifications](/co-claude/features/notifications/) for the per-event toggles inside the app.
+
+- **Grant it** for OS-level banners and click-to-navigate (clicking a banner opens the session).
+- **Deny it** and in-app indicators (sidebar badges, tray tooltip, optional custom sound) still work — only the native banners are suppressed.
+- Toggle later in **System Settings → Notifications → Coclaude**.
+
+### "Coclaude wants to use the microphone" / "speech recognition"
+
+These appear the first time you click the microphone in the message box. See [Voice Input → Apple Speech](/co-claude/features/voice-input/#apple-speech) for the full setup.
+
+### "Coclaude wants to control Terminal" (or "iTerm")
+
+This is macOS's **Automation** prompt. It fires the first time you launch a TUI editor or open a session's folder in an external Terminal.app or iTerm2 window — Coclaude sends an Apple Event to ask the terminal app to open a new window `cd`'d into the worktree. Denying it disables that one launch target but doesn't affect anything else.
+
+All of these can be reviewed or changed later in **System Settings → Privacy & Security**.
+
+## Windows network prompt
+
+When you click **Share this machine**, or run `claudette-server`, Coclaude accepts connections from other machines on port 7683. Windows Defender Firewall may then ask whether to allow it. Until you share, the app accepts no connections from the network.
+
+- Choose **Private networks**, unless you want to be reachable on a public network.
+- Change it later in **Windows Security → Firewall & network protection → Allow an app through firewall**.
+
+## Next step
+
+[Start your first session](/co-claude/getting-started/first-workspace/).
+
+## Run from source
+
+Pick the launcher that matches your platform — `--new`, `--clean`, and `-h`/`--help` work on both. `--clone` (rsync mirror of your real setup into a stable sandbox dir; re-runs sync incrementally) is currently macOS/Linux only.
+
+<Tabs>
+  <TabItem label="macOS / Linux">
+    ```bash
+    # Full-feature dev launcher (required for macOS voice input)
+    ./scripts/dev.sh
+
+    # Per-PID empty sandbox under $TMPDIR — first-run / new-user UX
+    ./scripts/dev.sh --new
+
+    # Mirror your real setup into a stable sandbox dir via rsync; re-runs
+    # sync incrementally. Isolated from the app you use every day.
+    ./scripts/dev.sh --clone
+
+    # GC stale sandboxes from killed dev runs and exit
+    ./scripts/dev.sh --clean
+
+    # Plain Tauri (no port probing, no signed bundle, no voice on macOS)
+    cargo tauri dev
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    ```powershell
+    # Full-feature dev launcher
+    .\scripts\dev.ps1
+
+    # Per-PID empty sandbox under $env:TEMP — first-run / new-user UX
+    .\scripts\dev.ps1 --new
+
+    # GC stale sandboxes from killed dev runs and exit
+    .\scripts\dev.ps1 --clean
+
+    # Print full flag and env var reference
+    .\scripts\dev.ps1 --help
+    ```
+
+    For a bare `dev` command, drop this into your PowerShell profile (`$PROFILE`):
+
+    ```powershell
+    function dev {
+        $repo = "<absolute path to your co-claude clone>"
+        & "$repo\scripts\dev.ps1" @args
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+Both launchers do a few things `cargo tauri dev` doesn't:
+
+- **macOS only**: wraps the binary in a signed `Coclaude Dev.app` bundle so macOS's privacy system (TCC) grants Microphone and Speech Recognition permissions. A bare Mach-O binary will be killed by TCC the moment the prompt appears.
+- Probes free Vite + debug-eval ports so multiple dev instances can run side by side.
+- Stages the `claudette-cli` sidecar binary so the in-app CLI install path works in dev.
+
+**Windows-only details** the PowerShell launcher handles for you:
+
+- Forces Vite to bind on `127.0.0.1` (IPv4). The default `localhost` resolves to `::1` first on Windows, but WebView2 navigates IPv4-first, so a mismatch surfaces as a blank webview with `HRESULT 0x80070057`.
+- Defaults to the same feature set as `scripts/dev.sh` — `devtools,server,voice,alternative-backends`. On `aarch64-pc-windows-msvc` the launcher appends `-C target-feature=+fullfp16` to `$env:RUSTFLAGS` so the `gemm-f16` ARMv8.2 inline asm in the `voice` feature compiles. Existing `RUSTFLAGS` are kept (rustc concatenates `-C target-feature` directives), so any flags you already set continue to apply.
+- Skips `tauri/custom-protocol`. With it on, `import.meta.env.DEV` is false in the webview, which leaves `window.__CLAUDETTE_INVOKE__` unset and breaks the debug eval server.
+- Stages the `claudette-cli` sidecar at the path Tauri's `bundle.externalBin` expects — `tauri.conf.json`'s `beforeDevCommand` shell script can't run on Windows.
+
+## Headless / sandboxed Linux
+
+If you're on a Linux host without ALSA (containers, CI, sandboxed environments), build without voice support:
+
+```bash
+scripts/stage-cli-sidecar.sh
+cargo tauri build --no-default-features --features tauri/custom-protocol,server
+```
+
+The `server` feature keeps the embedded WebSocket server for [remote machines](/co-claude/features/remote-workspaces/); drop it too if you don't need that.

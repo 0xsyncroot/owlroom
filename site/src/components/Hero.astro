@@ -1,0 +1,73 @@
+---
+import SiteMascot from './SiteMascot.astro';
+
+// Illustrative sessions for the hero mock, not real data: names and the dot of
+// each state, as in the app's sidebar.
+const projects = [
+  {
+    name: 'my-app',
+    sessions: [
+      { name: 'Limit pairing requests', state: 'running', current: true },
+      { name: 'Refresh sign-in tokens', state: 'needs-you' },
+      { name: 'Usage panel', state: 'done' },
+    ],
+  },
+  {
+    name: 'docs',
+    sessions: [
+      { name: 'Rewrite the home page', state: 'tagged' },
+      { name: 'Check links', state: 'running' },
+    ],
+  },
+] as const;
+---
+
+<section class="hero wrap" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <span class="eyebrow">Claude Code, together</span>
+    <h1 id="hero-title">Manage and share Claude Code sessions.</h1>
+    <p class="lede">
+      Run the real claude CLI in every project, see which session needs you, and share one so people on other machines can watch it and type into it. Codex and Antigravity work too.
+    </p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/co-claude/getting-started/installation/">Install from source</a>
+      <a class="btn btn-ghost" href="https://github.com/0xsyncroot/co-claude">View on GitHub</a>
+    </div>
+    <span class="platform-line">Windows, macOS and Linux · MIT licensed · No account</span>
+  </div>
+
+  <div class="hero-visual">
+    <SiteMascot
+      class="hero-mascot"
+      greet="load"
+      width={88}
+      alt="The Coclaude mascot, a coral pixel creature with a pink bow"
+      loading="eager"
+    />
+    <div class="app-mock" role="img" aria-label="Coclaude with five sessions in two projects: two running, one needs you, one done, one where somebody tagged you. The open one shows the chat with Claude.">
+      <div class="mock-side">
+        {projects.map((project) => (
+          <div class="mock-project">
+            <span class="mock-repo">{project.name}</span>
+            {project.sessions.map((session) => (
+              <span class:list={['mock-ws', { current: 'current' in session }]}>
+                <span class="mock-ws-name">{session.name}</span>
+                <span class="session-dot" style={`background: var(--session-${session.state})`} />
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div class="mock-main">
+        <span class="bubble-user">Add rate limiting to the pairing endpoint.</span>
+        <span>Each client now gets its own limit. I am running the tests.</span>
+        <span class="mock-did">Edited 2 files, ran 1 command</span>
+        <span class="mock-working">
+          <span class="mock-work-sign"><i></i><i></i><i></i><i></i></span>
+          Working
+        </span>
+        <span class="mock-composer">Message Claude</span>
+      </div>
+    </div>
+  </div>
+</section>

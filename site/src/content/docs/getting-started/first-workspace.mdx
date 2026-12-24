@@ -1,0 +1,63 @@
+---
+title: Your first session
+description: Add a project, answer Claude's first question, and send your first message.
+---
+
+This page takes you from an empty app to a first change made by Claude. You need [Coclaude and Claude Code](/co-claude/getting-started/installation/) first.
+
+## 1. Add a project
+
+Click **Add project** in the sidebar and choose a folder with a git repository.
+
+## 2. Start a session
+
+Click **+** next to the project's name in the sidebar. Coclaude then:
+
+- makes a new copy of the code on its own branch (a [git worktree](/co-claude/features/git-worktrees/)), so sessions don't change each other's files;
+- runs the project's [setup script](/co-claude/features/per-repo-settings/#setup-script), if there is one. It shows you the script first;
+- starts Claude Code in that copy.
+
+## 3. Answer the first question
+
+Claude Code asks before it works in a folder it doesn't know. Coclaude shows the question as a dialog: **Trust this folder?**
+
+Claude Code can read, change and run files in the folder, and files in it can run code without asking. Go on only if you trust what is in it.
+
+- **Trust folder** starts the session.
+- **Cancel** doesn't open it. You can use **Ask again** later.
+- **Read Claude Code's guide** explains the question.
+
+The first time, Claude Code can also show its warning about skipped permissions. See the next step.
+
+## 4. Know what Claude may do
+
+:::caution[Claude does not ask by default]
+Coclaude starts Claude with `--dangerously-skip-permissions`. Claude then runs commands and changes files without asking you first.
+:::
+
+To let your own Claude Code settings decide, open **Settings → Claude** and set **Open Claude with** to **My CLI settings**. This applies to the next session you open. See [Permissions](/co-claude/features/claude-sessions/#permissions-are-bypassed-by-default).
+
+## 5. Send a message
+
+Type in the message box and press `Enter`. For example:
+
+> Add a health check endpoint at GET /health that returns a JSON response with status and timestamp.
+
+You see what Claude does while it works. You can write the next message before it is done. Claude reads it after the current work.
+
+The chat is one view of the session. The two icons at the top right switch between **Chat** and **Terminal**. The terminal shows the same Claude as Claude Code draws it. See [Claude sessions](/co-claude/features/claude-sessions/).
+
+## 6. Look at the changes
+
+Open **Changes** in the right panel. It lists every file that changed. Click a file to see the difference.
+
+To test the result, open a terminal with `` ⌘/Ctrl + ` ``. It starts in the session's copy of the code.
+
+When you are happy, merge the session's branch the way you usually do, or ask Claude to open a pull request.
+
+## Next steps
+
+- [Work in a loop](/co-claude/getting-started/workflow/): message, check, repeat, merge.
+- [See all your sessions](/co-claude/features/dashboard/) on the Dashboard.
+- [Work with other people](/co-claude/features/working-together/) in the same session.
+- [Set up a project](/co-claude/features/per-repo-settings/), for example its instructions and setup script.

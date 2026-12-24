@@ -1,0 +1,33 @@
+import { stopClaudeSession } from "../../services/tauri/claudeSession";
+import { useAppStore } from "../../stores/useAppStore";
+
+const EXIT_TIMEOUT_MS = 8000;
+
+function waitForEnd(sessionId: string): Promise<void> {
+  if (!useAppStore.getState().claudeSessions[sessionId]) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      unsubscribe();
+      reject(new Error("Claude is still running"));
+    }, EXIT_TIMEOUT_MS);
+    const unsubscribe = useAppStore.subscribe((state) => {
+      if (state.claudeSessions[sessionId]) return;
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+/** End Claude, then let the session open again. */
+export async function restartClaudeSession(sessionId: string): Promise<void> {
+  const { setClaudeRestarting } = useAppStore.getState();
+  setClaudeRestarting(sessionId, true);
+  try {
+    await stopClaudeSession(sessionId);
+    await waitForEnd(sessionId);
+    useAppStore.getState().clearClaudeSessionEnd(sessionId);
+  } finally {
+    setClaudeRestarting(sessionId, false);
+  }
+}

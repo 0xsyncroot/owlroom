@@ -1,0 +1,49 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  color: var(--text-muted);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--status-stopped);
+}
+
+.person {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 4px 12px;
+}
+
+.person .hint {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  /* With the form's gap: 20px above the buttons, as in the other dialogs. */
+  margin-top: 4px;
+}

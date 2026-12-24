@@ -1,0 +1,16 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+
+// The preview image is the logo, not a screenshot. The URL follows `site` and
+// `base` in astro.config.mjs, so a fork only changes the config.
+const baseWithSlash = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const ogImage = new URL(`${baseWithSlash}logo.png`, Astro.site).href;
+---
+
+<Default {...Astro.props}><slot /></Default>
+
+<!-- og:image and twitter:image — not emitted by Starlight's default Head -->
+<meta property="og:image"      content={ogImage} />
+<meta property="og:image:alt"  content="The Coclaude logo" />
+<meta name="twitter:image"     content={ogImage} />
+<meta name="twitter:image:alt" content="The Coclaude logo" />

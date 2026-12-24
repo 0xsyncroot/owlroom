@@ -1,0 +1,69 @@
+---
+// The bars are illustrative. Exactly one mark per card is coral, matching the
+// app's one-highlight rule.
+const pillars = [
+  {
+    num: '01 · Parallel sessions',
+    title: 'Every branch, its own agent.',
+    desc: 'Each session gets its own git worktree and terminal. Start an experiment without stashing, and switch between them like browser tabs.',
+    label: 'Three branches, each with its own agent: one running, one asking, one done',
+    rows: [
+      { label: 'feat/usage', w: '72%', n: 'running', hl: true },
+      { label: 'fix/token', w: '40%', n: 'asks' },
+      { label: 'docs/hero', w: '100%', n: 'done' },
+    ],
+  },
+  {
+    num: '02 · Dashboard',
+    title: 'See who needs you first.',
+    desc: 'One list of every session on every connected machine. The ones waiting for an answer come first, with what they are asking.',
+    label: 'Sample counts: three need you, five running, two done',
+    rows: [
+      { label: 'needs you', w: '45%', n: '3', hl: true },
+      { label: 'running', w: '75%', n: '5' },
+      { label: 'done', w: '30%', n: '2' },
+    ],
+  },
+  {
+    num: '03 · Co-work',
+    title: 'Two people, one session.',
+    desc: 'Turn on Remote for a Claude session, and people on paired machines follow it live and type into it. Nobody sees a session before that.',
+    label: 'Three sessions: one shared with a colleague, two private',
+    rows: [
+      { label: 'checkout', w: '100%', n: 'shared', hl: true },
+      { label: 'billing', w: '40%', n: 'private' },
+      { label: 'notes', w: '40%', n: 'private' },
+    ],
+  },
+];
+---
+
+<section id="features" class="pillars wrap" aria-labelledby="pillars-title">
+  <div class="section-head">
+    <h2 id="pillars-title">Built for how you actually work with agents.</h2>
+    <p>One app, many sessions, and a clear view of what each one is doing.</p>
+  </div>
+  <div class="card-grid">
+    {pillars.map((p) => (
+      <article class="card pillar">
+        <div class="pillar-viz">
+          <div class="bars" role="img" aria-label={p.label}>
+            {p.rows.map((r) => (
+              <span class="bar-row">
+                <span class="bar-label">{r.label}</span>
+                <span class="bar-track"><span class:list={['bar-fill', { hl: r.hl }]} style={`width:${r.w}`}></span></span>
+                <span class="bar-n">{r.n}</span>
+              </span>
+            ))}
+            <span class="sample">Sample data</span>
+          </div>
+        </div>
+        <div class="pillar-body">
+          <span class="pillar-num">{p.num}</span>
+          <h3>{p.title}</h3>
+          <p>{p.desc}</p>
+        </div>
+      </article>
+    ))}
+  </div>
+</section>

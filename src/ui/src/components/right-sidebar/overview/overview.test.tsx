@@ -1,0 +1,182 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "../../../i18n";
+import { useAppStore } from "../../../stores/useAppStore";
+import type { ClaudeOverview, ClaudeTask } from "../../../types/claudeOverview";
+import type { ClaudeToolEntry } from "../../../types/claudeChat";
+import type { Workspace } from "../../../types";
+import { makeEntry } from "../../claude-session/testing";
+import { actUi, cleanupUi, renderUi } from "../../ui/test-render";
+import { BackgroundTasks } from "./BackgroundTasks";
+import { EnvironmentSection } from "./EnvironmentSection";
+import { FilesSection } from "./FilesSection";
+import { checklistOf, cutPath, fewAround, insideProject, taskCalls } from "./overviewModel";
+
+const host = vi.hoisted(() => ({ send: vi.fn(async () => {}) }));
+vi.mock("../../claude-session/sendClaudePrompt", () => ({ sendClaudePrompt: host.send }));
+
+const task = (id: string, over: Partial<ClaudeTask> = {}): ClaudeTask => ({
+  id,
+  kind: "agent",
+  title: `Task ${id}`,
+  started_ms: 1000,
+  ended_ms: null,
+  status: "running",
+  entry_id: `e-${id}`,
+  ...over,
+});
+const overview = (over: Partial<ClaudeOverview>): ClaudeOverview => ({
+  tasks: [],
+  finished: 0,
+  failed: 0,
+  files: [],
+  ...over,
+});
+const workspace = {
+  id: "w1",
+  repository_id: "r1",
+  branch_name: "main",
+  worktree_path: "/home/me/shop",
+  remote_connection_id: null,
+} as Workspace;
+const buttons = (container: HTMLElement) => [...container.querySelectorAll("button")];
+const byText = (container: HTMLElement, text: string) =>
+  buttons(container).find((b) => (b.getAttribute("aria-label") ?? b.textContent)?.includes(text));
+
+beforeEach(() => {
+  host.send.mockClear();
+  useAppStore.setState({
+    workspaces: [workspace],
+    sessionsByWorkspace: {},
+    claudeSessions: { s1: makeEntry() },
+    claudeSessionEnds: {},
+    claudePlaceAsked: null,
+    localServerRunning: true,
+    diffFiles: [],
+  });
+});
+afterEach(cleanupUi);
+
+describe("background tasks", () => {
+  it("shows four of thirty that run, the others on demand, the finished ones folded", async () => {
+    const tasks = Array.from({ length: 30 }, (_, i) => task(String(i), { started_ms: i }));
+    tasks.push(task("old", { status: "failed", ended_ms: 5000 }));
+    const { container } = await renderUi(
+      <BackgroundTasks
+        workspaceId="w1"
+        sessionId="s1"
+        overview={overview({ tasks, finished: 12, failed: 2 })}
+      />,
+    );
+    const titles = () =>
+      buttons(container)
+        .map((b) => b.title)
+        .filter((title) => title.startsWith("Task"));
+    expect(titles()).toEqual(["Task 29", "Task 28", "Task 27", "Task 26"]);
+    await actUi(() => byText(container, "Show 26 more")?.click());
+    expect(titles()).toHaveLength(30);
+    expect(byText(container, "12 finished")?.textContent).toContain("2 failed");
+    await actUi(() => byText(container, "12 finished")?.click());
+    expect(titles().at(-1)).toBe("Task old");
+    expect(container.textContent).toContain("Only the last one is listed.");
+  });
+
+  it("goes to the place in the conversation, and to Claude Code to manage it", async () => {
+    const { container } = await renderUi(
+      <BackgroundTasks workspaceId="w1" sessionId="s1" overview={overview({ tasks: [task("1")] })} />,
+    );
+    await actUi(() => byText(container, "Task 1")?.click());
+    expect(useAppStore.getState().claudePlaceAsked).toEqual({ sessionId: "s1", entryId: "e-1" });
+    await actUi(() => byText(container, "Manage in Claude Code")?.click());
+    expect(host.send).toHaveBeenCalledWith("s1", "/tasks");
+  });
+
+  it("is not there without any", async () => {
+    const { container } = await renderUi(
+      <BackgroundTasks workspaceId="w1" sessionId="s1" overview={overview({})} />,
+    );
+    expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("environment", () => {
+  it("says why a command can't run while Claude works", async () => {
+    useAppStore.setState({ claudeSessions: { s1: makeEntry({ state: "running" }) } });
+    const { container } = await renderUi(
+      <EnvironmentSection workspace={workspace} sessionId="s1" />,
+    );
+    const row = byText(container, "Connectors");
+    expect(row?.title).toBe("Possible once Claude is done.");
+    await actUi(() => row?.click());
+    expect(host.send).not.toHaveBeenCalled();
+    await actUi(() => useAppStore.setState({ claudeSessions: { s1: makeEntry() } }));
+    await actUi(() => byText(container, "Connectors")?.click());
+    expect(host.send).toHaveBeenCalledWith("s1", "/mcp");
+  });
+
+  it("has only place, folder and branch for another agent's session", async () => {
+    useAppStore.setState({ claudeSessions: {} });
+    const { container } = await renderUi(
+      <EnvironmentSection workspace={workspace} sessionId="x" />,
+    );
+    expect(container.querySelectorAll("li")).toHaveLength(3);
+    expect(container.querySelector('[role="switch"]')).toBeNull();
+  });
+});
+
+describe("files", () => {
+  it("opens the ones in the project", async () => {
+    const files = [
+      { path: "/home/me/shop/src/a.ts", at_ms: 2 },
+      { path: "/etc/hosts", at_ms: 1 },
+    ];
+    const openFileTab = vi.fn();
+    useAppStore.setState({ openFileTab });
+    const { container } = await renderUi(<FilesSection workspace={workspace} files={files} />);
+    expect(buttons(container)).toHaveLength(1);
+    await actUi(() => buttons(container)[0].click());
+    expect(openFileTab).toHaveBeenCalledWith("w1", "src/a.ts");
+  });
+});
+
+describe("the model", () => {
+  it("names a file from the project's folder, on Windows too", () => {
+    expect(insideProject("C:\\Work\\shop\\src\\a.ts", "c:\\work\\shop")).toBe("src/a.ts");
+    expect(insideProject("/work/shop-2/a.ts", "/work/shop")).toBeNull();
+    expect(insideProject("./src/a.ts", null)).toBe("src/a.ts");
+    expect(cutPath("/home/me/shop")).toEqual({ folder: "/home/me", name: "", end: "/shop" });
+    expect(cutPath("src/postcodes-with-country-prefix.test.ts")).toEqual({
+      folder: "src",
+      name: "/postcodes-with-country-",
+      end: "prefix.test.ts",
+    });
+  });
+
+  it("shows the list from where Claude is", () => {
+    const list = [0, 1, 2, 3, 4, 5, 6];
+    expect(fewAround(list, 0)).toEqual([0, 1, 2, 3]);
+    expect(fewAround(list, 3)).toEqual([2, 3, 4, 5]);
+    expect(fewAround(list, 6)).toEqual([3, 4, 5, 6]);
+  });
+
+  it("reads Claude's checklist from the conversation", () => {
+    const call = (id: string, todos: object[]) =>
+      ({
+        kind: "tool",
+        id,
+        name: "TodoWrite",
+        input: JSON.stringify({ todos }),
+        status: "done",
+        title: "",
+        result: "",
+      }) as unknown as ClaudeToolEntry;
+    const entries = [
+      call("1", [{ content: "One", status: "pending" }]),
+      { ...call("x", []), name: "Read" },
+      call("2", [{ content: "One", status: "completed" }]),
+    ];
+    const calls = taskCalls(entries);
+    expect(calls.map((c) => c.id)).toEqual(["1", "2"]);
+    expect(checklistOf(calls).map((t) => [t.description, t.status])).toEqual([["One", "completed"]]);
+  });
+});

@@ -1,0 +1,158 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  overflow: hidden;
+  background: var(--overlay-bg-heavy);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage {
+  position: absolute;
+  inset: 64px 72px 32px;
+}
+
+.image {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  cursor: default;
+}
+
+.image[data-movable] {
+  cursor: grab;
+}
+
+.image[data-movable]:active {
+  cursor: grabbing;
+}
+
+/* What lies over a picture has a ground of its own: a picture can have any
+   colour. */
+.name,
+.tools,
+.previous,
+.next,
+.message,
+.done {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.name {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  gap: 8px;
+  max-width: calc(100% - 288px);
+  box-sizing: border-box;
+  padding: 8px 12px;
+}
+
+.filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count,
+.percent {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tools {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+}
+
+.percent {
+  width: 40px;
+  text-align: center;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tool:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.tool:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.previous,
+.next {
+  position: absolute;
+  top: calc(50% - 4px);
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+}
+
+.previous {
+  left: 16px;
+}
+
+.next {
+  right: 16px;
+}
+
+.previous:hover,
+.next:hover {
+  background: linear-gradient(var(--hover-bg), var(--hover-bg)), var(--surface-overlay);
+}
+
+.message,
+.done {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 12px;
+}
+
+.message {
+  top: 50%;
+}
+
+.done {
+  bottom: 16px;
+  transform: translateX(-50%);
+  visibility: hidden;
+}
+
+.done[data-shown] {
+  visibility: visible;
+}
