@@ -6,7 +6,7 @@ import "../../i18n";
 import type { TrackedTask } from "../../hooks/useTaskTracker";
 import { useAppStore } from "../../stores/useAppStore";
 import { makeEntry } from "../claude-session/testing";
-import { Now } from "./Now";
+import { RightNow } from "./RightNow";
 import { TaskCard } from "./TaskCard";
 import { prompt, tool } from "./testing";
 import { groupTurns } from "./turns";
@@ -59,7 +59,7 @@ it("says what runs while Claude works, and whom it waits for after that", () => 
     tool("a", "Bash", { command: "x", description: "Building the app" }, { status: "running" }),
   ]);
   const show = (working: boolean) =>
-    act(() => root.render(<Now sessionId="a" turn={turns.at(-1)} tasks={null} working={working} writing={false} />));
+    act(() => root.render(<RightNow sessionId="a" turn={turns.at(-1)} tasks={null} working={working} writing={false} />));
   show(true);
   expect(box.textContent).toContain("Building the app");
   show(false);

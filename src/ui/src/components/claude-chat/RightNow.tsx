@@ -17,7 +17,7 @@ interface TaskList {
 
 /** The end of the conversation: Claude's tasks and what it does right now, or
  *  whose answer it waits for. */
-export function Now({
+export function RightNow({
   sessionId,
   turn,
   tasks,

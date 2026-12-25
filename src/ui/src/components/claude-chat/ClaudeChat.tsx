@@ -25,7 +25,7 @@ import { conversationText } from "./conversationText";
 import { namesOf, usePeople } from "./People";
 import { loadOlderEntries } from "./followClaudeChat";
 import { tasksOf } from "./now";
-import { Now } from "./Now";
+import { RightNow } from "./RightNow";
 import { onTheWay } from "./pendingPrompts";
 import { LiveText, Turn, WaitingMessage } from "./Turn";
 import { turnGrouper } from "./turns";
@@ -196,7 +196,7 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
                   onSendNow={i === lastInQueue && working ? onSendNow : null}
                 />
               ))}
-              <Now
+              <RightNow
                 sessionId={sessionId}
                 turn={turns.at(-1)}
                 tasks={tasks}
