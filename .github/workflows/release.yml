@@ -40,7 +40,7 @@ jobs:
         run: |
           scripts/check-cargo-version-sync.sh
           version="$(cargo metadata --locked --no-deps --format-version 1 |
-            jq -r '.packages[] | select(.name == "claudette-tauri") | .version')"
+            jq -r '.packages[] | select(.name == "owlroom-tauri") | .version')"
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::The tag is $GITHUB_REF_NAME, but the Cargo.toml files say $version. The tag must be v$version."
             exit 1
@@ -87,8 +87,9 @@ jobs:
           - name: Windows
             runner: windows-2025
             target: x86_64-pc-windows-msvc
-            bundle: nsis
-            file: nsis/*-setup.exe
+            # No installer: a zip with a program that opens at once.
+            bundle: zip
+            file: zip/*.zip
           - name: macOS
             runner: macos-15
             target: aarch64-apple-darwin
@@ -100,6 +101,7 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       BUNDLE: ${{ matrix.bundle }}
+      VERSION: ${{ needs.prepare.outputs.version }}
       # The same as minimumSystemVersion in tauri.conf.json.
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       # There is no certificate. "-" gives the macOS app a signature without a
@@ -127,11 +129,29 @@ jobs:
       - name: Install frontend packages
         run: bun install --frozen-lockfile
         working-directory: src/ui
-      # `bundle.externalBin` in tauri.conf.json puts it into the installer.
-      - name: Build the claudette command
+      # `bundle.externalBin` in tauri.conf.json puts it into the .deb and .dmg.
+      - name: Build the owlroom command
         run: scripts/stage-cli-sidecar.sh "$TARGET"
-      - name: Build the app and its installer
-        run: bunx --package "$TAURI_CLI" tauri build --verbose --target "$TARGET" --bundles "$BUNDLE"
+      - name: Build the app
+        run: |
+          case "$BUNDLE" in
+            zip) kind=(--no-bundle) ;;
+            *) kind=(--bundles "$BUNDLE") ;;
+          esac
+          bunx --package "$TAURI_CLI" tauri build --verbose --target "$TARGET" "${kind[@]}"
+      # The command is in a folder of its own: Windows sees no difference
+      # between owlroom.exe and Owlroom.exe.
+      - name: Pack the Windows app
+        if: matrix.bundle == 'zip'
+        run: |
+          root="$PWD"
+          mkdir -p "target/$TARGET/release/bundle/zip/Owlroom/cli"
+          cd "target/$TARGET/release/bundle/zip"
+          cp ../../owlroom-app.exe Owlroom/Owlroom.exe
+          cp "$root/src-tauri/binaries/owlroom-$TARGET.exe" Owlroom/cli/owlroom.exe
+          cp "$root/LICENSE" Owlroom/LICENSE.txt
+          Owlroom/cli/owlroom.exe --version
+          7z a -tzip -mx=9 "Owlroom_${VERSION}_x64.zip" Owlroom
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-${{ matrix.target }}
@@ -174,6 +194,11 @@ jobs:
             true)
               gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
               gh release upload "$GITHUB_REF_NAME" --clobber files/*
+              # Files of an earlier run that this one no longer makes.
+              gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' |
+                while read -r name; do
+                  [ -e "files/$name" ] || gh release delete-asset "$GITHUB_REF_NAME" "$name" --yes </dev/null
+                done
               ;;
             *)
               echo "::error::$GITHUB_REF_NAME is already published. Use a new version."

@@ -1,4 +1,5 @@
 {
+  "bundle": { "active": false },
   "app": {
     "windows": [
       {
