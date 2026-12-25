@@ -70,7 +70,7 @@ All three are under the SIL Open Font License 1.1 and are shipped unchanged. The
 |---|---|---|
 | [Lucide](https://github.com/lucide-icons/lucide), in the icon picker and in `assets/icons` | Copyright (c) 2026 Lucide Icons and Contributors; parts from Feather, Copyright (c) 2013-2026 Cole Bemis | ISC, Feather parts MIT |
 | `src/ui/public/icons.svg` | From the [Vite](https://github.com/vitejs/vite) starter template | MIT; it holds logos of Bluesky, Discord, GitHub and X, which belong to those companies |
-| Tray icons and small icons of the app | From Claudette | MIT |
+| Small icons inside the app | From Claudette | MIT |
 
 ## Code highlighting
 

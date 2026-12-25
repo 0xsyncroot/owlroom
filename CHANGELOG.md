@@ -28,6 +28,7 @@ Coclaude is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. 
 
 ### Changed
 
+- The app has a new icon, an owl whose eyes are a command prompt. The tray icon matches it.
 - **+** starts a session in the project's folder. Before, it made a git worktree with a branch of its own. Sessions you already have keep theirs. Factories, pull request reviews, forks from a turn and the CLI still make worktrees. For a copy of your own, ask Claude to work in a worktree, or import one you made.
 - Coclaude starts git only when you ask for something of it, such as the tabs "Changes" and "Files". The number of changes shows when "Changes" is open.
 - Archiving or deleting a session in the project's folder only takes it off the list. The folder, its files and its branches stay.
