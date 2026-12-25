@@ -1,0 +1,62 @@
+# Makes a draft release from the files that an earlier run of "Release" has
+# built. For the case that one system could not be built, such as when GitHub
+# has no macOS machine: the others don't wait for it, and nothing is built
+# again. Starts only by hand. See CONTRIBUTING.md.
+name: Release what is built
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the "Release" run, from its address
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    name: Make the draft release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - name: It is a run of "Release" in this repository
+        id: run
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
+          jq -e '.path == ".github/workflows/release.yml" and .status == "completed"' run.json
+          echo "sha=$(jq -r .head_sha run.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-*
+          path: files
+          merge-multiple: true
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Make the draft
+        env:
+          SHA: ${{ steps.run.outputs.sha }}
+        run: |
+          version="$(ls files | sed -nE 's/^Owlroom_([0-9]+\.[0-9]+\.[0-9]+)_x64\.zip$/\1/p')"
+          [ -n "$version" ]
+          # The notes name the files of every system.
+          ls files/*.dmg >/dev/null 2>&1 || sed -i -E '/^\| macOS /d; /^- \*\*macOS:\*\*/d' notes.md
+          ls files/*.deb >/dev/null 2>&1 || sed -i -E '/_amd64\.deb/d' notes.md
+          mv THIRD-PARTY-LICENSES.txt files/
+          for zip in files/*.zip; do unzip -tq "$zip"; unzip -l "$zip" | tail -n +4 | head -20; done
+          (cd files && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          # Stops when there is a release of this version already.
+          gh release create "v$version" --draft --target "$SHA" \
+            --title "Owlroom $version" --notes-file notes.md files/*

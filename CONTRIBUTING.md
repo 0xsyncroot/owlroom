@@ -45,6 +45,8 @@ The app for Linux, Windows and macOS is built only when you start it. For versio
 4. Start it by hand on `main`: **Actions → Release → Run workflow**. It stops at once when the changelog has no section for the version, or when the tag `v0.0.2` is already on another commit.
 5. Open the draft under **Releases**, try the files, and click **Publish release**. Nobody sees the draft before that. Publishing also makes the tag `v0.0.2`.
 
+When one system can't be built, such as when GitHub has no macOS machine, start **Actions → Release what is built** with the number of that run. It makes the draft from the files that are there, and builds nothing again.
+
 Pushing the tag `v0.0.2` yourself starts the same build. It is slower the next time: GitHub shares the compiled code of other people's crates between runs on `main`, but not between tags. It deletes that code when nothing used it for 7 days.
 
 To see the text of a release before you start it, run `.github/scripts/release-notes.sh 0.0.2`.
