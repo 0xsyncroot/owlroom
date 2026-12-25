@@ -14,7 +14,7 @@ Cross-platform desktop orchestrator for parallel Claude Code agents: Rust (Tauri
 
 Each has a sibling `CLAUDE.md` containing only `@AGENTS.md`, so Claude Code loads the same text. Edit the `AGENTS.md` files, never the `CLAUDE.md` stubs. Keep this root file under 32 KiB (Codex's default `project_doc_max_bytes`); move area-specific detail into a nested file instead.
 
-The repository has no `.claude/skills/` and no `.github/` folder yet: no shipped skills, no CI, no PR template. If you add a skill, put it in `.claude/skills/<name>/SKILL.md` and keep procedures there, not here.
+The repository has no `.claude/skills/` yet: no shipped skills. If you add a skill, put it in `.claude/skills/<name>/SKILL.md` and keep procedures there, not here.
 
 ## Commands
 
@@ -118,7 +118,7 @@ These files are already too large. Don't make them the default home for new beha
   - Use `.new_console_window()` only for a terminal the user deliberately opens (cmd, pwsh, wt).
   - `clippy.toml` bans raw `Command::new` in the crates `make lint` covers, but does not fail the check in `claudette-tauri`, so check spawn sites there by hand.
 - Gate OS-specific code with `#[cfg(windows)]` / `#[cfg(not(windows))]` and friends. Don't assume Unix paths or shells.
-- Nothing builds for Windows automatically, so `cfg(windows)` code goes unchecked until someone builds it. Say in the PR how you verified it. For cross-compiling and Windows VMs, see `scripts/AGENTS.md`.
+- Only a release builds for Windows, so `cfg(windows)` code goes unchecked until someone builds it. Say in the PR how you verified it. For cross-compiling and Windows VMs, see `scripts/AGENTS.md`.
 
 ## macOS privacy-prompt contract
 
@@ -151,17 +151,21 @@ If a change is intentionally undocumented (a debug-only flag, an internal env va
 
 ## CI and releases
 
-There is no CI and there are no releases yet. Nothing checks a push or a pull request for you, so run the checks under "Before you commit" yourself and put their results in the PR. If you could not run one, say why.
+Nothing runs by itself on a push or an ordinary pull request. Run the checks under "Before you commit" yourself and put their results in the PR. If you could not run one, say why.
 
-`make check` does not cover:
+- **CI** (`.github/workflows/ci.yml`) starts when a pull request gets the label `ci`, or by hand. It runs `make check`, then `make check-tauri`. A later push does not start it again: take the label off and put it back.
+- **Releases** (`.github/workflows/release.yml`) start only when a tag `vX.Y.Z` is pushed. The tag must match the version in the `Cargo.toml` files, and `CHANGELOG.md` must have a section `## X.Y.Z`. The workflow builds Linux, Windows and macOS and makes a draft release that the owner publishes. The steps are in `CONTRIBUTING.md`.
+- Never add the label, start a workflow or push a tag unless the user asks for it.
+- Both workflows use the Rust version of `mise.toml`. Change it in all three places.
 
-- `claudette-tauri` (run `make check-tauri`)
+CI does not cover:
+
 - `claudette-mobile` (`make lint-mobile test-mobile`, macOS only)
 - Windows, iOS and Android builds
 - edits to a released migration
 - the docs site (`cd site && bun install && bun run build`) and docs updates
 
-The in-app updater is off (`UPDATES_ON` in `src-tauri/src/commands/updater.rs`). Do not promise downloads or updates in the docs or the UI.
+There are no releases yet, and the in-app updater is off (`UPDATES_ON` in `src-tauri/src/commands/updater.rs`). Do not promise downloads or updates in the docs or the UI. Builds are not signed.
 
 ## Working in parallel worktrees
 
@@ -173,6 +177,7 @@ The in-app updater is off (`UPDATES_ON` in `src-tauri/src/commands/updater.rs`).
 
 - Add dependencies conservatively. The binary must stay under 30 MB and cold start to interactive UI under 2 s. Prefer well-maintained crates with few transitive dependencies.
 - Use `bun` for the frontend, never npm.
+- A new dependency, font, picture or sound that ships needs a license that allows it. Add it to `THIRD_PARTY_NOTICES.md` when it is not MIT, Apache-2.0, BSD, ISC, Zlib, Unicode or public domain.
 
 ## Code style
 
