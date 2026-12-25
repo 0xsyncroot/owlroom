@@ -193,7 +193,7 @@ pub(crate) struct Plan {
     instructions: Option<String>,
     /// What other sessions call this one.
     name: Option<String>,
-    is_lead: bool,
+    opens_sessions: bool,
 }
 
 impl Plan {
@@ -257,6 +257,8 @@ impl Plan {
         {
             tracing::warn!(target: "owlroom::chat", level, "unknown permission level — falling back to readonly");
         }
+        let opens_sessions =
+            owlroom::claude_sessions::may_open_sessions(&session, level.as_deref());
         let mcp_rows = db
             .list_repository_mcp_servers(&workspace.repository_id)
             .map_err(|e| text(&e))?;
@@ -290,7 +292,7 @@ impl Plan {
             saved: session.session_id.filter(|id| !id.trim().is_empty()),
             turn_count: session.turn_count,
             name: session.claude_name,
-            is_lead: session.is_lead,
+            opens_sessions,
             factory,
             backend_id,
             backend_model,
@@ -315,7 +317,7 @@ impl Plan {
             resolved_env: None,
             agent_identity: None,
             name: self.name,
-            is_lead: self.is_lead,
+            opens_sessions: self.opens_sessions,
             initial_prompt: None,
         }
     }

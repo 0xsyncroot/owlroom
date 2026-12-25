@@ -1,0 +1,53 @@
+.bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--divider);
+}
+
+/* A long path loses its folders first, never the name. */
+.path {
+  display: flex;
+  min-width: 0;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  white-space: nowrap;
+}
+
+.folder,
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.folder {
+  flex: 0 1000 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  white-space: pre;
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--text-primary);
+}
+
+.dirty {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}

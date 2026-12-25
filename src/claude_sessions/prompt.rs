@@ -141,9 +141,11 @@ impl ClaudeSessions {
             // Hooks are off or not there yet: look at the screen. Above the
             // input box may stand a message that begins like a choice.
             None if !hooked && self.hub.input_box(id).is_none() => {
-                self.question(id).is_some()
+                let has_choices = self.question(id).is_some()
                     || shown_text(&self.hub, id, SCREEN_BYTES)
-                        .is_some_and(|text| shows_choices(&text))
+                        .is_some_and(|text| shows_choices(&text));
+                // It may have been drawn just now.
+                has_choices && self.hub.input_box(id).is_none()
             }
             None => false,
         };

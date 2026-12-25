@@ -2,7 +2,6 @@ pub(crate) mod attachments;
 mod clipboard;
 pub(crate) mod code_excerpt;
 pub(crate) mod listing;
-mod plain_folder;
 mod platform;
 mod trash;
 pub(crate) mod types;

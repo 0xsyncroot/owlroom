@@ -53,9 +53,12 @@ export interface LiveClaudeSession {
   /** The oldest entry: a session without a title is called by it. Missing
    *  from a host that only knows the newest. */
   first_prompt?: LastPrompt | null;
-  /** What other sessions call it: "Lead 2", or the name its lead gave it.
-   *  Missing from an older host. */
+  /** What other sessions call it: "Lead 2", the name its lead gave it, or
+   *  Claude's own name for it once it opened a session. Missing from an older
+   *  host, like the next two. */
   claude_name?: string | null;
+  is_lead?: boolean;
+  parent_session_id?: string | null;
   /** With `exited`: who asked for it, when somebody did. */
   stopped_by?: SessionViewer | null;
   waiting: ClaudeWaiting | null;

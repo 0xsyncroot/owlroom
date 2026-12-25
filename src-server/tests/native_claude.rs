@@ -38,6 +38,7 @@ note SessionStart
 printf '\033[?2004hREADY\r\n'
 while read -r line; do
   text=$(printf %s "$line" | sed 's/.\[20[01]~//g')
+  printf '%s\n' "$text" >> "$FAKE_DIR/prompts"
   printf '{"hook_event_name":"UserPromptSubmit","session_id":"%s","prompt":"%s"}' "$id" "$text" | "$hook" --claude-session-hook
   echo "GOT <$line>"; note Stop
 done
@@ -127,6 +128,19 @@ impl Machine {
             .lines()
             .map(str::to_string)
             .collect()
+    }
+
+    /// What Claude was asked, once it was asked something.
+    async fn asked(&self) -> String {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            let prompts = std::fs::read_to_string(self.dir.path().join("prompts"));
+            if let Some(prompts) = prompts.ok().filter(|all| all.ends_with('\n')) {
+                return prompts;
+            }
+            assert!(Instant::now() < deadline, "no prompt");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 
     /// The arguments of start number `count`, once it happened.
@@ -310,6 +324,70 @@ async fn two_people_share_the_real_cli() {
 }
 
 /// The session as a chat: a page, then changes, for as long as one watches.
+/// Claude takes the messages one after the other. The people don't wait for
+/// that to see what the others wrote.
+#[tokio::test(flavor = "multi_thread")]
+async fn ten_people_write_at_once_and_all_see_it() {
+    const PEOPLE: usize = 10;
+    let machine = Machine::start().await;
+    let mut people = Vec::new();
+    for n in 0..PEOPLE {
+        people.push(machine.join(&format!("P{n}")).await);
+    }
+    let (_, id) = workspace(&people[0], "busy").await;
+    let mut starts = people[0].event_stream();
+    let opened = call(&people[0], "open_claude_session", of(&id)).await;
+    let pty_id = opened["session"]["pty_id"].as_u64().unwrap();
+    see(&mut starts, pty_id, "READY").await;
+    call(&people[0], "send_chat_message", prompt(&id, "begin")).await;
+    for person in &people {
+        call(person, "open_claude_chat", of(&id)).await;
+    }
+
+    let begin = Instant::now();
+    let sees = people.iter().map(|person| {
+        let mut events = person.event_stream();
+        async move {
+            let mut seen = [None; PEOPLE];
+            while seen.contains(&None) {
+                let told = event(&mut events, |e| e.payload["coming"].is_array()).await;
+                for one in told.payload["coming"].as_array().unwrap() {
+                    let text = one["text"].as_str().unwrap();
+                    if let Some(n) = text.strip_prefix("note ") {
+                        let at = &mut seen[n.parse::<usize>().unwrap()];
+                        at.get_or_insert(begin.elapsed());
+                    }
+                }
+            }
+            seen.map(Option::unwrap)
+        }
+    });
+    let writes = people.iter().enumerate().map(|(n, person)| {
+        let id = &id;
+        async move {
+            call(
+                person,
+                "send_chat_message",
+                prompt(id, &format!("note {n}")),
+            )
+            .await;
+            begin.elapsed()
+        }
+    });
+    let (seen, taken) = tokio::join!(
+        futures_util::future::join_all(sees),
+        futures_util::future::join_all(writes)
+    );
+    let mut all: Vec<_> = seen.into_iter().flatten().collect();
+    all.sort();
+    let (last_seen, last_taken) = (all[all.len() - 1], taken.into_iter().max().unwrap());
+    println!(
+        "seen p50 {:?}, last {last_seen:?}; Claude has all after {last_taken:?}",
+        all[all.len() / 2]
+    );
+    assert!(last_seen < last_taken, "{last_seen:?}, {last_taken:?}");
+}
+
 /// The app of somebody is closed when they are asked something.
 #[tokio::test(flavor = "multi_thread")]
 async fn whoever_was_away_learns_who_tagged_them() {
@@ -493,11 +571,14 @@ async fn a_prompt_starts_claude_with_what_its_sender_chose() {
     idle(&open).await;
     let start = machine.started(2).await;
     assert!(!start.contains("--allowedTools|"), "{start}");
-    // The prompt ends with `@"<path>"`.
-    let (_, file) = start.rsplit_once("@\"").expect(&start);
+    // It may open sessions, and gets its prompt once it knows how. The prompt
+    // ends with `@"<path>"`.
+    assert!(start.contains("--mcp-config|"), "{start}");
+    let prompts = machine.asked().await;
+    let (_, file) = prompts.rsplit_once("@\"").expect(&prompts);
     let file = file.split('"').next().unwrap();
     let saved = std::fs::read_to_string(file);
-    assert_eq!(saved.expect(&start), "hi");
+    assert_eq!(saved.expect(&prompts), "hi");
 
     // A prompt that asks for less never reaches a process that may do more.
     let mut careful = prompt(&open, "only look");
@@ -522,6 +603,31 @@ async fn whoever_is_paired_sees_the_overview_and_cannot_fork() {
     let sessions = json!({ "workspace_id": workspace_id });
     let sessions = call(&mai, "list_chat_sessions", sessions).await;
     assert_eq!(sessions.as_array().unwrap().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn whoever_is_paired_looks_into_the_folder() {
+    let machine = Machine::start().await;
+    let (mai, binh) = (machine.join("Mai").await, machine.join("Binh").await);
+    let (id, _) = workspace(&mai, "files").await;
+    let all = call(&mai, "list_workspaces", json!({})).await;
+    let mut all = all.as_array().unwrap().iter();
+    let folder = all.find(|one| one["id"] == *id).unwrap()["worktree_path"].clone();
+    let folder = Path::new(folder.as_str().unwrap());
+    std::fs::create_dir(folder.join("docs")).unwrap();
+    std::fs::write(folder.join("docs/plan.md"), "# Plan").unwrap();
+
+    let listed = call(&binh, "list_workspace_files", json!({"workspace_id": id})).await;
+    let files = listed["files"].as_array().unwrap();
+    assert!(files.contains(&json!("docs/plan.md")), "{files:?}");
+    let plan = json!({"workspace_id": id, "relative_path": "docs/plan.md"});
+    let read = call(&binh, "read_workspace_file", plan).await;
+    assert_eq!(read["file"]["content"], "# Plan");
+    let outside = json!({"workspace_id": id, "relative_path": "../../etc/hosts"});
+    let refused = request(&binh, "read_workspace_file_bytes", outside).await;
+    assert_eq!(refused.unwrap_err(), "WORKSPACE_FILE_NOT_FOUND");
+    let unknown = request(&binh, "list_workspace_files", json!({"workspace_id": "x"})).await;
+    assert_eq!(unknown.unwrap_err(), "Session not found");
 }
 
 #[tokio::test(flavor = "multi_thread")]

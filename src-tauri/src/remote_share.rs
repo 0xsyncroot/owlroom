@@ -335,6 +335,7 @@ mod tests {
             "load_claude_chat",
             "load_claude_chat_file",
             "answer_claude_ask",
+            "give_claude_answer",
             "answer_claude_question",
             "set_claude_permission_mode",
         ] {

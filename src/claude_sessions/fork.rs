@@ -82,7 +82,7 @@ mod sessions {
                 return Err("A review can't be forked".to_string());
             }
             // The row may not have it yet.
-            let title = title_of(&transcript);
+            let title = title_of(&transcript, &db.claude_names().map_err(text)?);
             let title = title.as_deref();
             let name = title.filter(|_| !original.name_edited);
             let name = fork_name(&db, &original, name.unwrap_or(&original.name)).map_err(text)?;
@@ -123,7 +123,9 @@ mod sessions {
             }
             // Claude found it after the session was forked.
             let of_original = Transcript::saved(host, &original).ok().flatten();
-            if of_original.and_then(|of| title_of(&of)).as_deref() != Some(title) {
+            let addresses = db.claude_names()?;
+            let of_original = of_original.and_then(|of| title_of(&of, &addresses));
+            if of_original.as_deref() != Some(title) {
                 return Ok(false);
             }
             let _one_at_a_time = self.naming();

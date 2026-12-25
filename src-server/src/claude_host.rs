@@ -502,6 +502,7 @@ async fn command(
     )?;
     let ws_env = workspace_env(&plan.workspace, plan.repo.as_ref()).await;
     let claude_id = start.saved_id().to_string();
+    let opens_sessions = native::may_open_sessions(&plan.session, plan.level.as_deref());
     let command = native::build_native_claude(NativeClaudeParams {
         working_dir,
         session: start,
@@ -517,7 +518,7 @@ async fn command(
         // No local IPC here to register child runs against.
         agent_identity: None,
         name: plan.session.claude_name,
-        is_lead: plan.session.is_lead,
+        opens_sessions,
         initial_prompt: prompt.map(str::to_string),
     })
     .await?;

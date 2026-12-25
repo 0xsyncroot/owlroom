@@ -1,11 +1,16 @@
 import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { useAppStore } from "../stores/useAppStore";
+import { selectActiveFileTabPath, useAppStore } from "../stores/useAppStore";
 import {
+  type FileContent,
   readWorkspaceFileForViewer,
   unwatchWorkspaceFiles,
   watchWorkspaceFiles,
 } from "../services/tauri";
+import { isImagePath } from "../utils/fileIcons";
+import { workspaceRefreshPollingAllowed } from "../utils/pollingIntervals";
+
+const REMOTE_FILE_INTERVAL_MS = 3000;
 
 interface WorkspaceFileChangedPayload {
   workspace_id: string;
@@ -90,10 +95,46 @@ export function useWorkspaceFileWatcher(): void {
     };
   }, [applyExternalFileChange]);
 
+  const isRemote = useAppStore((s) =>
+    s.workspaces.some((w) => w.id === s.selectedWorkspaceId && !!w.remote_connection_id),
+  );
+  const activePath = useAppStore(selectActiveFileTabPath);
+
+  // Nobody tells this machine when a file of a paired one changes. The open
+  // one is asked for with what is known of it, so mostly nothing is sent.
+  useEffect(() => {
+    if (!isRemote || !selectedWorkspaceId || !activePath || isImagePath(activePath)) return;
+    let asking = false;
+    let shown: FileContent | null = null;
+    const look = async () => {
+      if (asking || !workspaceRefreshPollingAllowed()) return;
+      asking = true;
+      try {
+        const file = await readWorkspaceFileForViewer(selectedWorkspaceId, activePath);
+        if (file !== shown) {
+          applyExternalFileChange(
+            selectedWorkspaceId,
+            activePath,
+            file.content ?? "",
+            file.size_bytes,
+            file.truncated,
+          );
+        }
+        shown = file;
+      } catch (err) {
+        console.debug("[file-watcher] remote read failed", err);
+      } finally {
+        asking = false;
+      }
+    };
+    const timer = setInterval(() => void look(), REMOTE_FILE_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [isRemote, selectedWorkspaceId, activePath, applyExternalFileChange]);
+
   // (2) + (3) Re-register on tab-list changes; clean up on workspace
   //     switch.
   useEffect(() => {
-    if (!selectedWorkspaceId) return;
+    if (!selectedWorkspaceId || isRemote) return;
     const workspaceId = selectedWorkspaceId;
     // Agent-managed file tabs (plans, memory) are keyed by absolute path
     // and live outside the worktree. The backend watcher resolves paths
@@ -117,5 +158,5 @@ export function useWorkspaceFileWatcher(): void {
         console.debug("[file-watcher] unregister failed", err);
       });
     };
-  }, [selectedWorkspaceId, fileTabs]);
+  }, [selectedWorkspaceId, fileTabs, isRemote]);
 }

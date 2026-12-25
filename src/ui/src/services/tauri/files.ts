@@ -1,4 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
+import { readRemoteFile, readRemoteFileBytes } from "./remoteFiles";
+import { remoteConnectionForWorkspace } from "./remoteRouting";
 
 export interface FileContent {
   path: string;
@@ -25,6 +27,8 @@ export function readWorkspaceFile(
   workspaceId: string,
   relativePath: string,
 ): Promise<FileContent> {
+  const connectionId = remoteConnectionForWorkspace(workspaceId);
+  if (connectionId) return readRemoteFile(connectionId, workspaceId, relativePath);
   return invoke("read_workspace_file", { workspaceId, relativePath });
 }
 
@@ -32,6 +36,8 @@ export function readWorkspaceFileForViewer(
   workspaceId: string,
   relativePath: string,
 ): Promise<FileContent> {
+  const connectionId = remoteConnectionForWorkspace(workspaceId);
+  if (connectionId) return readRemoteFile(connectionId, workspaceId, relativePath);
   return invoke("read_workspace_file_for_viewer", {
     workspaceId,
     relativePath,
@@ -69,6 +75,8 @@ export function readWorkspaceFileBytes(
   workspaceId: string,
   relativePath: string,
 ): Promise<FileBytesContent> {
+  const connectionId = remoteConnectionForWorkspace(workspaceId);
+  if (connectionId) return readRemoteFileBytes(connectionId, workspaceId, relativePath);
   return invoke("read_workspace_file_bytes", { workspaceId, relativePath });
 }
 

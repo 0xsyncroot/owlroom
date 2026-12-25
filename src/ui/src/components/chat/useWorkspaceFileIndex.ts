@@ -33,18 +33,14 @@ export function useWorkspaceFileIndex(
   const refreshNonce = useAppStore((s) =>
     workspaceId ? (s.fileTreeRefreshNonceByWorkspace[workspaceId] ?? 0) : 0,
   );
-  // The files of a paired machine's workspace are not on this one.
-  const isElsewhere = useAppStore((s) =>
-    s.workspaces.some((w) => w.id === workspaceId && !!w.remote_connection_id),
-  );
   // What is known counts from the first render on: a conversation is drawn
   // again when its links change.
   const [data, setData] = useState<FileIndexData | null>(() =>
-    workspaceId && !isElsewhere ? knownIndex(workspaceId, refreshNonce) : null,
+    workspaceId ? knownIndex(workspaceId, refreshNonce) : null,
   );
 
   useEffect(() => {
-    if (!workspaceId || isElsewhere) {
+    if (!workspaceId) {
       setData(null);
       return;
     }
@@ -62,7 +58,7 @@ export function useWorkspaceFileIndex(
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, isElsewhere, refreshNonce]);
+  }, [workspaceId, refreshNonce]);
 
   return useMemo(() => {
     if (!data) return EMPTY_INDEX;

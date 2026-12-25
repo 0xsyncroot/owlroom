@@ -338,6 +338,9 @@ pub async fn dispatch_as(
             let sessions = crate::claude_host::sessions(state);
             Ok(json!(sessions.read_shared_plan(&path).await?))
         }
+        _ if owlroom::workspace_files::METHODS.contains(&method) => {
+            crate::files::look(state, method, &params).await
+        }
         "restore_workspace" => {
             let workspace_id = param_str(&params, "workspace_id");
             handle_restore_workspace(state, &workspace_id).await

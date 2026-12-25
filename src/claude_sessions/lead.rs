@@ -1,4 +1,5 @@
-//! Lead sessions: the one tool they have, and the sessions they open with it.
+//! Leads: the one tool that sessions of a person have, and the sessions they
+//! open with it.
 //!
 //! Claude Code does the rest: it decides what to open, and the sessions write
 //! to each other in its own way.
@@ -13,11 +14,12 @@ use tokio::sync::oneshot;
 use super::chat::{LEAD_PATH, Pass, Receiver, Reply, port};
 use super::lead_tool::{self, SERVER, Step};
 use super::manager::{ClaudeSessions, lock};
+use super::own_name::own_name;
 use super::team_names::unique_name;
-use super::{NOT_FOUND, Viewer};
+use super::{LiveSession, NOT_FOUND, Viewer};
 use crate::model::ChatSession;
 
-/// Holds the lead's token in its environment, and is nowhere else.
+/// Holds the session's token in its environment, and is nowhere else.
 const ENV_TOKEN: &str = "OWLROOM_LEAD_TOKEN";
 const LEAD: &str = "Lead";
 pub(super) const CREATED_EVENT: &str = "chat-session-created";
@@ -43,7 +45,7 @@ const LISTED_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 }
 /// Claude has the answer, then.
 const LISTED_FOR: Duration = Duration::from_millis(150);
 
-/// Whether a lead knows its tool already. Claude Code connects in the
+/// Whether Claude knows its tool already. Claude Code connects in the
 /// background, and what it is asked before that it does without the tool.
 #[derive(Default)]
 pub(super) struct ToolSeen(Mutex<(Option<Instant>, Option<Instant>)>);
@@ -68,7 +70,7 @@ pub(super) struct Equipment {
     pub seen: Arc<ToolSeen>,
 }
 
-/// One running lead.
+/// One running session that has the tool.
 struct Lead {
     seen: Arc<ToolSeen>,
     sessions: Weak<ClaudeSessions>,
@@ -120,15 +122,18 @@ impl Receiver for Lead {
         }
         let sessions = self.sessions.upgrade();
         let live = sessions.as_ref().and_then(|all| all.get(&self.id));
-        let live = live.filter(|live| live.is_lead && live.pty_id == self.pty_id);
-        let name = live.as_ref().and_then(|live| live.claude_name.as_deref());
-        let (id, name, task) = match lead_tool::step(&message, name.unwrap_or(LEAD)) {
+        let live = live.filter(|live| live.pty_id == self.pty_id);
+        let name = || {
+            let (sessions, live) = (sessions.as_ref()?, live.as_ref()?);
+            sessions.address_of(live)
+        };
+        let (id, name, task) = match lead_tool::step(&message, name) {
             Step::Reply(reply) => return Reply::With(reply),
             Step::Nothing => return Reply::Noted,
             Step::Open { id, name, task } => (id, name, task),
         };
         let (Some(sessions), Some(live)) = (sessions, live) else {
-            let why = "This session is not a lead";
+            let why = "This session has ended";
             return Reply::With(lead_tool::opened(id, Err(why)));
         };
         let Some(runtime) = sessions.runtime() else {
@@ -180,6 +185,43 @@ impl ClaudeSessions {
         created.map_err(|e| format!("The session could not be created: {e}"))?
     }
 
+    /// What other sessions call `live`. One that got no name from us has the
+    /// one that Claude gave it for this run. May block.
+    fn address_of(&self, live: &LiveSession) -> Option<String> {
+        let given = live.claude_name.clone();
+        if given.is_some() && (live.is_lead || live.parent_session_id.is_some()) {
+            return given;
+        }
+        let id = &live.chat_session_id;
+        let own = self
+            .chats
+            .claude_of(id)
+            .and_then(|(config_dir, claude_id)| {
+                let pid = self.running(id).and_then(|running| running.pty.pid);
+                own_name(&config_dir, pid, claude_id.as_deref())
+            });
+        own.or(given)
+    }
+
+    /// The same, and it stays so: the sessions it opens write to that name, also
+    /// after a restart.
+    async fn known_as(self: &Arc<Self>, live: &LiveSession) -> Option<String> {
+        let (sessions, live) = (self.clone(), live.clone());
+        let keep = move || {
+            let name = sessions.address_of(&live)?;
+            if live.claude_name.as_ref() != Some(&name) {
+                let host = sessions.host()?;
+                let id = &live.chat_session_id;
+                let saved = host.open_db().ok()?.set_claude_name(id, &name);
+                saved.ok()?;
+                sessions.learn_home(&*host, id);
+                sessions.touched(id);
+            }
+            Some(name)
+        };
+        tokio::task::spawn_blocking(keep).await.ok().flatten()
+    }
+
     /// The process `pty_id` of `lead` opens a session that begins with `task`.
     /// Returns its name. Nothing is left of one that doesn't start, or whose
     /// lead was stopped meanwhile.
@@ -191,6 +233,8 @@ impl ClaudeSessions {
         task: &str,
     ) -> Result<String, String> {
         let live = self.get(lead).ok_or(NOT_FOUND)?;
+        let asks = self.known_as(&live).await;
+        let asks = Viewer::session(asks.as_deref().unwrap_or(LEAD));
         let child = self.create_named(live.workspace_id, name, Some(lead));
         let child = child.await?;
         let name = child.claude_name.clone().unwrap_or_default();
@@ -202,7 +246,6 @@ impl ClaudeSessions {
             true => Ok(()),
             false => Err("The lead was stopped".to_string()),
         };
-        let asks = Viewer::session(live.claude_name.as_deref().unwrap_or(LEAD));
         let mut begun = leads();
         if begun.is_ok() {
             begun = self.send_with_files(&child.id, task.into(), asks).await;

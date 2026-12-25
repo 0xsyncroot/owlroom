@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { allAnswers, answersAtOnce, answerText, NO_PICK, togglePick, writeOwn } from "./askAnswers";
+import {
+  allAnswers,
+  answersAtOnce,
+  answerText,
+  NO_PICK,
+  pickOf,
+  togglePick,
+  writeOwn,
+} from "./askAnswers";
 import { question } from "./testing";
 
 const [single] = question().questions;
@@ -34,6 +42,18 @@ describe("several choices", () => {
     expect(answerText(NO_PICK)).toBeNull();
     expect(answerText(writeOwn(multi, NO_PICK, "  "))).toBeNull();
   });
+});
+
+it("finds what was picked in an answer that somebody gave", () => {
+  expect(pickOf(single, "Postgres")).toEqual({ labels: ["Postgres"], own: null });
+  expect(pickOf(single, "DuckDB")).toEqual({ labels: [], own: "DuckDB" });
+  expect(pickOf(multi, "SQLite, Postgres, Redis")).toEqual({
+    labels: ["SQLite", "Postgres"],
+    own: "Redis",
+  });
+  for (const answer of ["SQLite", "SQLite, Postgres", "Postgres, own words, more", "SQLitefoo"]) {
+    expect(answerText(pickOf(multi, answer))).toBe(answer);
+  }
 });
 
 it("sends the answers together, once each question has one", () => {

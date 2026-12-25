@@ -205,6 +205,44 @@ impl ClaudeSessions {
         Ok(())
     }
 
+    /// Answer one of several questions. The others see that it has an answer,
+    /// and Claude gets all of them with the last one.
+    pub fn give_answer(
+        &self,
+        id: &str,
+        viewer: &Viewer,
+        ask_id: &str,
+        (question, answer): (usize, &str),
+        change: bool,
+    ) -> Result<(), String> {
+        let chat = self.chats.get(id).ok_or(ASK_OVER)?;
+        let (pty_id, ask) = {
+            let mut state = lock(&chat.state);
+            if !self.may_send(id, viewer) {
+                return Err(NOT_FOUND.to_string());
+            }
+            let run = state.run.as_mut().ok_or(ASK_OVER)?;
+            let all = run.asks.give(ask_id, question, answer, change, viewer)?;
+            let Some(all) = all else {
+                drop(state);
+                chat.wake.notify_one();
+                return Ok(());
+            };
+            let ask = run.asks.answer(ask_id, all)?;
+            // Before Claude can report it.
+            self.answered(id, viewer, &ask, None);
+            self.hub.decisions(id, |known| {
+                for (question, by) in ask.given() {
+                    known.answered_one(ask.call(), question, by);
+                }
+            });
+            (run.pty_id, ask)
+        };
+        self.ask_over(&chat, pty_id, &ask);
+        self.hub.answered(id, Moment::now());
+        Ok(())
+    }
+
     /// Remember who it was, and tell the history what Claude won't.
     fn answered(&self, id: &str, by: &Viewer, ask: &Open, refused: Option<Option<String>>) {
         let call = ask.call();

@@ -69,6 +69,21 @@ export function groupSessions<T extends GroupSession>(sessions: readonly T[] | u
   return { main, nested };
 }
 
+/** Claude's own way to name a session that got no name: "app-3f". */
+const MADE_BY_CLAUDE = /-[0-9a-f]{2}$/;
+export const isMadeByClaude = (name: string) => MADE_BY_CLAUDE.test(name);
+
+/** What the other sessions call it, unless Claude made that up: it says
+ *  nothing about the work, while the first message does. */
+export function calledName(
+  session: Pick<ChatSession, "claude_name" | "is_lead" | "parent_session_id"> | null | undefined,
+): string | null {
+  const name = session?.claude_name?.trim();
+  if (!session || !name) return null;
+  const given = session.is_lead === true || !!session.parent_session_id;
+  return given || !isMadeByClaude(name) ? name : null;
+}
+
 type NamedWorkspace = Pick<Workspace, "name" | "branch_name" | "status" | "in_project">;
 
 /** The name a person gave the folder, or null when it was made up. */
@@ -86,11 +101,14 @@ export function folderName({ name, branch_name: branch, in_project }: NamedWorks
  * while it has no name; `sessionName` then says "New session".
  */
 export function sessionNameOrNull(
-  session: Pick<ChatSession, "id" | "name" | "name_edited" | "claude_name"> | null | undefined,
+  session:
+    | Pick<ChatSession, "id" | "name" | "name_edited" | "claude_name" | "is_lead" | "parent_session_id">
+    | null
+    | undefined,
   workspace: NamedWorkspace | null | undefined,
   mainId: string | null | undefined,
 ): string | null {
-  const own = session && (sessionTitle(session) ?? session.claude_name?.trim());
+  const own = session && (sessionTitle(session) ?? calledName(session));
   if (own) return own;
   if (!workspace || (session && session.id !== mainId)) return null;
   // Its sessions are closed: the name is all that tells it from others.

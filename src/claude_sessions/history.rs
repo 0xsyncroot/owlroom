@@ -103,17 +103,20 @@ fn without_paste_marks(text: &str) -> String {
 pub(super) fn is_from_a_person(prompt: &str) -> bool {
     let nothing = prompt.trim().is_empty();
     let own = prompt.trim_start().starts_with("<task-notification>");
-    !nothing && !own && peer_message(prompt).is_none()
+    !nothing && !own && peer_message(prompt).is_none() && teammate_messages(prompt).is_none()
 }
+
+const FROM_SESSION: &str = "Another Claude session sent a message:";
 
 /// The name and the words of another Claude session, when `prompt` is a
 /// message from one:
 /// `<cross-session-message from="…" from-name="Lead" from-mode="…">`.
 pub(super) fn peer_message(prompt: &str) -> Option<(String, &str)> {
     const TAG: &str = "<cross-session-message";
-    const INTRO: &str = "Another Claude session sent a message:";
     let text = prompt.trim();
-    let text = text.strip_prefix(INTRO).map_or(text, str::trim_start);
+    let text = text
+        .strip_prefix(FROM_SESSION)
+        .map_or(text, str::trim_start);
     let after = text.strip_prefix(TAG)?;
     if !after.starts_with([' ', '>', '\n']) {
         return None;
@@ -127,6 +130,28 @@ pub(super) fn peer_message(prompt: &str) -> Option<(String, &str)> {
         name.map_or(String::new(), |(name, _)| name.to_string()),
         body,
     ))
+}
+
+/// What helpers with a name (`@s1-tables`) wrote, when `prompt` is from them:
+/// the name and the text of each. Claude Code hands on several at once:
+/// `<teammate-message teammate_id="…" color="…">`.
+pub(super) fn teammate_messages(prompt: &str) -> Option<Vec<(&str, &str)>> {
+    const TAG: &str = "<teammate-message ";
+    const END: &str = "</teammate-message>";
+    let text = prompt.trim_start();
+    let mut rest = text
+        .strip_prefix(FROM_SESSION)
+        .map_or(text, str::trim_start);
+    let mut all = Vec::new();
+    while let Some(after) = rest.strip_prefix(TAG) {
+        let (attributes, body) = after.split_once('>').unwrap_or((after, ""));
+        let (body, after) = body.split_once(END).unwrap_or((body, ""));
+        let name = attributes.split_once("teammate_id=\"");
+        let name = name.and_then(|(_, name)| name.split_once('"'));
+        all.push((name.map_or("", |(name, _)| name), body.trim()));
+        rest = after.trim_start();
+    }
+    (!all.is_empty()).then_some(all)
 }
 
 /// A name for a session that begins with `prompt`. `None` for a command, which

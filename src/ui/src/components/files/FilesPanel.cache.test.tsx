@@ -28,8 +28,14 @@ vi.mock("../../services/tauri", () => ({
 }));
 
 vi.mock("./FileTree", () => ({
-  FileTree: ({ entries }: { entries: FileEntry[] }) => (
-    <div>
+  FileTree: ({
+    entries,
+    creatingParentPath,
+  }: {
+    entries: FileEntry[];
+    creatingParentPath: string | null;
+  }) => (
+    <div data-creating={creatingParentPath === null ? undefined : true}>
       {entries.map((entry) => (
         <div key={entry.path}>{entry.path}</div>
       ))}
@@ -231,9 +237,11 @@ describe("FilesPanel workspace cache", () => {
     expect(container.textContent).toContain("git status failed");
   });
 
-  it("says that files stay on the other machine, and never asks this one for them", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    serviceMocks.listWorkspaceFiles.mockRejectedValue("Workspace not found");
+  it("shows the files of another machine, and never starts a new one there", async () => {
+    serviceMocks.listWorkspaceFiles.mockResolvedValue([
+      { path: "docs/", is_directory: true },
+      { path: "docs/plan.md", is_directory: false },
+    ]);
     const workspace = { ...makeWorkspace("files-remote-ws"), remote_connection_id: "conn" };
     useAppStore.setState({
       selectedWorkspaceId: workspace.id,
@@ -242,12 +250,9 @@ describe("FilesPanel workspace cache", () => {
     });
     const container = await renderPanel();
     await flushTimers();
-    await act(async () => useAppStore.setState({ workspaces: [workspace] }));
-    await flushTimers();
+    expect(container.textContent).toContain("docs/plan.md");
 
-    expect(container.textContent).toBe("Files are only on the machine that runs this session.");
-    expect(serviceMocks.listWorkspaceFiles).not.toHaveBeenCalled();
-    expect(consoleError).not.toHaveBeenCalled();
-    consoleError.mockRestore();
+    await act(async () => useAppStore.getState().requestNewFileAtRoot(workspace.id));
+    expect(container.querySelector("[data-creating]")).toBeNull();
   });
 });

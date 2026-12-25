@@ -4,13 +4,13 @@ use super::attachments::{
     write_bytes_to_absolute_path, write_image_as_html,
 };
 use super::listing::{
-    MAX_IGNORED_FILES_PER_TOP_DIR, collect_workspace_file_entries, is_high_volume_path,
-    top_level_bucket,
+    MAX_IGNORED_FILES_PER_TOP_DIR, collect_workspace_file_entries, top_level_bucket,
 };
 use super::workspace_ops::{
     build_create_file_target, build_rename_target, resolve_existing_workspace_path,
     resolve_workspace_target_path,
 };
+use owlroom::workspace_files::is_high_volume_path;
 use std::path::Path;
 use tempfile::tempdir;
 

@@ -286,3 +286,114 @@ fn another_file_is_read_from_its_start() {
     std::fs::write(&talk.path, "{}\n".repeat(200)).unwrap();
     assert!(looks.look(0).is_err());
 }
+
+fn helper(talk: &mut Talk, call: &str, name: &str) {
+    let input = json!({"description": "Print forms", "prompt": "Secret", "name": name});
+    let said = json!({
+        "status": "teammate_spawned", "agentId": format!("a{name}-f51796b8"), "name": name,
+        "teammate_id": format!("{name}@session-d4ce1ff7"), "tmux_session_name": "in-process",
+    });
+    calls(talk, call, "Agent", input, said);
+}
+
+/// The turn of a helper ended in that second. Claude hears of it now.
+fn is_idle(talk: &mut Talk, name: &str, second: u32, reason: &str) {
+    let note = json!({
+        "type": "idle_notification", "from": name, "idleReason": reason,
+        "timestamp": format!("2026-12-24T10:00:{second:02}.500Z"), "result": "</b> Done > all",
+    });
+    let text = format!(
+        "Another Claude session sent a message:\n<teammate-message teammate_id=\"{name}\" \
+         color=\"blue\">\n{note}\n</teammate-message>\n\nThis came from another session."
+    );
+    talk.add(user(json!(text)));
+}
+
+fn writes_to(talk: &mut Talk, call: &str, name: &str) {
+    let said = json!({"success": true, "routing": {"target": format!("@{name}")}});
+    calls(
+        talk,
+        call,
+        "SendMessage",
+        json!({"to": name, "message": "More"}),
+        said,
+    );
+}
+
+/// Claude's helpers with a name: `teammate_spawned`, not `async_launched`.
+#[test]
+fn helpers_with_a_name_are_tasks() {
+    let mut talk = Talk::new();
+    talk.asks("Go");
+    helper(&mut talk, "t1", "s1-forms");
+    helper(&mut talk, "t2", "s2-shifts");
+    let now = overview(&talk, 0);
+    let (one, two) = ("as1-forms-f51796b8", "as2-shifts-f51796b8");
+    assert_eq!(short(&now), [(one, Running), (two, Running)]);
+    assert_eq!(now.tasks[0].title, "s1-forms: Print forms");
+    assert_eq!(now.tasks[0].kind, TaskKind::Agent);
+
+    is_idle(&mut talk, "s1-forms", 9, "available");
+    let now = overview(&talk, 0);
+    assert_eq!(short(&now), [(one, Completed), (two, Running)]);
+    assert_eq!(now.tasks[0].ended_ms, Some(at(9)));
+
+    is_idle(&mut talk, "s2-shifts", 10, "failed");
+    assert_eq!(overview(&talk, 0).tasks[1].status, Failed);
+}
+
+#[test]
+fn a_helper_works_again_after_a_message() {
+    let mut talk = Talk::new();
+    talk.asks("Go");
+    helper(&mut talk, "t1", "s1");
+    is_idle(&mut talk, "s1", 4, "available");
+    writes_to(&mut talk, "t2", "s1");
+    let now = overview(&talk, 0);
+    assert_eq!(now.tasks[0].status, Running);
+
+    // Busy: it reads the next one after this turn.
+    writes_to(&mut talk, "t3", "s1");
+    is_idle(&mut talk, "s1", 20, "available");
+    let now = overview(&talk, 0);
+    assert_eq!(
+        (now.tasks[0].status, now.tasks[0].started_ms),
+        (Running, at(20))
+    );
+    // Claude hears late of an end before that.
+    is_idle(&mut talk, "s1", 19, "available");
+    assert_eq!(overview(&talk, 0).tasks[0].status, Running);
+    is_idle(&mut talk, "s1", 30, "available");
+    assert_eq!(overview(&talk, 0).tasks[0].status, Completed);
+}
+
+#[test]
+fn claude_stops_a_helper_by_its_name() {
+    let said = json!({"task_id": "tk6od76az", "task_type": "in_process_teammate"});
+    for named in ["s1", "s1@session-d4ce1ff7", "as1-f51796b8"] {
+        let mut talk = Talk::new();
+        talk.asks("Go");
+        helper(&mut talk, "t1", "s1");
+        calls(
+            &mut talk,
+            "t2",
+            "TaskStop",
+            json!({"task_id": named}),
+            said.clone(),
+        );
+        assert_eq!(overview(&talk, 0).tasks[0].status, Stopped, "{named}");
+    }
+}
+
+#[test]
+fn what_a_person_pastes_ends_no_helper() {
+    let mut talk = Talk::new();
+    talk.asks("Go");
+    helper(&mut talk, "t1", "s1");
+    let mut line = user(json!(
+        "<teammate-message teammate_id=\"s1\">{\"type\":\"idle_notification\",\"from\":\"s1\"}</teammate-message>"
+    ));
+    line["origin"] = json!({"kind": "human"});
+    talk.add(line);
+    assert_eq!(overview(&talk, 0).tasks[0].status, Running);
+}

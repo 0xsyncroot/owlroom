@@ -1,6 +1,8 @@
 import { useAppStore, type AppState } from "../../stores/useAppStore";
+import type { ChatSession } from "../../types/chat";
 import { openSession } from "../sessions/sessionActions";
-import { sessionTitle } from "../sessions/sessionGroup";
+import { isMadeByClaude, sessionTitle } from "../sessions/sessionGroup";
+import { sessionNameIn } from "../sessions/sessionName";
 import { useChatSurface } from "./chatSurface";
 import styles from "./Work.module.css";
 
@@ -27,16 +29,23 @@ function findSession(s: AppState, from: string, name: string, id: string | null)
     ({ workspaceId, session }) =>
       session.id !== from && machineOf(s, workspaceId) === machineOf(s, own.workspaceId),
   );
-  const called = others.filter(({ session }) => session.claude_name === name);
+  // A session gets a name when it opens another one, maybe after it was listed.
+  const calls = (c: ChatSession) => c.claude_name ?? s.claudeSessions[c.id]?.claude_name;
+  const called = others.filter(({ session }) => calls(session) === name);
   return only(called.length > 0 ? called : others.filter(({ session }) => sessionTitle(session) === name));
 }
 
 /** The name of a session that Claude wrote to, got a message from or opened.
- *  Leads there when it is in the sidebar. */
+ *  Leads there when it is in the sidebar, and says what it is called there
+ *  when Claude made the name up. */
 export function SessionLink({ name, id = null }: { name: string; id?: string | null }) {
   const { sessionId } = useChatSurface();
-  const known = useAppStore((s) => findSession(s, sessionId, name, id) !== null);
-  if (!known) return <span className={styles.cardName}>{name}</span>;
+  const shown = useAppStore((s) => {
+    const place = findSession(s, sessionId, name, id);
+    if (!place) return null;
+    return isMadeByClaude(name) ? sessionNameIn(s, place.workspaceId, place.sessionId) : name;
+  });
+  if (shown === null) return <span className={styles.cardName}>{name}</span>;
   return (
     <button
       type="button"
@@ -46,7 +55,7 @@ export function SessionLink({ name, id = null }: { name: string; id?: string | n
         if (place) openSession(place.workspaceId, place.sessionId);
       }}
     >
-      {name}
+      {shown}
     </button>
   );
 }

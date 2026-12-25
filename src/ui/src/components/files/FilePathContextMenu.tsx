@@ -61,6 +61,9 @@ export function FilePathContextMenu({
   const openFileTab = useAppStore((s) => s.openFileTab);
   const addToast = useAppStore((s) => s.addToast);
   const keybindings = useAppStore((s) => s.keybindings);
+  const lookOnly = useAppStore((s) =>
+    s.workspaces.some((w) => w.id === workspaceId && !!w.remote_connection_id),
+  );
   const { trashPath } = useFilePathActions(workspaceId);
   const [deleteTarget, setDeleteTarget] = useState<FileContextTarget | null>(null);
   const [menuVisible, setMenuVisible] = useState(true);
@@ -119,13 +122,14 @@ export function FilePathContextMenu({
         setMenuVisible(false);
         setDeleteTarget(target);
       },
-    });
+    }, lookOnly);
     if (!beforeItems || beforeItems.length === 0) return fileItems;
     return [...beforeItems, { type: "separator" }, ...fileItems];
   }, [
     addToast,
     beforeItems,
     keybindings,
+    lookOnly,
     onClose,
     onCreateFileRequest,
     onOperationComplete,

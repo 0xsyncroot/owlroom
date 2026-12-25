@@ -27,6 +27,7 @@ mod notification_windows;
 mod old_webview;
 mod one_at_a_time;
 mod ops_hooks;
+mod page_protocol;
 #[cfg(feature = "voice")]
 mod platform_speech;
 mod pty;
@@ -790,6 +791,7 @@ fn main() {
     }
 
     let builder = doc_protocol::register(builder, db_path.clone());
+    let builder = page_protocol::register(builder);
 
     let builder = builder
         .setup(move |app| {
@@ -1285,6 +1287,7 @@ fn main() {
             commands::claude_session::load_claude_chat_file,
             commands::claude_session::leave_claude_chat,
             commands::claude_session::answer_claude_ask,
+            commands::claude_session::give_claude_answer,
             commands::claude_session::answer_claude_question,
             commands::claude_session::set_claude_permission_mode,
             commands::claude_session::set_claude_session_shared,
@@ -1610,6 +1613,7 @@ fn main() {
             commands::remote::reset_local_server_pairing,
             commands::remote::get_local_server_status,
             doc_protocol::documents_availability,
+            page_protocol::page_key,
             commands::documents::documents_search,
             commands::documents::documents_count,
             commands::documents::documents_facets,

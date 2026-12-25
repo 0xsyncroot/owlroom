@@ -1,16 +1,36 @@
 use std::collections::VecDeque;
 use std::path::Path;
 
-use super::listing::is_high_volume_path;
-use super::types::FileEntry;
+use super::FileEntry;
 
 /// Like the walk with git: what a panel can show.
 const MAX_ENTRIES: usize = 10_000;
 
+/// Top-level directory names that are always excluded from file listings,
+/// regardless of `.gitignore`, to avoid overwhelming the panel with
+/// dependency/build trees.
+const SKIP_DIR_PREFIXES: &[&str] = &[
+    "node_modules/",
+    "target/",
+    ".gradle/",
+    "Pods/",
+    ".venv/",
+    "venv/",
+    "__pycache__/",
+    ".next/",
+    ".nuxt/",
+];
+
+pub fn is_high_volume_path(path: &str) -> bool {
+    SKIP_DIR_PREFIXES
+        .iter()
+        .any(|prefix| path.starts_with(prefix))
+}
+
 /// The files of a folder without asking git, the ones at the top
 /// first, so that a big tree further down does not crowd them out. Folders
 /// come before files. Links are listed and not followed.
-pub(super) fn list(folder: &Path) -> Result<Vec<FileEntry>, String> {
+pub fn list(folder: &Path) -> Result<Vec<FileEntry>, String> {
     let mut to_read = VecDeque::from([String::new()]);
     let mut folders = Vec::new();
     let mut files = Vec::new();

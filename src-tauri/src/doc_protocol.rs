@@ -55,7 +55,7 @@ impl DocumentsAvailability {
 
 /// The origins the app itself is served from on this platform; see
 /// [`protocol::app_origins`].
-fn app_origins<R: Runtime>(app: &tauri::AppHandle<R>) -> Vec<String> {
+pub(crate) fn app_origins<R: Runtime>(app: &tauri::AppHandle<R>) -> Vec<String> {
     let dev_origin = if tauri::is_dev() {
         app.config()
             .build

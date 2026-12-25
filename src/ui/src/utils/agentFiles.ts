@@ -17,6 +17,7 @@
  * Keep the roots here in sync with `ROOTS` in `src/agent_files.rs`.
  */
 
+import { remoteConnectionForWorkspace } from "../services/tauri/remoteRouting";
 import { stripFileLineSuffix } from "./filePathLinks";
 
 export type AgentFileKind = "plan" | "memory" | "memory-index" | "project-file";
@@ -143,7 +144,8 @@ export function tryOpenAgentFileTab(
   filePath: string,
   openFileTab: (workspaceId: string, path: string) => void,
 ): boolean {
-  if (!workspaceId) return false;
+  // On a paired machine it lies outside of the project, so it isn't shown.
+  if (!workspaceId || remoteConnectionForWorkspace(workspaceId)) return false;
   const agent = classifyAgentFile(filePath);
   if (!agent) return false;
   openFileTab(workspaceId, agent.path);

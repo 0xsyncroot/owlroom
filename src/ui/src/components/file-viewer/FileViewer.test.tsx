@@ -9,6 +9,7 @@ import {
   fileBufferKey,
   makeUnloadedBuffer,
 } from "../../stores/slices/fileTreeSlice";
+import type { Workspace } from "../../types";
 import { FileViewer } from "./FileViewer";
 
 const serviceMocks = vi.hoisted(() => ({
@@ -22,6 +23,10 @@ const serviceMocks = vi.hoisted(() => ({
 vi.mock("../../services/tauri", async (original) => ({
   ...(await original<typeof import("../../services/tauri")>()),
   ...serviceMocks,
+}));
+vi.mock("@tauri-apps/api/core", async (original) => ({
+  ...(await original<typeof import("@tauri-apps/api/core")>()),
+  invoke: async (command: string) => (command === "page_key" ? "the-key" : null),
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -125,6 +130,72 @@ describe("FileViewer close nonce handling", () => {
     const state = useAppStore.getState();
     expect(state.fileTabsByWorkspace[WS]).toEqual([]);
     expect(state.activeFileTabByWorkspace[WS]).toBeNull();
+  });
+});
+
+describe("FileViewer pages", () => {
+  const HTML = "docs/báo cáo.html";
+  const buttons = (container: HTMLElement) =>
+    [...container.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+
+  async function open(path: string, workspace: Partial<Workspace> = {}) {
+    useAppStore.setState({
+      selectedWorkspaceId: WS,
+      workspaces: [{ id: WS, remote_connection_id: null, ...workspace } as Workspace],
+    });
+    useAppStore.getState().openFileTab(WS, path);
+    const container = await render(<FileViewer onRename={() => {}} />);
+    for (let i = 0; i < 5; i++) await act(async () => await Promise.resolve());
+    return container;
+  }
+
+  it("opens a web page as one, and its source with the other button", async () => {
+    const container = await open(HTML);
+    const frame = container.querySelector("iframe")!;
+    expect(frame.getAttribute("src")).toMatch(
+      /^owlroom-page:\/\/localhost\/the-key\/-\/workspace-1\/docs\/b%C3%A1o%20c%C3%A1o\.html\?v=\d+$/,
+    );
+    // Without an origin it reaches nothing of the app.
+    expect(frame.getAttribute("sandbox")).not.toContain("same-origin");
+
+    // What Claude writes to it is shown.
+    const { applyExternalFileChange } = useAppStore.getState();
+    await act(async () => applyExternalFileChange(WS, HTML, "<p>new", 6, false));
+    for (let i = 0; i < 3; i++) await act(async () => await Promise.resolve());
+    expect(container.querySelector("iframe")!.getAttribute("src")).not.toBe(
+      frame.getAttribute("src"),
+    );
+
+    const source = [...container.querySelectorAll("button")].find((b) =>
+      b.getAttribute("data-tooltip")?.startsWith("file_tooltip_source"),
+    )!;
+    await act(async () => source.click());
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(container.querySelector('[data-testid="monaco-editor"]')).not.toBeNull();
+  });
+
+  it("opens a line of a page in its source", async () => {
+    useAppStore.getState().openFileTab(WS, "README.md");
+    const preview = () => useAppStore.getState().fileBuffers[fileBufferKey(WS, "README.md")].preview;
+    expect(preview()).toBe("preview");
+    useAppStore.getState().openFileTab(WS, "README.md", { startLine: 4, endLine: 4 });
+    expect(preview()).toBe("source");
+  });
+
+  it("shows a file of another machine to read, not to change", async () => {
+    const container = await open("README.md", { remote_connection_id: "conn" });
+    expect(container.textContent).toContain("README");
+    expect(container.querySelector("h1")?.textContent).toBe("README");
+    expect(buttons(container)).toContain("file_download");
+    const changed = { ...useAppStore.getState().fileBuffers[fileBufferKey(WS, "README.md")] };
+    await act(async () =>
+      useAppStore.setState({
+        fileBuffers: {
+          [fileBufferKey(WS, "README.md")]: { ...changed, preview: "source", buffer: "x" },
+        },
+      }),
+    );
+    expect(buttons(container)).not.toContain("file_tooltip_save");
   });
 });
 

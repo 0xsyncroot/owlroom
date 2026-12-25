@@ -339,7 +339,7 @@ async fn claude_is_opened_as_a_person_would_open_it() {
                 resolved_env: Some(crate::env_provider::ResolvedEnv::default()),
                 agent_identity: None,
                 name: None,
-                is_lead: false,
+                opens_sessions: false,
                 initial_prompt: initial_prompt.map(str::to_string),
             };
             let command = build_for_test(params, self.0.join("claude").into()).await?;

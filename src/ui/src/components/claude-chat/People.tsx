@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { Element, ElementContent, Root } from "hast";
 import type { ClaudeChatEntry } from "../../types/claudeChat";
 import type { TeamMember } from "../../types/claudeTeam";
@@ -74,24 +75,48 @@ export function TaggedText({ text }: { text: string }) {
 const PLAIN = new Set(["code", "pre", "a", "script", "style"]);
 
 export type TagPlugin = () => (tree: Root) => void;
-const plugins = new WeakMap<readonly Person[], TagPlugin>();
+const plugins = new WeakMap<readonly Person[], Map<string, TagPlugin>>();
 
 /** The same in Markdown: a rehype plugin, null while there is nobody. One for
  *  the same people. */
 export function useTagPlugin(): TagPlugin | null {
   const people = usePeople();
+  const { t } = useTranslation("chat");
   if (people.length === 0) return null;
-  const known = plugins.get(people) ?? tagPlugin(people);
+  const heading = t("claude_chat_question");
+  const known = plugins.get(people) ?? new Map<string, TagPlugin>();
   plugins.set(people, known);
-  return known;
+  const plugin = known.get(heading) ?? tagPlugin(people, heading);
+  known.set(heading, plugin);
+  return plugin;
 }
 
-function tagPlugin(people: readonly Person[]): TagPlugin {
+const textOf = (node: Element): string =>
+  node.children
+    .map((child) => (child.type === "text" ? child.value : child.type === "element" ? textOf(child) : ""))
+    .join("");
+
+/** Claude quotes what it asks people: with one of them tagged, it is a card of
+ *  its own. */
+function markQuestion(quote: Element, names: string[], heading: string) {
+  const text = textOf(quote);
+  if (!/[?？]/.test(text) || findTags(text, names, true).length === 0) return;
+  quote.properties = { ...quote.properties, className: [styles.question] };
+  quote.children.unshift({
+    type: "element",
+    tagName: "div",
+    properties: { className: [styles.questionHead] },
+    children: [{ type: "text", value: heading }],
+  });
+}
+
+function tagPlugin(people: readonly Person[], heading: string): TagPlugin {
   const names = namesOf(people);
   const walk = (node: Root | Element) => {
     for (let i = 0; i < node.children.length; i++) {
       const child = node.children[i];
       if (child.type === "element") {
+        if (child.tagName === "blockquote") markQuestion(child, names, heading);
         if (!PLAIN.has(child.tagName)) walk(child);
       }
       if (child.type !== "text") continue;

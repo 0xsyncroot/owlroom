@@ -38,6 +38,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.answered {
+  margin: 0 0 6px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .title {
   margin: 0;
   font-size: var(--type-title-size);

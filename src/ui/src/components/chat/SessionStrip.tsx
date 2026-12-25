@@ -1,7 +1,9 @@
 import { SessionTabs } from "./SessionTabs";
-import { useTabStripNeeded } from "./useTabStripNeeded";
+import { useAppStore } from "../../stores/useAppStore";
+import { selectStripShown } from "./useTabStripNeeded";
 
 /** The tab strip of the chat pane, while there is something to go back to. */
 export function SessionStrip({ workspaceId }: { workspaceId: string }) {
-  return useTabStripNeeded(workspaceId) ? <SessionTabs workspaceId={workspaceId} /> : null;
+  const shown = useAppStore((s) => selectStripShown(s, workspaceId));
+  return shown ? <SessionTabs workspaceId={workspaceId} /> : null;
 }

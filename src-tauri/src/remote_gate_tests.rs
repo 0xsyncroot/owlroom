@@ -45,6 +45,7 @@ const CLAUDE_METHODS: &[&str] = &[
     "load_claude_chat",
     "leave_claude_chat",
     "answer_claude_ask",
+    "give_claude_answer",
     "answer_claude_question",
     "set_claude_permission_mode",
     "load_claude_chat_file",
@@ -217,6 +218,20 @@ fn files_of_this_computer_are_not_read_for_others() {
         world().admit(name, params),
         Err(format!("Unknown method: {name}"))
     );
+}
+
+/// The files of a workspace are for those who see one of its sessions.
+#[test]
+fn files_are_shown_where_a_session_is_shared() {
+    let w = world();
+    w.db.insert_workspace(&make_workspace("w2", "r1")).unwrap();
+    for method in owlroom::workspace_files::METHODS {
+        let look = |id: &str| w.admit(method, json!({ "workspace_id": id }));
+        assert!(look("w1").is_ok(), "{method}");
+        for hidden in ["w2", "nowhere", ""] {
+            assert_eq!(look(hidden), Err(NOT_FOUND.into()), "{method} {hidden}");
+        }
+    }
 }
 
 /// Whatever the method, naming a private session in any spelling is refused

@@ -8,7 +8,7 @@ Several people can work in the same Claude session, each on their own computer. 
 Nobody sees your Claude sessions until you turn on **Remote** for them.
 
 :::caution[What others can do]
-People on paired machines can read the whole conversation, type and run commands here.
+People on paired machines can read the whole conversation and every file in the project's folder, type and run commands here.
 
 By default Claude does not ask before it runs a command. Let in only people you would give a terminal on your computer.
 :::
@@ -59,6 +59,8 @@ See [Remote machines](/owlroom/features/remote-workspaces/) for connections, ser
 | Send messages, pictures and files | Yes | Yes |
 | Answer questions, plans and permissions | Yes | Yes |
 | Stop the work, or stop and restart Claude | Yes | Yes |
+| Look through the project's folder and open its files | Yes | While Remote is on |
+| Change files in the file editor | Yes | No, ask Claude |
 | Start new sessions in the host's projects | Yes | Yes |
 | Answer **Trust this folder?** when a session starts | Yes | No |
 | Turn Remote on or off | Yes | No |
@@ -67,7 +69,16 @@ A session that somebody starts from another machine is open to others from the b
 
 Everybody has their own view: one person can use the chat while another uses the terminal. A terminal has one size, so people who use the terminal view at the same time all get the size of the smallest window.
 
-When several people send at the same moment, the messages go in one after the other. A message waits up to 15 seconds for its turn. After that it comes back into the box with "Not sent: other messages go in first", and you can send it again. It also comes back when somebody has typed text in the terminal and not sent it.
+When several people send at the same moment, the messages go in one after the other. A message waits up to 15 seconds for its turn. After that it comes back into the box with "Not sent: other messages go in first", and you can send it again. Text that somebody has typed in the terminal and not sent doesn't stop it: Claude Code puts it aside and brings it back.
+
+## Look at the files
+
+Everybody who sees a session can look at the files it works on. Open **Files** in the right column, choose a file, and it opens beside the chat. Markdown and web pages are shown as they look; the code button shows the source.
+
+- The files stay on the host's computer. You only read them, and **Save a copy** puts one on yours.
+- An open file follows the changes that Claude makes, a few seconds later.
+- Text files up to 2 MB and pictures up to 8 MB can be opened.
+- Turning Remote off for the last session of a project ends this too.
 
 ## Remote for several sessions
 

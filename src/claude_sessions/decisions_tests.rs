@@ -242,3 +242,21 @@ fn a_mode_counts_when_somebody_changed_it() {
     room.known.mode_set("plan");
     assert_eq!(room.hook("PostToolUse", plan), "");
 }
+
+/// Several questions of one call, answered by different people.
+#[test]
+fn each_question_names_who_answered_it() {
+    let mut room = Room::new();
+    room.asks("a", WaitReason::Question, "Wall?");
+    room.known.answered("a", &person("Binh"));
+    room.known.answered_one("a", "Wall?", &person("Mai"));
+    room.known.answered_one("a", "Door?", &person("Binh"));
+    let told = room.hook("PostToolUse", |event| {
+        event.call = Some("a".into());
+        event.answers = vec![
+            ("Wall?".into(), "Red".into()),
+            ("Door?".into(), "Blue".into()),
+        ];
+    });
+    assert_eq!(told, "Mai: answer Red (Wall?); Binh: answer Blue (Door?)");
+}

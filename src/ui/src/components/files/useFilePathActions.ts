@@ -20,6 +20,7 @@ export function useFilePathActions(workspaceId: string) {
   );
   const openFileTab = useAppStore((s) => s.openFileTab);
   const setFileBufferLoaded = useAppStore((s) => s.setFileBufferLoaded);
+  const setFileTabPreview = useAppStore((s) => s.setFileTabPreview);
   const removeFilePathFromWorkspace = useAppStore(
     (s) => s.removeFilePathFromWorkspace,
   );
@@ -88,6 +89,8 @@ export function useFilePathActions(workspaceId: string) {
         truncated: false,
         imageBytesB64: null,
       });
+      // It is empty: nothing to read yet, but to write.
+      setFileTabPreview(workspaceId, result.path, "source");
       pushFilePathUndoOperation(workspaceId, {
         kind: "create",
         path: result.path,
@@ -102,6 +105,7 @@ export function useFilePathActions(workspaceId: string) {
       pushFilePathUndoOperation,
       refreshWorkspaceFiles,
       setFileBufferLoaded,
+      setFileTabPreview,
       workspaceId,
     ],
   );

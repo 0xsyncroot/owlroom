@@ -368,6 +368,21 @@ pub async fn answer_claude_ask(
 }
 
 #[tauri::command]
+pub async fn give_claude_answer(
+    chat_session_id: String,
+    ask_id: String,
+    question: usize,
+    answer: String,
+    change: bool,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let me = local_viewer(&state);
+    state
+        .claude_sessions
+        .give_answer(&chat_session_id, &me, &ask_id, (question, &answer), change)
+}
+
+#[tauri::command]
 pub async fn set_claude_session_shared(
     chat_session_id: String,
     shared: bool,

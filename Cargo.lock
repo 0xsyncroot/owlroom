@@ -4209,7 +4209,7 @@ dependencies = [
 
 [[package]]
 name = "owlroom"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4228,6 +4228,7 @@ dependencies = [
  "mlua",
  "notify",
  "open",
+ "percent-encoding",
  "portable-pty",
  "rand 0.8.5",
  "reqwest",
@@ -4254,7 +4255,7 @@ dependencies = [
 
 [[package]]
 name = "owlroom-cli"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "clap",
  "clap_complete",
@@ -4273,7 +4274,7 @@ dependencies = [
 
 [[package]]
 name = "owlroom-mobile"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "chrono",
  "gethostname",
@@ -4291,7 +4292,7 @@ dependencies = [
 
 [[package]]
 name = "owlroom-server"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4321,7 +4322,7 @@ dependencies = [
 
 [[package]]
 name = "owlroom-tauri"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "base64 0.22.1",

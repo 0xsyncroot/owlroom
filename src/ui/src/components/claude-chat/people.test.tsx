@@ -165,6 +165,17 @@ it("shows a tag as the person's chip, however Claude has it, and not in code", a
   expect(box.querySelector("[data-prompt] p")!.textContent).toBe("@Mai: which login? See @README.md");
 });
 
+it("draws what Claude asks people as a card, and other quotes as quotes", async () => {
+  show([
+    prompt("p", "go"),
+    text("c", "> Lock **parts** too?\n> — @Mai\n\nand\n\n> as @Mai said\n\nand\n\n> really?"),
+  ]);
+  await act(async () => {});
+  const heads = [...box.querySelectorAll("blockquote")].map((quote) => quote.querySelector("div")?.textContent);
+  expect(heads).toEqual(["Question for the team", undefined, undefined]);
+  expect(box.querySelector("blockquote strong")!.textContent).toBe("parts");
+});
+
 it("sends the files that are mentioned, not the people", async () => {
   await sendClaudePrompt("a", "@Mai read @docs/main.md");
   const [, args] = calls.invoke.mock.calls.find(([command]) => command === "send_chat_message")!;

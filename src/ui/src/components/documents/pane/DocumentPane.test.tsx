@@ -651,7 +651,7 @@ describe("DocumentPane layout", () => {
 
     const wrapper = pane()!.parentElement!;
     expect(wrapper.dataset.layout).toBe("side");
-    expect(wrapper.style.getPropertyValue("--document-pane-w")).toBe("520px");
+    expect(wrapper.style.getPropertyValue("--side-pane-w")).toBe("520px");
     expect(container.querySelector('[data-testid="center"]')!.hasAttribute("inert")).toBe(false);
 
     const handle = wrapper.firstElementChild as HTMLElement;

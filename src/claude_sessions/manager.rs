@@ -747,6 +747,9 @@ impl Sink for HookNotes {
                 let prompt = history::clean_prompt(&prompt);
                 if history::is_from_a_person(&prompt) {
                     let mut prompt = hub.prompt(&self.id, self.pty_id, prompt, now);
+                    if let Some(sender) = &prompt.sender {
+                        sessions.chats.came_from(&self.id, &prompt.text, sender);
+                    }
                     prompt.prompt_id = event.prompt_id;
                     prompt.text = sessions.tags_for_people(prompt.text);
                     let by = By::Person(prompt.sender.as_ref());

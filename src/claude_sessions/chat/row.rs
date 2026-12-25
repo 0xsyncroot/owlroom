@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::super::clean_identity;
 use super::super::history::{clean_prompt, clean_text, is_from_a_person, peer_message};
 use super::background::note_of;
+use super::teammates::{self, Report};
 use super::text::{
     MAX_ID, MAX_TOOL_NAME, MAX_TOOL_TEXT, cap, inside, result_text, short, shorten_json, title,
     without_escapes,
@@ -100,6 +101,21 @@ struct Waiting {
     shown: Option<Queued>,
 }
 
+/// The words of another session or a helper, and who that is.
+fn one_message(raw: &str) -> Option<(String, String)> {
+    let Some(reports) = teammates::reports(raw) else {
+        return peer_message(raw).map(|(from, text)| (from, text.to_string()));
+    };
+    let (mut names, mut texts) = (Vec::new(), Vec::new());
+    for report in reports {
+        if !names.contains(&report.from) {
+            names.push(report.from);
+        }
+        texts.extend(report.text);
+    }
+    Some((names.join(", "), texts.join("\n\n")))
+}
+
 /// More than anybody would wait with.
 const MAX_QUEUED: usize = 50;
 
@@ -108,9 +124,9 @@ impl Queue {
         match change {
             QueueChange::Add { raw, at_ms } => {
                 if self.0.len() < MAX_QUEUED {
-                    let shown = match peer_message(&raw) {
+                    let shown = match one_message(&raw) {
                         Some((from, text)) => Some(Queued {
-                            text: clean_prompt(text),
+                            text: clean_prompt(&text),
                             from: Some(clean_identity(&from)),
                             by: None,
                             sender: None,
@@ -297,6 +313,27 @@ impl Made<'_> {
         });
     }
 
+    /// What helpers of this session wrote. One that only says that it is done
+    /// has no words.
+    fn helpers(&mut self, reports: Vec<Report>) {
+        for report in reports {
+            let from = clean_identity(&report.from);
+            match (report.text, report.end) {
+                (Some(text), _) => self.push(Body::Peer {
+                    from,
+                    session_id: None,
+                    text: cap(&clean_prompt(&text), MAX_TEXT).0,
+                    agent: true,
+                }),
+                (None, Some((status, _))) => self.push(Body::Task {
+                    title: from,
+                    status,
+                }),
+                (None, None) => {}
+            }
+        }
+    }
+
     /// Claude Code tells Claude that something in the background has ended.
     fn task(&mut self, note: &str) {
         let Some((_, _, status)) = note_of(note) else {
@@ -316,6 +353,12 @@ impl Made<'_> {
         let origin = &row["origin"];
         let from = origin["kind"].as_str();
         let content = &row["message"]["content"];
+        if from != Some("human")
+            && let Some(reports) = teammates::reports(teammates::first_text(content))
+        {
+            self.helpers(reports);
+            return true;
+        }
         if from == Some("peer") {
             self.peer(origin, &said(content, &Value::Null).0);
             return true;
@@ -472,10 +515,16 @@ impl Made<'_> {
 
     /// A message that arrived in the middle of a turn has no line of its own.
     fn attachment(&mut self, attachment: &Value) {
+        self.helpers(teammates::mailbox(attachment));
         if attachment["type"] != "queued_command" {
             return;
         }
         let origin = &attachment["origin"];
+        if origin["kind"] != "human"
+            && let Some(reports) = teammates::reports(teammates::first_text(&attachment["prompt"]))
+        {
+            return self.helpers(reports);
+        }
         let (text, sent) = said(&attachment["prompt"], &attachment["imagePasteIds"]);
         match origin["kind"].as_str() {
             Some("peer") => self.peer(origin, &text),

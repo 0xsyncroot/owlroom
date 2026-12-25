@@ -16,6 +16,7 @@ use crate::agent_backend::AgentBackendRuntime;
 use crate::child_run::AgentIdentity;
 use crate::env::WorkspaceEnv;
 use crate::env_provider::ResolvedEnv;
+use crate::model::ChatSession;
 
 /// Longest prompt passed as an argument.
 const MAX_ARGV_PROMPT: usize = 8 * 1024;
@@ -95,11 +96,18 @@ pub struct NativeClaudeParams {
     pub agent_identity: Option<AgentIdentity>,
     /// What other sessions call this one, if it was given a name.
     pub name: Option<String>,
-    /// It may open other sessions.
-    pub is_lead: bool,
+    /// It gets the tool to open other sessions, see [`may_open_sessions`].
+    pub opens_sessions: bool,
     /// First message. Travels as an argument when that is safe, else in
     /// [`NativeCommand::paste_prompt`].
     pub initial_prompt: Option<String>,
+}
+
+/// Whether Claude can open other sessions from this one: from any that nobody
+/// opened for a task of its own, and that runs without a level of permissions.
+/// A lead may do so always.
+pub fn may_open_sessions(session: &ChatSession, level: Option<&str>) -> bool {
+    session.is_lead || (session.parent_session_id.is_none() && level.is_none())
 }
 
 /// Resume `saved` when Claude still has its transcript, else start a new
@@ -250,6 +258,8 @@ async fn build_with(
         crate::code_trust::agent::claude_plugins(runtime, Some(resolved_env))
     })?;
     let args = hook::add_to_settings(args, hook::own_program().as_deref());
+    #[cfg_attr(not(feature = "native-pty"), allow(unused_mut))]
+    let mut has_tool = false;
     #[cfg(feature = "native-pty")]
     let args = {
         let config_dir = claude_config_dir(runtime, Some(resolved_env));
@@ -257,7 +267,8 @@ async fn build_with(
         match super::chat::avoids_proxies(config_dir, dir, &claude, &args, resolved_env).await {
             true => {
                 let mut args = hook::add_hooks(args, &super::chat::hooks());
-                let config = p.is_lead.then(super::lead::mcp_config).flatten();
+                let config = p.opens_sessions.then(super::lead::mcp_config).flatten();
+                has_tool = config.is_some();
                 args.extend(config.into_iter().flat_map(|c| ["--mcp-config".into(), c]));
                 args
             }
@@ -274,8 +285,8 @@ async fn build_with(
             .ok_or(TOO_LONG)?,
         None => usize::MAX,
     };
-    // Claude would begin before it is connected to the tool of a lead.
-    let room = if p.is_lead { 0 } else { room };
+    // Claude would begin before it is connected to its tool.
+    let room = if has_tool { 0 } else { room };
     let (prompt, paste_prompt) = place_prompt(p.initial_prompt, room);
     args.extend(prompt);
 

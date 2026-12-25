@@ -65,12 +65,10 @@ async fn a_lead_opens_sessions_that_begin_with_their_task() {
     let second = sessions.create_lead("w1").await.unwrap();
     assert_eq!([&*first.name, &*second.name], ["Lead", "Lead 2"]);
     let _in_plain = enter(&rig, &plain, "Mai").await;
-    let refused = call(&rig, &plain, tool_call("More", "work")).await;
-    assert_eq!(refused, "Not opened: This session is not a lead");
 
     let lead = second.id;
     let ended = call(&rig, &lead, tool_call("More", "work")).await;
-    assert_eq!(ended, "Not opened: This session is not a lead");
+    assert_eq!(ended, "Not opened: This session has ended");
     let _in_lead = enter(&rig, &lead, "Mai").await;
     assert!(sessions.get(&lead).unwrap().is_lead);
     lock(&rig.host.prompts).clear();
@@ -95,6 +93,48 @@ async fn a_lead_opens_sessions_that_begin_with_their_task() {
         .map(|s| s.chat_session_id)
         .collect();
     assert_eq!(left, [plain]);
+    sessions.stop_all().await;
+}
+
+/// Nobody has to make a lead first: asking Claude in any chat is enough.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_without_a_name_opens_sessions_that_can_write_to_it() {
+    let (rig, plain) = rig_with("", |host| {
+        host.paste = false;
+        let config = host.dir.join("config");
+        std::fs::create_dir_all(config.join("sessions")).unwrap();
+        host.env.push(("CLAUDE_CONFIG_DIR".into(), config.into()));
+    });
+    let sessions = &rig.sessions;
+    let _in = enter(&rig, &plain, "Mai").await;
+    let pty_id = sessions.get(&plain).unwrap().pty_id;
+    let says = |message: &str| {
+        let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
+        let tool = lead::tool_of(sessions, &plain, pty_id);
+        let Reply::With(answer) = tool.receive(list) else {
+            panic!("no answer");
+        };
+        answer.to_string().contains(message)
+    };
+    assert!(!says("Your name is"));
+    // Claude writes down what it calls itself as soon as it runs.
+    let pid = sessions.running(&plain).unwrap().pty.pid.unwrap();
+    let file = format!("config/sessions/{pid}.json");
+    let known = json!({"sessionId": "a", "name": "one-3f", "startedAt": 1});
+    std::fs::write(rig.dir.path().join(file), known.to_string()).unwrap();
+    assert!(says("Your name is \\\"one-3f\\\""));
+    assert_eq!(sessions.get(&plain).unwrap().claude_name, None);
+
+    let answer = call(&rig, &plain, tool_call("Analysis", "find it")).await;
+    assert_eq!(answer, "Opened. Its name is \"Analysis\".");
+    let live = sessions.get(&plain).unwrap();
+    assert_eq!(live.claude_name.as_deref(), Some("one-3f"));
+    // The next start calls it so too.
+    let saved = row(&rig, &plain);
+    assert_eq!(saved.claude_name.as_deref(), Some("one-3f"));
+    assert!(!saved.name_edited && !saved.is_lead);
+    let child = events(&rig, "chat-session-created").remove(0);
+    assert_eq!(child["parent_session_id"], *plain);
     sessions.stop_all().await;
 }
 

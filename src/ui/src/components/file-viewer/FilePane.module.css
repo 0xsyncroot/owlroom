@@ -1,0 +1,32 @@
+/* As high as the chat header and the right sidebar's tab bar, so that their
+   borders line up (see layout/headerAlignment.test.ts). */
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-height: var(--workspace-header-h);
+  box-sizing: border-box;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-bottom: 1px solid var(--divider);
+  background: var(--chat-header-bg);
+}
+
+.tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  gap: 2px;
+}
+
+.header button,
+.header [role="tab"] {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}

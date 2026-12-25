@@ -52,6 +52,8 @@ pub mod mode;
 pub mod notes;
 pub mod overview;
 #[cfg(feature = "native-pty")]
+mod own_name;
+#[cfg(feature = "native-pty")]
 mod paste;
 #[cfg(feature = "native-pty")]
 pub mod prompt;
@@ -95,7 +97,7 @@ use serde::Serialize;
 
 pub use launch::{
     NativeClaudeParams, OPEN_MODE_SETTING, OpenMode, SessionStart, build_native_claude,
-    claude_transcript_exists, session_start,
+    claude_transcript_exists, may_open_sessions, session_start,
 };
 #[cfg(feature = "native-pty")]
 pub use manager::ClaudeSessions;

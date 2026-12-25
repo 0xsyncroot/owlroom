@@ -38,8 +38,24 @@ export function validatePathName(name: string): string | null {
 export function buildFileContextMenuItems(
   target: FileContextTarget,
   callbacks: FileContextMenuCallbacks,
+  lookOnly = false,
 ): ContextMenuItem[] {
   const missing = !target.exists;
+  const open: ContextMenuItem = {
+    label: target.isDirectory
+      ? i18n.t("modals:files_menu_open_folder")
+      : i18n.t("modals:files_menu_open"),
+    icon: <Icon name="open-external" size={16} />,
+    onSelect: callbacks.open,
+    disabled: missing,
+  };
+  const copyRelativePath: ContextMenuItem = {
+    label: i18n.t("modals:files_menu_copy_relative_path"),
+    icon: <Icon name="copy" size={16} />,
+    onSelect: callbacks.copyRelativePath,
+  };
+  // A folder of another machine doesn't open in this one's file manager.
+  if (lookOnly) return target.isDirectory ? [copyRelativePath] : [open, copyRelativePath];
   return [
     ...(callbacks.newFile
       ? [
@@ -53,14 +69,7 @@ export function buildFileContextMenuItems(
           { type: "separator" } satisfies ContextMenuItem,
         ]
       : []),
-    {
-      label: target.isDirectory
-        ? i18n.t("modals:files_menu_open_folder")
-        : i18n.t("modals:files_menu_open"),
-      icon: <Icon name="open-external" size={16} />,
-      onSelect: callbacks.open,
-      disabled: missing,
-    },
+    open,
     {
       label: i18n.t("modals:files_menu_reveal"),
       icon: <Icon name="folder-open" size={16} />,
@@ -74,11 +83,7 @@ export function buildFileContextMenuItems(
       onSelect: callbacks.copyPath,
       disabled: missing,
     },
-    {
-      label: i18n.t("modals:files_menu_copy_relative_path"),
-      icon: <Icon name="copy" size={16} />,
-      onSelect: callbacks.copyRelativePath,
-    },
+    copyRelativePath,
     { type: "separator" },
     {
       label: i18n.t("modals:files_menu_rename"),

@@ -43,6 +43,9 @@ struct Open {
     since: Moment,
     /// Who answered in the chat.
     by: Option<Viewer>,
+    /// The same for each of several questions, when they were answered one by
+    /// one.
+    by_question: Vec<(String, Viewer)>,
 }
 
 /// One entry of the history. `comment_in_transcript`: a person may have said
@@ -117,6 +120,13 @@ impl Decisions {
         }
     }
 
+    /// One of the questions of `call` was answered in the chat by `viewer`.
+    pub(super) fn answered_one(&mut self, call: &str, question: &str, viewer: &Viewer) {
+        if let Some(open) = self.open.iter_mut().find(|open| open.call == call) {
+            open.by_question.push((question.into(), viewer.clone()));
+        }
+    }
+
     /// `call` was refused in the chat, for a reason that is known there.
     pub(super) fn refused(
         &mut self,
@@ -152,6 +162,7 @@ impl Decisions {
                         subagent: event.subagent,
                         since: now,
                         by: None,
+                        by_question: Vec::new(),
                     });
                 }
             }
@@ -215,6 +226,8 @@ impl Decisions {
         match open.reason {
             WaitReason::Question => {
                 decided.extend(event.answers.iter().map(|(question, answer)| {
+                    let own = open.by_question.iter().find(|(asked, _)| asked == question);
+                    let who = own.map(|(_, by)| by).or(who);
                     let mut event = entry("answer", answer, who, at);
                     event.detail = Some(question.clone());
                     event.into()

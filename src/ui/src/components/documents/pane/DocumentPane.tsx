@@ -2,13 +2,10 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { save } from "@tauri-apps/plugin-dialog";
@@ -25,15 +22,17 @@ import {
   type DocumentPaneState,
 } from "../../../stores/slices/uiSlice";
 import { ResizeHandle } from "../../layout/ResizeHandle";
+import { SIDE_PANE_MIN_WIDTH } from "../../layout/sidePaneLayout";
+import { useSidePane } from "../../layout/useSidePane";
 import { DocumentFrame, type DocumentChoice, type DocumentSelection } from "../DocumentFrame";
 import { LoadingLabel } from "../../ui";
 import { DocumentMetaRow } from "./DocumentMetaRow";
 import { DocumentPaneHeader } from "./DocumentPaneHeader";
 import { useAcceptDocument } from "./useAcceptDocument";
 import { DocumentSourceView } from "./DocumentSourceView";
-import { computePaneLayout, DOCUMENT_PANE_MIN_WIDTH } from "./paneLayout";
 import { useDocumentPaneData } from "./useDocumentPaneData";
 import { focusChatPrompt } from "../../../utils/focusTargets";
+import side from "../../layout/SidePane.module.css";
 import styles from "./DocumentPane.module.css";
 
 /** What a selection overlay (issue #1097, "Ask about this") gets. */
@@ -80,46 +79,6 @@ export function DocumentPane(props: DocumentPaneProps) {
   );
 }
 
-interface Measured {
-  /** Width the center view and the pane share. */
-  combined: number;
-  /** The center view's box inside the layout row, for the full-width mode. */
-  center: { left: number; top: number; width: number; height: number };
-}
-
-/** Measures the center view (the element before the pane) and the pane. */
-function useMeasuredLayout(wrapperRef: RefObject<HTMLDivElement | null>) {
-  const [measured, setMeasured] = useState<Measured | null>(null);
-
-  useLayoutEffect(() => {
-    const wrapper = wrapperRef.current;
-    const center = wrapper?.previousElementSibling;
-    if (!wrapper || !(center instanceof HTMLElement) || typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const measure = () => {
-      // Out of flow in full mode, so it takes no width from the center.
-      const own = wrapper.dataset.layout === "full" ? 0 : wrapper.offsetWidth;
-      setMeasured({
-        combined: center.offsetWidth + own,
-        center: {
-          left: center.offsetLeft,
-          top: center.offsetTop,
-          width: center.offsetWidth,
-          height: center.offsetHeight,
-        },
-      });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(center);
-    observer.observe(wrapper);
-    return () => observer.disconnect();
-  }, [wrapperRef]);
-
-  return measured;
-}
-
 /** The pane last hidden by a workspace switch (not closed). Showing it again
  *  on return does not move focus. */
 let hiddenPane: DocumentPaneState | null = null;
@@ -148,13 +107,10 @@ function DocumentPaneView({
   const [selection, setSelection] = useState<DocumentSelection | null>(null);
   const titleId = useId();
 
-  const wrapperRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  const measured = useMeasuredLayout(wrapperRef);
-  const layout = computePaneLayout(measured?.combined ?? null, desiredWidth);
-  const full = layout.mode === "full";
+  const { wrapperRef, layout, style } = useSidePane(desiredWidth);
 
   // Focus moves into the pane when it opens or shows another document; the
   // element that had focus before is where closing returns it.
@@ -174,7 +130,7 @@ function DocumentPaneView({
       openerRef.current = active;
     }
     sectionRef.current?.focus();
-  }, [documentId]);
+  }, [documentId, wrapperRef]);
   useEffect(
     () => () => {
       // Unmounted while the store still holds this pane: hidden, not closed.
@@ -204,15 +160,6 @@ function DocumentPaneView({
     setSelection(null);
   }, [documentId, shown, sourceOpen]);
 
-  // In full-width mode the pane covers the center view; keep keyboard focus
-  // out of what is underneath.
-  useLayoutEffect(() => {
-    const center = wrapperRef.current?.previousElementSibling;
-    if (!full || !(center instanceof HTMLElement)) return;
-    center.setAttribute("inert", "");
-    return () => center.removeAttribute("inert");
-  }, [full]);
-
   const close = useCallback(() => {
     wrapperRef.current?.previousElementSibling?.removeAttribute("inert");
     closeDocumentPane();
@@ -224,7 +171,7 @@ function DocumentPaneView({
       if (document.activeElement === opener) return;
     }
     focusChatPrompt();
-  }, [closeDocumentPane]);
+  }, [closeDocumentPane, wrapperRef]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -265,18 +212,6 @@ function DocumentPaneView({
     }
   };
 
-  const style: CSSProperties =
-    layout.mode === "full"
-      ? measured
-        ? {
-            left: measured.center.left,
-            top: measured.center.top,
-            width: measured.center.width,
-            height: measured.center.height,
-          }
-        : {}
-      : ({ "--document-pane-w": `${layout.width}px` } as CSSProperties);
-
   let body: ReactNode;
   if (shown === null) {
     body = error ? (
@@ -309,7 +244,7 @@ function DocumentPaneView({
   return (
     <div
       ref={wrapperRef}
-      className={`${styles.wrapper} ${layout.mode === "full" ? styles.full : ""}`}
+      className={`${side.wrapper} ${layout.mode === "full" ? side.full : ""}`}
       style={style}
       data-layout={layout.mode}
     >
@@ -317,8 +252,8 @@ function DocumentPaneView({
         <ResizeHandle
           direction="horizontal"
           targetRef={wrapperRef}
-          cssVar="--document-pane-w"
-          min={DOCUMENT_PANE_MIN_WIDTH}
+          cssVar="--side-pane-w"
+          min={SIDE_PANE_MIN_WIDTH}
           max={layout.max}
           invert
           onResizeEnd={setDocumentPaneWidth}
@@ -326,7 +261,7 @@ function DocumentPaneView({
       )}
       <section
         ref={sectionRef}
-        className={styles.pane}
+        className={`${side.pane} ${styles.region}`}
         data-testid="document-pane"
         aria-labelledby={titleId}
         tabIndex={-1}

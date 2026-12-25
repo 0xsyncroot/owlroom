@@ -89,6 +89,13 @@ impl Database {
         query.query_map([], |row| row.get(0))?.collect()
     }
 
+    /// Other Claude sessions call the session `id` `name` from now on.
+    pub fn set_claude_name(&self, id: &str, name: &str) -> Result<(), rusqlite::Error> {
+        let query = "UPDATE chat_sessions SET claude_name = ?2 WHERE id = ?1";
+        self.conn.execute(query, [id, name])?;
+        Ok(())
+    }
+
     /// Add a session that other Claude sessions call `name`: a lead, or one
     /// that the lead `parent` opens.
     pub fn create_named_session(

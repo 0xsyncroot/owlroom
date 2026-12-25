@@ -189,6 +189,7 @@
   transition: opacity 80ms ease, background 80ms ease, color 80ms ease;
 }
 
+.tab[aria-selected="true"] .closeBtn,
 .tab:hover .closeBtn,
 .tab:focus-within .closeBtn {
   opacity: 1;

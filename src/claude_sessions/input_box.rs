@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use super::grid::Screen;
-use super::message::{Message, are_all_of};
+use super::message::{Fit, Message, are_all_of};
 use super::screen::dense;
 
 /// A line of the box is at least this long, however narrow the terminal is.
@@ -45,6 +45,18 @@ impl InputBox {
         })
     }
 
+    /// When it is higher than the screen: all that stands above its last line.
+    /// It could also be something else, so compare it with what was pasted.
+    pub(super) fn higher_than(rows: &[String]) -> Option<Self> {
+        let end = rows.iter().rposition(|row| is_line(row))?;
+        let text = dense(&rows[..end].concat());
+        (end * 2 > rows.len() && !rows[..end].iter().any(|row| is_line(row))).then_some(Self {
+            text: text.strip_prefix('❯').map(str::to_string).unwrap_or(text),
+            hint: false,
+            cut: true,
+        })
+    }
+
     /// The rows below it.
     pub(super) fn footer(rows: &[String]) -> Option<&[String]> {
         place(rows).map(|place| &rows[place.end..])
@@ -70,10 +82,21 @@ impl InputBox {
             || self.hint && message.is_shown_as(&without_hint(), self.cut)
     }
 
+    pub(super) fn fit(&self, message: &Message) -> Fit {
+        if self.is_empty() {
+            return Fit::No;
+        }
+        match self.holds(message) && !self.cut {
+            true => Fit::All,
+            false => message.fit(&self.text, self.cut),
+        }
+    }
+
     /// The message, or a piece of it.
     pub(super) fn is_from(&self, message: &Message) -> bool {
         !self.is_empty()
             && (self.holds(message)
+                || self.fit(message) != Fit::No
                 || message.is_shown_as(&self.text, true)
                 || message.is_begun_as(&self.text))
     }

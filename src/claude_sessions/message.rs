@@ -12,6 +12,19 @@ use crate::text_fold::visible;
 const MIN_PART: usize = 4;
 /// Longer texts are folded up by Claude.
 const MAX_COMPARED: usize = 2_000;
+const PASTE_MARK: &str = "[Pastedtext#";
+
+/// How much of a message the box shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Fit {
+    All,
+    /// All that one can see is right, and Claude's marks for pastes may stand
+    /// for the rest. More of it may be on its way.
+    Seems,
+    /// The rest is still missing.
+    Begun,
+    No,
+}
 
 pub(super) struct Message {
     /// What is pasted: nothing that could end the paste early.
@@ -69,10 +82,55 @@ impl Message {
             return false;
         }
         shown == self.seen
-            || is_one_mark(shown, "[Pastedtext#")
+            || is_one_mark(shown, PASTE_MARK)
             || self.may_be_a_picture() && is_one_mark(shown, "[Image#")
             || cut && shown.chars().count() >= MIN_PART && self.seen.contains(shown)
             || self.is_nearly(shown)
+    }
+
+    /// The console of Windows hands on a long text in pieces. Claude folds up
+    /// each big one and shows the others, so the box has both. `cut` when it
+    /// may begin with any part.
+    pub(super) fn fit(&self, shown: &str, cut: bool) -> Fit {
+        if self.is_shown_as(shown, false) {
+            return Fit::All;
+        }
+        let shown = visible(shown);
+        let (mut rest, count) = without_marks(&shown, self.pictures.len());
+        if rest.is_empty() || count < self.pictures.len() && !cut {
+            return Fit::No;
+        }
+        let (seen, mut at, mut may_skip) = (sure(&self.seen), 0, cut);
+        while !rest.is_empty() {
+            if let Some(after) = after_paste_mark(rest) {
+                (rest, may_skip) = (after, true);
+                continue;
+            }
+            let part = &rest[..rest.find(PASTE_MARK).unwrap_or(rest.len())];
+            rest = &rest[part.len()..];
+            let part = sure(part);
+            let found = match may_skip {
+                // A part this short is everywhere.
+                true if part.chars().count() < MIN_PART => {
+                    seen.ends_with(&part).then(|| seen.len() - part.len())
+                }
+                true if rest.is_empty() && seen[at..].ends_with(&part) => {
+                    Some(seen.len() - part.len())
+                }
+                true => seen[at..].find(&part).map(|skipped| at + skipped),
+                false => seen[at..].starts_with(&part).then_some(at),
+            };
+            let Some(start) = found else {
+                return Fit::No;
+            };
+            (at, may_skip) = (start + part.len(), false);
+        }
+        let is_end = !may_skip && at == seen.len();
+        match cut && !shown.contains(PASTE_MARK) {
+            true if is_end => Fit::All,
+            _ if !may_skip && !is_end => Fit::Begun,
+            _ => Fit::Seems,
+        }
     }
 
     /// Claude reads the path of a picture and shows a number instead.
@@ -113,7 +171,7 @@ pub(super) fn are_all_of(messages: &[Arc<Message>], shown: &str) -> bool {
                 .filter(|message| rest.starts_with(&message.seen))
                 .map(|message| at + message.seen.len()),
         );
-        let is_mark = ["[Pastedtext#", "[Image#"]
+        let is_mark = [PASTE_MARK, "[Image#"]
             .iter()
             .any(|start| rest.starts_with(start));
         places.extend(rest.find(']').filter(|_| is_mark).map(|end| at + end + 1));
@@ -132,6 +190,20 @@ fn without_marks(shown: &str, most: usize) -> (&str, usize) {
         }
     }
     (rest, most)
+}
+
+/// What stands behind `[Pasted text #3 +12 lines]`.
+fn after_paste_mark(text: &str) -> Option<&str> {
+    let (mark, after) = text.strip_prefix(PASTE_MARK)?.split_once(']')?;
+    let (number, lines) = mark.split_once('+').unwrap_or((mark, "0lines"));
+    let is_number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    let lines = lines.trim_end_matches('s').strip_suffix("line")?;
+    (is_number(number) && is_number(lines)).then_some(after)
+}
+
+/// Without the characters that our screen may have lost.
+fn sure(text: &str) -> String {
+    text.chars().filter(|c| !has_no_sure_width(*c)).collect()
 }
 
 /// `[Pasted text #3 +12 lines]`, and nothing before or after it.
@@ -208,6 +280,48 @@ mod tests {
         let clean = pasteable(sneaky);
         assert_eq!(clean, "a\nb201~");
         assert_eq!(pasteable("a\r\nb\tc"), "a\nb\tc");
+    }
+
+    #[test]
+    fn a_long_text_may_come_in_pieces() {
+        let text = "You lead all sessions:\n1. One table for all → today\n2. Lock parts\n3. Print";
+        let fit = |shown: &str, cut| Message::new(text).fit(&dense(shown), cut);
+        // As 2.1.354 drew them.
+        let mark = "[Pasted text #1 +1 lines]";
+        assert_eq!(fit(&format!("{mark}lock parts"), false), Fit::No);
+        assert_eq!(fit(mark, false), Fit::All);
+        assert_eq!(
+            fit(
+                &format!("{mark} table for all → today 2. Lock parts 3. Print"),
+                false
+            ),
+            Fit::Seems
+        );
+        assert_eq!(fit(&format!("{mark} for all to"), false), Fit::Begun);
+        assert_eq!(
+            fit(&format!("{mark}[Pasted text #2 +2 lines]"), false),
+            Fit::Seems
+        );
+        assert_eq!(
+            fit(&format!("{mark}2. Lock[Pasted text #3] 3. Print"), false),
+            Fit::Seems
+        );
+        assert_eq!(fit(&format!("You lead{mark}int"), false), Fit::Seems);
+        assert_eq!(fit("You lead all", false), Fit::Begun);
+        assert_eq!(fit("2. Lock parts 3. Print", true), Fit::All);
+        assert_eq!(fit("2. Lock parts", true), Fit::Begun);
+        assert_eq!(fit("2. Lock parts 3. Print", false), Fit::No);
+        // The words of a person, before, between and behind.
+        for theirs in [
+            format!("wait {mark} 3. Print"),
+            format!("{mark} no! 3. Print"),
+            format!("{mark} 3. Print please"),
+            format!("{mark}ok"),
+            "wait".into(),
+            String::new(),
+        ] {
+            assert_eq!(fit(&theirs, false), Fit::No, "{theirs}");
+        }
     }
 
     #[test]

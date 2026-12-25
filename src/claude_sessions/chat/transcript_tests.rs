@@ -1,5 +1,6 @@
 //! Transcripts as Claude Code 2.1.354 writes them.
 
+use crate::claude_sessions::history::is_from_a_person;
 use crate::claude_sessions::work_done;
 use std::io::Write;
 use std::path::PathBuf;
@@ -486,6 +487,59 @@ fn a_subagent_and_a_background_command_are_no_person() {
         (&task["kind"], &task["status"]),
         (&json!("task"), &json!("completed"))
     );
+}
+
+/// Claude Code hands them on as one text of a person, with no word about who
+/// sent it.
+#[test]
+fn what_helpers_with_a_name_write_is_no_prompt() {
+    let of = |name: &str, body: &str| {
+        format!(
+            "<teammate-message teammate_id=\"{name}\" color=\"blue\">\n{body}\n</teammate-message>"
+        )
+    };
+    let done = json!({
+        "type": "idle_notification", "from": "s1-tables", "timestamp": "2026-12-24T10:00:03.000Z",
+        "idleReason": "available", "result": "Done.\n\n**One table** for all",
+    });
+    let mut silent = done.clone();
+    silent["result"] = json!(null);
+    silent["from"] = json!("s2-locks");
+    silent["idleReason"] = json!("failed");
+    let text = format!(
+        "Another Claude session sent a message:\n{}\n\n{}\n\n{}\n\nThis came from another \
+         Claude session \u{2014} not typed by your user.",
+        of("s1-tables", &done.to_string()),
+        of("s2-locks", &silent.to_string()),
+        of("s3-print", "Which printer?"),
+    );
+    assert!(!is_from_a_person(&text));
+    let mut talk = Talk::new();
+    talk.asks("go");
+    let (mut follower, _) = talk.follow();
+    talk.raw(queue("enqueue", Some(&text)).as_bytes());
+    news(&mut follower);
+    let waits = &follower.queue.shown(0)[0];
+    let words = "Done.\n\n**One table** for all\n\nWhich printer?";
+    assert_eq!(waits.from.as_deref(), Some("s1-tables, s2-locks, s3-print"));
+    assert_eq!(waits.text, words);
+    talk.raw(queue("remove", Some(&text)).as_bytes());
+
+    talk.add(user(json!(text)));
+    talk.add(json!({"type": "attachment", "attachment": {
+        "type": "teammate_mailbox", "messages": [{"from": "s1-tables", "text": "One more"}],
+    }}));
+    let page = talk.page();
+    let shown: Vec<_> = page.iter().map(short).collect();
+    let all = [
+        "> go",
+        "s1-tables> Done.\n\n**One table** for all",
+        "s2-locks: Failed",
+        "s3-print> Which printer?",
+        "s1-tables> One more",
+    ];
+    assert_eq!(shown, all);
+    assert_eq!(json!(page[1])["agent"], true);
 }
 
 /// They are looked at again and again while they wait.

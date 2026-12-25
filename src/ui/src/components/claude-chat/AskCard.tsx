@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { mayTakeFocus } from "../claude-session/terminalFocus";
 import { useSettled } from "../claude-session/useSettled";
 import { Button, Icon, LoadingLabel, Surface } from "../ui";
-import { allAnswers, answersAtOnce, answerText, NO_PICK } from "./askAnswers";
+import { answersAtOnce, answerText } from "./askAnswers";
 import { ClaudeProse } from "./ClaudeProse";
 import { DiffLines } from "./DiffLines";
 import { permissionContent, planExtras } from "./toolInputText";
@@ -113,14 +113,12 @@ const said = () => {};
 
 function Questions({ open, titleId }: PartProps) {
   const { t } = useTranslation("chat");
-  const { ask, step, picks, status, choose, goTo } = open;
+  const { ask, step, pick, last, status, choose } = open;
   const { questions } = ask;
   const busy = status === "sending";
   const question = questions[step];
-  const pick = picks[step] ?? NO_PICK;
   const atOnce = answersAtOnce(questions);
-  const last = step === questions.length - 1;
-  const answers = allAnswers(questions, picks);
+  const answered = open.given ?? ask.given?.at(-1);
 
   return (
     <>
@@ -132,6 +130,12 @@ function Questions({ open, titleId }: PartProps) {
           </span>
         )}
       </header>
+      {/* The question went on to the next one by itself: this says why. */}
+      {answered && (
+        <p className={styles.answered} role="status">
+          {t("claude_ask_answered", { name: answered.name, answer: answered.answer })}
+        </p>
+      )}
       <h3 id={titleId} className={styles.title}>
         {question.question}
       </h3>
@@ -173,7 +177,7 @@ function Questions({ open, titleId }: PartProps) {
         </Button>
         <span className={styles.gap} />
         {step > 0 && (
-          <Button disabled={busy} onClick={() => goTo(step - 1)}>
+          <Button disabled={busy} onClick={open.back}>
             {t("agent_question_back")}
           </Button>
         )}
@@ -181,7 +185,7 @@ function Questions({ open, titleId }: PartProps) {
           <Button
             variant="primary"
             disabled={busy || answerText(pick) === null}
-            onClick={() => goTo(step + 1)}
+            onClick={() => open.goOn().catch(said)}
           >
             {t("agent_question_next")}
           </Button>
@@ -189,8 +193,8 @@ function Questions({ open, titleId }: PartProps) {
         {last && !atOnce && (
           <Button
             variant="primary"
-            disabled={busy || !answers}
-            onClick={() => answers && open.answer({ type: "answers", answers }).catch(said)}
+            disabled={busy || answerText(pick) === null}
+            onClick={() => open.goOn().catch(said)}
           >
             {t("claude_ask_send")}
           </Button>

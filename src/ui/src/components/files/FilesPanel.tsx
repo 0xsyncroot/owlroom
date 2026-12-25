@@ -45,11 +45,10 @@ export function FilesPanel() {
   const isPendingPlaceholder = useAppStore((s) =>
     isPendingPlaceholderWorkspace(s, selectedWorkspaceId),
   );
-  // This app can only list files on its own disk.
-  const isElsewhere = useAppStore((s) =>
+  // Others look at the files of a machine, they don't change them.
+  const lookOnly = useAppStore((s) =>
     s.workspaces.some((w) => w.id === selectedWorkspaceId && !!w.remote_connection_id),
   );
-  const hasNoFilesHere = isPendingPlaceholder || isElsewhere;
   const refreshNonce = useAppStore((s) =>
     selectedWorkspaceId
       ? (s.fileTreeRefreshNonceByWorkspace[selectedWorkspaceId] ?? 0)
@@ -174,7 +173,7 @@ export function FilesPanel() {
   }, [workspaces]);
 
   useLayoutEffect(() => {
-    if (!selectedWorkspaceId || hasNoFilesHere) {
+    if (!selectedWorkspaceId || isPendingPlaceholder) {
       // Bumping the version invalidates any in-flight load from the
       // previously-selected workspace so its `.then` can't land here
       // and re-flip `loading` back to true. Pair with an explicit
@@ -195,19 +194,19 @@ export function FilesPanel() {
       setEntries([]);
       setLoading(true);
     }
-  }, [selectedWorkspaceId, refreshNonce, hasNoFilesHere]);
+  }, [selectedWorkspaceId, refreshNonce, isPendingPlaceholder]);
 
   useEffect(() => {
-    if (!selectedWorkspaceId || hasNoFilesHere) return;
+    if (!selectedWorkspaceId || isPendingPlaceholder) return;
     const cachedEntries = getCachedWorkspaceFiles(selectedWorkspaceId, refreshNonce);
     const timer = window.setTimeout(() => {
       void loadFiles(selectedWorkspaceId, refreshNonce, cachedEntries === null);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [selectedWorkspaceId, refreshNonce, loadFiles, hasNoFilesHere]);
+  }, [selectedWorkspaceId, refreshNonce, loadFiles, isPendingPlaceholder]);
 
   useEffect(() => {
-    if (!selectedWorkspaceId || hasNoFilesHere || !isRunning) return;
+    if (!selectedWorkspaceId || isPendingPlaceholder || !isRunning) return;
     const interval = setInterval(() => {
       // Skip when a previous load is still in flight — see
       // `loadFilesInFlightCount` declaration above for the pileup rationale.
@@ -216,18 +215,18 @@ export function FilesPanel() {
       void loadFiles(selectedWorkspaceId, refreshNonce, false);
     }, FILES_AGENT_RUNNING_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [isRunning, selectedWorkspaceId, refreshNonce, loadFiles, hasNoFilesHere]);
+  }, [isRunning, selectedWorkspaceId, refreshNonce, loadFiles, isPendingPlaceholder]);
 
   useEffect(() => {
     const wasRunning = prevIsRunning.current;
     prevIsRunning.current = isRunning;
-    if (!selectedWorkspaceId || hasNoFilesHere || wasRunning !== true || isRunning) return;
+    if (!selectedWorkspaceId || isPendingPlaceholder || wasRunning !== true || isRunning) return;
 
     const timer = setTimeout(() => {
       void loadFiles(selectedWorkspaceId, refreshNonce, false);
     }, 500);
     return () => clearTimeout(timer);
-  }, [isRunning, selectedWorkspaceId, refreshNonce, loadFiles, hasNoFilesHere]);
+  }, [isRunning, selectedWorkspaceId, refreshNonce, loadFiles, isPendingPlaceholder]);
 
   // Idle polling: refresh file tree while agent is not running so
   // manually-edited files surface without navigating away. The cadence
@@ -235,7 +234,7 @@ export function FilesPanel() {
   // interval so the two stay in lockstep — see that module for the
   // full three-tier rationale.
   useEffect(() => {
-    if (!selectedWorkspaceId || hasNoFilesHere || isRunning) return;
+    if (!selectedWorkspaceId || isPendingPlaceholder || isRunning) return;
     const interval = setInterval(() => {
       // Skip when a previous load is still in flight — see
       // `loadFilesInFlightCount` declaration above for the pileup rationale.
@@ -244,7 +243,7 @@ export function FilesPanel() {
       void loadFiles(selectedWorkspaceId, refreshNonce, false);
     }, IDLE_REFRESH_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [isRunning, selectedWorkspaceId, refreshNonce, loadFiles, hasNoFilesHere]);
+  }, [isRunning, selectedWorkspaceId, refreshNonce, loadFiles, isPendingPlaceholder]);
 
   useEffect(() => {
     if (!selectedWorkspaceId || !activeFilePath || !revealActiveFileInTree) return;
@@ -276,9 +275,10 @@ export function FilesPanel() {
     const handled = handledNewFileNonces.current.get(selectedWorkspaceId) ?? 0;
     if (newFileNonce === handled) return;
     handledNewFileNonces.current.set(selectedWorkspaceId, newFileNonce);
+    if (lookOnly) return;
     setCreatingParentPath("");
     refocusExplorer();
-  }, [newFileNonce, selectedWorkspaceId, refocusExplorer]);
+  }, [newFileNonce, selectedWorkspaceId, refocusExplorer, lookOnly]);
 
   const handleActivateFile = useCallback(
     (path: string) => {
@@ -304,7 +304,7 @@ export function FilesPanel() {
 
   const handlePanelKeyDownCapture = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (!selectedWorkspaceId || event.repeat) return;
+      if (!selectedWorkspaceId || lookOnly || event.repeat) return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || target?.isContentEditable) {
@@ -320,14 +320,11 @@ export function FilesPanel() {
       event.stopPropagation();
       void filePathActions.undoLastFilePathOperation();
     },
-    [filePathActions, keybindings, selectedWorkspaceId],
+    [filePathActions, keybindings, lookOnly, selectedWorkspaceId],
   );
 
   if (!selectedWorkspaceId) {
     return <div className={styles.empty}>{t("files_no_workspace")}</div>;
-  }
-  if (isElsewhere) {
-    return <div className={styles.empty}>{t("files_elsewhere")}</div>;
   }
 
   return (

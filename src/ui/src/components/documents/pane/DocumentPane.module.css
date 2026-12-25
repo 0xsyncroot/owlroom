@@ -1,40 +1,5 @@
-/* Beside the center view: a flex item of the layout row, after `.center`. */
-.wrapper {
-  display: flex;
-  flex: 0 0 var(--document-pane-w, 520px);
-  min-width: 0;
-  width: var(--document-pane-w, 520px);
-}
-
-/* Too narrow for both: cover the center view's box (measured), leaving the
-   sidebars in place. The row (`.viewPanel`) is the positioned ancestor. */
-.full {
-  position: absolute;
-  /* Above the center view, below the macOS title-bar sidebar toggle (2). */
-  z-index: 1;
-  flex: none;
-}
-
-/* The frame would swallow mouse moves while the handle is dragged. */
-.wrapper[data-resizing="true"] .frame {
-  pointer-events: none;
-}
-
-.pane {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  border-left: 1px solid var(--sidebar-border);
-  background: var(--app-bg);
-}
-
-.full .pane {
-  border-left: 0;
-}
-
 /* The region itself takes focus on open; its controls show the focus ring. */
-.pane:focus {
+.region:focus {
   outline: none;
 }
 
@@ -57,15 +22,6 @@
 .header button {
   -webkit-app-region: no-drag;
   app-region: no-drag;
-}
-
-/* Covering the center with the left sidebar hidden puts the header under
-   the macOS traffic lights and the title-bar sidebar toggle: clear them as
-   PanelHeader's `.noSidebar` does. */
-[data-platform="mac"] .clearTitleBar {
-  padding-left: calc(
-    var(--title-bar-toggle-left) / var(--ui-zoom) + var(--title-bar-toggle-size) + 16px
-  );
 }
 
 .titleIcon {

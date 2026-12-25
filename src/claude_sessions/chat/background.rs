@@ -17,6 +17,7 @@ use super::place::{Shown, is_inside};
 use super::row::{Item, Row, millis};
 use super::state::Chats;
 use super::tail::{Tail, open_line};
+use super::teammates;
 use super::text::inside;
 use crate::db::Database;
 use crate::model::Workspace;
@@ -91,11 +92,15 @@ struct Call {
     title: String,
     entry_id: String,
     file: Option<String>,
+    /// What `TaskStop` is to stop.
+    stops: Option<String>,
 }
 
 enum Event {
     Started {
         id: String,
+        /// What Claude calls a helper with a name.
+        name: Option<String>,
         kind: TaskKind,
         title: String,
         entry_id: String,
@@ -106,6 +111,11 @@ enum Event {
     Resumed {
         id: String,
         call: String,
+        at_ms: i64,
+    },
+    /// Claude wrote to a helper with a name, busy or not.
+    Messaged {
+        name: String,
         at_ms: i64,
     },
     Ended {
@@ -263,6 +273,16 @@ impl Seen {
             };
             self.tell(None, ended);
         }
+        for (id, status, ended_ms) in teammates::ended(&value) {
+            let at_ms = if ended_ms > 0 { ended_ms } else { at_ms };
+            let ended = Event::Ended {
+                id,
+                call: None,
+                status,
+                at_ms,
+            };
+            self.tell(None, ended);
+        }
         if let Some(row) = row {
             self.row(folder, &value, row, at_ms);
         }
@@ -298,6 +318,7 @@ impl Seen {
                         name,
                         entry_id: entry.id,
                         file: file.and_then(|path| folder.file(path)),
+                        stops: input("task_id").map(str::to_string),
                     };
                     self.calls.insert(call, known);
                 }
@@ -370,8 +391,11 @@ fn event_of(call: Call, call_id: String, said: &Value, at_ms: i64) -> Option<Eve
         return Some(Event::Changed { path, at_ms });
     }
     if matches!(call.name.as_str(), "TaskStop" | "KillShell" | "KillBash") {
+        let helper = teammates::stopped(said, call.stops.as_deref());
         return Some(Event::Ended {
-            id: id("task_id").or_else(|| id("shell_id"))?,
+            id: helper
+                .or_else(|| id("task_id"))
+                .or_else(|| id("shell_id"))?,
             call: None,
             status: TaskStatus::Stopped,
             at_ms,
@@ -384,19 +408,28 @@ fn event_of(call: Call, call_id: String, said: &Value, at_ms: i64) -> Option<Eve
             at_ms,
         });
     }
+    if let Some(name) = teammates::messaged(said) {
+        return Some(Event::Messaged { name, at_ms });
+    }
     let command = id("backgroundTaskId").or_else(|| match call.name.as_str() {
         "Monitor" => id("taskId"),
         _ => None,
     });
     let agent = || id("agentId").filter(|_| said["isAsync"] == true);
-    let (kind, id) = match command {
-        Some(id) => (TaskKind::Command, id),
-        None => (TaskKind::Agent, agent()?),
+    let (kind, id, name) = match (command, teammates::started(said)) {
+        (Some(id), _) => (TaskKind::Command, id, None),
+        (None, Some(helper)) => (TaskKind::Agent, helper.id, Some(helper.name)),
+        (None, None) => (TaskKind::Agent, agent()?, None),
+    };
+    let title = match &name {
+        Some(name) => format!("{name}: {}", call.title),
+        None => call.title,
     };
     Some(Event::Started {
         id,
+        name,
         kind,
-        title: call.title,
+        title,
         entry_id: call.entry_id,
         call: call_id,
         at_ms,
@@ -409,6 +442,9 @@ struct Tasks(Vec<Known>);
 
 struct Known {
     task: Task,
+    name: Option<String>,
+    /// It got a message while it was busy, and reads it after its turn.
+    next_ms: Option<i64>,
     /// The calls that started it, the last one now.
     calls: Vec<String>,
 }
@@ -419,18 +455,24 @@ impl Known {
         self.task.started_ms = at_ms;
         self.task.ended_ms = None;
         self.task.status = TaskStatus::Running;
+        self.next_ms = None;
+    }
+
+    fn is(&self, id: &str) -> bool {
+        self.task.id == id || self.name.as_deref() == Some(id)
     }
 }
 
 impl Tasks {
     fn find(&mut self, id: &str) -> Option<&mut Known> {
-        self.0.iter_mut().rfind(|known| known.task.id == id)
+        self.0.iter_mut().rfind(|known| known.is(id))
     }
 
     fn apply(&mut self, event: &Event) {
         match event {
             Event::Started {
                 id,
+                name,
                 kind,
                 title,
                 entry_id,
@@ -451,6 +493,8 @@ impl Tasks {
                         status: TaskStatus::Running,
                         entry_id: Some(entry_id.clone()),
                     },
+                    name: name.clone(),
+                    next_ms: None,
                     calls: vec![call.clone()],
                 });
             }
@@ -459,6 +503,15 @@ impl Tasks {
                     known.start(call, *at_ms);
                 }
             }
+            Event::Messaged { name, at_ms } => match self.find(name) {
+                Some(known) if known.task.ended_ms.is_none() => known.next_ms = Some(*at_ms),
+                Some(known) => {
+                    known.task.started_ms = *at_ms;
+                    known.task.ended_ms = None;
+                    known.task.status = TaskStatus::Running;
+                }
+                None => {}
+            },
             Event::Ended {
                 id,
                 call,
@@ -466,6 +519,16 @@ impl Tasks {
                 at_ms,
             } => {
                 let Some(known) = self.find(id) else { return };
+                // Claude hears of the end of a turn late, and wrote meanwhile.
+                if known.name.is_some() && *at_ms < known.task.started_ms {
+                    return;
+                }
+                if *status != TaskStatus::Stopped
+                    && let Some(next_ms) = known.next_ms.take()
+                {
+                    known.task.started_ms = next_ms.max(*at_ms);
+                    return;
+                }
                 // A note about an earlier run may come after the next began.
                 let is_late = call.as_ref().is_some_and(|call| {
                     known.calls.last() != Some(call) && known.calls.contains(call)

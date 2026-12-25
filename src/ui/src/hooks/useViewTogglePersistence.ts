@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { AppState } from "../stores/useAppStore";
 import { useAppStore } from "../stores/useAppStore";
 import { getAppSetting, setAppSetting } from "../services/tauri";
-import { makeUnloadedBuffer, fileBufferKey } from "../stores/slices/fileTreeSlice";
+import { firstPreview, makeUnloadedBuffer, fileBufferKey } from "../stores/slices/fileTreeSlice";
 import type { UnifiedTabEntry } from "../components/chat/sessionTabsLogic";
 import type { DiffFileTab, DiffLayer, TerminalPaneNode, Workspace } from "../types";
 import type { DiffSelection } from "../types/diff";
@@ -636,7 +636,7 @@ export function applyPersistedViewState(
   const fileBuffers: AppState["fileBuffers"] = {};
   for (const [workspaceId, paths] of Object.entries(fileTabsByWorkspace)) {
     for (const path of paths) {
-      fileBuffers[fileBufferKey(workspaceId, path)] = makeUnloadedBuffer();
+      fileBuffers[fileBufferKey(workspaceId, path)] = makeUnloadedBuffer(firstPreview(path));
     }
   }
 

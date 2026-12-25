@@ -32,6 +32,7 @@ mod row;
 mod state;
 mod step;
 mod tail;
+mod teammates;
 mod text;
 mod title;
 mod transcript;
@@ -269,6 +270,8 @@ pub struct ClaudeAsk {
     pub at_ms: i64,
     pub kind: AskKind,
     pub questions: Vec<AskQuestion>,
+    /// Which of them have an answer. Claude gets them when all have one.
+    pub given: Vec<GivenAnswer>,
     /// Markdown.
     pub plan: Option<String>,
     pub tool: Option<String>,
@@ -279,6 +282,18 @@ pub struct ClaudeAsk {
     pub input: Option<String>,
     /// There is more than is sent here, so nobody can allow it from here.
     pub cut: bool,
+}
+
+/// The answer to one of several questions. Everybody sees it at once, so that
+/// nobody answers the same question again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GivenAnswer {
+    /// Its place among the questions.
+    pub question: usize,
+    pub answer: String,
+    pub name: String,
+    pub role: String,
+    pub color: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

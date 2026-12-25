@@ -194,6 +194,98 @@ describe("answering", () => {
   });
 });
 
+describe("several questions for several people", () => {
+  const [first] = question().questions;
+  const names = ["Which database?", "Which port?", "Which cache?"];
+  const given = (at: number, answer = "SQLite", name = "Mai") => ({ question: at, answer, name, role: "BA", color: 1 });
+  const three = (...answers: ReturnType<typeof given>[]) =>
+    question({ questions: names.map((text) => ({ ...first, question: text })), given: answers });
+  const title = () => card()!.querySelector("h3")!.textContent;
+  const gives = () => calls.invoke.mock.calls.filter(([c]) => c === "give_claude_answer").map(([, a]) => a);
+
+  it("goes on for everybody when one person answered", async () => {
+    show(three());
+    look();
+    expect(title()).toBe("Which database?");
+    show(three(given(0)));
+    expect(title()).toBe("Which port?");
+    expect(card()!.textContent).toContain("2 of 3");
+    expect(card()!.textContent).toContain("Mai answered: SQLite");
+    // A click that was meant for the question before.
+    await act(async () => button("Postgres").click());
+    expect(gives()).toEqual([]);
+    show(null);
+    expect(card()).toBeNull();
+  });
+
+  it("tells the others each answer at once, and Claude with the last one", async () => {
+    show(three());
+    look();
+    await press("1");
+    expect(gives()).toEqual([
+      { chatSessionId: "s1", askId: "ask-1", question: 0, answer: "SQLite", change: false },
+    ]);
+    // It doesn't wait for the other machine.
+    expect(title()).toBe("Which port?");
+    show(three(given(0), given(1)));
+    expect(title()).toBe("Which cache?");
+    look();
+    await press("2");
+    expect(gives()).toHaveLength(1);
+    await act(async () => button("Send answer").click());
+    expect(gives().at(-1)).toMatchObject({ question: 2, answer: "Postgres", change: false });
+    expect(button("Send answer").disabled).toBe(true);
+    expect(answers()).toEqual([]);
+  });
+
+  it("takes a question that nobody answered, whatever comes after it", () => {
+    show(three(given(0), given(2)));
+    expect(title()).toBe("Which port?");
+    expect(button("Send answer")).toBeTruthy();
+  });
+
+  it("goes back to an answer of somebody else, to read or to change it", async () => {
+    show(three(given(0)));
+    look();
+    await act(async () => button("Back").click());
+    expect(title()).toBe("Which database?");
+    expect(button("SQLite").getAttribute("aria-pressed")).toBe("true");
+    look();
+    await act(async () => button("Next").click());
+    expect(title()).toBe("Which port?");
+    expect(gives()).toEqual([]);
+    look();
+    await act(async () => button("Back").click());
+    look();
+    await press("2");
+    expect(gives()).toEqual([
+      { chatSessionId: "s1", askId: "ask-1", question: 0, answer: "Postgres", change: true },
+    ]);
+    expect(title()).toBe("Which port?");
+  });
+
+  it("comes back to an answer that did not arrive", async () => {
+    show(three());
+    look();
+    calls.invoke.mockRejectedValue("offline");
+    await press("1");
+    expect(title()).toBe("Which database?");
+    expect(card()!.textContent).toContain("Try again");
+    // Meanwhile somebody else had more luck.
+    show(three(given(0)));
+    expect(title()).toBe("Which port?");
+  });
+
+  it("gives own words as the answer to the question that shows", async () => {
+    show(three(given(0)));
+    look();
+    await type("8080");
+    await press("Enter");
+    expect(gives().at(-1)).toMatchObject({ question: 1, answer: "8080" });
+    expect(input().value).toBe("");
+  });
+});
+
 describe("the message box meanwhile", () => {
   it("answers a question in own words, and says that it does", async () => {
     show(question());

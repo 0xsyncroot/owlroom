@@ -143,12 +143,25 @@ export interface ClaudeAskQuestion {
   options: ClaudeAskOption[];
 }
 
+/** Somebody's answer to one of several questions. */
+export interface ClaudeGivenAnswer {
+  /** Its place among the questions. */
+  question: number;
+  answer: string;
+  name: string;
+  role: string;
+  color: number | null;
+}
+
 /** What Claude waits for, when it can be answered outside its terminal. */
 export interface ClaudeAsk {
   id: string;
   at_ms: number;
   kind: "question" | "plan" | "confirm";
   questions: ClaudeAskQuestion[];
+  /** Which of several questions have an answer already, from anybody. Missing
+   *  on an older machine: that one takes all answers at once. */
+  given?: ClaudeGivenAnswer[];
   /** Markdown, for "plan". */
   plan: string | null;
   tool: string | null;

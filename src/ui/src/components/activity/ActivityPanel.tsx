@@ -72,7 +72,10 @@ export function ActivityPanel({ id, sessionId, latest, takeFocus, onClose }: Act
       .flat()
       .find((c) => c.id === sessionId),
   );
-  const isLead = chatSession?.is_lead === true;
+  const hasChildren = useAppStore((s) =>
+    Object.values(s.sessionsByWorkspace).some((all) => all.some((c) => c.parent_session_id === sessionId)),
+  );
+  const isLead = chatSession?.is_lead === true || hasChildren;
   // Closing the panel to look at the chat keeps the search.
   const view = useAppStore((s) => s.claudeActivityViews[sessionId]) ?? NEW_ACTIVITY_VIEW;
   const change = (part: Partial<typeof view>) =>

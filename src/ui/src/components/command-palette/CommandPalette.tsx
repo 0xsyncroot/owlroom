@@ -164,10 +164,6 @@ export function CommandPalette() {
   const [fileEntries, setFileEntries] = useState<FileEntry[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
   const [filesLoadError, setFilesLoadError] = useState<string | null>(null);
-  // This app can only list files on its own disk.
-  const filesElsewhere = useAppStore((s) =>
-    s.workspaces.some((w) => w.id === s.selectedWorkspaceId && !!w.remote_connection_id),
-  );
   const [resultsScrollTop, setResultsScrollTop] = useState(0);
   const [resultsViewportHeight, setResultsViewportHeight] = useState(0);
   // Monotonic token bumped on each `enterFileMode` invocation so a late
@@ -276,10 +272,6 @@ export function CommandPalette() {
     setQuery("");
     setSelectedIndex(0);
     setFilesLoadError(null);
-    if (filesElsewhere) {
-      setFileEntries([]);
-      return;
-    }
     const cached = getCachedWorkspaceFiles(
       selectedWorkspaceId,
       selectedWorkspaceFilesRefreshNonce,
@@ -309,7 +301,7 @@ export function CommandPalette() {
         setFilesLoadError(String(err));
         setFilesLoading(false);
       });
-  }, [selectedWorkspaceId, selectedWorkspaceFilesRefreshNonce, filesElsewhere]);
+  }, [selectedWorkspaceId, selectedWorkspaceFilesRefreshNonce]);
 
   // If the palette was opened with an initial file mode (e.g. via Cmd+O), enter it.
   useEffect(() => {
@@ -721,7 +713,7 @@ export function CommandPalette() {
               {mode === "theme" ? t("common:palette_empty_themes")
                 : mode === "model" ? t("common:palette_empty_models")
                 : mode === "effort" ? t("common:palette_empty_levels")
-                : mode === "file" ? (filesElsewhere ? t("modals:files_elsewhere") : filesLoading ? t("common:palette_loading_files") : filesLoadError ? t("common:palette_files_load_failed", { error: filesLoadError }) : t("common:palette_empty_files"))
+                : mode === "file" ? (filesLoading ? t("common:palette_loading_files") : filesLoadError ? t("common:palette_files_load_failed", { error: filesLoadError }) : t("common:palette_empty_files"))
                 : t("common:palette_empty_commands")}
             </div>
           ) : mode === "file" ? (

@@ -65,8 +65,8 @@ fn rename(
     id: &str,
     transcript: &Transcript,
 ) -> Option<(String, String)> {
-    let title = read(transcript)?;
     let db = host.open_db().ok()?;
+    let title = read(transcript, &db.claude_names().ok()?)?;
     let session = db.get_chat_session(id).ok()??;
     if sessions.is_old_title(host, &db, &session, &title).ok()? {
         return None;
@@ -77,8 +77,9 @@ fn rename(
     Some((session.workspace_id, title))
 }
 
-/// The newest title. One that a person gave with `/rename` wins.
-pub(in super::super) fn read(transcript: &Transcript) -> Option<String> {
+/// The newest title. One that a person gave with `/rename` wins, but not one
+/// of the `addresses` of sessions: Claude writes what we start it with there.
+pub(in super::super) fn read(transcript: &Transcript, addresses: &[String]) -> Option<String> {
     let file = transcript.open().ok()??;
     let end = complete_end(&file).ok()?;
     let mut lines = Backward::new(&file, end);
@@ -96,7 +97,9 @@ pub(in super::super) fn read(transcript: &Transcript) -> Option<String> {
             continue;
         };
         let title = |key: &str| row[key].as_str().and_then(short_name);
+        let is_address = |name: &str| addresses.iter().any(|one| one == name);
         match row["type"].as_str() {
+            Some("custom-title") if row["customTitle"].as_str().is_some_and(is_address) => {}
             Some("custom-title") => return title("customTitle").or(own),
             Some("ai-title") => own = own.or_else(|| title("aiTitle")),
             _ => {}
@@ -114,7 +117,7 @@ mod tests {
         let file = tempfile::NamedTempFile::new().unwrap();
         let read_after = |text: &str| {
             std::fs::write(file.path(), text).unwrap();
-            read(&Transcript::at(file.path()))
+            read(&Transcript::at(file.path()), &["app-3f".to_string()])
         };
         let ai = |title: &str| format!("{{\"type\":\"ai-title\",\"aiTitle\":\"{title}\"}}\r\n");
         let own = "{\"type\":\"custom-title\",\"customTitle\":\"Mine\"}\n";
@@ -124,6 +127,10 @@ mod tests {
         assert_eq!(read_after(&two).as_deref(), Some("Phép cộng 2+2"));
         let named = own.to_string() + &two;
         assert_eq!(read_after(&named).as_deref(), Some("Mine"));
+        // What other sessions call it is no title.
+        let started = |two: &str| two.to_string() + &own.replace("Mine", "app-3f");
+        assert_eq!(read_after(&started(&two)).as_deref(), Some("Phép cộng 2+2"));
+        assert_eq!(read_after(&started(&named)).as_deref(), Some("Mine"));
         assert_eq!(read_after(&ai("")), None);
         // Half a line is not read yet.
         assert_eq!(read_after(ai("Later").trim_end()), None);

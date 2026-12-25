@@ -3,7 +3,7 @@ import type { ChatSession } from "../../types/chat";
 import type { LiveClaudeSession } from "../../types/claudeSession";
 import type { Workspace } from "../../types/workspace";
 import { parseChatTimestamp } from "../../utils/parseChatTimestamp";
-import { groupSessions, sessionNameOrNull } from "./sessionGroup";
+import { calledName, groupSessions, sessionNameOrNull } from "./sessionGroup";
 
 /** Enough to know a message again; the place cuts it to its width. */
 const PROMPT_WORDS = 10;
@@ -90,12 +90,14 @@ function openedNames({ workspaces, sessionsByWorkspace }: Sessions): ReadonlyMap
   return names;
 }
 
-type Live = Readonly<Record<string, Pick<LiveClaudeSession, "claude_name">>>;
+type Live = Readonly<
+  Record<string, Pick<LiveClaudeSession, "claude_name" | "is_lead" | "parent_session_id">>
+>;
 
 /** The name other sessions use, for one whose Claude is known here before the
  *  session itself is. */
 export function liveName(s: { claudeSessions?: Live }, sessionId: string | null | undefined) {
-  return (sessionId && s.claudeSessions?.[sessionId]?.claude_name?.trim()) || null;
+  return sessionId ? calledName(s.claudeSessions?.[sessionId]) : null;
 }
 
 /**

@@ -2,6 +2,7 @@ import type { StateCreator } from "zustand";
 import { leaveTerminalViewPatch } from "./terminalSlice";
 import type { editor as MonacoEditorNs } from "monaco-editor";
 import type { AppState } from "../useAppStore";
+import { filePageKind } from "../../utils/filePage";
 import {
   unifiedTabEntryKey,
   type UnifiedTabEntry,
@@ -98,7 +99,7 @@ export function fileBufferKey(workspaceId: string, path: string): string {
 
 /** Initial buffer state for a freshly-opened tab — no content yet, the
  *  load effect in FileViewer fills it in. */
-export function makeUnloadedBuffer(): FileBufferState {
+export function makeUnloadedBuffer(preview: FileViewerPreviewMode = "source"): FileBufferState {
   return {
     baseline: "",
     buffer: "",
@@ -109,10 +110,15 @@ export function makeUnloadedBuffer(): FileBufferState {
     imageBytesB64: null,
     loaded: false,
     loadError: null,
-    preview: "source",
+    preview,
     editorViewState: null,
     externallyChanged: false,
   };
+}
+
+/** What can be read as a page opens as one. */
+export function firstPreview(path: string): FileViewerPreviewMode {
+  return filePageKind(path) ? "preview" : "source";
 }
 
 function stripTrailingSlash(path: string): string {
@@ -499,10 +505,14 @@ export const createFileTreeSlice: StateCreator<AppState, [], [], FileTreeSlice> 
       const key = fileBufferKey(workspaceId, path);
       // Seed an unloaded buffer entry so the FileViewer can dispatch a
       // load on mount. Re-opening an already-open tab leaves the buffer
-      // intact — that's the whole point of tabs.
-      const nextBuffers = s.fileBuffers[key]
-        ? s.fileBuffers
-        : { ...s.fileBuffers, [key]: makeUnloadedBuffer() };
+      // intact — that's the whole point of tabs. Only its source has the
+      // line that is asked for.
+      const preview = revealTarget ? "source" : firstPreview(path);
+      const open = s.fileBuffers[key];
+      const nextBuffers =
+        open && (!revealTarget || open.preview === "source")
+          ? s.fileBuffers
+          : { ...s.fileBuffers, [key]: open ? { ...open, preview } : makeUnloadedBuffer(preview) };
       const nextExpanded = s.revealActiveFileInTree
         ? revealExpandedDirs(s.allFilesExpandedDirsByWorkspace, workspaceId, path)
         : s.allFilesExpandedDirsByWorkspace;

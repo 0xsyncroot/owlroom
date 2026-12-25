@@ -98,7 +98,7 @@ export function ClaudeChatView({
       ? { kind: "wait", reason: t("claude_ask_allow_first") }
       : {
           kind: "answer",
-          askId: open.ask.id,
+          askId: `${open.ask.id}:${open.step}`,
           answer: open.answerInWords,
           ...(open.ask.kind === "plan"
             ? { placeholder: t("claude_ask_change_here"), sendLabel: t("claude_ask_sends_change") }

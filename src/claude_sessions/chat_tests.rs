@@ -2,7 +2,7 @@
 //! sockets.
 
 use super::*;
-use crate::claude_sessions::chat::{AskAnswer, Body, CHAT_CHANGED, ChatEvent, ChatPage};
+use crate::claude_sessions::chat::{ASK_OVER, AskAnswer, Body, CHAT_CHANGED, ChatEvent, ChatPage};
 use crate::claude_sessions::history::MAX_PROMPT_CHARS;
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -667,6 +667,70 @@ async fn other_machines_are_out_as_soon_as_sharing_ends() {
     let sent = reply(question);
     let decision = &sent["hookSpecificOutput"]["decision"];
     assert_eq!(*decision, json!({"behavior": "allow"}));
+    rig.sessions.stop_all().await;
+}
+
+/// Several questions at once: each one is over for everybody as soon as one
+/// person answered it.
+#[tokio::test(flavor = "multi_thread")]
+async fn people_answer_several_questions_together() {
+    let (rig, id) = rig(|_| {});
+    let (_, _terminal) = super::history_tests::enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    let mut mai = watch(&rig, &id, "Mai").await.unwrap();
+    let mut binh = watch(&rig, &id, "Binh").await.unwrap();
+    let one = |question: &str| {
+        json!({"question": question, "header": "C", "multiSelect": false,
+               "options": [{"label": "Red", "description": "d"}, {"label": "Blue", "description": "d"}]})
+    };
+    let input = json!({"questions": [one("Wall?"), one("Door?"), one("Roof?")]});
+    let question = claude.asks("AskUserQuestion", input);
+    mai.until("the questions", |w| w.now["ask"]["kind"] == "question")
+        .await;
+    assert_eq!(mai.now["ask"]["given"], json!([]));
+    let ask = mai.now["ask"]["id"].as_str().unwrap().to_string();
+    let give = |viewer: &Viewer, at: usize, answer: &str, change: bool| {
+        rig.sessions
+            .give_answer(&id, viewer, &ask, (at, answer), change)
+    };
+
+    give(&mai.viewer, 0, " Red ", false).unwrap();
+    for who in [&mut mai, &mut binh] {
+        who.until("the first answer", |w| {
+            w.now["ask"]["given"][0]["answer"] == "Red"
+        })
+        .await;
+        assert_eq!(who.now["ask"]["given"][0]["question"], 0);
+        assert_eq!(who.now["ask"]["given"][0]["name"], "Mai");
+    }
+    // Pressed at the same moment: the first one counts, unless it is meant.
+    give(&binh.viewer, 0, "Blue", false).unwrap();
+    give(&binh.viewer, 1, "Blue", false).unwrap();
+    mai.until("the second answer", |w| {
+        w.now["ask"]["given"][1]["name"] == "Binh"
+    })
+    .await;
+    assert_eq!(mai.now["ask"]["given"][0]["answer"], "Red");
+    give(&mai.viewer, 1, "Red", true).unwrap();
+    mai.until("another answer", |w| {
+        w.now["ask"]["given"][1]["name"] == "Mai"
+    })
+    .await;
+    assert!(give(&mai.viewer, 3, "Red", false).is_err());
+    assert!(give(&mai.viewer, 2, "  ", false).is_err());
+
+    give(&binh.viewer, 2, "Own words", false).unwrap();
+    let sent = reply(question);
+    let decision = &sent["hookSpecificOutput"]["decision"];
+    assert_eq!(
+        decision["updatedInput"]["answers"],
+        json!({"Wall?": "Red", "Door?": "Red", "Roof?": "Own words"})
+    );
+    for who in [&mut mai, &mut binh] {
+        who.until("it is over", |w| w.now["ask"].is_null()).await;
+    }
+    let late = give(&mai.viewer, 0, "Blue", true);
+    assert_eq!(late.unwrap_err(), ASK_OVER);
     rig.sessions.stop_all().await;
 }
 

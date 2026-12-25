@@ -6,6 +6,7 @@ import { Button, Icon, MenuItem, MenuSection, type IconName } from "../../ui";
 import { StatusChip } from "../status/StatusChip";
 import { canAccept } from "../status/statusModel";
 import { PaneMenuButton } from "./PaneMenuButton";
+import side from "../../layout/SidePane.module.css";
 import styles from "./DocumentPane.module.css";
 
 export interface DocumentPaneHeaderProps {
@@ -98,7 +99,7 @@ export function DocumentPaneHeader({
   return (
     <>
       <header
-      className={`${styles.header} ${clearTitleBar ? styles.clearTitleBar : ""}`}
+      className={`${styles.header} ${clearTitleBar ? side.clearTitleBar : ""}`}
       data-tauri-drag-region
     >
         {full && (

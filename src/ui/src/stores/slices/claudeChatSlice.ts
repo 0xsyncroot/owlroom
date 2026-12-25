@@ -50,9 +50,11 @@ export interface SentClaudeCommand {
 export interface AskProgress {
   id: string | null;
   status: "open" | "sending" | "failed" | "over";
-  /** Which of several questions shows. */
-  step: number;
+  /** Which of several questions shows. Null: the first without an answer. */
+  step: number | null;
   picks: Record<number, QuestionPick>;
+  /** Answers on their way to the others, by question. */
+  sent: Record<number, string>;
 }
 
 /** Claude Code sessions shown as a chat, keyed by chat session id. */

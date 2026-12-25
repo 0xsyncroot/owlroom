@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentChangedPayload } from "../../../types/documents";
-import { CENTER_MIN_WIDTH, computePaneLayout, DOCUMENT_PANE_MIN_WIDTH } from "./paneLayout";
+import { CENTER_MIN_WIDTH, computePaneLayout, SIDE_PANE_MIN_WIDTH } from "../../layout/sidePaneLayout";
 import { planReload, planVersionChange, shownVersion } from "./paneVersion";
 
 describe("computePaneLayout", () => {
-  const threshold = DOCUMENT_PANE_MIN_WIDTH + CENTER_MIN_WIDTH;
+  const threshold = SIDE_PANE_MIN_WIDTH + CENTER_MIN_WIDTH;
 
   it("sits beside the center at the chosen width when it fits", () => {
     expect(computePaneLayout(1200, 520)).toEqual({ mode: "side", width: 520, max: 720 });
@@ -15,15 +15,15 @@ describe("computePaneLayout", () => {
   });
 
   it("never goes below the pane minimum", () => {
-    expect(computePaneLayout(1200, 100)).toMatchObject({ width: DOCUMENT_PANE_MIN_WIDTH });
+    expect(computePaneLayout(1200, 100)).toMatchObject({ width: SIDE_PANE_MIN_WIDTH });
   });
 
   it("covers the center below the combined minimum, and not at it", () => {
     expect(computePaneLayout(threshold - 1, 520)).toEqual({ mode: "full" });
     expect(computePaneLayout(threshold, 520)).toEqual({
       mode: "side",
-      width: DOCUMENT_PANE_MIN_WIDTH,
-      max: DOCUMENT_PANE_MIN_WIDTH,
+      width: SIDE_PANE_MIN_WIDTH,
+      max: SIDE_PANE_MIN_WIDTH,
     });
   });
 

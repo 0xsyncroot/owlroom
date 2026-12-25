@@ -10,7 +10,7 @@ import { UntrustedCodeBanner } from "./UntrustedCodeBanner";
 import { ChatPanel } from "../chat/ChatPanel";
 import { FactoryWorkspaceFrame } from "../factory/FactoryWorkspaceFrame";
 import { DiffViewer } from "../diff/DiffViewer";
-import { FileViewer } from "../file-viewer/FileViewer";
+import { FilePane } from "../file-viewer/FilePane";
 import { TerminalView } from "../terminal/TerminalView";
 import { RightSidebar } from "../right-sidebar/RightSidebar";
 import { TitleBarSidebarToggle } from "../shared/PanelToggles";
@@ -77,16 +77,12 @@ export function AppLayout() {
   useLoadSessions();
 
 
-  // Main-pane priority: an explicitly opened file from the Files tree
-  // takes precedence over a diff selection, a diff selection over a
-  // selected terminal tab, and a terminal tab over the chat view. Selecting
-  // a tab in the shared tab strip releases the higher-priority selections
-  // (`clearActiveFileTab`, the slices' terminal-view handling) so the tab
+  // An open file stands beside the center. There a diff goes before a
+  // terminal tab, and that before the chat. Selecting a tab in the strip
+  // releases the others (the slices' terminal-view handling), so that the one
   // the user picked is what shows.
-  const showFileViewer = allFilesOpenedFile !== null;
-  const showDiff = !showFileViewer && diffSelectedFile !== null;
-  const showTerminal =
-    !showFileViewer && !showDiff && terminalViewActive && activeTerminalTabId !== null;
+  const showDiff = diffSelectedFile !== null;
+  const showTerminal = !showDiff && terminalViewActive && activeTerminalTabId !== null;
   const terminalVisible = !schedulerOpen && !documentsOpen && selectedWorkspaceId !== null && showTerminal;
 
   // Ref for the .main flex container — CSS variables are set here.
@@ -168,14 +164,6 @@ export function AppLayout() {
                 <>
                   <div
                     className={`${styles.contentPanel} ${
-                      showFileViewer ? "" : styles.contentPanelHidden
-                    }`}
-                    aria-hidden={!showFileViewer}
-                  >
-                    {showFileViewer && <FileViewer />}
-                  </div>
-                  <div
-                    className={`${styles.contentPanel} ${
                       showDiff ? "" : styles.contentPanelHidden
                     }`}
                     aria-hidden={!showDiff}
@@ -184,11 +172,11 @@ export function AppLayout() {
                   </div>
                   <div
                     className={`${styles.contentPanel} ${
-                      !showFileViewer && !showDiff && !showTerminal
+                      !showDiff && !showTerminal
                         ? ""
                         : styles.contentPanelHidden
                     }`}
-                    aria-hidden={showFileViewer || showDiff || showTerminal}
+                    aria-hidden={showDiff || showTerminal}
                   >
                     <FactoryWorkspaceFrame>
                       <ChatPanel />
@@ -221,12 +209,17 @@ export function AppLayout() {
               <UntrustedCodeBanner key={selectedWorkspaceId} workspaceId={selectedWorkspaceId} />
             )}
           </div>
-          {!schedulerOpen && !documentsOpen && selectedWorkspaceId && documentPane && (
-            <DocumentPane
-              pane={documentPane}
-              renderSelectionActions={renderDocumentSelectionBar}
-              onChoice={handleDocumentChoice}
-            />
+          {/* The center's next sibling, see useSidePane. */}
+          {!schedulerOpen && !documentsOpen && selectedWorkspaceId && (
+            allFilesOpenedFile !== null ? (
+              <FilePane workspaceId={selectedWorkspaceId} />
+            ) : documentPane && (
+              <DocumentPane
+                pane={documentPane}
+                renderSelectionActions={renderDocumentSelectionBar}
+                onChoice={handleDocumentChoice}
+              />
+            )
           )}
           {!schedulerOpen && !documentsOpen && selectedWorkspaceId && (
             <>

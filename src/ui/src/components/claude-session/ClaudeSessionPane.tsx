@@ -88,7 +88,7 @@ export function ClaudeSessionPane({
     (s) =>
       s.selectedWorkspaceId === workspaceId &&
       s.diffSelectedFile === null &&
-      selectActiveFileTabPath(s) === null &&
+      !(s.filePaneFull && selectActiveFileTabPath(s) !== null) &&
       !selectTerminalViewActive(s),
   );
 

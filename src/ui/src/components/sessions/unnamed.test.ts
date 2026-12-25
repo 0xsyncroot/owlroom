@@ -105,6 +105,13 @@ describe("the name of a session while people write in it", () => {
     expect(called({})).toBe("Analysis");
   });
 
+  it("is no name that Claude made up for the other sessions", () => {
+    const parent = { ...chat("p", "a", at(14, 5)), claude_name: "app-3f" };
+    useAppStore.setState({ sessionsByWorkspace: { a: [parent] } });
+    const over = { claude_name: "app-3f" };
+    expect(say("p", "Mai", "Chia việc cho ba phiên", over)).toBe("Chia việc cho ba phiên");
+  });
+
   it("stays the first message after the second, and after Claude started again", () => {
     expect(say("a1", "Mai", "/model opus")).toMatch(/^New session/);
     expect(say("a1", "Mai", "Tìm đơn hàng bị lệch")).toBe("Tìm đơn hàng bị lệch");

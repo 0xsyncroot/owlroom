@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.0.3 - 2026-12-25
+
+- **Files open beside the chat.** **Expand** gives a file the whole width, and **Show session** brings the chat back.
+- **Markdown and web pages are shown as they look.** The eye shows the file, and the code button beside it shows its source.
+- **People on other computers can look at the project's files** in a session you share: go through the folder, open a file, save a copy. They can't change files there.
+- **Long messages are sent.** Before, a text higher than the terminal's window was refused with "someone is typing in this session's terminal".
+- **Ask for sessions in any chat.** When you write "open three sessions for this", Claude can open real sessions, which stand below yours in the sidebar. Before, only a lead session could.
+- **What helpers do is in the right column.** Background agents that run for minutes were missing there, and their reports stood in the chat as raw text.
+- **A question that somebody answered goes away for everybody**, one by one, and the card shows who answered what.
+- **Claude's questions to the team** are formatted in the chat.
 - **Instructions and memory** are two entries in the right column now, and each opens in the app. Before, a click only opened `/memory` in the terminal view, and the chat showed nothing. You can edit the instructions there, and see what Claude remembers about the project.
 - **A new session opens in the chat and stays there.** Before, it jumped to the terminal and back when Claude needed more than 2.5 seconds to start.
 - **Messages with pictures arrive on a busy computer.** Claude Code may need seconds to read a picture. Owlroom waited two, and then said "someone is typing" although nobody was.

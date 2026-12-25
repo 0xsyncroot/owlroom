@@ -1,6 +1,7 @@
 pub mod auth;
 pub mod claude_host;
 mod connection;
+mod files;
 pub mod handler;
 pub mod host;
 mod limits;

@@ -60,6 +60,7 @@ pub mod text_fold;
 pub mod transport;
 pub mod usage;
 pub mod workspace_alloc;
+pub mod workspace_files;
 pub mod workspace_sync;
 
 use base64::Engine;

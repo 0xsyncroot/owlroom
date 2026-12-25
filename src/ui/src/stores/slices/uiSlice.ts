@@ -43,6 +43,8 @@ export interface DocumentPaneState {
 
 /** Starting width of the document pane beside the chat. */
 export const DEFAULT_DOCUMENT_PANE_WIDTH = 520;
+/** A file has long lines, and a page wants room. */
+const DEFAULT_FILE_PANE_WIDTH = 720;
 
 /** The document pane for the selected workspace, or `null`. A pane opened in
  *  one workspace is never shown in another; switching back shows it again. */
@@ -177,6 +179,11 @@ export interface UiSlice {
   /** Width of the pane beside the chat, in pixels. UI-only, never persisted. */
   documentPaneWidth: number;
   setDocumentPaneWidth: (width: number) => void;
+  /** The same for the open files, and whether they cover the chat. */
+  filePaneWidth: number;
+  setFilePaneWidth: (width: number) => void;
+  filePaneFull: boolean;
+  setFilePaneFull: (full: boolean) => void;
   /** UI-only, never persisted: the repository whose all-factories page is
    *  showing in place of the Dashboard (a click on a project's factory group
    *  header). Any navigation to a workspace, project or the Dashboard clears it. */
@@ -474,11 +481,24 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (
     set((s) => ({
       documentPane: { documentId, version, compareTo },
       documentPaneWorkspaceId: s.selectedWorkspaceId,
+      // One pane at a time. The open files stay in the tab strip.
+      ...(s.selectedWorkspaceId && s.activeFileTabByWorkspace[s.selectedWorkspaceId] != null
+        ? {
+            activeFileTabByWorkspace: {
+              ...s.activeFileTabByWorkspace,
+              [s.selectedWorkspaceId]: null,
+            },
+          }
+        : {}),
     })),
   closeDocumentPane: () => set({ documentPane: null, documentPaneWorkspaceId: null }),
   documentPaneWorkspaceId: null,
   documentPaneWidth: DEFAULT_DOCUMENT_PANE_WIDTH,
   setDocumentPaneWidth: (width) => set({ documentPaneWidth: width }),
+  filePaneWidth: DEFAULT_FILE_PANE_WIDTH,
+  setFilePaneWidth: (width) => set({ filePaneWidth: width }),
+  filePaneFull: false,
+  setFilePaneFull: (full) => set({ filePaneFull: full }),
   factoryPortfolioRepoId: null,
   openFactoryPortfolio: (repositoryId) => {
     // Leaves the open workspace the way the Dashboard does, then marks the page.

@@ -105,6 +105,8 @@ const NON_THEMEABLE_ROOT_TOKENS = new Set<string>([
   "metric-negative", "metric-negative-soft",
   // Document status marks: literals per built-in theme, derived for user themes.
   "doc-status-draft", "doc-status-in-review", "doc-status-accepted", "doc-status-superseded",
+  // White under a web page of a project, whatever the theme.
+  "web-page-bg",
   // git-gutter-modified is set per-theme but not exposed via the user JSON allowlist yet.
   "git-gutter-modified",
 ]);

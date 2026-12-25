@@ -1,4 +1,4 @@
-//! The one tool Owlroom gives to a lead session: opening another session.
+//! The one tool Owlroom gives to Claude: opening another session.
 //!
 //! Only the MCP messages; the caller checks who is asking and opens the
 //! session. Everything after that is Claude Code's own work.
@@ -26,8 +26,8 @@ pub enum Step {
     },
 }
 
-/// What to do with one message of the lead that is called `lead`.
-pub fn step(message: &Value, lead: &str) -> Step {
+/// What to do with one message of the session that others know by `name`.
+pub fn step(message: &Value, name: impl FnOnce() -> Option<String>) -> Step {
     let Some(id) = message.get("id").filter(|id| !id.is_null()).cloned() else {
         return Step::Nothing;
     };
@@ -42,7 +42,9 @@ pub fn step(message: &Value, lead: &str) -> Step {
             }),
         )),
         Some("ping") => Step::Reply(result(id, json!({}))),
-        Some("tools/list") => Step::Reply(result(id, json!({ "tools": [tool(lead)] }))),
+        Some("tools/list") => {
+            Step::Reply(result(id, json!({ "tools": [tool(name().as_deref())] })))
+        }
         Some("tools/call") => call(id, params),
         _ => Step::Reply(error(id, -32601, "Method not found")),
     }
@@ -86,13 +88,20 @@ fn call(id: Value, params: &Value) -> Step {
     Step::Reply(opened(id, Err(problem)))
 }
 
-/// Facts only: how to work is Claude's decision.
-fn tool(lead: &str) -> Value {
+/// Facts only: how to work is Claude's decision. People ask for "sessions" and
+/// mean the rows they see, which subagents are not.
+fn tool(name: Option<&str>) -> Value {
+    let name = name.map_or("Sessions".to_string(), |name| {
+        format!("Your name is \"{name}\"; sessions")
+    });
     json!({
         "name": TOOL,
         "description": format!(
-            "Opens a new Claude Code session in this workspace. It knows only `task`. \
-             Your name is \"{lead}\"; sessions reach each other with SendMessage. \
+            "Opens a new Claude Code session in this workspace. This is what people mean when \
+             they ask you to open sessions or to be the lead of some: each one is a row below \
+             yours in their sidebar that they can open, read and write to. Subagents and \
+             teammates are not shown there. It knows only `task`. \
+             {name} reach each other with SendMessage. \
              `+Name` in your text notifies that person; their reply arrives as a message."
         ),
         "inputSchema": {
@@ -129,7 +138,7 @@ mod tests {
     fn ask(method: &str, params: Value) -> Step {
         step(
             &json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params }),
-            "Lead 2",
+            || Some("Lead 2".into()),
         )
     }
 
@@ -221,9 +230,9 @@ mod tests {
             -32601
         );
         let note = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
-        assert_eq!(step(&note, "Lead"), Step::Nothing);
+        assert_eq!(step(&note, || None), Step::Nothing);
         assert_eq!(
-            reply(step(&json!({ "id": 1 }), "Lead"))["error"]["code"],
+            reply(step(&json!({ "id": 1 }), || None))["error"]["code"],
             -32601
         );
     }

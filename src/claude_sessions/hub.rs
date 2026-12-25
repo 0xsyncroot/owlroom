@@ -1029,6 +1029,11 @@ impl Hub {
         Some(input_box)
     }
 
+    /// The box when it is higher than the screen, see [`InputBox::higher_than`].
+    pub(super) fn high_box(&self, id: &str) -> Option<InputBox> {
+        InputBox::higher_than(&self.screen(id)?)
+    }
+
     pub(super) fn can_go_aside(&self, id: &str) -> bool {
         let rows = self.screen(id);
         self.input_box(id)

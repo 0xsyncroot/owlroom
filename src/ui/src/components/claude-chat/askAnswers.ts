@@ -31,6 +31,19 @@ export function answerText(pick: Pick): string | null {
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
+/** What was picked to get this `answer`: `answerText` the other way round. */
+export function pickOf(question: ClaudeAskQuestion, answer: string): Pick {
+  const labels: string[] = [];
+  let rest = answer;
+  for (const { label } of question.options) {
+    if (rest !== label && !rest.startsWith(`${label}, `)) continue;
+    labels.push(label);
+    rest = rest.slice(label.length + 2);
+    if (!question.multi_select) break;
+  }
+  return { labels, own: rest || null };
+}
+
 /** Every answer by its question, or null while one is missing. */
 export function allAnswers(
   questions: ClaudeAskQuestion[],

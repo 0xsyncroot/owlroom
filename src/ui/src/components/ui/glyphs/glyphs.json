@@ -818,5 +818,29 @@
       "CircleCheck"
     ]
   },
-  "permission": {"svg": "<path d=\"M8 2l5 2v4l-1 3-4 3-4-3-1-3V4Z M6 7.5h4v3H6Z M7 7.5V6h2v1.5\"/>", "lucide": ["ShieldCheck"]}
+  "permission": {"svg": "<path d=\"M8 2l5 2v4l-1 3-4 3-4-3-1-3V4Z M6 7.5h4v3H6Z M7 7.5V6h2v1.5\"/>", "lucide": ["ShieldCheck"]},
+  "eye": {
+    "svg": "<path d=\"M1.5 8L5 4.5h6L14.5 8L11 11.5H5Z\"/><rect x=\"7\" y=\"7\" width=\"2\" height=\"2\" class=\"f\"/>",
+    "lucide": [
+      "Eye"
+    ]
+  },
+  "expand": {
+    "svg": "<path d=\"M9.5 2.5h4v4 M13.5 2.5L9 7 M6.5 13.5h-4v-4 M2.5 13.5L7 9\"/>",
+    "lucide": [
+      "Maximize2"
+    ]
+  },
+  "shrink": {
+    "svg": "<path d=\"M9 3v4h4 M9 7l4.5-4.5 M7 13V9H3 M7 9l-4.5 4.5\"/>",
+    "lucide": [
+      "Minimize2"
+    ]
+  },
+  "download": {
+    "svg": "<path d=\"M8 2v8 M4.5 6.5L8 10l3.5-3.5 M2.5 10.5v3h11v-3\"/>",
+    "lucide": [
+      "Download"
+    ]
+  }
 }

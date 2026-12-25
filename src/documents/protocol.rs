@@ -186,6 +186,7 @@ pub(crate) fn insert_before_body_close(html: &str, snippet: &str) -> String {
 ///
 /// - the app itself (`app_origins`, each `scheme://host[:port]`);
 /// - a well-formed document URL (the iframe loading a document);
+/// - a file of a project, for a web page in it (`workspace_files::page`);
 /// - `about:blank` and `about:srcdoc` (empty and `srcdoc` child frames).
 ///
 /// Everything else is denied: a document frame navigating itself to the
@@ -196,7 +197,7 @@ pub fn navigation_allowed<S: AsRef<str>>(url: &str, app_origins: &[S]) -> bool {
     if url == "about:blank" || url == "about:srcdoc" || url.starts_with("about:blank#") {
         return true;
     }
-    if parse_document_url(url).is_some() {
+    if parse_document_url(url).is_some() || crate::workspace_files::page::request(url).is_some() {
         return true;
     }
     app_origins.iter().any(|origin| {
@@ -727,7 +728,8 @@ mod tests {
 
     /// The app's own CSP is what stops a document frame from navigating
     /// itself to another site (the document's policy cannot), so it must
-    /// frame exactly the document scheme and nothing else. It lives in the
+    /// frame exactly the document scheme, and the one for the web pages of a
+    /// project, which answers only to addresses the app made. It lives in the
     /// Tauri config; this test runs in the core crate so CI checks it. Note
     /// that `make dev` serves the UI from Vite without this policy.
     #[test]
@@ -740,7 +742,10 @@ mod tests {
             .iter()
             .filter(|d| d.starts_with("frame-src") || d.starts_with("child-src"))
             .collect();
-        assert_eq!(frame_src, vec![&"frame-src owlroom-doc:"]);
+        assert_eq!(
+            frame_src,
+            vec![&"frame-src owlroom-doc: owlroom-page: http://owlroom-page.localhost"]
+        );
         assert!(directives.contains(&"default-src 'self'"));
     }
 

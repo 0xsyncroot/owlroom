@@ -35,7 +35,8 @@
     }
     if (
       location.protocol === "owlroom-doc:" ||
-      location.hostname === "owlroom-doc.localhost"
+      location.hostname === "owlroom-doc.localhost" ||
+      location.protocol === "owlroom-page:"
     ) {
       window.stop();
       location.replace("about:blank");

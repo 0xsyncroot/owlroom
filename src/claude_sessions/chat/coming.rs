@@ -2,6 +2,7 @@
 //! one after the other, so with many senders the last one waits for seconds.
 //! Everybody sees them at once, with who wrote them.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,15 @@ const WRITTEN_WITHIN: Duration = Duration::from_secs(5);
 pub(super) struct AllComing {
     list: Vec<One>,
     last_key: u64,
+    /// What Claude said it got, and from whom, the newest first. It says so
+    /// also of what then waits in its queue.
+    heard: VecDeque<Heard>,
+}
+
+struct Heard {
+    text: String,
+    by: String,
+    sender: Option<Sender>,
 }
 
 struct One {
@@ -91,6 +101,16 @@ impl AllComing {
                 waits.sender = one.shown.sender.clone();
             }
         }
+        // Typed in the terminal.
+        for waits in queued.iter_mut().filter(|one| one.from.is_none()) {
+            if waits.by.is_none()
+                && let Some(one) =
+                    (self.heard.iter()).find(|one| who::is_same(&waits.text, &one.text))
+            {
+                waits.by = Some(one.by.clone());
+                waits.sender = one.sender.clone();
+            }
+        }
         // Claude took it out of its queue.
         let mut was_queued = was_queued.into_iter();
         self.list.retain(|one| {
@@ -115,13 +135,18 @@ impl Coming {
             text,
             images: prompt.pictures.len() as u32,
             files: typed.files.into_iter().map(clean_text).collect(),
-            sender: (!sender.is_local()).then(|| Sender {
-                name: sender.name.clone(),
-                role: Some(sender.role.clone()).filter(|role| !role.is_empty()),
-                color: sender.color,
-            }),
+            sender: shown_sender(sender),
         }
     }
+}
+
+/// The host has no name in the conversation.
+fn shown_sender(viewer: &Viewer) -> Option<Sender> {
+    (!viewer.is_local()).then(|| Sender {
+        name: viewer.name.clone(),
+        role: Some(viewer.role.clone()).filter(|role| !role.is_empty()),
+        color: viewer.color,
+    })
 }
 
 /// A command of Claude's own, like `/model`, or of the shell. None of them is
@@ -154,6 +179,21 @@ impl Chats {
         let key = lock(&chat.state).coming.add(prompt, sender);
         chat.wake.notify_one();
         Announced(key.map(|key| (chat, key)))
+    }
+}
+
+impl Chats {
+    /// Claude got `text`, as it has it, from `sender`.
+    pub(in super::super) fn came_from(&self, id: &str, text: &str, sender: &Viewer) {
+        let chat = self.of(id);
+        let heard = &mut lock(&chat.state).coming.heard;
+        heard.truncate(MOST - 1);
+        heard.push_front(Heard {
+            text: text.to_string(),
+            by: sender.id.clone(),
+            sender: shown_sender(sender),
+        });
+        chat.wake.notify_one();
     }
 }
 
@@ -255,6 +295,30 @@ mod tests {
         assert_eq!(queue[1].by.as_deref(), Some("Binh"));
         let left = all.apart_from(&mut []);
         assert_eq!(texts(&left), [("Mai", "first")]);
+    }
+
+    #[test]
+    fn what_was_typed_in_the_terminal_has_a_sender_in_the_queue() {
+        let chats = Chats::default();
+        let chat = chats.of("a");
+        let host = Viewer::new(super::super::super::LOCAL_VIEWER, "An", "Lead");
+        chats.came_from("a", "ask +Mai", &Viewer::new("c1", "Binh", "Dev"));
+        chats.came_from("a", "go", &host);
+        let mut state = lock(&chat.state);
+        sent(&mut state.coming, "go", "Mai");
+        let mut queue = [waits("go"), waits("go"), waits("ask @Mai"), waits("else")];
+        assert!(state.coming.apart_from(&mut queue).is_empty());
+        let who = |one: &Queued| Some((one.by.clone()?, one.sender.clone().map(|s| s.name)));
+        let named = |by: &str, name: Option<&str>| Some((by.into(), name.map(String::from)));
+        assert_eq!(who(&queue[0]), named("Mai", Some("Mai")));
+        assert_eq!(who(&queue[1]), named("local", None));
+        assert_eq!(who(&queue[2]), named("c1", Some("Binh")));
+        assert_eq!(who(&queue[3]), None);
+        drop(state);
+        for _ in 0..100 {
+            chats.came_from("a", "go", &Viewer::new("c1", "Binh", "Dev"));
+        }
+        assert_eq!(lock(&chat.state).coming.heard.len(), MOST);
     }
 
     #[test]

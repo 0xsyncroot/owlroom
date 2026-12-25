@@ -67,6 +67,8 @@ pub(crate) enum MethodRule {
     /// Archives a workspace, and may delete what was said in it. All its
     /// sessions must be visible.
     ArchivesWorkspace,
+    /// Looks at the files of a workspace. One of its sessions must be visible.
+    LooksIntoWorkspace,
     /// Only for the person at this machine.
     HostOnly,
 }
@@ -114,6 +116,9 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         "create_workspace" | "create_review_workspace" => Creates("/default_session_id"),
         "archive_chat_session" => Replaces,
         "archive_workspace" => ArchivesWorkspace,
+        "list_workspace_files" | "read_workspace_file" | "read_workspace_file_bytes" => {
+            LooksIntoWorkspace
+        }
 
         "get_chat_session"
         | "get_chat_snapshot"
@@ -155,6 +160,7 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         | "load_claude_chat_file"
         | "leave_claude_chat"
         | "answer_claude_ask"
+        | "give_claude_answer"
         | "answer_claude_question"
         | "set_claude_permission_mode" => Session,
 
@@ -308,6 +314,14 @@ impl Gate<'_> {
         sessions.is_ok_and(|all| all.iter().all(|s| self.is_visible(&s.id)))
     }
 
+    /// Whether a session of the workspace that is in use is visible.
+    fn is_any_visible(&self, workspace_id: &str) -> bool {
+        let sessions = self
+            .db
+            .list_chat_sessions_for_workspace(workspace_id, false);
+        sessions.is_ok_and(|all| all.iter().any(|s| self.is_visible(&s.id)))
+    }
+
     fn require(&self, chat_session_id: Option<&str>) -> Result<(), String> {
         match chat_session_id {
             Some(id) if self.is_visible(id) => Ok(()),
@@ -365,6 +379,11 @@ impl Gate<'_> {
                 let workspace = text("workspace_id").unwrap_or_default();
                 if !self.is_all_visible(workspace) {
                     return Err("Only the host can archive this workspace".into());
+                }
+            }
+            MethodRule::LooksIntoWorkspace => {
+                if !self.is_any_visible(text("workspace_id").unwrap_or_default()) {
+                    return Err(NOT_FOUND.into());
                 }
             }
             MethodRule::Board

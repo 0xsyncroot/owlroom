@@ -8,8 +8,9 @@ import type { Workspace } from "../../types";
 import { __testing as workspaceFileCache } from "../../utils/workspaceFileCache";
 import { CommandPalette } from "./CommandPalette";
 
+type Args = { connectionId?: string; method?: string; params?: unknown };
 const invoke = vi.hoisted(() =>
-  vi.fn<(command: string) => Promise<unknown>>(() => Promise.resolve(null)),
+  vi.fn<(command: string, args?: Args) => Promise<unknown>>(() => Promise.resolve(null)),
 );
 vi.mock("@tauri-apps/api/core", async (original) => ({
   ...(await original<typeof import("@tauri-apps/api/core")>()),
@@ -39,8 +40,9 @@ describe("CommandPalette in a paired machine's workspace", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.spyOn(console, "error").mockImplementation(() => {});
     workspaceFileCache.reset();
-    invoke.mockImplementation(async (command) => {
+    invoke.mockImplementation(async (command, args) => {
       if (command === "list_workspace_files") throw "Workspace not found";
+      if (args?.method === "list_workspace_files") return { mark: "m1", files: ["docs/plan.md"] };
       return null;
     });
     useAppStore.setState({
@@ -61,9 +63,11 @@ describe("CommandPalette in a paired machine's workspace", () => {
     vi.restoreAllMocks();
   });
 
-  it("says where the files are instead of asking this machine for them", () => {
-    expect(box.textContent).toContain("Files are only on the machine that runs this session.");
+  it("asks that machine for the files, and not this one", () => {
+    expect(box.textContent).toContain("plan.md");
     expect(box.textContent).not.toContain("not found");
     expect(invoke.mock.calls.map(([command]) => command)).not.toContain("list_workspace_files");
+    const asked = invoke.mock.calls.find(([, args]) => args?.method === "list_workspace_files");
+    expect(asked?.[1]).toMatchObject({ connectionId: "c1", params: { workspace_id: "w1" } });
   });
 });

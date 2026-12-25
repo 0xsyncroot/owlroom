@@ -26,6 +26,8 @@
 }
 
 .markdownBody {
+  box-sizing: border-box;
+  width: 100%;
   padding: 24px 32px 40px;
   max-width: 880px;
   margin: 0 auto;
@@ -39,6 +41,16 @@
   margin-top: 0;
 }
 
+/* A page brings its own colors, made for white paper. */
+.page {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: var(--web-page-bg);
+  color-scheme: light;
+}
+
 .truncatedBanner {
   margin: 12px 16px;
   padding: 8px 12px;
@@ -50,7 +62,7 @@
 }
 
 /* Metadata chip for agent-managed files (plan / memory / …) shown in the
- * pane toolbar between the path and the view controls. */
+ * file's bar between the path and the view controls. */
 .agentBadge {
   flex-shrink: 0;
   padding: 2px 8px;

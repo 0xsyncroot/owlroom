@@ -337,7 +337,7 @@ pub async fn restore_workspace_path_from_trash(
 
 /// Resolve `workspace_id` to its worktree path, returning a string error
 /// if the workspace is missing or has no worktree configured.
-pub(super) fn resolve_worktree_path(
+pub(crate) fn resolve_worktree_path(
     workspace_id: &str,
     state: &State<'_, AppState>,
 ) -> Result<String, String> {

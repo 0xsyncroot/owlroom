@@ -4,6 +4,7 @@ use tauri::State;
 
 use owlroom::db::Database;
 use owlroom::model::diff::{FileStatus, GitFileLayer};
+use owlroom::workspace_files::is_high_volume_path;
 
 use crate::state::AppState;
 
@@ -21,27 +22,6 @@ const MAX_FILES: usize = 10_000;
 /// always wins. Root-level ignored files (no `/` in path) share their own
 /// bucket under the same cap.
 pub(super) const MAX_IGNORED_FILES_PER_TOP_DIR: usize = 200;
-
-/// Top-level directory names that are always excluded from file listings,
-/// regardless of `.gitignore`, to avoid overwhelming the panel with
-/// dependency/build trees.
-const SKIP_DIR_PREFIXES: &[&str] = &[
-    "node_modules/",
-    "target/",
-    ".gradle/",
-    "Pods/",
-    ".venv/",
-    "venv/",
-    "__pycache__/",
-    ".next/",
-    ".nuxt/",
-];
-
-pub(super) fn is_high_volume_path(path: &str) -> bool {
-    SKIP_DIR_PREFIXES
-        .iter()
-        .any(|prefix| path.starts_with(prefix))
-}
 
 /// Return the top-level bucket key for a path: the segment before the
 /// first `/`, including the trailing slash (e.g. `.direnv/`), or the
@@ -83,7 +63,7 @@ pub async fn list_workspace_files(
 }
 
 async fn list_plain(folder: std::path::PathBuf) -> Result<Vec<FileEntry>, String> {
-    tokio::task::spawn_blocking(move || super::plain_folder::list(&folder))
+    tokio::task::spawn_blocking(move || owlroom::workspace_files::list(&folder))
         .await
         .map_err(|e| e.to_string())?
 }

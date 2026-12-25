@@ -49,6 +49,7 @@ impl ClaudeSessions {
             "load_claude_chat_file" => call.load_chat_file().await,
             "leave_claude_chat" => call.leave_chat(),
             "answer_claude_ask" => call.answer_ask(),
+            "give_claude_answer" => call.give_answer(),
             "set_claude_permission_mode" => call.set_mode().await,
             "answer_claude_question" => call.answer_question().await,
             "get_cowork_identity"
@@ -257,6 +258,19 @@ impl Call<'_> {
         let answer = serde_json::from_value(self.params["answer"].clone());
         let answer = answer.map_err(|_| "This is not an answer")?;
         self.sessions.answer_ask(id, self.viewer, ask, answer)?;
+        Ok(Value::Null)
+    }
+
+    fn give_answer(&self) -> Result<Value, String> {
+        let id = self.visible_id()?;
+        let ask = self.params["ask_id"].as_str().ok_or("Missing ask_id")?;
+        let question = self.params["question"].as_u64();
+        let question = question.and_then(|at| usize::try_from(at).ok());
+        let question = question.ok_or("Missing question")?;
+        let answer = self.params["answer"].as_str().ok_or("Missing answer")?;
+        let change = self.params["change"] == true;
+        self.sessions
+            .give_answer(id, self.viewer, ask, (question, answer), change)?;
         Ok(Value::Null)
     }
 

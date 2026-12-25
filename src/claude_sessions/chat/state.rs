@@ -396,6 +396,17 @@ impl Chats {
         state.run.as_ref()?.path.clone()
     }
 
+    /// Where Claude keeps its things, and its id for the conversation, once a
+    /// hook has named it.
+    pub(in super::super) fn claude_of(&self, id: &str) -> Option<(PathBuf, Option<String>)> {
+        let chat = self.get(id)?;
+        let state = lock(&chat.state);
+        let run = state.run.as_ref()?;
+        let claude_id = run.path.as_ref().and_then(|path| path.path().file_stem());
+        let claude_id = claude_id.map(|id| id.to_string_lossy().into_owned());
+        Some((run.config_dir.clone()?, claude_id))
+    }
+
     /// Claude began a conversation. True when it is a fork that has nothing
     /// of its own yet, so that nobody could go on from it.
     pub(in super::super) fn is_empty_fork(&self, id: &str, pty_id: u64, claude_id: &str) -> bool {

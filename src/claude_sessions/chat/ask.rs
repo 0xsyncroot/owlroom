@@ -9,7 +9,8 @@ use tokio::sync::oneshot;
 use super::super::hook::call_of;
 use super::super::is_invisible_format;
 use super::text::{MAX_TOOL_NAME, cap, shorten_json};
-use super::{ASK_OVER, AskAnswer, AskKind, AskOption, AskQuestion, ClaudeAsk};
+use super::{ASK_OVER, AskAnswer, AskKind, AskOption, AskQuestion, ClaudeAsk, GivenAnswer};
+use crate::claude_sessions::Viewer;
 
 const QUESTION: &str = "AskUserQuestion";
 const PLAN: &str = "ExitPlanMode";
@@ -41,6 +42,8 @@ pub(super) struct Open {
     pub subagent: bool,
     pub tool: String,
     pub input: Value,
+    /// Who gave the answers in `ask.given`, in the same order.
+    givers: Vec<Viewer>,
     reply: oneshot::Sender<Value>,
 }
 
@@ -69,6 +72,7 @@ impl Asks {
             subagent: note["agent_id"].as_str().is_some_and(|a| !a.is_empty()),
             tool: tool.to_string(),
             input: input.clone(),
+            givers: Vec::new(),
             reply,
         });
         Some((id, answer))
@@ -101,6 +105,51 @@ impl Asks {
         Ok(open)
     }
 
+    /// Keep the answer of `by` to one of the questions. One that has an answer
+    /// keeps it, unless `by` wants to `change` it: whoever was first wins.
+    /// Returns all answers when none is missing any more.
+    pub(super) fn give(
+        &mut self,
+        id: &str,
+        question: usize,
+        answer: &str,
+        change: bool,
+        by: &Viewer,
+    ) -> Result<Option<AskAnswer>, String> {
+        let open = self.0.iter_mut().find(|open| open.ask.id == id);
+        let open = open.ok_or(ASK_OVER)?;
+        let answer = answer.trim();
+        if question >= open.ask.questions.len() || answer.is_empty() {
+            return Err("This answer does not fit the question".to_string());
+        }
+        let given = &mut open.ask.given;
+        let known = given.iter().position(|one| one.question == question);
+        if known.is_none() || change {
+            let new = GivenAnswer {
+                question,
+                answer: answer.chars().take(MAX_ANSWER_CHARS).collect(),
+                name: by.name.clone(),
+                role: by.role.clone(),
+                color: by.color,
+            };
+            match known {
+                Some(at) => (given[at], open.givers[at]) = (new, by.clone()),
+                None => {
+                    given.push(new);
+                    open.givers.push(by.clone());
+                }
+            }
+        }
+        let is_all = given.len() == open.ask.questions.len();
+        let answers = given.iter().map(|one| {
+            let question = open.ask.questions[one.question].question.clone();
+            (question, one.answer.clone())
+        });
+        Ok(is_all.then(|| AskAnswer::Answers {
+            answers: answers.collect(),
+        }))
+    }
+
     /// Answered elsewhere, or Claude no longer wants to know. Of two open
     /// questions with the same words the older one goes: Claude's hooks
     /// don't say which of them was answered.
@@ -117,6 +166,13 @@ impl Asks {
 impl Open {
     pub(super) fn is(&self, id: &str) -> bool {
         self.ask.id == id
+    }
+
+    /// The questions that were answered one by one, and by whom.
+    pub(super) fn given(&self) -> impl Iterator<Item = (&str, &Viewer)> {
+        let questions = self.ask.given.iter().map(|one| one.question);
+        let questions = questions.map(|at| &*self.ask.questions[at].question);
+        questions.zip(&self.givers)
     }
 
     /// See [`call_of`].
@@ -136,6 +192,7 @@ fn read(id: String, at_ms: i64, tool: &str, input: &Value) -> Option<ClaudeAsk> 
         at_ms,
         kind: AskKind::Confirm,
         questions: Vec::new(),
+        given: Vec::new(),
         plan: None,
         tool: None,
         detail: None,

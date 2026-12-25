@@ -41,7 +41,7 @@ fn params(dir: &Path, env: &[(&str, &str)]) -> NativeClaudeParams {
         resolved_env: Some(resolved(env)),
         agent_identity: None,
         name: None,
-        is_lead: false,
+        opens_sessions: false,
         initial_prompt: None,
     }
 }
@@ -207,18 +207,18 @@ async fn an_old_claude_with_a_proxy_in_its_settings_gets_no_http_hooks() {
 /// The tool answers only where sessions can run.
 #[cfg(feature = "native-pty")]
 #[tokio::test]
-async fn a_lead_has_a_name_and_one_tool() {
+async fn a_session_may_have_a_name_and_one_tool() {
     let dir = tempfile::tempdir().unwrap();
-    let with = async |name: Option<&str>, is_lead: bool| {
+    let with = async |name: Option<&str>, opens: bool| {
         let mut p = params(dir.path(), &[]);
         p.settings = app_defaults();
         p.settings.mcp_config = Some(r#"{"mcpServers":{"own":{}}}"#.into());
         p.name = name.map(str::to_string);
-        p.is_lead = is_lead;
+        p.opens_sessions = opens;
         p.initial_prompt = Some("fix it".into());
         let built = build(p).await;
-        // A lead gets it once it is connected to its tool.
-        let later = is_lead.then(|| "fix it".to_string());
+        // Claude gets it once it is connected to its tool.
+        let later = opens.then(|| "fix it".to_string());
         assert_eq!(built.paste_prompt, later);
         args(&built)
     };
@@ -235,6 +235,12 @@ async fn a_lead_has_a_name_and_one_tool() {
     assert_eq!(server["type"], "http");
     let authorization = "Bearer ${OWLROOM_LEAD_TOKEN}";
     assert_eq!(server["headers"]["Authorization"], authorization);
+
+    // Nobody named this one, and Claude can open sessions from it.
+    let plain = with(None, true).await;
+    assert!(!plain.contains(&"--name".to_string()));
+    let has_tool = |arg: &String| arg.contains("owlroom-lead");
+    assert!(plain.iter().any(has_tool));
 
     let child = with(Some("Analysis"), false).await;
     assert_eq!(after(&child, "--name"), Some("Analysis"));

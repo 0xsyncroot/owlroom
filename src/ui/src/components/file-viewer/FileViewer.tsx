@@ -17,8 +17,6 @@ import {
 import {
   resolveHotkeyAction,
 } from "../../hotkeys/bindings";
-import { isMacHotkeyPlatform } from "../../hotkeys/platform";
-import { tooltipWithHotkey } from "../../hotkeys/display";
 import {
   fileBufferKey,
   type FileEditorViewState,
@@ -34,26 +32,22 @@ import {
   agentFileKindI18nKey,
   classifyAgentFile,
 } from "../../utils/agentFiles";
-import { WorkspacePanelHeader } from "../shared/WorkspacePanelHeader";
-import { PaneToolbar } from "../shared/PaneToolbar";
-import { SegmentedControl } from "../shared/SegmentedControl";
-import { IconButton } from "../shared/IconButton";
-import { SessionTabs } from "../chat/SessionTabs";
 import { MessageMarkdown } from "../chat/MessageMarkdown";
 import { ChooseAvailableContext } from "../chat/richBlocks/ChooseAvailableContext";
 import { MarkdownImageBaseProvider } from "../chat/MarkdownImage";
 import { DiscardUnsavedChangesConfirm } from "../files/DiscardUnsavedChangesConfirm";
 import { imageMediaType, isImagePath } from "../../utils/fileIcons";
+import { filePageKind } from "../../utils/filePage";
 import { useFilePathActions } from "../files/useFilePathActions";
 import { EditorMenubar } from "./editor-menubar/EditorMenubar";
+import { FileBar } from "./FileBar";
+import { HtmlPage } from "./HtmlPage";
 import styles from "./FileViewer.module.css";
-import { Icon } from "../ui";
 
 const MonacoEditor = lazy(() =>
   import("./MonacoEditor").then((m) => ({ default: m.MonacoEditor })),
 );
 
-const MARKDOWN_EXT = /\.(md|markdown|mdx)$/i;
 /** Hard cap above which Edit mode is disabled. Aligns with the backend's
  *  viewer-text cap so the user gets the disabled-button affordance before
  *  hitting a backend truncation. */
@@ -65,23 +59,28 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export const FileViewer = memo(function FileViewer() {
+interface FileViewerProps {
+  /** Name the file anew, in its tab. */
+  onRename?: (path: string) => void;
+}
+
+export const FileViewer = memo(function FileViewer({ onRename }: FileViewerProps) {
   const { t } = useTranslation("chat");
   const workspaceId = useAppStore((s) => s.selectedWorkspaceId);
   const path = useAppStore(selectActiveFileTabPath);
 
   if (!workspaceId || !path) return null;
 
-  return <FileViewerInner workspaceId={workspaceId} path={path} t={t} />;
+  return <FileViewerInner workspaceId={workspaceId} path={path} t={t} onRename={onRename} />;
 });
 
-interface FileViewerInnerProps {
+interface FileViewerInnerProps extends FileViewerProps {
   workspaceId: string;
   path: string;
   t: ReturnType<typeof useTranslation<"chat">>["t"];
 }
 
-function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
+function FileViewerInner({ workspaceId, path, t, onRename }: FileViewerInnerProps) {
   const bufferKey = fileBufferKey(workspaceId, path);
   const bufferState = useAppStore((s) => s.fileBuffers[bufferKey]);
   const revealTarget = useAppStore((s) => {
@@ -99,7 +98,6 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
   const clearFileRevealTarget = useAppStore((s) => s.clearFileRevealTarget);
   const requestFileTreeRefresh = useAppStore((s) => s.requestFileTreeRefresh);
   const addToast = useAppStore((s) => s.addToast);
-  const keybindings = useAppStore((s) => s.keybindings);
   const { undoLastFilePathOperation } = useFilePathActions(workspaceId);
 
   const [savingKey, setSavingKey] = useState<string | null>(null);
@@ -120,7 +118,11 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
     [],
   );
 
-  const isMarkdown = MARKDOWN_EXT.test(path);
+  const pageKind = filePageKind(path);
+  // The files of a paired machine are to look at.
+  const isRemote = useAppStore((s) =>
+    s.workspaces.some((w) => w.id === workspaceId && !!w.remote_connection_id),
+  );
   const isImage = isImagePath(path);
   // Agent-managed files (plans, memory) are opened by absolute path and
   // live outside the worktree. They load through the allow-listed
@@ -235,6 +237,7 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
   // not edited, and there's no in-app save route back to their home dir.
   const editDisabled =
     !!agentFile ||
+    isRemote ||
     (!!bufferState &&
       bufferState.loaded &&
       (isImage ||
@@ -329,15 +332,21 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
   // Agent-managed markdown is read-only but still gets the source/preview
   // toggle — inspecting a plan or memory note as rendered markdown (à la
   // the inline plan card) is the common case.
-  const showMarkdownToggle = isMarkdown && (!editDisabled || !!agentFile);
-  const showMarkdownPreview =
-    showMarkdownToggle &&
-    bufferState?.preview === "preview" &&
-    bufferState?.loaded;
-  const showSourceEditor =
-    !isImage && !bufferState?.isBinary && !showMarkdownPreview;
-  const showSaveButton =
-    dirty && !editDisabled && !isImage && !bufferState?.isBinary && !showMarkdownPreview;
+  const showPage = !!pageKind && bufferState?.preview === "preview" && bufferState.loaded;
+  const showSourceEditor = !isImage && !bufferState?.isBinary && !showPage;
+  const hasEditor = !!bufferState?.loaded && !bufferState.loadError && showSourceEditor;
+  const showSaveButton = dirty && !editDisabled && showSourceEditor;
+
+  // The page is what is on the disk: it loads again when that changes.
+  const [reloads, setReloads] = useState(0);
+  const [page, setPage] = useState({ path: "", reloads, content: "", version: Date.now() });
+  const content = bufferState?.baseline ?? "";
+  if (
+    pageKind === "html" &&
+    (page.path !== path || page.reloads !== reloads || page.content !== content)
+  ) {
+    setPage({ path, reloads, content, version: page.version + 1 });
+  }
 
   const previewMode = bufferState?.preview ?? "source";
   const togglePreview = useCallback(() => {
@@ -361,7 +370,7 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
   //   * the event is a key-repeat. Holding the keys would otherwise toggle
   //     repeatedly, which is useless and disorienting.
   useEffect(() => {
-    if (!showMarkdownToggle) return;
+    if (!pageKind) return;
     const handler = (e: KeyboardEvent) => {
       if (e.repeat) return;
       const state = useAppStore.getState();
@@ -390,7 +399,7 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [showMarkdownToggle, togglePreview]);
+  }, [pageKind, togglePreview]);
 
   // Undo file operations (rename / delete / create) is the only
   // file-viewer-scope hotkey left here — close-tab moved to a global
@@ -453,8 +462,6 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
     requestCloseFileTab();
   }, [closeFileTabNonce, requestCloseFileTab, workspaceId]);
 
-  const isMac = isMacHotkeyPlatform();
-
   // Resolution context for relative `<img>` references inside the rendered
   // markdown. Workspace-relative paths in a README — e.g. `./assets/logo.png`
   // — get joined onto the directory of this file so `MarkdownImage` can
@@ -481,44 +488,10 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
         viewerRef.current?.focus({ preventScroll: true });
       }}
     >
-      <WorkspacePanelHeader />
-      <SessionTabs workspaceId={workspaceId} />
-      <EditorMenubar
-        // Remount on file switch so the menubar's `useEditorActions`
-        // bag captures the new file's editor / baseline cleanly — the
-        // same `key={path}` pattern the Monaco editor already uses.
-        key={`menubar/${workspaceId}/${path}`}
+      <FileBar
         workspaceId={workspaceId}
         path={path}
-        dirty={dirty}
-        // Two gates for the menubar:
-        //   * `hasEditor`: a live Monaco model is mounted. Read-only
-        //     commands (Find, Go to Line, Copy File Contents) are safe
-        //     against oversize/truncated/read-only files — they all
-        //     still render the source editor, just with `readOnly:true`.
-        //   * `canMutate`: Monaco accepts edits. Gates Save, Undo,
-        //     Redo, Replace, Format Document.
-        // Both clear for images / binary preview / markdown preview
-        // where Monaco isn't rendered at all.
-        hasEditor={
-          !!bufferState?.loaded &&
-          !isImage &&
-          !bufferState.isBinary &&
-          !showMarkdownPreview
-        }
-        canMutate={
-          !!bufferState?.loaded &&
-          !isImage &&
-          !bufferState.isBinary &&
-          !editDisabled &&
-          !showMarkdownPreview
-        }
-        editorRef={editorRef}
-        onSave={handleSave}
-        onCloseTab={requestCloseFileTab}
-      />
-      <PaneToolbar
-        path={path}
+        buffer={bufferState}
         dirty={dirty}
         badge={
           agentFile ? (
@@ -530,49 +503,31 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
             </span>
           ) : undefined
         }
-        actions={
-          <>
-            {showMarkdownToggle && (
-              <SegmentedControl
-                ariaLabel={t("file_markdown_view_mode_aria")}
-                value={bufferState!.preview}
-                onChange={(p) => setFileTabPreview(workspaceId, path, p)}
-                options={[
-                  {
-                    value: "source",
-                    icon: <Icon name="code" size={14} aria-hidden="true" />,
-                    tooltip: tooltipWithHotkey(
-                      t("file_tooltip_source"),
-                      "file-viewer.toggle-markdown-preview",
-                      keybindings,
-                      isMac,
-                    ),
-                  },
-                  {
-                    value: "preview",
-                    icon: <Icon name="docs" size={14} aria-hidden="true" />,
-                    tooltip: tooltipWithHotkey(
-                      t("file_tooltip_markdown_preview"),
-                      "file-viewer.toggle-markdown-preview",
-                      keybindings,
-                      isMac,
-                    ),
-                  },
-                ]}
-              />
-            )}
-            {showSaveButton && (
-              <IconButton
-                onClick={handleSave}
-                tooltip={t("file_tooltip_save")}
-                disabled={saving}
-              >
-                <Icon name="save" size={14} aria-hidden="true" />
-              </IconButton>
-            )}
-          </>
-        }
+        isAgentFile={!!agentFile}
+        mode={pageKind && bufferState ? bufferState.preview : null}
+        onMode={(mode) => setFileTabPreview(workspaceId, path, mode)}
+        onReload={showPage && pageKind === "html" ? () => setReloads((n) => n + 1) : undefined}
+        onSave={showSaveButton ? handleSave : undefined}
+        saving={saving}
+        onRename={onRename}
       />
+      {hasEditor && <EditorMenubar
+        // Remount on file switch so the menubar's `useEditorActions`
+        // bag captures the new file's editor / baseline cleanly — the
+        // same `key={path}` pattern the Monaco editor already uses.
+        key={`menubar/${workspaceId}/${path}`}
+        workspaceId={workspaceId}
+        path={path}
+        dirty={dirty}
+        // Read-only commands (Find, Go to Line, Copy File Contents) are safe
+        // on files that can't be edited; Save, Undo, Redo, Replace and Format
+        // Document need `canMutate`.
+        hasEditor={hasEditor}
+        canMutate={hasEditor && !editDisabled}
+        editorRef={editorRef}
+        onSave={handleSave}
+        onCloseTab={requestCloseFileTab}
+      />}
       <div className={styles.content}>
         {!bufferState || !bufferState.loaded ? (
           <div className={styles.center}>{t("file_loading")}</div>
@@ -594,7 +549,9 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
           />
         ) : bufferState.isBinary ? (
           <div className={styles.center}>{t("file_preview_not_available")}</div>
-        ) : showMarkdownPreview ? (
+        ) : showPage && pageKind === "html" ? (
+          <HtmlPage workspaceId={workspaceId} path={path} version={page.version} />
+        ) : showPage ? (
           <div className={styles.markdownBody}>
             <MarkdownImageBaseProvider value={markdownImageBase}>
               <ChooseAvailableContext.Provider value={false}>
@@ -618,7 +575,7 @@ function FileViewerInner({ workspaceId, path, t }: FileViewerInnerProps) {
               editorViewState={bufferState.editorViewState}
               onEditorViewStateChange={handleEditorViewStateChange}
               isSymlink={bufferState.isSymlink}
-              disableGitGutter={!!agentFile}
+              disableGitGutter={!!agentFile || isRemote}
               readOnly={editDisabled}
               onChange={handleBufferChange}
               onSave={handleSave}

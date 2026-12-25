@@ -73,6 +73,7 @@ impl LeftBehind {
     pub(super) fn is_all_of(&self, shown: &InputBox, typed: bool) -> bool {
         self.messages.iter().any(|message| shown.holds(message))
             || !typed && shown.is_made_of(&self.messages)
+            || !typed && self.messages.iter().any(|message| shown.is_from(message))
     }
 
     /// The box is empty.

@@ -55,6 +55,12 @@ import styles from "./SessionTabs.module.css";
 
 interface Props {
   workspaceId: string;
+  /** Above the chat: the way back to it, then what is open. The files have
+   *  their own strip while they are shown beside it. */
+  show?: "all" | "files";
+  /** The file whose name is being changed, when others may start that. */
+  renaming?: string | null;
+  onRenaming?: (path: string | null) => void;
 }
 
 // Stable empty array so the selector doesn't return a new `[]` each call when
@@ -76,7 +82,7 @@ const TAB_KEYS: Partial<Record<string, NavDirection>> = {
 
 /** The strip above a workspace while files, diffs or terminals are open: the
  *  way back to the session, then those tabs. */
-export function SessionTabs({ workspaceId }: Props) {
+export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }: Props) {
   const { t } = useTranslation("chat");
   const sessions = useAppStore(
     (s) => s.sessionsByWorkspace[workspaceId] ?? EMPTY_SESSIONS,
@@ -131,18 +137,11 @@ export function SessionTabs({ workspaceId }: Props) {
   const closeFileTab = useAppStore((s) => s.closeFileTab);
   const clearActiveFileTab = useAppStore((s) => s.clearActiveFileTab);
 
-  // Clearing the active file tab is what makes the chat/diff tab visually
-  // "win" — `AppLayout` prioritizes the file viewer whenever a workspace
-  // has an active file tab, so we have to explicitly deactivate it when
-  // the user wants to go back to chat or diff. Wrap the underlying slice
-  // actions so every chat/diff selection path (click, keyboard nav,
-  // session create) clears the file selection in lockstep.
+  // The files stay open beside the chat. A diff needs the room, so they go
+  // back to the strip.
   const switchToSession = useCallback(
-    (sessionId: string) => {
-      clearActiveFileTab(workspaceId);
-      selectSession(workspaceId, sessionId);
-    },
-    [clearActiveFileTab, selectSession, workspaceId],
+    (sessionId: string) => selectSession(workspaceId, sessionId),
+    [selectSession, workspaceId],
   );
   const switchToDiff = useCallback(
     (path: string, layer: DiffLayer | null) => {
@@ -160,7 +159,9 @@ export function SessionTabs({ workspaceId }: Props) {
   // instead of overwriting the slot per iteration. Confirming closes the
   // whole batch; cancelling leaves the tabs intact.
   const [pendingClosePaths, setPendingClosePaths] = useState<string[]>([]);
-  const [renamingFilePath, setRenamingFilePath] = useState<string | null>(null);
+  const [ownRenaming, setOwnRenaming] = useState<string | null>(null);
+  const renamingFilePath = renaming === undefined ? ownRenaming : renaming;
+  const setRenamingFilePath = onRenaming ?? setOwnRenaming;
   const filePathActions = useFilePathActions(workspaceId);
 
   // Sessions change in the sidebar. Here is only the open one.
@@ -189,7 +190,7 @@ export function SessionTabs({ workspaceId }: Props) {
   const setDiffTabsForWorkspace = useAppStore((s) => s.setDiffTabsForWorkspace);
 
   // The tabs in their order: as dragged, new ones last.
-  const tabEntries = useMemo<NavEntry[]>(
+  const allEntries = useMemo<NavEntry[]>(
     () =>
       buildWorkspaceTabNavEntries({
         activeSessions: [],
@@ -200,13 +201,18 @@ export function SessionTabs({ workspaceId }: Props) {
       }),
     [diffTabs, fileTabs, terminalTabs, tabOrderForWorkspace],
   );
+  const filesBeside = show === "all" && activeFileTab !== null;
+  const tabEntries = useMemo<NavEntry[]>(() => {
+    if (show === "files") return allEntries.filter((e) => e.kind === "file");
+    return filesBeside ? allEntries.filter((e) => e.kind !== "file") : allEntries;
+  }, [allEntries, filesBeside, show]);
   // Everything the arrow keys go through. The session always stands first.
   const navEntries = useMemo<NavEntry[]>(
     () =>
-      session
+      session && show === "all"
         ? [{ key: sessionNavKey(session.id), kind: "session", sessionId: session.id }, ...tabEntries]
         : tabEntries,
-    [session, tabEntries],
+    [session, show, tabEntries],
   );
 
   // On drop we split the new order back into its kinds: other code, such as
@@ -232,7 +238,8 @@ export function SessionTabs({ workspaceId }: Props) {
       return "";
     },
     onReorder: (next) => {
-      const unified = next.map(navEntryToUnified);
+      const others = allEntries.filter((e) => !tabEntries.includes(e));
+      const unified = [...next, ...others].map(navEntryToUnified);
       setTabOrderForWorkspace(workspaceId, unified);
       const split = splitUnifiedTabOrder(unified, [], diffTabs, fileTabs);
       setFileTabsForWorkspace(workspaceId, split.files);
@@ -345,7 +352,14 @@ export function SessionTabs({ workspaceId }: Props) {
         }, 250);
       }
       selectEntry(target);
-      tabRefs.current.get(target.key)?.focus();
+      const own = tabRefs.current.get(target.key);
+      own?.focus();
+      // The strip beside the chat takes the files over.
+      requestAnimationFrame(() => {
+        if (own?.isConnected) return;
+        const file = '[data-testid="file-pane"] [role="tab"][aria-selected="true"]';
+        document.querySelector<HTMLElement>(file)?.focus();
+      });
     },
     [navEntries, selectEntry],
   );
@@ -401,9 +415,7 @@ export function SessionTabs({ workspaceId }: Props) {
               key="session"
               navKey={navKey}
               name={name}
-              isActive={
-                diffSelectedFile === null && activeFileTab === null && !terminalViewActive
-              }
+              isActive={diffSelectedFile === null && !terminalViewActive}
               onSelect={() => switchToSession(session.id)}
               onNavigate={(direction) => navigateTabs(navKey, direction)}
               onContextMenu={(e) =>
@@ -421,11 +433,7 @@ export function SessionTabs({ workspaceId }: Props) {
             (d) => d.path === entry.path && d.layer === entry.layer,
           );
           if (!tab) return null;
-          // A file tab takes visual priority — if a file is open, the diff
-          // tab is no longer the "active" pane even if its path/layer still
-          // matches the diff selection.
           const isActive =
-            activeFileTab === null &&
             diffSelectedFile === tab.path &&
             diffSelectedLayer === tab.layer;
           return (
@@ -455,8 +463,7 @@ export function SessionTabs({ workspaceId }: Props) {
               isActive={
                 terminalViewActive &&
                 activeTerminalTabId === tab.id &&
-                diffSelectedFile === null &&
-                activeFileTab === null
+                diffSelectedFile === null
               }
               onSelect={() => selectTerminalTab(workspaceId, tab.id)}
               onClose={() => void closeEntries([entry])}

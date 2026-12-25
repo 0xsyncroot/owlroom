@@ -534,6 +534,8 @@
   --type-pixel-moment-size: 14px;   --type-pixel-moment-lh: 16px; --type-pixel-moment-weight: 400;
 
   /* ---- Window chrome / scheme ---- */
+  /* Under a web page of a project, as in every browser. */
+  --web-page-bg: #ffffff;
   --color-scheme: dark;
   color-scheme: var(--color-scheme);
 }

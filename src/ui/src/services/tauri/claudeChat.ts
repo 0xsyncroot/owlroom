@@ -42,6 +42,21 @@ export function answerClaudeAsk(
   );
 }
 
+/** Answer one of several questions. Everybody sees it, and Claude gets all
+ *  answers with the last one. `change`: over an answer that is there. */
+export function giveClaudeAnswer(
+  sessionId: string,
+  askId: string,
+  question: number,
+  answer: string,
+  change: boolean,
+): Promise<void> {
+  const given = { question, answer, change };
+  return viaSession(sessionId, "give_claude_answer", { ask_id: askId, ...given }, () =>
+    invoke("give_claude_answer", { chatSessionId: sessionId, askId, ...given }),
+  );
+}
+
 /** Choose one of the options of a start question. Rejects with
  *  `QUESTION_CHANGED`, and confirms nothing, when it isn't on screen anymore. */
 export function answerClaudeQuestion(

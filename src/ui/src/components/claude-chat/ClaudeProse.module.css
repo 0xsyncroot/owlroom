@@ -25,6 +25,10 @@
   border: 1px solid var(--border-subtle);
 }
 
+.prose blockquote {
+  font-style: normal;
+}
+
 .prose ul > li::before,
 .prose li ul > li::before {
   content: "•";

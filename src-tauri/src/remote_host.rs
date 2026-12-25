@@ -297,6 +297,12 @@ impl RpcHost for TauriRpcHost {
                 crate::pty::close_pty(u64_param(&params, "pty_id")?, self.state()).await?;
                 Ok(json!(null))
             }
+            _ if owlroom::workspace_files::METHODS.contains(&method) => {
+                let id = str_param(&params, "workspace_id")?;
+                let folder =
+                    commands::files::workspace_ops::resolve_worktree_path(&id, &self.state())?;
+                owlroom::workspace_files::serve(method, folder.as_ref(), &params).await
+            }
             _ => {
                 // The standalone server's `create_workspace` takes
                 // `repository_id`; the IPC handler takes `repo_id`.
