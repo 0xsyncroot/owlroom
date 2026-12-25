@@ -9,6 +9,7 @@
 - **Menus for the folder, the computer and the branch** under the message box: show the folder, open the repository's page, copy the path, change or add a folder, open a terminal, start a session elsewhere, switch the branch. The commands go to Claude Code behind the chat.
 - **All changes beside the chat.** Click a file under **Changes**, and all changed files stand below each other: added lines green, removed lines red, changed words marked, and the unmodified lines between them one click away. Before, one file at a time took the chat's place.
 - **A file in full takes the whole width**, also the right column's, and the words in tables are no longer broken letter by letter.
+- **Less work with many sessions.** When one session started or finished, the app asked for the tasks of all sessions of the project again, also from the other computer when it was shared. Now it asks only for that one.
 - **Less flicker.** The app opens in its own colour instead of white. The chat stays in sight until the terminal is drawn, and rows, tabs and files change at once.
 - **Files of another computer take less memory.** They are never written to your drive unless you download them.
 

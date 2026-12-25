@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../stores/useAppStore";
 import type { AgentToolCall, ToolActivity } from "../stores/useAppStore";
 import {
@@ -6,6 +6,7 @@ import {
   listChatSessions,
   sendRemoteCommand,
 } from "../services/tauri";
+import { usePacedStore } from "./usePacedStore";
 import { subagentSessionKey } from "../types/subagent";
 import type { ChatSession } from "../types/chat";
 import type { CompletedTurnData } from "../types/checkpoint";
@@ -132,6 +133,28 @@ function mergeSessions(
   });
 }
 
+/** How many sessions are asked for at the same time. */
+const AT_ONCE = 4;
+
+/** What a session did may be more when one of these is different. */
+function loadedAs({ agent_status, turn_count, status }: ChatSession): string {
+  return JSON.stringify([agent_status, turn_count, status]);
+}
+
+/** The results of `load`, in the order of `items`. */
+async function loadFew<T, R>(items: readonly T[], load: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const at = next++;
+      results[at] = await load(items[at]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, items.length) }, worker));
+  return results;
+}
+
 async function loadSessionTurns(
   sessionId: string,
   remoteConnectionId: string | null,
@@ -175,7 +198,8 @@ export function useWorkspaceTaskHistory(
   const workspace = useAppStore((s) =>
     workspaceId ? s.workspaces.find((ws) => ws.id === workspaceId) : null,
   );
-  const storeSessions = useAppStore((s) =>
+  // Many sessions that work change this many times a second.
+  const storeSessions = usePacedStore((s) =>
     workspaceId
       ? (s.sessionsByWorkspace[workspaceId] ?? EMPTY_SESSIONS)
       : EMPTY_SESSIONS,
@@ -194,6 +218,9 @@ export function useWorkspaceTaskHistory(
   >({});
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [loadingTurns, setLoadingTurns] = useState(false);
+  /** By session whose turns were asked for, what it was like then. */
+  const loaded = useRef(new Map<string, string>());
+  const lastLoad = useRef(0);
 
   const remoteConnectionId = workspace?.remote_connection_id ?? null;
 
@@ -212,6 +239,7 @@ export function useWorkspaceTaskHistory(
     let cancelled = false;
     setFetched(null);
     setTurnsBySession({});
+    loaded.current = new Map();
 
     if (!workspaceId || !historyEnabled || isPendingPlaceholder) {
       setLoadingSessions(false);
@@ -242,54 +270,49 @@ export function useWorkspaceTaskHistory(
   );
 
   useEffect(() => {
-    let cancelled = false;
-    if (!workspaceId || !historyEnabled || sessions.length === 0) {
-      setTurnsBySession({});
+    if (!workspaceId || !historyEnabled) {
+      lastLoad.current += 1;
       setLoadingTurns(false);
       return;
     }
 
-    const sessionsToLoad = sessions.filter(
-      (session) => session.id !== activeSessionId,
-    );
-    if (sessionsToLoad.length === 0) {
-      setTurnsBySession({});
-      setLoadingTurns(false);
-      return;
-    }
+    // One session starts or ends a turn: only what that one did is new. The
+    // active one is followed as it works, and asked for once it no longer is.
+    const known = loaded.current;
+    const others = sessions.filter((session) => session.id !== activeSessionId);
+    const ids = new Set(others.map((session) => session.id));
+    for (const id of known.keys()) if (!ids.has(id)) known.delete(id);
+    const news = others.filter((session) => known.get(session.id) !== loadedAs(session));
+    if (news.length === 0) return;
+    for (const session of news) known.set(session.id, loadedAs(session));
 
+    const load = ++lastLoad.current;
     setLoadingTurns(true);
-    Promise.all(
-      sessionsToLoad.map(async (session) => {
-        try {
-          const [turns] = await Promise.all([
-            loadSessionTurns(session.id, remoteConnectionId),
-            useAppStore.getState().reloadSubagentRuns(remoteConnectionId, session.id),
-          ]);
-          return [session.id, turns] as const;
-        } catch (err) {
-          console.error("Failed to load task history turns:", err);
-          return null;
-        }
-      }),
-    )
-      .then((entries) => {
-        if (cancelled) return;
+    void loadFew(news, async (session) => {
+      const isWanted = () => loaded.current === known && known.get(session.id) === loadedAs(session);
+      if (!isWanted()) return null;
+      try {
+        const [turns] = await Promise.all([
+          loadSessionTurns(session.id, remoteConnectionId),
+          useAppStore.getState().reloadSubagentRuns(remoteConnectionId, session.id),
+        ]);
+        return { id: session.id, turns, isWanted };
+      } catch (err) {
+        console.error("Failed to load task history turns:", err);
+        if (isWanted()) known.delete(session.id);
+        return null;
+      }
+    }).then((results) => {
+      const wanted = results.filter((result) => result?.isWanted());
+      if (wanted.length > 0) {
         setTurnsBySession((prev) => {
           const next = { ...prev };
-          for (const entry of entries) {
-            if (entry) next[entry[0]] = entry[1];
-          }
+          for (const result of wanted) if (result) next[result.id] = result.turns;
           return next;
         });
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingTurns(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      }
+      if (load === lastLoad.current) setLoadingTurns(false);
+    });
   }, [workspaceId, sessions, activeSessionId, remoteConnectionId, historyEnabled]);
 
   if (!workspaceId) return EMPTY_RESULT;

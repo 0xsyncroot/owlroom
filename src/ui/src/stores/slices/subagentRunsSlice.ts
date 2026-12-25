@@ -91,10 +91,22 @@ export const createSubagentRunsSlice: StateCreator<AppState, [], [], SubagentRun
             }
           }
           next.push(...byId.values());
+          const cached = s.subagentRuns[key];
+          const liveAgentTasks = withHostEndedRuns(s.liveAgentTasks, next);
+          const prunedSubagentIds = withPrunedActivityIds(s.prunedSubagentIds, key, removed);
+          const isSame =
+            cached?.length === next.length && cached.every((run, i) => run === next[i]);
+          if (
+            isSame &&
+            liveAgentTasks === s.liveAgentTasks &&
+            prunedSubagentIds === s.prunedSubagentIds
+          ) {
+            return s;
+          }
           return {
-            subagentRuns: { ...s.subagentRuns, [key]: next },
-            liveAgentTasks: withHostEndedRuns(s.liveAgentTasks, next),
-            prunedSubagentIds: withPrunedActivityIds(s.prunedSubagentIds, key, removed),
+            subagentRuns: isSame ? s.subagentRuns : { ...s.subagentRuns, [key]: next },
+            liveAgentTasks,
+            prunedSubagentIds,
           };
         });
       } catch (err) {
