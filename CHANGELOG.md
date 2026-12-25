@@ -4,13 +4,10 @@ Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. C
 
 ## Unreleased
 
-## 0.0.3 - 2026-12-25
-
-- **Windows without internet:** a second download, with `offline` in its name, brings Microsoft's WebView2 with it. Owlroom installs it when it is missing.
-
 ## 0.0.2 - 2026-12-25
 
 - **Windows:** Owlroom brings Microsoft's Visual C++ files with it. 0.0.1 did not open on a computer without them.
+- **Windows without internet:** a second download, with `offline` in its name, brings Microsoft's WebView2 with it. Owlroom installs it when it is missing.
 - **Chat:** a sentence that Claude writes before a long command is no longer shown twice while it works.
 - **Several people at once:** when several people wrote into one session on a busy computer, somebody could be told "Someone is typing in this session" though nobody was.
 

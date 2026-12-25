@@ -1,6 +1,6 @@
 [package]
 name = "owlroom-mobile"
-version = "0.0.3"
+version = "0.0.2"
 edition = "2024"
 description = "Owlroom iOS / Android client — thin WSS remote-control client"
 authors = ["0xsyncroot"]
