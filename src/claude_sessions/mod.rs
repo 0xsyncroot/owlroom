@@ -37,6 +37,7 @@ pub mod launch;
 mod lead;
 #[cfg(feature = "native-pty")]
 mod lead_tool;
+#[cfg(feature = "native-pty")]
 mod left_behind;
 #[cfg(feature = "native-pty")]
 mod looks;
