@@ -176,3 +176,9 @@
   font-size: var(--type-micro-size);
   font-variant-numeric: tabular-nums;
 }
+
+/* A quiet line above the message box, at the place of its notes. */
+.starting {
+  margin-bottom: var(--space-2);
+  padding-left: var(--space-4);
+}

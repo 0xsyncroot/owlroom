@@ -883,6 +883,7 @@
   "start_refused": "フォルダーが信頼されていないため開きませんでした",
   "start_ask_again": "もう一度確認",
   "start_in_terminal": "Claude Code がここで質問しています",
+  "start_takes_long": "Claude の起動に時間がかかっています",
   "start_read_on": "最後までスクロールすると選べます。",
   "claude_ask_plan_extras": "次の操作も、以後確認なしで実行する許可を求めています:",
   "claude_share_on_told": "Remote がオンになりました。{{reach}}",

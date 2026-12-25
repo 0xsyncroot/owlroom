@@ -22,6 +22,8 @@ export interface ClaudeWaiting {
   /** One line: "Bash: npm test" for `confirm`, the question for `question`. */
   detail: string | null;
   since_ms: number;
+  /** Claude asks this before it takes messages. */
+  at_start?: boolean;
 }
 
 export interface ClaudeLastSend {

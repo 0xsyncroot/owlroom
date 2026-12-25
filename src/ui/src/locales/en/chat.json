@@ -900,6 +900,7 @@
   "start_refused": "Not opened, because the folder isn't trusted",
   "start_ask_again": "Ask again",
   "start_in_terminal": "Claude Code asks something here",
+  "start_takes_long": "Claude is taking long to start",
   "start_read_on": "Scroll to the end to choose.",
   "claude_ask_plan_extras": "It also asks to run these without asking again:",
   "claude_share_on_told": "Remote is on. {{reach}}",

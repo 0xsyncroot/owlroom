@@ -883,6 +883,7 @@
   "start_refused": "Não foi aberto porque a pasta não é confiável",
   "start_ask_again": "Perguntar de novo",
   "start_in_terminal": "O Claude Code pergunta algo aqui",
+  "start_takes_long": "O Claude está demorando para iniciar",
   "start_read_on": "Role até o fim para escolher.",
   "claude_ask_plan_extras": "Também pede para executar isto sem perguntar de novo:",
   "claude_share_on_told": "Remote está ativado. {{reach}}",

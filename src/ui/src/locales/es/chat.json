@@ -883,6 +883,7 @@
   "start_refused": "No se abrió porque la carpeta no es de confianza",
   "start_ask_again": "Preguntar de nuevo",
   "start_in_terminal": "Claude Code pregunta algo aquí",
+  "start_takes_long": "Claude tarda en iniciarse",
   "start_read_on": "Desplázate hasta el final para elegir.",
   "claude_ask_plan_extras": "También pide ejecutar esto sin volver a preguntar:",
   "claude_share_on_told": "Remote está activado. {{reach}}",

@@ -40,8 +40,12 @@ const ClaudeHistory = lazyView(() => import("./ClaudeHistory").then((m) => m.Cla
 const HISTORY = [ClaudeHistory];
 
 const SIZE_NOTE_DELAY_MS = 1000;
-/** Without a sign of its start for this long, Claude asks something first. */
-const START_QUESTION_MS = 2500;
+/** A question that the chat can show comes this soon after the news of it. */
+const START_QUESTION_MS = 800;
+/** Not worth a word before that. */
+const STARTING_MS = 1000;
+/** So long that a person wants to see what is going on. */
+const LONG_START_MS = 20_000;
 /** Shorter than this on screen is only passing by. */
 const PASSING_MS = 250;
 
@@ -160,9 +164,13 @@ export function ClaudeSessionPane({
   const updateView = (change: (view: SessionViewState) => SessionViewState) =>
     useAppStore.getState().updateClaudeView(sessionId, change);
 
-  // Claude may ask things at its start that only its own screen can show.
+  const starting = runs && chat.status === "ready" && !chat.started && !question;
+  const startTakes = useSettled(starting, STARTING_MS);
+  const startTakesLong = useSettled(starting, LONG_START_MS);
+  // Claude may ask things at its start that only its own screen can show. That
+  // it is slow is no sign of one: a busy computer needs seconds.
   const asksAtStart = useSettled(
-    runs && chat.status === "ready" && !chat.started && !question,
+    starting && session?.waiting?.at_start === true,
     START_QUESTION_MS,
   );
   const { started } = chat;
@@ -399,6 +407,19 @@ export function ClaudeSessionPane({
                   action={t(refused ? "start_ask_again" : "claude_restart")}
                   onAction={retry}
                 />
+              )}
+              {startTakesLong ? (
+                <DockNote
+                  title={t("start_takes_long")}
+                  action={t("claude_ask_open_terminal")}
+                  onAction={openTerminal}
+                />
+              ) : (
+                startTakes && (
+                  <div className={styles.starting}>
+                    <LoadingLabel label={t("claude_starting")} />
+                  </div>
+                )
               )}
               {runs && question && !questionOpen && (
                 <DockNote

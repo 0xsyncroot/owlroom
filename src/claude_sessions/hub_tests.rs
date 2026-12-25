@@ -516,6 +516,24 @@ fn a_question_that_stays_after_an_answer_needs_a_person() {
     assert_eq!(hub.get(ID).unwrap().waiting, None);
 }
 
+/// Its own first steps have no line above and don't say what Enter does.
+#[test]
+fn a_list_at_the_start_needs_a_person() {
+    let (hub, now) = hub(true);
+    hub.output(ID, PTY, b"\x1b[H\x1b[JWelcome to Claude Code", now);
+    let now = later(now, 200);
+    hub.tick(now);
+    assert_eq!(hub.get(ID).unwrap().waiting, None);
+    let login = "\x1b[H\x1b[JWelcome to Claude Code\r\n\r\n Select login method:\r\n\r\n \
+                 ❯ 1. Claude account with subscription\r\n   2. Anthropic Console account\r\n";
+    hub.output(ID, PTY, login.as_bytes(), now);
+    let now = later(now, 200);
+    assert_eq!(hub.tick(now), [ID]);
+    let waiting = hub.get(ID).unwrap().waiting.unwrap();
+    assert!(waiting.at_start);
+    assert_eq!(waiting.detail.as_deref(), Some("Select login method:"));
+}
+
 #[test]
 fn a_question_at_the_start_needs_a_person() {
     let (hub, now) = hub(true);

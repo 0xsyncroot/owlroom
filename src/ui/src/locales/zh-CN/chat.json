@@ -883,6 +883,7 @@
   "start_refused": "未打开，因为此文件夹不受信任",
   "start_ask_again": "再次询问",
   "start_in_terminal": "Claude Code 在这里提问",
+  "start_takes_long": "Claude 启动时间较长",
   "start_read_on": "滚动到末尾后即可选择。",
   "claude_ask_plan_extras": "它还要求以后不再询问即可执行以下操作：",
   "claude_share_on_told": "Remote 已开启。{{reach}}",

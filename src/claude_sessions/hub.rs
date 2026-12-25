@@ -1105,8 +1105,9 @@ impl Hub {
         }
         let read = |(id, pty_id, screen): (String, u64, Screen)| {
             let over = InputBox::read(&screen).is_some();
-            let asks = question::title_on(&screen.rows);
             let list = question::list_on(&screen.rows);
+            // Such as how to log in: nothing but the terminal shows that one.
+            let asks = question::title_on(&screen.rows).or_else(|| list.clone());
             (id, pty_id, over, asks, list)
         };
         let read: Vec<_> = screens.into_iter().map(read).collect();

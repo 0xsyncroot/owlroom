@@ -493,6 +493,46 @@ describe("ClaudeSessionPane", () => {
       expect(button("Yes, I accept")?.dataset.variant).toBe("secondary");
     });
 
+    describe("and when it only needs time", () => {
+      const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+      const inTerminal = () => box.textContent?.includes("Claude Code asks something here");
+      beforeEach(async () => {
+        vi.useFakeTimers();
+        chatPage = page({ started: false });
+        useAppStore.setState({ claudeTrustRefused: {}, claudeViews: {}, claudeChats: {} });
+        await show();
+        await act(async () => output.onmessage(frame(0, 0)));
+        await wait(0);
+      });
+      afterEach(() => void vi.useRealTimers());
+
+      it("stays in the chat, however slow the computer is", async () => {
+        expect(box.textContent).not.toContain("Starting Claude");
+        await wait(3000);
+        expect(box.textContent).toContain("Starting Claude");
+        expect(inTerminal()).toBe(false);
+        await wait(20_000);
+        expect(inTerminal()).toBe(false);
+        expect(box.textContent).toContain("Claude is taking long to start");
+        await click("Open terminal");
+        expect(useAppStore.getState().claudeViews.s1.chosen).toBe("terminal");
+      });
+
+      it("goes to the terminal for what only the terminal can show", async () => {
+        const waiting = { reason: "question" as const, detail: "Select login method:", since_ms: 1 };
+        await change({ waiting: { ...waiting, at_start: true } });
+        // The question may still come, to be shown here.
+        await wait(500);
+        expect(inTerminal()).toBe(false);
+        await wait(500);
+        expect(inTerminal()).toBe(true);
+        // The next step of the login is no list.
+        await change({ waiting: null });
+        await wait(1000);
+        expect(inTerminal()).toBe(true);
+      });
+    });
+
     it("goes to the terminal when the question is no longer the one on screen", async () => {
       await showAsked(TRUST);
       await read();

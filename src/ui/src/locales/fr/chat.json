@@ -904,6 +904,7 @@
   "start_refused": "Pas ouvert, car ce dossier n'est pas de confiance",
   "start_ask_again": "Redemander",
   "start_in_terminal": "Claude Code demande quelque chose ici",
+  "start_takes_long": "Claude met du temps à démarrer",
   "start_read_on": "Faites défiler jusqu'à la fin pour choisir.",
   "claude_ask_plan_extras": "Il demande aussi à exécuter ceci sans redemander :",
   "claude_share_on_told": "Remote est activé. {{reach}}",

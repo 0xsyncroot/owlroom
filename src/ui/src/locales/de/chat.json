@@ -893,6 +893,7 @@
   "start_refused": "Nicht geöffnet, weil dem Ordner nicht vertraut wird",
   "start_ask_again": "Erneut fragen",
   "start_in_terminal": "Claude Code fragt hier etwas",
+  "start_takes_long": "Claude braucht lange zum Starten",
   "start_read_on": "Scrolle zum Ende, um zu wählen.",
   "claude_ask_plan_extras": "Außerdem will Claude Folgendes ohne weitere Nachfrage ausführen dürfen:",
   "claude_share_on_told": "Remote ist an. {{reach}}",
