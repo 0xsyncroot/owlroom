@@ -61,6 +61,11 @@ export function SentFiles({ files }: { files: StoredAttachment[] }) {
   return <FilesRow pictures={pictures} others={others} />;
 }
 
+/** Of a message from somebody else, before Claude has it. */
+export function NamedFiles({ names }: { names: string[] }) {
+  return <FilesRow pictures={[]} others={names.map((name) => ({ name }))} />;
+}
+
 function FilesRow({
   pictures,
   others,

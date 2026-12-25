@@ -62,6 +62,8 @@ When somebody has a half-written text in the terminal of the same session, your 
 
 You can send more messages while Claude works. They wait in Claude Code's own queue and appear at the end of the chat. Claude reads them after the current work.
 
+Everybody who has the chat open sees a message as soon as somebody sends it, with the name of the sender and "Waiting for Claude" under it. When several people send at the same time, the messages go to Claude one after another, in the order in which they came. A message that did not reach Claude disappears again, and its sender is told why.
+
 - **Send now** under your waiting message stops the current work, and Claude reads the message at once. `Ctrl + Enter` (`⌘ + Enter` on macOS) sends what you are typing in the same way.
 - **Stop**: while Claude works and the box is empty, the send button is a stop button. It ends the current work, not the session. `Escape` does the same.
 

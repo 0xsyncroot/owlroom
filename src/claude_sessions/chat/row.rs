@@ -112,10 +112,14 @@ impl Queue {
                         Some((from, text)) => Some(Queued {
                             text: clean_prompt(text),
                             from: Some(clean_identity(&from)),
+                            by: None,
+                            sender: None,
                         }),
                         None => is_from_a_person(&raw).then(|| Queued {
                             text: clean_prompt(&raw),
                             from: None,
+                            by: None,
+                            sender: None,
                         }),
                     };
                     self.0.push(Waiting { raw, at_ms, shown });

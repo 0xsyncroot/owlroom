@@ -23,6 +23,7 @@ use super::super::mode;
 use super::super::{ClaudeHost, Moment, NOT_FOUND, NativeCommand, OutSink};
 use super::ask::Asks;
 use super::background::workspace_of;
+use super::coming::AllComing;
 use super::follow::Follower;
 use super::http::{self, Pass, Receiver, Reply};
 use super::lines::complete_end;
@@ -59,6 +60,7 @@ pub(super) struct Chat {
 pub(super) struct State {
     pub run: Option<Run>,
     pub subs: Vec<Sub>,
+    pub coming: AllComing,
     /// A task sends to `subs`.
     pub pumping: bool,
     pub last_epoch: u64,

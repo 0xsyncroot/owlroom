@@ -1,6 +1,6 @@
 import type { PendingClaudePrompt } from "../../stores/slices/claudeChatSlice";
 import type { StoredAttachment } from "../../types/chat";
-import type { ClaudeChatEntry, ClaudePromptEntry, ClaudeQueued } from "../../types/claudeChat";
+import type { ClaudeChatEntry, ClaudeComing, ClaudePromptEntry, ClaudeQueued } from "../../types/claudeChat";
 
 /** Enough to know a message again: Claude's record may hold more than what
  *  was typed, like the files that went with it. */
@@ -46,20 +46,43 @@ export interface OnItsWay extends ClaudeQueued {
   /** Claude has it in its own queue and takes it after this turn. */
   inQueue: boolean;
   files?: StoredAttachment[];
+  /** What is known of the files of somebody else's. */
+  images?: number;
+  names?: string[];
 }
 
 /** Everything that is on its way to Claude, each message once: the session
- *  tells what waits in Claude's own queue, this window what it just sent. */
-export function onTheWay(pending: PendingClaudePrompt[], queued: ClaudeQueued[]): OnItsWay[] {
-  const shown: OnItsWay[] = queued.map((q) => ({ ...q, inQueue: true }));
+ *  tells what waits in Claude's own queue and what people have sent, this
+ *  window what it just sent as the viewer `ownId`. */
+export function onTheWay(
+  pending: PendingClaudePrompt[],
+  queued: ClaudeQueued[],
+  coming: ClaudeComing[] = [],
+  ownId: string | null = null,
+): OnItsWay[] {
+  const shown: OnItsWay[] = [
+    ...queued.map((q) => ({ ...q, inQueue: true })),
+    ...coming.map(({ files, ...c }) => ({ ...c, names: files, from: null, inQueue: false })),
+  ];
   const left = shown.filter((q) => q.from === null);
   const fresh = pending.filter(({ text, files }) => {
     const start = plain(text).slice(0, KNOWN_BY);
-    const at = left.findIndex((q) => plain(q.text).includes(start));
+    const isIt = (q: OnItsWay) => plain(q.text).includes(start);
+    // Somebody else may have sent the same words.
+    let at = left.findIndex((q) => q.by !== undefined && q.by === ownId && isIt(q));
+    if (at < 0) at = left.findIndex((q) => (q.by === undefined || ownId === null) && isIt(q));
     if (at < 0) return true;
+    const [ours] = left.splice(at, 1);
+    delete ours.by;
+    delete ours.sender;
+    if (!ours.inQueue) {
+      // The session has the beginning of a long one, and no files.
+      delete ours.images;
+      delete ours.names;
+      ours.text = text;
+    }
     // As typed: the queue has the paths of the files in it.
-    if (files) Object.assign(left[at], { text, files });
-    left.splice(at, 1);
+    if (files) Object.assign(ours, { text, files });
     return false;
   });
   return [...shown, ...fresh.map(({ text, files }) => ({ text, from: null, files, inQueue: false }))];

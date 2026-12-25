@@ -17,6 +17,7 @@ mod ask;
 mod background;
 mod branch;
 mod calls;
+mod coming;
 mod files;
 mod follow;
 mod http;
@@ -216,6 +217,26 @@ pub struct Queued {
     pub text: String,
     /// The Claude session that sent it. `None` for a person's.
     pub from: Option<String>,
+    /// The viewer who sent it. `None` when it was typed in the terminal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// As in a [`Body::Prompt`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sender: Option<Sender>,
+}
+
+/// A message that a person has sent and that has not reached Claude yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Coming {
+    /// The viewer who sent it.
+    pub by: String,
+    /// The beginning of a long one.
+    pub text: String,
+    pub images: u32,
+    /// The names of the other files.
+    pub files: Vec<String>,
+    /// `None`: it was sent on the machine that runs the session.
+    pub sender: Option<Sender>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -283,6 +304,8 @@ pub struct Current {
     /// about another folder.
     pub question: Option<ClaudeQuestion>,
     pub queued: Vec<Queued>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub coming: Vec<Coming>,
     /// Claude takes prompts in this run: the questions it starts with, such
     /// as whether to trust the folder, are over.
     pub started: bool,

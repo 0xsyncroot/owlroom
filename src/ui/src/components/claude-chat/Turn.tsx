@@ -8,7 +8,7 @@ import { formatTime } from "../scheduler/calendarFormat";
 import { Icon } from "../ui";
 import { ClaudeProse } from "./ClaudeProse";
 import { useChatSurface } from "./chatSurface";
-import { MessageFiles, SentFiles } from "./files/MessageFiles";
+import { MessageFiles, NamedFiles, SentFiles } from "./files/MessageFiles";
 import { PersonText } from "./files/PictureNames";
 import { MessageMore } from "./MessageMenu";
 import type { OnItsWay } from "./pendingPrompts";
@@ -257,13 +257,14 @@ function SendNow({ onSendNow }: { onSendNow: () => void }) {
 
 /** A message on its way: Claude has not taken it up yet. */
 export function WaitingMessage({
-  message: { from, text, files },
+  message: { from, text, files, images = 0, names, by, sender = null },
   onSendNow = null,
 }: {
   message: OnItsWay;
   onSendNow?: (() => void) | null;
 }) {
   const { t } = useTranslation("chat");
+  const { nameOf } = useChatSurface();
   if (from !== null) {
     return (
       <div className={styles.fromPeer}>
@@ -272,10 +273,23 @@ export function WaitingMessage({
       </div>
     );
   }
+  const name = by === undefined ? null : nameOf({ sender });
   return (
-    <div className={styles.prompt} data-pending data-files={files?.length ? true : undefined}>
+    <div
+      className={styles.prompt}
+      data-pending
+      data-files={files?.length || names?.length ? true : undefined}
+    >
+      {name !== null && (
+        <div className={styles.sender}>
+          <span className={styles.senderName} title={name}>
+            {name}
+          </span>
+        </div>
+      )}
       {files && <SentFiles files={files} />}
-      <BubbleText id={`waiting:${text}`} text={text} images={0} />
+      {!files && names && <NamedFiles names={names} />}
+      <BubbleText id={`waiting:${text}`} text={text} images={files ? 0 : images} />
       {onSendNow ? (
         <SendNow onSendNow={onSendNow} />
       ) : (

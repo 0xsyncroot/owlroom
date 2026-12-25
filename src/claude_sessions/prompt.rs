@@ -68,6 +68,7 @@ impl ClaudeSessions {
         if Message::with_pictures(&prompt).is_blank() {
             return Err("There is nothing to send".to_string());
         }
+        let announced = self.chats.announce(id, &prompt, &sender);
         let mut to_paste = Some(prompt);
         if self.running(id).is_none() {
             let turn = self.start_turn(id).await;
@@ -91,6 +92,7 @@ impl ClaudeSessions {
             self.paste_and_enter(id, &running, line, &prompt, &sender)
                 .await?;
         }
+        announced.taken();
         self.hub.sent(id, sender, Moment::now());
         self.touched(id);
         Ok(())

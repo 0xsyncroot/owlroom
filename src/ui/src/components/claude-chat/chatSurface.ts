@@ -10,7 +10,7 @@ export interface ChatSurface {
   openFile: ((path: string) => boolean) | undefined;
   resolveFilePath: ((path: string) => string | null) | undefined;
   /** The name above a message, null for the person's own. */
-  nameOf: (prompt: ClaudePromptEntry) => string | null;
+  nameOf: (prompt: Pick<ClaudePromptEntry, "sender" | "unknown_sender">) => string | null;
 }
 
 export const ChatSurfaceContext = createContext<ChatSurface>({

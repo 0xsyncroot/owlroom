@@ -66,7 +66,7 @@ function keepPictures(sessionId: string, sent: PendingClaudePrompt, entry: Claud
  */
 export function useClaudeSending(
   sessionId: string,
-  chat: Pick<ShownChat, "entries" | "queued">,
+  chat: Pick<ShownChat, "entries" | "queued" | "coming">,
   working: boolean,
   interrupt: () => void,
 ): SendToClaude {
@@ -76,7 +76,7 @@ export function useClaudeSending(
     isWorking.current = working;
     stop.current = interrupt;
   });
-  const { entries, queued } = chat;
+  const { entries, queued, coming } = chat;
   const last = entries.at(-1)?.id ?? null;
   const pending = useAppStore((s) => s.claudePendingPrompts[sessionId]);
   const command = useAppStore((s) => s.claudeCommands[sessionId]);
@@ -119,10 +119,10 @@ export function useClaudeSending(
       setClaudePendingPrompts(sessionId, left);
       return;
     }
-    if (working || queued.length > 0) return;
+    if (working || queued.length > 0 || coming.length > 0) return;
     const timer = setTimeout(() => setClaudePendingPrompts(sessionId, []), GIVE_UP_MS);
     return () => clearTimeout(timer);
-  }, [pending, entries, queued, working, sessionId]);
+  }, [pending, entries, queued, coming, working, sessionId]);
 
   useEffect(() => {
     if (!command) return;

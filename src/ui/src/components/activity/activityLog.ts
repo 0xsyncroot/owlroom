@@ -121,12 +121,12 @@ export type ActivityRowData =
   | { type: "day"; key: string; atMs: number }
   | { type: "entry"; key: string; entry: Activity };
 
-/** The rows of the list, with a heading where a day of this machine's
- *  calendar begins. */
+/** The rows of the list, newest first, with a heading above each day of this
+ *  machine's calendar. */
 export function rowsByDay(entries: readonly Activity[]): ActivityRowData[] {
   const rows: ActivityRowData[] = [];
   let day = "";
-  for (const entry of entries) {
+  for (const entry of entries.toReversed()) {
     const its = new Date(entry.at_ms).toDateString();
     if (its !== day) {
       day = its;

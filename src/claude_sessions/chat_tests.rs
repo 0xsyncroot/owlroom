@@ -790,3 +790,52 @@ fn a_prompt_in_the_chat_has_a_limit() {
     let text = serde_json::to_value(body).unwrap()["text"].to_string();
     assert!(text.len() <= MAX_PROMPT_CHARS + 5);
 }
+
+/// Claude takes messages one after the other. Nobody has to wait for that to
+/// see who writes what.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_is_seen_before_claude_takes_it() {
+    let (rig, id) = rig(|_| {});
+    let (mai, _terminal) = super::history_tests::enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    let transcript = claude.transcript("c1.jsonl");
+    claude.starts(&transcript).await;
+    write_line(&transcript, line("user", 1, json!("Xin chào")));
+    let mut binh = watch(&rig, &id, "Binh").await.unwrap();
+    binh.until("the first", |w| w.entries.len() == 1).await;
+    assert!(binh.now.get("coming").is_none(), "nothing for older ones");
+
+    // Another message is just going in.
+    let running = rig.sessions.running(&id).unwrap();
+    let turn = running.turn.lock().await;
+    let sessions = rig.sessions.clone();
+    let (to, by) = (id.clone(), mai.clone());
+    let sending = tokio::spawn(async move { sessions.send_prompt(&to, "Fix it", by).await });
+    binh.until("the message", |w| w.now["coming"][0]["text"] == "Fix it")
+        .await;
+    let one = &binh.now["coming"][0];
+    assert_eq!(
+        (&one["by"], &one["sender"]["name"]),
+        (&json!("Mai"), &json!("Mai"))
+    );
+    let an = watch(&rig, &id, "An").await.unwrap();
+    assert_eq!(an.now["coming"][0], *one, "also for who comes now");
+
+    // Who gives up takes it back.
+    sending.abort();
+    binh.until("nothing", |w| w.now.get("coming").is_none())
+        .await;
+    drop(turn);
+
+    // It is there until the conversation has it, and never twice.
+    let sent = rig.sessions.send_prompt(&id, "Test it", mai);
+    let (sent, ()) = tokio::join!(sent, async {
+        binh.until("the message", |w| w.now["coming"][0]["text"] == "Test it")
+            .await;
+    });
+    sent.unwrap();
+    assert_eq!(binh.entries.len(), 1);
+    write_line(&transcript, line("user", 2, json!("Test it")));
+    binh.until("the entry", |w| w.entries.len() == 2).await;
+    assert!(binh.now.get("coming").is_none());
+}

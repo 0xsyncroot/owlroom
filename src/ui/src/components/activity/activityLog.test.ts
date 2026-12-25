@@ -56,7 +56,8 @@ describe("the loaded history", () => {
 
   it("starts a new day where the date changes", () => {
     const rows = rowsByDay([entry(1, { at_ms: NOON - DAY }), entry(2), entry(3)]);
-    expect(rows.map((r) => r.type)).toEqual(["day", "entry", "day", "entry", "entry"]);
+    expect(rows.map((r) => r.type)).toEqual(["day", "entry", "entry", "day", "entry"]);
+    expect(rows.flatMap((r) => (r.type === "entry" ? r.key : []))).toEqual(["3", "2", "1"]);
   });
 });
 

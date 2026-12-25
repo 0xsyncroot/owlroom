@@ -148,3 +148,43 @@ it("shows Claude's tasks once, also when a new message came after them", async (
   expect(lists()).toHaveLength(1);
   expect(lists()[0].closest("[data-turn]")).not.toBeNull();
 });
+
+it("shows at once what somebody else sends, and who it is", async () => {
+  const coming = [
+    { by: "c7", text: "Use the other table", images: 0, files: [], sender: { name: "Mai", role: "BA", color: 1 } },
+    { by: "c8", text: "", images: 2, files: ["plan.md"], sender: { name: "Binh", role: null, color: 2 } },
+    { by: "local", text: "Mine from elsewhere", images: 0, files: [], sender: null },
+  ];
+  await show(true, { coming });
+  const shown = [...box.querySelectorAll("[data-pending]")].map((b) => b.textContent);
+  expect(shown).toEqual([
+    "Mai - BAUse the other tableWaiting for Claude",
+    expect.stringMatching(/^Binh.*plan\.md.*2 images.*Waiting for Claude$/),
+    "Mine from elsewhereWaiting for Claude",
+  ]);
+  // Claude does not have them yet, so there is nothing to stop a turn for.
+  expect(button("Send now")).toHaveLength(0);
+
+  const queued = [{ text: "Use the other table", from: null, by: "c7", sender: coming[0].sender }];
+  await change({ queued });
+  expect(box.querySelector("[data-pending]")?.textContent).toBe("Mai - BAUse the other tableSend now");
+});
+
+it("lets everybody write while it waits for one person", async () => {
+  await show(false);
+  await act(async () =>
+    useAppStore.setState({
+      claudeSessions: {
+        a: makeEntry({ chat_session_id: "a", state: "idle", waiting_for: [{ name: "Mai", role: "BA", color: 1 }] }),
+      },
+    }),
+  );
+  expect(box.textContent).toContain("Waiting for Mai - BA");
+  expect(input().disabled || input().readOnly).toBe(false);
+  await type("Go on without the table");
+  await ctrlEnter();
+  expect(calls.invoke).toHaveBeenCalledWith(
+    "send_chat_message",
+    expect.objectContaining({ sessionId: "a", content: "Go on without the table" }),
+  );
+});

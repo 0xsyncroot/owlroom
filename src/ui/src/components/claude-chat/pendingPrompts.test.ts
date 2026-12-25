@@ -63,4 +63,32 @@ describe("onTheWay", () => {
   it("shows two equal messages twice", () => {
     expect(onTheWay([sent("go"), sent("go")], [{ text: "go", from: null }])).toHaveLength(2);
   });
+
+  const from = (by: string, body: string) => ({
+    by,
+    text: body,
+    images: 0,
+    files: [],
+    sender: { name: by, role: null, color: null },
+  });
+  it("shows what others send, in the order in which it came", () => {
+    const coming = [from("Mai", "go"), from("me", "go"), from("Binh", "Look at this")];
+    const shown = onTheWay([{ ...sent("go"), files: [file] }], [], coming, "me");
+    expect(shown.map(({ by, text: body, files }) => [by, body, files])).toEqual([
+      ["Mai", "go", undefined],
+      [undefined, "go", [file]],
+      ["Binh", "Look at this", undefined],
+    ]);
+  });
+  it("keeps the whole text of a long message of this window", () => {
+    const long = "word ".repeat(300);
+    const [shown, ...more] = onTheWay([sent(long)], [], [from("me", `${long.slice(0, 1000)}…`)], "me");
+    expect(more).toEqual([]);
+    expect(shown).toEqual({ text: long, from: null, inQueue: false });
+  });
+  it("does not take somebody else's words for the ones of this window", () => {
+    expect(onTheWay([sent("go")], [{ text: "go", from: null, by: "Mai" }], [], "me")).toHaveLength(2);
+    // Without a name for this window there is only the text.
+    expect(onTheWay([sent("go")], [], [from("Mai", "go")])).toHaveLength(1);
+  });
 });

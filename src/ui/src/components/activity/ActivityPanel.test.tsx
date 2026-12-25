@@ -84,7 +84,7 @@ describe("ActivityPanel", () => {
     });
     await show();
     const texts = () => rows().map((row) => row.textContent);
-    expect(texts()[0]).toContain("Claudeasked Lan, Hung");
+    expect(texts()[2]).toContain("Claudeasked Lan, Hung");
     expect(texts()[1]).toContain("Mai - BAtagged Hung");
     const select = container.querySelector("select")!;
     expect([...select.options].map((o) => o.textContent)).toEqual([
@@ -117,13 +117,13 @@ describe("ActivityPanel", () => {
     });
     await show();
     const texts = rows().map((row) => row.textContent);
-    expect(texts[0]).toContain("Mai - BA");
-    expect(texts[0]).toContain("answered Claude");
-    expect(texts[0]).toContain("Drop the old table?");
-    expect(texts[0]).toContain("Keep it");
-    expect(texts[1]).toContain("deniedat this computer");
-    expect(texts[2]).toContain("Unknown");
-    expect(texts[3]).toContain("Something new");
+    expect(texts[3]).toContain("Mai - BA");
+    expect(texts[3]).toContain("answered Claude");
+    expect(texts[3]).toContain("Drop the old table?");
+    expect(texts[3]).toContain("Keep it");
+    expect(texts[2]).toContain("deniedat this computer");
+    expect(texts[1]).toContain("Unknown");
+    expect(texts[0]).toContain("Something new");
   });
 
   it("has the sessions that a lead opened, until somebody leaves them out", async () => {
@@ -136,16 +136,16 @@ describe("ActivityPanel", () => {
       "list_claude_session_activity",
       { chatSessionId: "lead", withChildren: true, before: undefined, limit: 200 },
     ]);
-    expect(rows()[1].textContent).toContain("Mail queue");
+    expect(rows()[0].textContent).toContain("Mail queue");
     await tell({
       chat_session_id: "child",
       entry: entry(3, { chat_session_id: "child", text: "live" }),
     });
     await tell({ chat_session_id: "other", entry: entry(4, { text: "not ours" }) });
     expect(rows().map((r) => r.querySelector("p")?.textContent)).toEqual([
-      "text 1",
-      "text 2",
       "live",
+      "text 2",
+      "text 1",
     ]);
     await actUi(() => container.querySelector<HTMLElement>('[role="switch"]')?.click());
     expect(host.invoke.mock.lastCall?.[1].withChildren).toBe(false);
@@ -176,9 +176,9 @@ describe("ActivityPanel", () => {
   it("shows a message without an id of its place too", async () => {
     host.invoke.mockResolvedValue({ more: false, entries: [entry(1), entry(2, { kind: "joined" })] });
     await show();
-    await actUi(() => rows()[1].click());
-    expect(close).not.toHaveBeenCalled();
     await actUi(() => rows()[0].click());
+    expect(close).not.toHaveBeenCalled();
+    await actUi(() => rows()[1].click());
     expect(useAppStore.getState().claudePlaceAsked).toEqual({
       sessionId: "lead",
       message: { promptId: null, text: "text 1", atMs: entry(1).at_ms },
@@ -205,5 +205,29 @@ describe("ActivityPanel", () => {
     await show();
     const names = [...rows()[0].querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
     expect(names).toEqual(["Show in chat", "Copy message"]);
+  });
+
+  it("begins with the newest, and asks for older ones at its end", async () => {
+    let height = 0;
+    const size = (of: "clientHeight" | "scrollHeight", px: () => number) =>
+      vi.spyOn(HTMLElement.prototype, of, "get").mockImplementation(px);
+    const sizes = [size("clientHeight", () => 400), size("scrollHeight", () => height)];
+    host.invoke.mockResolvedValue({ more: true, entries: [entry(8), entry(9)] });
+    height = 2000;
+    await show();
+    expect(rows().map((r) => r.querySelector("p")?.textContent)).toEqual(["text 9", "text 8"]);
+    const scroller = container.querySelector<HTMLElement>('[role="group"]')!;
+    expect(scroller.scrollTop).toBe(0);
+    expect(host.invoke).toHaveBeenCalledTimes(1);
+
+    host.invoke.mockResolvedValue({ more: false, entries: [entry(7)] });
+    await actUi(() => {
+      scroller.scrollTop = 1500;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    expect(host.invoke.mock.lastCall?.[1].before).toBe("8");
+    expect(rows().at(-1)?.querySelector("p")?.textContent).toBe("text 7");
+    expect(scroller.scrollTop).toBe(1500);
+    sizes.forEach((spy) => spy.mockRestore());
   });
 });

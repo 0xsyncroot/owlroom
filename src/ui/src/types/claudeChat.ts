@@ -104,6 +104,24 @@ export interface ClaudeQueued {
   text: string;
   /** The Claude session that sent it, null for a person's. */
   from: string | null;
+  /** The viewer who sent it. Missing when it was typed in the terminal, and
+   *  on an older machine. */
+  by?: string;
+  /** Missing for a person at the machine that runs the session. */
+  sender?: ClaudeChatSender | null;
+}
+
+/** A message that a person has sent and that has not reached Claude yet. */
+export interface ClaudeComing {
+  /** The viewer who sent it. */
+  by: string;
+  /** The beginning of a long one. */
+  text: string;
+  images: number;
+  /** The names of the other files. */
+  files: string[];
+  /** Null for a person at the machine that runs the session. */
+  sender: ClaudeChatSender | null;
 }
 
 /** The text Claude is writing right now. */
@@ -162,6 +180,8 @@ interface ClaudeChatNow {
   live: ClaudeLiveText | null;
   ask: ClaudeAsk | null;
   queued: ClaudeQueued[];
+  /** Missing when there is none, and on an older machine. */
+  coming?: ClaudeComing[];
   /** Missing on an older machine, whose questions only its terminal shows. */
   question?: ClaudeStartQuestion | null;
   /** Claude is past the questions it asks at its own start (trust, login). */

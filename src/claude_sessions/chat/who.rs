@@ -76,7 +76,7 @@ pub(super) fn fill_in(
 }
 
 /// The history has `@Mai` where Claude got `+Mai`.
-fn is_same(kept: &str, text: &str) -> bool {
+pub(super) fn is_same(kept: &str, text: &str) -> bool {
     use super::super::team_tags::{FOR_CLAUDE, FOR_PEOPLE};
     let (kept, text) = (kept.trim(), text.trim());
     // Both marks take one byte.

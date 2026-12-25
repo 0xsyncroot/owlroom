@@ -1,0 +1,302 @@
+//! Messages that people have sent and Claude has not taken yet. They go in
+//! one after the other, so with many senders the last one waits for seconds.
+//! Everybody sees them at once, with who wrote them.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use super::super::attachments::{Prompt, as_typed};
+use super::super::history::{clean_prompt, clean_text};
+use super::super::{Moment, Viewer};
+use super::state::{Chat, Chats, lock};
+use super::{Body, ChatEntry, Coming, Queued, Sender, files, who};
+
+/// More than these are not told of: every event brings all of them.
+const MOST: usize = 20;
+/// The rest of a long one comes with the conversation.
+const MAX_CHARS: usize = 1000;
+/// Claude writes a message down right after it took it. One that is not there
+/// by then was something else, such as a command.
+const WRITTEN_WITHIN: Duration = Duration::from_secs(5);
+
+#[derive(Default)]
+pub(super) struct AllComing {
+    list: Vec<One>,
+    last_key: u64,
+}
+
+struct One {
+    key: u64,
+    at_ms: i64,
+    /// The text as the history and Claude's queue have it.
+    kept: String,
+    shown: Coming,
+    /// Since when Claude has it.
+    taken: Option<Instant>,
+    /// It is in Claude's own queue.
+    is_queued: bool,
+}
+
+impl AllComing {
+    fn add(&mut self, prompt: &Prompt, sender: &Viewer) -> Option<u64> {
+        self.forget_old();
+        if self.list.len() >= MOST {
+            return None;
+        }
+        self.last_key += 1;
+        let marks = "[Image #1] ".repeat(prompt.pictures.len());
+        self.list.push(One {
+            key: self.last_key,
+            at_ms: Moment::now().ms as i64,
+            kept: clean_prompt(&(marks + &prompt.text)),
+            shown: Coming::of(prompt, sender),
+            taken: None,
+            is_queued: false,
+        });
+        Some(self.last_key)
+    }
+
+    fn forget_old(&mut self) {
+        self.list.retain(|one| {
+            one.is_queued || one.taken.is_none_or(|at| at.elapsed() < WRITTEN_WITHIN)
+        });
+    }
+
+    /// These are new in the conversation.
+    pub(super) fn written(&mut self, entries: &[ChatEntry]) {
+        for entry in entries {
+            let Body::Prompt { text, files, .. } = &entry.body else {
+                continue;
+            };
+            let text = files::as_kept(text, files);
+            let is_it = |one: &One| one.at_ms <= entry.at_ms && who::is_same(&text, &one.kept);
+            if let Some(at) = self.list.iter().position(is_it) {
+                self.list.remove(at);
+            }
+        }
+    }
+
+    /// Those that Claude has nowhere yet. The ones in its own queue get their
+    /// senders there.
+    pub(super) fn apart_from(&mut self, queued: &mut [Queued]) -> Vec<Coming> {
+        self.forget_old();
+        let was_queued: Vec<_> = (self.list.iter_mut())
+            .map(|one| std::mem::take(&mut one.is_queued))
+            .collect();
+        for waits in queued.iter_mut().filter(|one| one.from.is_none()) {
+            let is_it = |one: &&mut One| !one.is_queued && who::is_same(&waits.text, &one.kept);
+            if let Some(one) = self.list.iter_mut().find(is_it) {
+                one.is_queued = true;
+                waits.by = Some(one.shown.by.clone());
+                waits.sender = one.shown.sender.clone();
+            }
+        }
+        // Claude took it out of its queue.
+        let mut was_queued = was_queued.into_iter();
+        self.list.retain(|one| {
+            let was_queued = was_queued.next().unwrap_or_default();
+            one.is_queued || !was_queued
+        });
+        let coming = self.list.iter().filter(|one| !one.is_queued);
+        coming.map(|one| one.shown.clone()).collect()
+    }
+}
+
+impl Coming {
+    fn of(prompt: &Prompt, sender: &Viewer) -> Self {
+        let typed = as_typed(&prompt.text);
+        let mut text = clean_text(typed.text);
+        if let Some((end, _)) = text.char_indices().nth(MAX_CHARS) {
+            text.truncate(end);
+            text.push('…');
+        }
+        Self {
+            by: sender.id.clone(),
+            text,
+            images: prompt.pictures.len() as u32,
+            files: typed.files.into_iter().map(clean_text).collect(),
+            sender: (!sender.is_local()).then(|| Sender {
+                name: sender.name.clone(),
+                role: Some(sender.role.clone()).filter(|role| !role.is_empty()),
+                color: sender.color,
+            }),
+        }
+    }
+}
+
+/// A command of Claude's own, like `/model`, or of the shell. None of them is
+/// a part of the conversation.
+fn is_command(text: &str) -> bool {
+    let text = text.trim_start();
+    let Some(name) = text.strip_prefix('/') else {
+        return text.starts_with('!');
+    };
+    let is_name = |c: char| c.is_alphanumeric() || matches!(c, '_' | ':' | '.' | '-');
+    let after = name.trim_start_matches(is_name);
+    after.len() < name.len() && after.chars().next().is_none_or(char::is_whitespace)
+}
+
+/// As long as this is there, everybody sees the message on its way.
+pub(in super::super) struct Announced(Option<(Arc<Chat>, u64)>);
+
+impl Chats {
+    pub(in super::super) fn announce(
+        &self,
+        id: &str,
+        prompt: &Prompt,
+        sender: &Viewer,
+    ) -> Announced {
+        // Sessions send without anybody who waits for it.
+        if sender.is_session() || is_command(&prompt.text) {
+            return Announced(None);
+        }
+        let chat = self.of(id);
+        let key = lock(&chat.state).coming.add(prompt, sender);
+        chat.wake.notify_one();
+        Announced(key.map(|key| (chat, key)))
+    }
+}
+
+impl Announced {
+    /// Claude has it. It stays until the conversation shows it.
+    pub(in super::super) fn taken(mut self) {
+        if let Some((chat, key)) = self.0.take() {
+            let mut state = lock(&chat.state);
+            if let Some(one) = state.coming.list.iter_mut().find(|one| one.key == key) {
+                one.taken = Some(Instant::now());
+            }
+        }
+    }
+}
+
+impl Drop for Announced {
+    fn drop(&mut self) {
+        if let Some((chat, key)) = self.0.take() {
+            lock(&chat.state).coming.list.retain(|one| one.key != key);
+            chat.wake.notify_one();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sent(all: &mut AllComing, text: &str, name: &str) {
+        let prompt = Prompt::from(text);
+        all.add(&prompt, &Viewer::new(name, name, "BA")).unwrap();
+    }
+
+    fn texts(coming: &[Coming]) -> Vec<(&str, &str)> {
+        let both = |one: &Coming| (one.by.clone(), one.text.clone());
+        coming
+            .iter()
+            .for_each(|one| assert!(!both(one).0.is_empty()));
+        coming.iter().map(|one| (&*one.by, &*one.text)).collect()
+    }
+
+    fn prompt(text: &str, at_ms: i64) -> ChatEntry {
+        ChatEntry {
+            id: "e".into(),
+            at_ms,
+            prompt_id: None,
+            body: Body::Prompt {
+                text: text.into(),
+                images: 0,
+                files: Vec::new(),
+                sender: None,
+                unknown_sender: false,
+            },
+        }
+    }
+
+    fn waits(text: &str) -> Queued {
+        Queued {
+            text: text.into(),
+            from: None,
+            by: None,
+            sender: None,
+        }
+    }
+
+    #[test]
+    fn it_goes_when_the_conversation_has_it() {
+        let mut all = AllComing::default();
+        sent(&mut all, "go", "Mai");
+        sent(&mut all, "go", "Binh");
+        sent(&mut all, "+Mai look", "Binh");
+        // An older one with the same words is another one.
+        all.written(&[prompt("go", 5)]);
+        assert_eq!(all.apart_from(&mut []).len(), 3);
+        let now = Moment::now().ms as i64;
+        all.written(&[prompt("go", now)]);
+        let left = all.apart_from(&mut []);
+        assert_eq!(texts(&left), [("Binh", "go"), ("Binh", "+Mai look")]);
+        assert_eq!(left[0].sender.as_ref().unwrap().name, "Binh");
+        all.written(&[prompt("+Mai look", now), prompt("go", now)]);
+        assert!(all.apart_from(&mut []).is_empty());
+    }
+
+    #[test]
+    fn in_the_queue_of_claude_it_keeps_its_sender() {
+        let mut all = AllComing::default();
+        sent(&mut all, "first", "Mai");
+        sent(&mut all, "go", "Mai");
+        sent(&mut all, "go", "Binh");
+        let mut queue = [waits("typed in the terminal"), waits("go")];
+        let left = all.apart_from(&mut queue);
+        assert_eq!(texts(&left), [("Mai", "first"), ("Binh", "go")]);
+        assert_eq!(queue[0], waits("typed in the terminal"));
+        assert_eq!(queue[1].by.as_deref(), Some("Mai"));
+        assert_eq!(queue[1].sender.as_ref().unwrap().name, "Mai");
+        // Claude took it, and the next one waits there now.
+        let mut queue = [waits("go"), waits("go")];
+        assert_eq!(texts(&all.apart_from(&mut queue)), [("Mai", "first")]);
+        assert_eq!(queue[1].by.as_deref(), Some("Binh"));
+        let left = all.apart_from(&mut []);
+        assert_eq!(texts(&left), [("Mai", "first")]);
+    }
+
+    #[test]
+    fn pictures_files_and_the_host_are_told_apart() {
+        let mut all = AllComing::default();
+        let prompt = Prompt {
+            text: "x".repeat(MAX_CHARS + 5),
+            pictures: vec!["/p/a.png".into(), "/p/b.png".into()],
+        };
+        let host = Viewer::new(super::super::super::LOCAL_VIEWER, "Host", "");
+        all.add(&prompt, &host).unwrap();
+        let left = all.apart_from(&mut []);
+        assert_eq!((left[0].images, &left[0].sender), (2, &None));
+        assert_eq!(left[0].text.chars().count(), MAX_CHARS + 1);
+
+        let named = r#"look @"/d/attachments/s/0123abcd-plan.md""#;
+        all.add(&Prompt::from(named), &host).unwrap();
+        let left = all.apart_from(&mut []);
+        assert_eq!(
+            (&*left[1].text, &*left[1].files),
+            ("look", &["plan.md".to_string()][..])
+        );
+
+        for _ in 0..2 * MOST {
+            all.add(&prompt, &host);
+        }
+        assert_eq!(all.apart_from(&mut []).len(), MOST);
+    }
+
+    #[test]
+    fn commands_are_no_part_of_a_conversation() {
+        for command in [
+            "/model",
+            " /add-dir ../x",
+            "/mcp__a:b c",
+            "!ls",
+            "/clear\nx",
+        ] {
+            assert!(is_command(command), "{command}");
+        }
+        for text in ["/etc/hosts is wrong", "/", "fix /model", "a!", ""] {
+            assert!(!is_command(text), "{text}");
+        }
+    }
+}

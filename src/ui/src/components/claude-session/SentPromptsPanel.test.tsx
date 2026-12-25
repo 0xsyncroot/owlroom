@@ -93,11 +93,11 @@ describe("SentPromptsPanel", () => {
       ["list_claude_session_prompts", { chatSessionId: "s1", beforeId: undefined, limit: 100 }],
     ]);
     expect([...box.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
-      "Wednesday, December 23",
       "Thursday, December 24",
+      "Wednesday, December 23",
     ]);
-    expect(texts()).toEqual(["Dòng một\nDòng hai", "text 2"]);
-    const [first, second] = box.querySelectorAll("li[data-kind]");
+    expect(texts()).toEqual(["text 2", "Dòng một\nDòng hai"]);
+    const [second, first] = box.querySelectorAll("li[data-kind]");
     expect(first.textContent).toContain("Mai - BA");
     expect(second.textContent).toContain("Unknown");
     const time = second.querySelector("time");
@@ -108,21 +108,24 @@ describe("SentPromptsPanel", () => {
   });
 
   it("asks again when something new was sent, and for older pages on demand", async () => {
-    all = run(1, 150);
+    all = [prompt(1, { text: "the very first" }), ...run(2, 150)];
     await show(150);
     // Only the rows in sight are there.
-    expect(texts()[0]).toBe("text 51");
+    expect(texts()[0]).toBe("text 150");
     expect(texts().length).toBeLessThan(100);
     await press("Load older");
     expect(host.invoke.mock.lastCall?.[1].beforeId).toBe(51);
-    expect(texts()[0]).toBe("text 1");
+    expect(texts()[0]).toBe("text 150");
     expect(box.textContent).not.toContain("Load older");
+    await search("very first");
+    expect(texts()).toEqual(["the very first"]);
+    await search("");
     all.push(prompt(151, { text: "new" }));
     await show(151);
     await search("new");
     expect(texts()).toEqual(["new"]);
     await search("");
-    expect(texts()[0]).toBe("text 1");
+    expect(texts()[0]).toBe("new");
   });
 
   it("searches text and names without needing the accents", async () => {

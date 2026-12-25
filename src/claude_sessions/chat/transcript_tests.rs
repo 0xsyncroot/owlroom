@@ -415,6 +415,8 @@ fn messages_wait_until_claude_takes_them() {
     let waiting = |text: &str, from: Option<&str>| Queued {
         text: text.into(),
         from: from.map(str::to_string),
+        by: None,
+        sender: None,
     };
     let both = [waiting("and this", None), waiting("Use A", Some("Lead"))];
     assert_eq!(follower.queue.shown(0), both);

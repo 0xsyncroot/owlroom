@@ -12,10 +12,9 @@ import { useTranslation } from "react-i18next";
 import { selectClaudeSession } from "../../stores/slices/claudeSessionsSlice";
 import { useAppStore } from "../../stores/useAppStore";
 import { LOCAL_VIEWER } from "../../types/claudeSession";
-import type { ClaudePromptEntry } from "../../types/claudeChat";
 import { Button, Icon, LoadingLabel, Mascot, WorkingSign } from "../ui";
 import { claudeNeedsYou, claudeStatusState } from "../claude-session/claudeStatus";
-import { anyPersonLabel } from "../claude-session/people";
+import { anyPersonLabel, ownViewerId } from "../claude-session/people";
 import { useClaudePlace } from "../activity/useClaudePlace";
 import { useSettled } from "../claude-session/useSettled";
 import { useWorkspaceFileOpener } from "../chat/useWorkspaceFileOpener";
@@ -53,8 +52,12 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
   const { t } = useTranslation(["chat", "common"]);
   const session = useAppStore(selectClaudeSession(sessionId));
   const pending = useAppStore((s) => s.claudePendingPrompts[sessionId] ?? NO_PENDING);
-  const { entries, live, status, hasMore, queued } = chat;
-  const waiting = useMemo(() => onTheWay(pending, queued), [pending, queued]);
+  const { entries, live, status, hasMore, queued, coming } = chat;
+  const ownId = useAppStore((s) => {
+    const entry = selectClaudeSession(sessionId)(s);
+    return entry ? ownViewerId(s, entry) : null;
+  });
+  const waiting = useMemo(() => onTheWay(pending, queued, coming, ownId), [pending, queued, coming, ownId]);
   // One press is for all of them.
   const lastInQueue = waiting.findLastIndex((m) => m.inQueue && m.from === null);
   const [group] = useState(turnGrouper);
@@ -277,7 +280,7 @@ function useNameOf(sessionId: string): ChatSurface["nameOf"] {
     return s.remoteConnections.find((c) => c.id === connectionId)?.name ?? null;
   });
   return useCallback(
-    ({ sender, unknown_sender }: ClaudePromptEntry) => {
+    ({ sender, unknown_sender }) => {
       if (unknown_sender) return anyPersonLabel(t, { name: "", role: "" });
       if (!sender) return connectionId ? hostLabel : null;
       // A session that this person may not know of.

@@ -33,8 +33,8 @@ import { useActivity } from "./useActivity";
 import { useKeptPlace } from "./useKeptPlace";
 import styles from "./ActivityPanel.module.css";
 
-/** Load older entries this many pixels before the top is reached. */
-const NEAR_TOP = 240;
+/** Load older entries this many pixels before the end is reached. */
+const NEAR_END = 240;
 const ROW_ESTIMATE = 72;
 const NOTHING: Activity[] = [];
 const FILTERS = ["all", "messages", "decisions"] as const;
@@ -62,7 +62,8 @@ export interface ActivityPanelProps {
   onClose: () => void;
 }
 
-/** Who did what in a session, and when: nothing in here can be changed. Lies
+/** Who did what in a session, and when, the newest first: nothing in here can
+ *  be changed. Lies
  *  over its right side, above the last lines: it stays usable. */
 export function ActivityPanel({ id, sessionId, latest, takeFocus, onClose }: ActivityPanelProps) {
   const { t } = useTranslation(["panel", "chat", "common"]);
@@ -303,14 +304,15 @@ function ActivityList({
   });
 
   // Also when what was found so far doesn't fill the list.
-  const loadNearTop = useCallback(() => {
+  const loadNearEnd = useCallback(() => {
     const scroller = scrollerRef.current;
-    if (scroller && loadsOlder && !loadingOlder && scroller.scrollTop < NEAR_TOP) onOlder();
+    if (!scroller || !loadsOlder || loadingOlder) return;
+    if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < NEAR_END) onOlder();
   }, [loadsOlder, loadingOlder, onOlder]);
   useEffect(() => {
     const scroller = scrollerRef.current;
-    if (scroller && scroller.clientHeight > 0) loadNearTop();
-  }, [loadNearTop, rows]);
+    if (scroller && scroller.clientHeight > 0) loadNearEnd();
+  }, [loadNearEnd, rows]);
 
   const connectionId = useConnectionOf(sessionId);
   const machine = useAppStore((s) => s.remoteConnections.find((c) => c.id === connectionId)?.name);
@@ -350,19 +352,8 @@ function ActivityList({
       tabIndex={0}
       role="group"
       aria-label={t("chat:claude_history")}
-      onScroll={loadNearTop}
+      onScroll={loadNearEnd}
     >
-      {loadsOlder && (
-        <div className={styles.older}>
-          {loadingOlder ? (
-            <LoadingLabel />
-          ) : (
-            <Button variant="ghost" size="sm" onClick={onOlder}>
-              {t("chat:claude_sent_older")}
-            </Button>
-          )}
-        </div>
-      )}
       <ol
         ref={list.ref as Ref<HTMLOListElement>}
         className={styles.rows}
@@ -389,6 +380,17 @@ function ActivityList({
           ),
         )}
       </ol>
+      {loadsOlder && (
+        <div className={styles.older}>
+          {loadingOlder ? (
+            <LoadingLabel />
+          ) : (
+            <Button variant="ghost" size="sm" onClick={onOlder}>
+              {t("chat:claude_sent_older")}
+            </Button>
+          )}
+        </div>
+      )}
       {children}
     </div>
   );

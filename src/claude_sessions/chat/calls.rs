@@ -27,6 +27,8 @@ const LOOK_IDLE: Duration = Duration::from_millis(500);
 const LOOK_ENDED: Duration = Duration::from_secs(2);
 /// How long the history may take to know who sent a prompt.
 const SENDER_WAIT: Duration = Duration::from_secs(5);
+/// Of another conversation: a message on its way may be there already.
+const FIRST_LOOK: usize = 20;
 const DEFAULT_PAGE: u64 = 80;
 const LONGEST_PAGE: u64 = 500;
 
@@ -350,8 +352,11 @@ impl Chat {
         let left = sub.opening.as_deref();
         let left = left.is_some_and(|it| sessions.chats.has_left(&self.id, &sub.viewer_id, it));
         give_up_before(&mut entries, alive_since_ms);
-        if is_new && let Some(run) = &mut state.run {
-            run.live.written(&entries);
+        if is_new {
+            if let Some(run) = &mut state.run {
+                run.live.written(&entries);
+            }
+            state.coming.written(&entries);
         }
         let current = self.current(sessions, &mut state, view);
         if is_new {
@@ -433,9 +438,11 @@ impl Chat {
                 }
             }
         }
+        let mut first = Vec::new();
         if let Some(path) = restart {
-            match Follower::start(path, 1) {
-                Ok((follower, _)) => {
+            match Follower::start(path, FIRST_LOOK) {
+                Ok((follower, page)) => {
+                    first = page.entries;
                     view.follower = Some(follower);
                     view.epoch = self.new_epoch();
                     view.seq = 0;
@@ -458,6 +465,8 @@ impl Chat {
         if let Some(run) = &mut state.run {
             run.live.written(&upserts[..new]);
         }
+        state.coming.written(&first);
+        state.coming.written(&upserts[..new]);
         let current = self.current(sessions, &mut state, view);
         let missed = state.subs.iter().any(|sub| sub.behind);
         if upserts.is_empty() && !missed && view.sent.as_ref() == Some(&current) {
@@ -497,8 +506,13 @@ impl Chat {
         let follower = view.follower.as_ref();
         let known = follower.map(|f| (f.model.clone(), f.effort.clone()));
         let (model, effort) = known.unwrap_or_default();
+        let since_ms = state.run.as_ref().map(|run| run.since_ms);
+        let queue = follower.zip(since_ms);
+        let mut queued = queue.map_or_else(Vec::new, |(f, since)| f.queue.shown(since));
+        let coming = state.coming.apart_from(&mut queued);
         let Some(run) = &mut state.run else {
             return Current {
+                coming,
                 model,
                 effort,
                 ..Current::default()
@@ -517,7 +531,8 @@ impl Chat {
             live: run.live.shown(),
             ask,
             question,
-            queued: follower.map_or_else(Vec::new, |f| f.queue.shown(run.since_ms)),
+            queued,
+            coming,
             started: run.started,
             model: run.model.clone().or(model),
             effort: run.effort.clone().or(effort),

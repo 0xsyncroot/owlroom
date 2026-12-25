@@ -461,3 +461,27 @@ async fn a_lead_gets_its_first_prompt_when_it_knows_its_tool() {
     sessions.send_prompt(&id, "and then", me()).await.unwrap();
     assert!(begun.elapsed() < Duration::from_millis(1500));
 }
+
+/// Whom a session waits for is there to see. It holds nobody up.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tag_does_not_keep_others_from_writing() {
+    let (rig, id) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let hieu = sessions.viewer_joined(Viewer::new("c1", "Hieu", "SA"));
+    let (mai, _terminal) = enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    claude.note(json!({"event": "SessionStart"})).await;
+    let pty_id = sessions.get(&id).unwrap().pty_id;
+    let asks = "Which database, @Hieu?";
+    sessions.mentions(&id, pty_id, asks, By::Claude, None, Moment::now());
+    let waits_for = || sessions.get(&id).unwrap().waiting_for;
+    assert_eq!(waits_for()[0].name, "Hieu");
+
+    let host = Viewer::new(LOCAL_VIEWER, "", "");
+    for (text, sender) in [("Go on", mai), ("Use the old one", host)] {
+        sessions.send_prompt(&id, text, sender).await.unwrap();
+        assert_eq!(waits_for()[0].name, "Hieu", "and it still says so");
+    }
+    sessions.send_prompt(&id, "Postgres", hieu).await.unwrap();
+    sessions.stop_all().await;
+}
