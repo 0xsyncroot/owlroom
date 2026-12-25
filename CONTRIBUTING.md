@@ -35,23 +35,18 @@ A push or a new pull request starts nothing, to save build time. When a pull req
 - Other labels start nothing.
 - Maintainers can also start it by hand: **Actions → CI → Run workflow**.
 
-## Make a release: the tag `vX.Y.Z`
+## Make a release
 
-Only a version tag builds the app for Linux, Windows and macOS. Nothing else starts it. For version 0.0.2, for example:
+The app for Linux, Windows and macOS is built only when you start it. For version 0.0.2, for example:
 
 1. Set `version = "0.0.2"` in the five `Cargo.toml` files (the root, `src-tauri`, `src-server`, `src-cli`, `src-mobile`). Then run `cargo update --workspace`, which writes the version to `Cargo.lock`.
 2. In `CHANGELOG.md`, change the heading `## Unreleased` to `## 0.0.2 - 2026-12-31`, and put a new, empty `## Unreleased` above it. This section becomes the text of the release.
 3. Commit both and get them onto `main`.
-4. Tag that commit and push the tag:
+4. Start it by hand on `main`: **Actions → Release → Run workflow**. It stops at once when the changelog has no section for the version, or when the tag `v0.0.2` is already on another commit.
+5. Open the draft under **Releases**, try the files, and click **Publish release**. Nobody sees the draft before that. Publishing also makes the tag `v0.0.2`.
 
-   ```sh
-   git tag v0.0.2
-   git push origin v0.0.2
-   ```
+Pushing the tag `v0.0.2` yourself starts the same build. It is slower the next time: GitHub shares the compiled code of other people's crates between runs on `main`, but not between tags. It deletes that code when nothing used it for 7 days.
 
-5. Wait for **Actions → Release**. It stops at once when the tag does not match the version, or when the changelog has no section for it.
-6. Open the draft under **Releases**, try the files, and click **Publish release**. Nobody sees the draft before that.
-
-To see the text of a release before you tag it, run `.github/scripts/release-notes.sh 0.0.2`.
+To see the text of a release before you start it, run `.github/scripts/release-notes.sh 0.0.2`.
 
 The files are not signed, because the project has no certificates. The release text says so. The app does not update itself; people install a new version over the old one.

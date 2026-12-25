@@ -160,7 +160,7 @@ If a change is intentionally undocumented (a debug-only flag, an internal env va
 Nothing runs by itself on a push or an ordinary pull request. Run the checks under "Before you commit" yourself and put their results in the PR. If you could not run one, say why.
 
 - **CI** (`.github/workflows/ci.yml`) starts when a pull request gets the label `ci`, or by hand. It runs `make check`, then `make check-tauri`. A later push does not start it again: take the label off and put it back.
-- **Releases** (`.github/workflows/release.yml`) start only when a tag `vX.Y.Z` is pushed. The tag must match the version in the `Cargo.toml` files, and `CHANGELOG.md` must have a section `## X.Y.Z`. The workflow builds Linux, Windows and macOS and makes a draft release that the owner publishes. The steps are in `CONTRIBUTING.md`.
+- **Releases** (`.github/workflows/release.yml`) start only by hand on `main`, or when a tag `vX.Y.Z` is pushed. A tag must match the version in the `Cargo.toml` files, and `CHANGELOG.md` must have a section `## X.Y.Z`. The workflow builds Linux, Windows and macOS and makes a draft release that the owner publishes. The steps are in `CONTRIBUTING.md`.
 - Never add the label, start a workflow or push a tag unless the user asks for it.
 - Both workflows use the Rust version of `mise.toml`. Change it in all three places.
 

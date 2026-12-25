@@ -1,11 +1,12 @@
 # Builds the app for Linux, Windows and macOS and makes a draft release, but
-# only when a version tag such as v0.0.2 is pushed. The owner publishes the
-# draft by hand. See CONTRIBUTING.md.
+# only when somebody starts it by hand on `main`, or pushes a version tag such
+# as v0.0.2. The owner publishes the draft by hand. See CONTRIBUTING.md.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +24,7 @@ env:
 jobs:
   prepare:
     name: Check the version and write the notes
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -35,14 +37,23 @@ jobs:
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-      - name: The tag is the version of the app
+      - name: The version is right and not released yet
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           scripts/check-cargo-version-sync.sh
           version="$(cargo metadata --locked --no-deps --format-version 1 |
             jq -r '.packages[] | select(.name == "owlroom-tauri") | .version')"
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::The tag is $GITHUB_REF_NAME, but the Cargo.toml files say $version. The tag must be v$version."
+            exit 1
+          fi
+          # Without a tag, publishing the draft makes one at this commit. GitHub
+          # would silently use a tag that is already there.
+          tagged="$(gh api "repos/$GITHUB_REPOSITORY/commits/v$version" --jq .sha 2>/dev/null || true)"
+          if [[ "$tagged" =~ ^[0-9a-f]{40}$ ]] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::The tag v$version is already on another commit. Use a new version."
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -123,6 +134,10 @@ jobs:
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal --target "$TARGET"
           rustup default "$RUST_VERSION"
+      # Keeps the compiled code of other people's crates. Every later run can
+      # use what a run on `main` kept, but what a run on a tag kept is only for
+      # that same tag. GitHub deletes it when nothing used it for 7 days.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
@@ -183,25 +198,26 @@ jobs:
         run: |
           mv THIRD-PARTY-LICENSES.txt files/
           (cd files && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          tag="v$VERSION"
           # When the workflow runs again, it fills the draft that is there. It
           # never touches a release that is already published.
-          draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+          draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
           case "$draft" in
             none)
-              gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+              gh release create "$tag" --draft --target "$GITHUB_SHA" \
                 --title "Owlroom $VERSION" --notes-file notes.md files/*
               ;;
             true)
-              gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
-              gh release upload "$GITHUB_REF_NAME" --clobber files/*
+              gh release edit "$tag" --target "$GITHUB_SHA" --notes-file notes.md
+              gh release upload "$tag" --clobber files/*
               # Files of an earlier run that this one no longer makes.
-              gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' |
+              gh release view "$tag" --json assets --jq '.assets[].name' |
                 while read -r name; do
-                  [ -e "files/$name" ] || gh release delete-asset "$GITHUB_REF_NAME" "$name" --yes </dev/null
+                  [ -e "files/$name" ] || gh release delete-asset "$tag" "$name" --yes </dev/null
                 done
               ;;
             *)
-              echo "::error::$GITHUB_REF_NAME is already published. Use a new version."
+              echo "::error::$tag is already published. Use a new version."
               exit 1
               ;;
           esac
