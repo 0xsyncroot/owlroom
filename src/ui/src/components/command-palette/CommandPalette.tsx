@@ -8,8 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { openClaudetteTerminal, toggleTerminalView } from "../terminal/terminalTabActions";
-import { revealSetupTerminal } from "../terminal/terminalTabActions";
 import { useTranslation } from "react-i18next";
+import { createWorkspaceOrchestrated } from "../../hooks/useCreateWorkspace";
 import { useAppStore } from "../../stores/useAppStore";
 import { applyTheme, applyUserFonts, findTheme, loadAllThemes, cacheThemePreference, getThemeDataAttr } from "../../utils/theme";
 import {
@@ -22,14 +22,9 @@ import {
   setAppSetting,
   stopAgent,
   resetAgentSession,
-  generateWorkspaceName,
-  createWorkspace as createWorkspaceService,
-  getRepoConfig,
-  runWorkspaceSetup,
 } from "../../services/tauri";
 import { applySelectedModel } from "../chat/applySelectedModel";
 import { useModelRegistry } from "../chat/useModelRegistry";
-import { runAndRecordSetupScript } from "../../utils/setupScriptMessage";
 import {
   getCachedWorkspaceFiles,
   getStaleWorkspaceFiles,
@@ -52,10 +47,8 @@ import {
   searchFileIndex,
   type FileSearchResult,
 } from "./fileFuzzySearch";
-import { makeChatMessage } from "../../utils/chatMessage";
 import styles from "./CommandPalette.module.css";
 import { Icon } from "../ui";
-import { isCodeUntrusted } from "../../utils/codeTrust";
 
 const FILE_RESULT_ROW_HEIGHT = 52;
 const FILE_RESULT_OVERSCAN = 6;
@@ -112,10 +105,6 @@ export function CommandPalette() {
       : null,
   );
   const workspaces = useAppStore((s) => s.workspaces);
-  const addWorkspace = useAppStore((s) => s.addWorkspace);
-  const selectWorkspace = useAppStore((s) => s.selectWorkspace);
-  const addChatMessage = useAppStore((s) => s.addChatMessage);
-  const addToast = useAppStore((s) => s.addToast);
   const updateWorkspace = useAppStore((s) => s.updateWorkspace);
   const currentThemeId = useAppStore((s) => s.currentThemeId);
   const setCurrentThemeId = useAppStore((s) => s.setCurrentThemeId);
@@ -257,64 +246,11 @@ export function CommandPalette() {
 
   const handleCreateWorkspace = useCallback(async (repoId: string) => {
     try {
-      const generated = await generateWorkspaceName();
-      const result = await createWorkspaceService(repoId, generated.slug, true);
-      // Stamp the UI-only `remote_connection_id` as local. Don't rely on
-      // the backend's early `workspaces-changed` emit having stamped the
-      // row first; an `undefined` value strands environment preparation.
-      addWorkspace({ ...result.workspace, remote_connection_id: null });
-      selectWorkspace(result.workspace.id);
-      const sessionId = result.default_session_id;
-      if (generated.message) {
-        addChatMessage(
-          sessionId,
-          makeChatMessage({
-            workspaceId: result.workspace.id,
-            sessionId,
-            role: "System",
-            content: generated.message,
-          }),
-        );
-      }
-      // Check for setup script and prompt for confirmation.
-      try {
-        const config = await getRepoConfig(repoId);
-        const repo = useAppStore.getState().repositories.find((r) => r.id === repoId);
-        const script = config.setup_script ?? repo?.setup_script;
-        const source = config.setup_script ? "repo" : "settings";
-        if (script && !isCodeUntrusted(result.workspace)) {
-          if (repo?.setup_script_auto_run) {
-            const wsId = result.workspace.id;
-            runAndRecordSetupScript({
-              sessionId,
-              workspaceId: wsId,
-              source,
-              run: () => runWorkspaceSetup(wsId),
-              deps: {
-                addChatMessage,
-                setRunningSetupScript: useAppStore.getState().setRunningSetupScript,
-                addToast,
-                revealSetupTerminal: (ws, session) => void revealSetupTerminal(ws, session),
-                workspaceName: result.workspace.name,
-              },
-            });
-          } else {
-            openModal("confirmSetupScript", {
-              workspaceId: result.workspace.id,
-              sessionId,
-              repoId,
-              script,
-              source,
-            });
-          }
-        }
-      } catch {
-        // No config — no setup script to run.
-      }
+      await createWorkspaceOrchestrated(repoId);
     } catch (e) {
       console.error("Failed to create workspace:", e);
     }
-  }, [addWorkspace, selectWorkspace, addChatMessage, addToast, openModal]);
+  }, []);
 
   const enterThemeMode = useCallback(() => {
     setMode("theme");

@@ -496,4 +496,25 @@ describe("createWorkspaceOrchestrated", () => {
 
     errSpy.mockRestore();
   });
+
+  it("keeps the setup script out of the project's own folder", async () => {
+    mockGenerateWorkspaceName.mockResolvedValue({ slug: "a", display: "a", message: null });
+    mockGetRepoConfig.mockResolvedValue({ setup_script: "npm ci" });
+    const create = async (inProject: boolean) => {
+      mockCreateWorkspace.mockResolvedValue({
+        workspace: { ...makeWorkspace(`w-${inProject}`), in_project: inProject },
+        default_session_id: "s1",
+        setup_result: null,
+      });
+      await createWorkspaceOrchestrated("repo-1");
+      return useAppStore.getState().activeModal;
+    };
+    useAppStore.setState({ repositories: [makeRepo({ setup_script_auto_run: true })] });
+    expect(await create(true)).toBeNull();
+    expect(mockRunWorkspaceSetup).not.toHaveBeenCalled();
+
+    useAppStore.setState({ repositories: [makeRepo()] });
+    expect(await create(true)).toBeNull();
+    expect(await create(false)).toBe("confirmSetupScript");
+  });
 });

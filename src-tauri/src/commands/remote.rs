@@ -479,6 +479,20 @@ pub async fn stop_local_server(state: State<'_, AppState>) -> Result<(), String>
     Ok(())
 }
 
+/// Stop sharing as the app ends. Somebody who has just paired may not be on
+/// the disk yet, and would have to pair again after the next start.
+#[cfg_attr(not(feature = "server"), allow(unused_mut))]
+pub(crate) fn stop_at_exit(mut srv: LocalServerState) {
+    #[cfg(feature = "server")]
+    {
+        const LAST_WRITE: std::time::Duration = std::time::Duration::from_secs(2);
+        tauri::async_runtime::block_on(async {
+            let _ = tokio::time::timeout(LAST_WRITE, srv.handle.stop_and_wait()).await;
+        });
+    }
+    drop(srv);
+}
+
 /// Issue a new pairing token and revoke every paired device. When sharing
 /// is on, the server restarts with the new token (dropping connected
 /// clients); the returned info carries the new connection string.

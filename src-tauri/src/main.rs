@@ -907,7 +907,7 @@ fn main() {
                 // The "What's New" item label embeds the running version
                 // so users can see which release the link will open before
                 // clicking. Built from `CARGO_PKG_VERSION` at compile time
-                // so it tracks `Cargo.toml` (release-please source of truth).
+                // so it tracks `Cargo.toml`.
                 let whats_new_label = format!("What's New (v{})", env!("CARGO_PKG_VERSION"));
                 let help_menu = SubmenuBuilder::new(app_handle, "Help")
                     .item(
@@ -1764,7 +1764,7 @@ fn shutdown_runtime_handler(_app: &tauri::AppHandle, _event: tauri::RunEvent) {
             if let Ok(mut guard) = app_state.local_server.try_write()
                 && let Some(srv) = guard.take()
             {
-                drop(srv);
+                commands::remote::stop_at_exit(srv);
             }
         }
         _ => {}

@@ -212,7 +212,7 @@ pub use base_fetch::fetch_remote;
 mod refs;
 pub use refs::branch_at;
 pub(crate) use refs::place_in_checkout;
-pub use refs::{commit as commit_of, is_outside};
+pub use refs::{commit as commit_of, is_main_checkout, is_outside};
 
 mod worktree_delete;
 pub use worktree_delete::{

@@ -51,6 +51,9 @@ Coclaude is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. 
 
 ### Fixed
 
+- "Import worktrees" and the cleanup of old worktrees no longer offer the repository itself, or a checkout that has a project or a session in it. When the project was a folder inside a repository, deleting that entry removed the whole repository.
+- A message to a Claude that stands still after Enter is no longer called "not taken", which made people send it twice.
+- Somebody who pairs just before Coclaude ends stays paired.
 - People can join while many sessions start at once. That took up to a minute and could fail.
 - What Claude writes appears in the chat, here and for everybody else, as it comes and no longer in jumps of a second or more.
 - Sessions no longer clone Claude Code's official plugin list from GitHub when they start. Without a way to GitHub, thirty of them kept trying and took the whole computer. Set `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=0` to have it back.

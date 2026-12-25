@@ -614,7 +614,8 @@ pub async fn resolve_and_run_setup_streaming(
     resolved_env: Option<&ResolvedEnv>,
     output: Option<Arc<dyn SetupOutputSink>>,
 ) -> Option<SetupResult> {
-    if !script_may_run(ws, worktree_path, "setup") {
+    // The script prepares a fresh copy; the project's folder is in use already.
+    if ws.in_project || !script_may_run(ws, worktree_path, "setup") {
         return None;
     }
     let (script, source) = match config::load_config(repo_path) {

@@ -703,7 +703,7 @@ async fn a_message_that_stays_in_the_box_was_not_sent() {
     let echo = draw("do it now");
     let keys = |more: &str| format!("\x1b[200~do it now\x1b[201~\r{more}");
     let script = format!(
-        "take 21; {echo}take 1; printf '\\033[5;1Hbusy'; take 10; {EMPTY}exec cat >> input"
+        "take 21; {echo}take 1; sleep 0.5; printf '\\033[5;1Hbusy'; take 10; {EMPTY}exec cat >> input"
     );
     let (sent, input) = send_into(&script, "do it now").await;
     assert_eq!(sent.unwrap_err(), NOT_TAKEN);
@@ -714,6 +714,34 @@ async fn a_message_that_stays_in_the_box_was_not_sent() {
     let (sent, input) = send_into(&script, "do it now").await;
     assert_eq!(sent.unwrap_err(), NOT_CONFIRMED);
     assert_eq!(input, keys(""));
+}
+
+/// It draws something of its own first, and reads our keys after that.
+#[tokio::test(flavor = "multi_thread")]
+async fn claude_gets_its_time_from_when_it_moves_again() {
+    let echo = draw("do it now");
+    let busy = r"printf '\033[5;1Hbusy'; ";
+    let sent_once = "\x1b[200~do it now\x1b[201~\r";
+
+    // After Enter.
+    let script = format!("take 21; {echo}sleep 3; {busy}sleep 1; take 1; {EMPTY}exec cat >> input");
+    let (sent, input) = send_into(&script, "do it now").await;
+    sent.unwrap();
+    assert_eq!(input, sent_once);
+
+    // It may have read Enter or not, so "try again" would be wrong.
+    let script = format!("take 21; {echo}sleep 3; {busy}exec cat >> input");
+    let (sent, input) = send_into(&script, "do it now").await;
+    assert_eq!(sent.unwrap_err(), NOT_CONFIRMED);
+    assert_eq!(input, sent_once);
+
+    // After the paste, which shows up in pieces.
+    let piece = draw("do it");
+    let script =
+        format!("take 21; sleep 1.5; {piece}sleep 0.3; {echo}take 1; {EMPTY}exec cat >> input");
+    let (sent, input) = send_into(&script, "do it now").await;
+    sent.unwrap();
+    assert_eq!(input, sent_once);
 }
 
 /// What we could not take out is not somebody's draft.

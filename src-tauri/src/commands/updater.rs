@@ -194,7 +194,7 @@ async fn endpoints_for(channel: &str) -> Result<Vec<Url>, String> {
 ///
 /// `Error::ReleaseNotFound` covers two situations:
 ///   1. HTTP 404 on `latest.json` — the manifest does not exist (or is hidden
-///      behind a draft release, as happens during an in-progress nightly build).
+///      behind a draft release).
 ///   2. Any other non-success HTTP status (e.g. 5xx) where the response was
 ///      received but parsed nothing — the upstream plugin maps these to the
 ///      same variant.

@@ -219,6 +219,23 @@ pub(super) fn has_worktrees(checkout: &Path) -> bool {
     }
 }
 
+/// Whether `folder` holds the repository itself, and is no linked worktree of
+/// it. False when there is no telling.
+pub fn is_main_checkout(folder: &Path) -> bool {
+    let dot_git = folder.join(".git");
+    if dot_git.is_dir() {
+        return true;
+    }
+    // A submodule has such a file, too.
+    let Ok(text) = fs::read_to_string(&dot_git) else {
+        return false;
+    };
+    text.strip_prefix("gitdir: ").is_some_and(|dir| {
+        let git_dir = folder.join(line(dir));
+        git_dir.is_dir() && !git_dir.join("commondir").exists()
+    })
+}
+
 /// Whether `folder` is in no repository at all, so that there is nothing to
 /// ask git.
 pub fn is_outside(folder: &Path) -> bool {

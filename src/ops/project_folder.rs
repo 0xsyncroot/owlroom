@@ -124,6 +124,37 @@ pub fn check_files_can_go_back(ws: &Workspace) -> Result<(), String> {
     Ok(())
 }
 
+/// Refuse to take over or delete `folder` as a worktree when it is the
+/// repository itself, or has one of `kept` in it: the folders of the projects
+/// and sessions.
+pub fn check_is_only_a_copy(folder: &Path, kept: &[String]) -> Result<(), String> {
+    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let here = real(folder);
+    if git::is_main_checkout(&here) {
+        return Err(format!(
+            "'{}' is the repository itself, not a worktree of it",
+            folder.display()
+        ));
+    }
+    let is_inside = |path: &Path| path.starts_with(folder) || real(path).starts_with(&here);
+    match kept.iter().find(|path| is_inside(Path::new(path))) {
+        Some(path) => Err(format!(
+            "'{}' has the folder of a project or a session in it: {path}",
+            folder.display()
+        )),
+        None => Ok(()),
+    }
+}
+
+/// What [`check_is_only_a_copy`] keeps: where all projects and sessions are.
+pub fn folders_in_use(db: &Database) -> Result<Vec<String>, rusqlite::Error> {
+    let projects = db.list_repositories()?.into_iter().map(|r| r.path);
+    let sessions = db.list_workspaces()?.into_iter();
+    Ok(projects
+        .chain(sessions.filter_map(|w| w.worktree_path))
+        .collect())
+}
+
 #[cfg(test)]
 #[path = "project_folder_tests.rs"]
 mod tests;

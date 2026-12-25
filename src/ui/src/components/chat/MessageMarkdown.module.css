@@ -309,6 +309,8 @@
   text-decoration-color: rgba(var(--accent-primary-rgb), 0.35);
   text-underline-offset: 2px;
   cursor: pointer;
+  /* It is a button, which would centre a path of two lines. */
+  text-align: start;
   word-break: break-all;
 }
 

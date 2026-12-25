@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use claudette::db::Database;
 use claudette::model::WorkspaceStatus;
+use claudette::ops::project_folder;
 use serde::Serialize;
 use tauri::State;
 
@@ -399,9 +400,16 @@ pub async fn scan_orphaned_worktrees(
 
     let base_for_log = base.display().to_string();
     let tracked_count = tracked_paths.len();
-    let orphaned = tokio::task::spawn_blocking(move || detect_orphaned_dirs(&base, &tracked_paths))
-        .await
-        .map_err(|e| format!("orphaned scan join error: {e}"))?;
+    let kept = project_folder::folders_in_use(&db).map_err(|e| e.to_string())?;
+    let orphaned = tokio::task::spawn_blocking(move || {
+        let mut found = detect_orphaned_dirs(&base, &tracked_paths);
+        found.retain(|(path, _)| {
+            project_folder::check_is_only_a_copy(Path::new(path), &kept).is_ok()
+        });
+        found
+    })
+    .await
+    .map_err(|e| format!("orphaned scan join error: {e}"))?;
     tracing::info!(
         target: "claudette::storage",
         base = %base_for_log,
@@ -451,6 +459,8 @@ pub async fn purge_orphaned_worktree(
         .collect();
 
     validate_orphaned_purge_target(&path, &base, &workspace_paths)?;
+    let kept = project_folder::folders_in_use(&db).map_err(|e| e.to_string())?;
+    project_folder::check_is_only_a_copy(Path::new(&path), &kept)?;
 
     let target = path.clone();
     tokio::task::spawn_blocking(move || std::fs::remove_dir_all(&target))

@@ -20,7 +20,7 @@ use super::{Moment, NOT_FOUND, Viewer};
 
 /// How long somebody gets to send or remove what they typed.
 const DRAFT_WAIT: Duration = Duration::from_secs(4);
-const ECHO_WAIT: Duration = Duration::from_secs(2);
+const ECHO_WAIT: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 2 });
 /// The same while nothing tells that Claude has read the paste: on a busy
 /// computer it may stand still for long.
 const STILL_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 30 });
@@ -29,7 +29,7 @@ const BEFORE_ENTER: Duration = Duration::from_millis(60);
 /// A redraw comes in pieces, and the box is not whole in between.
 const REDRAW_WAIT: Duration = Duration::from_millis(300);
 /// How long Claude may take to let go of the message after Enter.
-const SENT_WAIT: Duration = Duration::from_secs(5);
+const SENT_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 });
 /// The same while Claude draws nothing at all.
 const SENT_STILL_WAIT: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 30 });
 const ECHO_CHARS: usize = 16;
@@ -41,6 +41,35 @@ const ECHO_BYTES: usize = 256 * 1024;
 const ERASE: &[u8] = &[0x15; 10];
 const ERASE_TIMES: usize = 6;
 const BETWEEN_ERASES: Duration = Duration::from_millis(40);
+
+/// Claude gets its time from when it moves. While it stands still, nothing is
+/// known yet about what it makes of our keys.
+struct Patience {
+    since: Instant,
+    moved: Option<Instant>,
+}
+
+impl Patience {
+    fn new() -> Self {
+        Self {
+            since: Instant::now(),
+            moved: None,
+        }
+    }
+
+    fn is_over(&mut self, stands_still: bool, moving: Duration, still: Duration) -> bool {
+        if stands_still && self.moved.is_none() {
+            return self.since.elapsed() >= still;
+        }
+        self.moved.get_or_insert_with(Instant::now).elapsed() >= moving
+    }
+
+    /// Whether Claude stood still for longer than `usual`, before it moved.
+    fn was_long(&self, usual: Duration) -> bool {
+        self.moved
+            .is_none_or(|moved| moved.duration_since(self.since) >= usual)
+    }
+}
 
 /// What the input box holds.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -194,7 +223,7 @@ impl ClaudeSessions {
         if !message.text.is_empty() {
             running.pty.write(pasted(&message.text).as_bytes()).await?;
         }
-        let pasted_at = Instant::now();
+        let mut patience = Patience::new();
         loop {
             let seen = self.look(id, message);
             let is_there = match seen {
@@ -210,8 +239,7 @@ impl ClaudeSessions {
             }
             // An empty box, whatever else Claude draws, has not had it.
             let is_unread = self.drawn(id)? == before || seen == Seen::Nothing;
-            let wait = if is_unread { STILL_WAIT } else { ECHO_WAIT };
-            if pasted_at.elapsed() >= wait {
+            if patience.is_over(is_unread, ECHO_WAIT, STILL_WAIT) {
                 self.nothing_open(id)?;
                 return Err(seen.why_not());
             }
@@ -244,14 +272,16 @@ impl ClaudeSessions {
         message: &Message,
     ) -> Result<(), String> {
         for (at, path) in message.pictures.iter().enumerate() {
+            let before = self.drawn(id)?;
             running.pty.write(pasted(path).as_bytes()).await?;
-            let deadline = Instant::now() + ECHO_WAIT;
+            let mut patience = Patience::new();
             loop {
                 let input_box = self.hub.input_box(id);
                 if input_box.is_some_and(|shown| shown.holds_pictures(message, at + 1)) {
                     break;
                 }
-                if Instant::now() >= deadline {
+                let is_unread = self.drawn(id)? == before;
+                if patience.is_over(is_unread, ECHO_WAIT, STILL_WAIT) {
                     self.nothing_open(id)?;
                     return Err(self.look(id, message).why_not());
                 }
@@ -313,21 +343,16 @@ impl ClaudeSessions {
         let Ok(before) = self.drawn(id) else {
             return Ok(());
         };
-        let pressed_at = Instant::now();
+        let mut patience = Patience::new();
         let is_sent =
             |seen: Seen| !matches!(seen, Seen::Message | Seen::Part) || self.hub.taken(id) > taken;
         while !is_sent(self.look(id, message)) {
             let stands_still = self.drawn(id).is_ok_and(|now| now == before);
-            let wait = if stands_still {
-                SENT_STILL_WAIT
-            } else {
-                SENT_WAIT
-            };
-            if pressed_at.elapsed() < wait {
+            if !patience.is_over(stands_still, SENT_WAIT, SENT_STILL_WAIT) {
                 tokio::time::sleep(POLL).await;
                 continue;
             }
-            if stands_still {
+            if patience.was_long(SENT_WAIT) {
                 // It may read Enter later.
                 let mut left = lock(&running.left_behind);
                 left.add(message);

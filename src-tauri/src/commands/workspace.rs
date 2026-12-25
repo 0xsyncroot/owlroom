@@ -1721,9 +1721,7 @@ pub async fn discover_worktrees(
         .map(|w| w.branch_name.as_str())
         .collect();
 
-    let repo_canon = std::fs::canonicalize(&repo.path)
-        .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| repo.path.clone());
+    let kept = project_folder::folders_in_use(&db).map_err(|e| e.to_string())?;
 
     // First pass: filter the worktree list down to entries that need a
     // size computed. Spawn all the (blocking) size walks up front so they
@@ -1744,8 +1742,9 @@ pub async fn discover_worktrees(
         let wt_canon = std::fs::canonicalize(&wt.path)
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_else(|_| wt.path.clone());
-        // Skip the main repo entry and bare clones — neither is importable.
-        if wt_canon == repo_canon || wt.is_bare {
+        // The repository itself and the folder of a project are the user's,
+        // and a bare clone has no files.
+        if wt.is_bare || project_folder::check_is_only_a_copy(Path::new(&wt.path), &kept).is_err() {
             continue;
         }
         // Skip detached HEAD worktrees — Claudette workspaces require a branch.
@@ -1900,6 +1899,8 @@ pub async fn purge_stray_worktree(
         .collect();
 
     validate_purge_target(&path, &repo.path, &worktrees, &workspace_paths)?;
+    let kept = project_folder::folders_in_use(&db).map_err(|e| e.to_string())?;
+    project_folder::check_is_only_a_copy(Path::new(&path), &kept)?;
 
     // Phase 1: ask git to unregister + remove. Don't error out on failure;
     // git may refuse if the worktree is locked or already gone.
@@ -1973,6 +1974,7 @@ pub async fn import_worktrees(
         })
         .collect();
 
+    let kept = project_folder::folders_in_use(&db).map_err(|e| e.to_string())?;
     let mut created = Vec::new();
 
     for imp in &imports {
@@ -1990,6 +1992,7 @@ pub async fn import_worktrees(
                 imp.path
             ));
         }
+        project_folder::check_is_only_a_copy(&canon, &kept)?;
 
         let ws = Workspace {
             id: uuid::Uuid::new_v4().to_string(),

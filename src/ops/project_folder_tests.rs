@@ -278,6 +278,93 @@ async fn a_folder_further_down_shows_only_its_own_changes() {
     assert_eq!(branch_at(&app).as_deref(), Some("work"));
 }
 
+/// "Import worktrees" lists every checkout of the repository, to take over or
+/// to delete.
+#[tokio::test]
+async fn only_a_copy_is_taken_over_or_deleted() {
+    let project = Project::repository();
+    let app = project.folder.join("packages/app");
+    fs::create_dir_all(&app).unwrap();
+    let at = |name: &str| project.dir.path().canonicalize().unwrap().join(name);
+    for name in ["copy", "opened", "around"] {
+        let path = at(name).to_string_lossy().into_owned();
+        project.git(&["worktree", "add", "-q", "-b", name, &path]);
+    }
+    fs::create_dir_all(at("around/web")).unwrap();
+    let kept: Vec<String> = [app.clone(), at("opened"), at("around/web")]
+        .iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    let check = |path: &Path| check_is_only_a_copy(path, &kept);
+
+    check(&at("copy")).unwrap();
+    // The project is a folder in it, and nobody opened the repository.
+    assert!(check(&project.folder).unwrap_err().contains("repository"));
+    assert!(check_is_only_a_copy(&project.folder, &[]).is_err());
+    assert!(check(&at("opened")).unwrap_err().contains("project"));
+    assert!(check(&at("around")).unwrap_err().contains("project"));
+    // Written another way.
+    assert!(check(&at("copy").join("../opened")).is_err());
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(at("opened"), at("link")).unwrap();
+        assert!(check(&at("link")).is_err());
+    }
+    // Its repository is gone, so it is nothing but files.
+    fs::remove_dir_all(&project.folder).unwrap();
+    check(&at("copy")).unwrap();
+}
+
+#[tokio::test]
+async fn a_submodule_is_a_repository_of_its_own() {
+    let project = Project::repository();
+    let part = project.folder.join("part");
+    let git_dir = project.folder.join(".git/modules/part");
+    fs::create_dir_all(&part).unwrap();
+    fs::create_dir_all(&git_dir).unwrap();
+    fs::write(part.join(".git"), "gitdir: ../.git/modules/part\n").unwrap();
+    assert!(check_is_only_a_copy(&part, &[]).is_err());
+}
+
+#[tokio::test]
+async fn what_is_in_use_is_every_project_and_session() {
+    let project = Project::repository();
+    project.open("a").await;
+    let mut copy = crate::db::test_support::make_workspace("copy", "r1", "b");
+    copy.worktree_path = Some("/copies/b".into());
+    project.db().insert_workspace(&copy).unwrap();
+    let mut folders = folders_in_use(&project.db()).unwrap();
+    folders.sort();
+    folders.dedup();
+    let mut all = vec![project.path(), "/copies/b".to_string()];
+    all.sort();
+    assert_eq!(folders, all);
+}
+
+/// Whoever asks for it: a new session, the command palette, or "run again".
+#[tokio::test]
+async fn the_setup_script_never_runs_in_the_projects_folder() {
+    let project = Project::repository();
+    let mut ws = project.open("a").await.workspace;
+    let run = async |ws: &Workspace| {
+        crate::ops::workspace::resolve_and_run_setup_streaming(
+            ws,
+            &project.folder,
+            &project.folder,
+            Some("echo ran > ran.txt"),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+    };
+    assert!(run(&ws).await.is_none());
+    assert!(!project.folder.join("ran.txt").exists());
+    ws.in_project = false;
+    assert!(run(&ws).await.is_some_and(|done| done.success));
+}
+
 #[tokio::test]
 async fn a_folder_without_git_has_nothing_to_compare_with() {
     let project = Project::plain();
