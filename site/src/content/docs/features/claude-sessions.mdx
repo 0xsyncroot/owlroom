@@ -56,6 +56,8 @@ Type in the message box and press `Enter`. `Shift + Enter` starts a new line. `S
 
 What you typed stays in the box when you switch to another session. If a message doesn't reach Claude, it comes back into the box.
 
+When somebody has a half-written text in the terminal of the same session, your message still goes in. Owlroom puts that text aside with Claude Code's own `Ctrl + S`, and Claude Code puts it back after your message. Only a shell command that starts with `!`, or a second text while one is aside already, makes your message wait.
+
 ### While Claude works
 
 You can send more messages while Claude works. They wait in Claude Code's own queue and appear at the end of the chat. Claude reads them after the current work.

@@ -10,6 +10,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::attachments::Prompt;
+use super::input_box::InputBox;
 use super::manager::{ClaudeSessions, Running, lock};
 use super::message::Message;
 use super::prompt::{
@@ -42,6 +43,12 @@ const ECHO_BYTES: usize = 256 * 1024;
 /// and leave the text while it works. Open questions ignore Ctrl+U.
 const ERASE: &[u8] = &[0x15; 10];
 const ERASE_TIMES: usize = 6;
+/// Ctrl+S: Claude puts the text of the box aside, and back by itself after
+/// the next message. In an empty box it puts it back at once.
+const ASIDE: &[u8] = b"\x13";
+/// Whoever is about to press Enter gets this long, and so does Claude to
+/// empty the box.
+const ASIDE_AFTER: Duration = Duration::from_millis(500);
 const BETWEEN_ERASES: Duration = Duration::from_millis(40);
 
 /// Claude gets its time from when it moves. While it stands still, nothing is
@@ -66,6 +73,11 @@ impl Patience {
         self.moved.get_or_insert_with(Instant::now).elapsed() >= moving
     }
 
+    /// It has not come to our keys yet, whatever it drew.
+    fn starts_over(&mut self) {
+        self.moved = None;
+    }
+
     /// Whether Claude stood still for longer than `usual`, before it moved.
     fn was_long(&self, usual: Duration) -> bool {
         self.moved
@@ -77,7 +89,7 @@ impl Patience {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Seen {
     Message,
-    /// Not all of the message, and nothing else.
+    /// Not all of the message, or what became of our keys, and nothing else.
     Part,
     Nothing,
     Other,
@@ -98,6 +110,13 @@ impl Seen {
     }
 }
 
+/// The keyboard, with an empty box.
+pub(super) struct EmptyLine<'a> {
+    _input: tokio::sync::MutexGuard<'a, ()>,
+    /// Somebody's text was in the box, and Claude keeps it.
+    has_put_aside: bool,
+}
+
 impl ClaudeSessions {
     /// The keyboard, once nothing waits for Enter in the box: ours would send
     /// it too.
@@ -105,9 +124,14 @@ impl ClaudeSessions {
         &self,
         id: &str,
         running: &'a Running,
-    ) -> Result<tokio::sync::MutexGuard<'a, ()>, String> {
+    ) -> Result<EmptyLine<'a>, String> {
         let (asked_at, before) = (Instant::now(), self.drawn(id)?);
         let mut was_empty = true;
+        let mut may_put_aside = true;
+        let line = |input, has_put_aside| EmptyLine {
+            _input: input,
+            has_put_aside,
+        };
         loop {
             let input = running.input.lock().await;
             let input_box = self.hub.input_box(id);
@@ -120,7 +144,7 @@ impl ClaudeSessions {
                 let is_settled = left.is_settled(drawn);
                 if is_empty && !is_hidden && !has_draft && is_settled {
                     left.forget();
-                    return Ok(input);
+                    return Ok(line(input, false));
                 }
                 let shown = input_box.as_ref();
                 let is_ours = shown.is_some_and(|shown| left.is_all_of(shown, has_draft));
@@ -132,6 +156,14 @@ impl ClaudeSessions {
                 self.erase(id, running).await?;
             }
             was_empty &= input_box.is_some() && is_empty;
+            let is_theirs = !is_empty && !is_ours && !is_entered;
+            if is_theirs && may_put_aside && asked_at.elapsed() >= ASIDE_AFTER {
+                may_put_aside = false;
+                if self.put_aside(id, running).await? {
+                    lock(&running.left_behind).forget();
+                    return Ok(line(input, true));
+                }
+            }
             // Nobody typed, and Claude has drawn nothing since: what shows is
             // most likely the message before ours, which it has taken.
             let is_old = !is_empty && !has_draft && drawn == before;
@@ -143,7 +175,7 @@ impl ClaudeSessions {
             if asked_at.elapsed() >= wait.max(DRAFT_WAIT) {
                 // The keys looked like a draft, but the box knows better.
                 if was_empty && self.hub.forget_draft(id, DRAFT_WAIT) {
-                    return Ok(input);
+                    return Ok(line(input, false));
                 }
                 let why = match (is_hidden, is_ours || is_entered) {
                     (true, _) => Seen::NoBox,
@@ -157,8 +189,43 @@ impl ClaudeSessions {
         }
     }
 
-    /// With the keyboard and an empty box.
+    /// Whether the box is empty now, and gets its text back later.
+    async fn put_aside(&self, id: &str, running: &Running) -> Result<bool, String> {
+        if self.nothing_open(id).is_err() || !self.hub.can_go_aside(id) {
+            return Ok(false);
+        }
+        let before = self.drawn(id)?;
+        running.pty.write(ASIDE).await?;
+        let mut patience = Patience::new();
+        loop {
+            if self.hub.input_box(id).is_some_and(|shown| shown.is_empty()) {
+                return Ok(true);
+            }
+            if patience.is_over(self.drawn(id)? == before, ECHO_WAIT, STILL_WAIT) {
+                return Ok(false);
+            }
+            tokio::time::sleep(POLL).await;
+        }
+    }
+
     pub(super) async fn paste_and_enter(
+        &self,
+        id: &str,
+        running: &Running,
+        line: EmptyLine<'_>,
+        prompt: &Prompt,
+        sender: &Viewer,
+    ) -> Result<(), String> {
+        let sent = self.paste_once_or_twice(id, running, prompt, sender).await;
+        let is_empty = || self.hub.input_box(id).is_some_and(|shown| shown.is_empty());
+        if sent.is_err() && line.has_put_aside && is_empty() {
+            // No message went out that would bring it back.
+            running.pty.write(ASIDE).await?;
+        }
+        sent
+    }
+
+    async fn paste_once_or_twice(
         &self,
         id: &str,
         running: &Running,
@@ -168,9 +235,10 @@ impl ClaudeSessions {
         self.nothing_open(id)?;
         let named = || Arc::new(Message::new(&prompt.all_named()));
         // Without a box nobody can see whether Claude took the pictures.
-        let mut message = match self.hub.input_box(id) {
-            Some(_) => Arc::new(Message::with_pictures(prompt)),
-            None => named(),
+        // One that is gone for a moment is only drawn again.
+        let mut message = match self.hub.had_box(id) {
+            true => Arc::new(Message::with_pictures(prompt)),
+            false => named(),
         };
         let mut pasted = self.paste(id, running, &message, sender).await;
         if let Err(why) = &pasted {
@@ -200,11 +268,15 @@ impl ClaudeSessions {
         sent
     }
 
-    fn look(&self, id: &str, message: &Message) -> Seen {
+    fn look(&self, id: &str, running: &Running, message: &Message) -> Seen {
+        let is_ours = |shown: &InputBox| {
+            let typed = self.hub.has_draft(id);
+            shown.is_from(message) || lock(&running.left_behind).is_all_of(shown, typed)
+        };
         match self.hub.input_box(id) {
             Some(shown) if shown.holds(message) => Seen::Message,
             Some(shown) if shown.is_empty() => Seen::Nothing,
-            Some(shown) if shown.is_from(message) => Seen::Part,
+            Some(shown) if is_ours(&shown) => Seen::Part,
             Some(_) => Seen::Other,
             None if self.hub.had_box(id) => Seen::NoBox,
             None => Seen::NeverABox,
@@ -232,7 +304,7 @@ impl ClaudeSessions {
         }
         let mut patience = Patience::new();
         loop {
-            let seen = self.look(id, message);
+            let seen = self.look(id, running, message);
             let is_there = match seen {
                 Seen::Message => true,
                 Seen::NeverABox => {
@@ -244,8 +316,10 @@ impl ClaudeSessions {
             if is_there {
                 break;
             }
-            // An empty box, whatever else Claude draws, has not had it.
-            let is_unread = self.drawn(id)? == before || seen == Seen::Nothing;
+            // A box without it, whatever else Claude draws, has not had it.
+            let is_unread = self.drawn(id)? == before
+                || seen == Seen::Nothing
+                || self.shows_only(id, message, message.pictures.len());
             if patience.is_over(is_unread, ECHO_WAIT, STILL_WAIT) {
                 self.nothing_open(id)?;
                 return Err(seen.why_not());
@@ -262,7 +336,7 @@ impl ClaudeSessions {
                 return Err(NOT_FOUND.to_string());
             }
             self.nothing_open(id)?;
-            match self.look(id, message) {
+            match self.look(id, running, message) {
                 Seen::Message | Seen::NeverABox => return Ok(()),
                 seen if Instant::now() >= deadline => return Err(seen.why_not()),
                 _ => tokio::time::sleep(POLL).await,
@@ -270,8 +344,15 @@ impl ClaudeSessions {
         }
     }
 
+    fn shows_only(&self, id: &str, message: &Message, pictures: usize) -> bool {
+        let input_box = self.hub.input_box(id);
+        input_box.is_some_and(|shown| shown.holds_pictures(message, pictures))
+    }
+
     /// Claude reads a picture when its path is pasted alone, and shows a
-    /// number for it. One that it can't read stays a path.
+    /// number for it. One that it can't read stays a path, which it shows
+    /// soon. Until then it is reading, for seconds on a busy computer: what
+    /// we typed meanwhile would stand next to the picture in the end.
     async fn paste_pictures(
         &self,
         id: &str,
@@ -282,15 +363,14 @@ impl ClaudeSessions {
             let before = self.drawn(id)?;
             running.pty.write(pasted(path).as_bytes()).await?;
             let mut patience = Patience::new();
-            loop {
-                let input_box = self.hub.input_box(id);
-                if input_box.is_some_and(|shown| shown.holds_pictures(message, at + 1)) {
-                    break;
+            while !self.shows_only(id, message, at + 1) {
+                let is_reading = self.drawn(id)? == before || self.shows_only(id, message, at);
+                if is_reading {
+                    patience.starts_over();
                 }
-                let is_unread = self.drawn(id)? == before;
-                if patience.is_over(is_unread, ECHO_WAIT, STILL_WAIT) {
+                if patience.is_over(is_reading, ECHO_WAIT, STILL_WAIT) {
                     self.nothing_open(id)?;
-                    return Err(self.look(id, message).why_not());
+                    return Err(self.look(id, running, message).why_not());
                 }
                 tokio::time::sleep(POLL).await;
             }
@@ -307,7 +387,7 @@ impl ClaudeSessions {
         message: &Arc<Message>,
     ) -> Result<bool, String> {
         lock(&running.left_behind).add(message);
-        if matches!(self.look(id, message), Seen::Other | Seen::NoBox) {
+        if matches!(self.look(id, running, message), Seen::Other | Seen::NoBox) {
             return Ok(false);
         }
         let before = self.erase(id, running).await?;
@@ -315,7 +395,7 @@ impl ClaudeSessions {
         loop {
             // While it is stuck, Claude may still have to read the paste.
             let has_moved = self.drawn(id)? > before;
-            if has_moved && self.look(id, message) == Seen::Nothing {
+            if has_moved && self.look(id, running, message) == Seen::Nothing {
                 return Ok(true);
             }
             if Instant::now() >= deadline {
@@ -353,7 +433,7 @@ impl ClaudeSessions {
         let mut patience = Patience::new();
         let is_sent =
             |seen: Seen| !matches!(seen, Seen::Message | Seen::Part) || self.hub.taken(id) > taken;
-        while !is_sent(self.look(id, message)) {
+        while !is_sent(self.look(id, running, message)) {
             let stands_still = self.drawn(id).is_ok_and(|now| now == before);
             if !patience.is_over(stands_still, SENT_WAIT, SENT_STILL_WAIT) {
                 tokio::time::sleep(POLL).await;
@@ -370,7 +450,7 @@ impl ClaudeSessions {
             let is_late = self.hub.taken(id) > taken;
             return is_late.then_some(()).ok_or_else(|| NOT_TAKEN.to_string());
         }
-        if matches!(self.look(id, message), Seen::Message | Seen::Part) {
+        if matches!(self.look(id, running, message), Seen::Message | Seen::Part) {
             lock(&running.left_behind).entered(message);
         }
         Ok(())

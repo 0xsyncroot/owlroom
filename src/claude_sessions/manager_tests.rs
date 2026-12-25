@@ -1,6 +1,7 @@
 //! Real processes in real terminals: `sh` scripts stand in for `claude`.
 
 use super::*;
+use crate::claude_sessions::attachments::Prompt;
 use crate::claude_sessions::message::Message;
 use crate::claude_sessions::prompt::{
     NOT_CONFIRMED, NOT_TAKEN, SOMEONE_IS_TYPING, STILL_STARTING, WAITING_FOR_ANSWER,
@@ -694,6 +695,13 @@ async fn text_in_the_box_is_left_alone() {
     let script = draw("old words") + "exec cat >> input";
     let (sent, input) = send_into(&script, "do it now").await;
     assert_eq!(sent.unwrap_err(), SOMEONE_IS_TYPING);
+    // This Claude doesn't put it aside.
+    assert_eq!(input, "\x13");
+
+    // Claude would not put this one back.
+    let script = r"printf '\033[2;1H! ls -l'; ".to_string() + "exec cat >> input";
+    let (sent, input) = send_into(&script, "do it now").await;
+    assert_eq!(sent.unwrap_err(), SOMEONE_IS_TYPING);
     assert_eq!(input, "");
 
     // It came back while ours was pasted.
@@ -701,6 +709,87 @@ async fn text_in_the_box_is_left_alone() {
     let (sent, input) = send_into(&script, "do it now").await;
     assert_eq!(sent.unwrap_err(), SOMEONE_IS_TYPING);
     assert_eq!(input, "\x1b[200~do it now\x1b[201~");
+}
+
+/// Without hooks only the screen tells whether Claude asks something.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_that_begins_like_a_choice_does_not_block_the_next_one() {
+    let script = r"printf '\033[H\033[J❯ 1. fix it\r\n  2. test it\r\n────────\r\n❯ \r\n────────'; take 21; printf '\033[4;3Hdo it now'; take 1; printf '\033[4;3H\033[K'; exec cat >> input";
+    let (sent, input) = send_into(script, "do it now").await;
+    sent.unwrap();
+    assert_eq!(input, "\x1b[200~do it now\x1b[201~\r");
+}
+
+/// Nobody has to wait for somebody else's half a sentence.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_makes_room_and_comes_back() {
+    let draft = draw("old words");
+    let ours = draw("do it now");
+    let script =
+        format!("{draft}take 1; {EMPTY}take 21; {ours}take 1; {EMPTY}{draft}exec cat >> input");
+    let (sent, input) = send_into(&script, "do it now").await;
+    sent.unwrap();
+    assert_eq!(input, "\x13\x1b[200~do it now\x1b[201~\r");
+
+    // Ours did not get through, so nothing else brings it back.
+    let script = format!("{draft}take 1; {EMPTY}take 81; {EMPTY}take 81; {EMPTY}exec cat >> input");
+    let (sent, input) = send_into(&script, "do it now").await;
+    assert_eq!(sent.unwrap_err(), NOT_TAKEN);
+    let once = format!("\x1b[200~do it now\x1b[201~{}", "\x15".repeat(60));
+    assert_eq!(input, format!("\x13{once}{once}\x13"));
+}
+
+async fn send_picture_into(script: &str) -> (Result<(), String>, String) {
+    let rig = Rig::new(&with_a_box(script));
+    let prompt = Prompt {
+        pictures: vec!["/p/a.png".into()],
+        ..Prompt::from("do it now")
+    };
+    let sender = Viewer::new(LOCAL_VIEWER, "", "");
+    let sent = rig.sessions.send_with_files(ID, prompt, sender).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let input = read(&rig.file("input"));
+    rig.sessions.stop_all().await;
+    (sent, String::from_utf8(input).unwrap())
+}
+
+/// It says "Pasting…" at once, and may need seconds on a busy computer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_picture_gets_the_time_that_claude_needs_to_read_it() {
+    let path = "\x1b[200~/p/a.png\x1b[201~";
+    let reads =
+        r"for n in 1 2 3 4 5 6 7 8; do printf '\033[4;1H  Pasting… %s' $n; sleep 0.2; done; ";
+    let both = draw("[Image #1] do it now");
+    let script = format!(
+        "take 20; {reads}{}take 21; {both}take 1; {EMPTY}exec cat >> input",
+        draw("[Image #1]")
+    );
+    let (sent, input) = send_picture_into(&script).await;
+    sent.unwrap();
+    assert_eq!(input, format!("{path}\x1b[200~do it now\x1b[201~\r"));
+
+    // One that it can't read stays a path, and is named instead.
+    let stays = draw("/p/a.png");
+    let named = "\x1b[200~do it now @\"/p/a.png\"\x1b[201~";
+    let script = format!(
+        "take 20; {stays}take 60; {EMPTY}take {}; {}take 2; {EMPTY}exec cat >> input",
+        named.len(),
+        draw("do it now @\"/p/a.png\"")
+    );
+    let (sent, input) = send_picture_into(&script).await;
+    sent.unwrap();
+    let erased = "\x15".repeat(60);
+    assert_eq!(input, format!("{path}{erased}{named} \r"));
+
+    // Even later, it stands next to what was sent in its place.
+    let late = draw("[Image #1] [Pasted text #2 +3 lines]");
+    let script = format!(
+        "take 20; {reads}{reads}take 60; {EMPTY}take {}; {late}exec cat >> input",
+        named.len()
+    );
+    let (sent, input) = send_picture_into(&script).await;
+    assert_eq!(sent.unwrap_err(), NOT_TAKEN, "nobody is typing");
+    assert_eq!(input, format!("{path}{erased}{named}{erased}"));
 }
 
 /// A list that a person opened, such as with `/resume`, comes without a hook.

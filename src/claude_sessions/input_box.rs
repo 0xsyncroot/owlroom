@@ -85,7 +85,20 @@ impl InputBox {
 
     /// Only the first `count` pictures of the message.
     pub(super) fn holds_pictures(&self, message: &Message, count: usize) -> bool {
-        message.shows_pictures(&self.text, count)
+        match count {
+            0 => self.is_empty(),
+            _ => message.shows_pictures(&self.text, count),
+        }
+    }
+
+    /// Text that Claude can put aside, and back once a message went out. It
+    /// doesn't put back a shell command, and has room for one text only.
+    pub(super) fn can_go_aside(&self, rows: &[String]) -> bool {
+        let news = place(rows).map(|place| &rows[place.start.saturating_sub(3)..place.start]);
+        let is_taken = |row: &String| row.to_lowercase().contains("stashed");
+        !self.is_empty()
+            && !self.text.starts_with('!')
+            && news.is_some_and(|rows| !rows.iter().any(is_taken))
     }
 }
 
@@ -199,6 +212,22 @@ mod tests {
         assert!(holds("[Pasted text #3 +12 lines]", "a\nb"));
         assert!(!holds("old [Pasted text #3 +12 lines]", "a\nb"));
         assert!(!holds("[Pasted text #1][Pasted text #2]", "a\nb"));
+    }
+
+    /// As 2.1.358 draws them.
+    #[test]
+    fn a_draft_goes_aside_when_it_comes_back() {
+        let can = |news: &str, inside: &str| {
+            let screen = format!("● Hi.\n\n   {news}\n────────\n{inside}\n────────\n  ⏵⏵ bypass");
+            let rows: Vec<_> = screen.lines().map(str::to_string).collect();
+            read(&screen).unwrap().can_go_aside(&rows)
+        };
+        assert!(can("◐ medium · /effort", "❯ half a draft"));
+        assert!(can("draft restored", "❯ [Image #1] with words"));
+        assert!(!can("◐ medium · /effort", "❯"));
+        assert!(!can("◐ medium · /effort", "! ls -l"));
+        assert!(!can("◐ medium · /effort · draft stashed", "❯ another"));
+        assert!(!can("› Stashed (auto-restores after submit)", "❯ another"));
     }
 
     #[test]

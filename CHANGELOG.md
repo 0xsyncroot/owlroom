@@ -4,6 +4,8 @@
 
 - **Instructions and memory** are two entries in the right column now, and each opens in the app. Before, a click only opened `/memory` in the terminal view, and the chat showed nothing. You can edit the instructions there, and see what Claude remembers about the project.
 - **A new session opens in the chat and stays there.** Before, it jumped to the terminal and back when Claude needed more than 2.5 seconds to start.
+- **Messages with pictures arrive on a busy computer.** Claude Code may need seconds to read a picture. Owlroom waited two, and then said "someone is typing" although nobody was.
+- **A half-written text in the terminal no longer blocks a message.** Owlroom puts it aside with Claude Code's own `Ctrl + S`, and Claude Code puts it back after the message.
 
 ## 0.0.2 - 2026-12-25
 

@@ -84,11 +84,12 @@ impl ClaudeSessions {
             self.wait_until_ready(id).await?;
             let turn = tokio::time::timeout(TURN_WAIT, running.turn.lock()).await;
             let _turn = turn.map_err(|_| MANY_MESSAGES)?;
-            let _input = self.empty_line(id, &running).await?;
+            let line = self.empty_line(id, &running).await?;
             if !may_send() {
                 return Err(NOT_FOUND.to_string());
             }
-            self.paste_and_enter(id, &running, &prompt, &sender).await?;
+            self.paste_and_enter(id, &running, line, &prompt, &sender)
+                .await?;
         }
         self.hub.sent(id, sender, Moment::now());
         self.touched(id);
@@ -135,8 +136,9 @@ impl ClaudeSessions {
         let (hooked, waiting) = self.hub.waiting(id).ok_or("Claude has ended")?;
         let open = match waiting {
             Some(reason) => reason.needs_answer(),
-            // Hooks are off or not there yet: look at the screen.
-            None if !hooked => {
+            // Hooks are off or not there yet: look at the screen. Above the
+            // input box may stand a message that begins like a choice.
+            None if !hooked && self.hub.input_box(id).is_none() => {
                 self.question(id).is_some()
                     || shown_text(&self.hub, id, SCREEN_BYTES)
                         .is_some_and(|text| shows_choices(&text))

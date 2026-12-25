@@ -1029,6 +1029,13 @@ impl Hub {
         Some(input_box)
     }
 
+    pub(super) fn can_go_aside(&self, id: &str) -> bool {
+        let rows = self.screen(id);
+        self.input_box(id)
+            .zip(rows)
+            .is_some_and(|(shown, rows)| shown.can_go_aside(&rows))
+    }
+
     /// The permission mode that Claude shows below its input box.
     pub(super) fn mode(&self, id: &str) -> Option<&'static str> {
         mode::shown_in(InputBox::footer(&self.screen(id)?)?)
