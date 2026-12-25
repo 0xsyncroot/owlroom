@@ -336,10 +336,14 @@ pub(crate) fn claude_transcript_path_in(
     worktree_path: &str,
     session_id: &str,
 ) -> PathBuf {
+    claude_project_dir_in(config_dir, worktree_path).join(format!("{session_id}.jsonl"))
+}
+
+/// Where Claude Code keeps what belongs to the project in a folder.
+pub(crate) fn claude_project_dir_in(config_dir: &Path, folder: &str) -> PathBuf {
     config_dir
         .join("projects")
-        .join(sanitize_claude_project_path(worktree_path))
-        .join(format!("{session_id}.jsonl"))
+        .join(sanitize_claude_project_path(folder))
 }
 
 /// Persist a Claude Code custom title for a session transcript.

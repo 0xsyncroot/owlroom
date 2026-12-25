@@ -339,6 +339,48 @@ async fn the_overview_is_for_those_who_may_see_the_session() {
     assert_eq!(refused.unwrap_err(), NOT_FOUND);
 }
 
+/// The person's own files stay on their machine.
+#[tokio::test(flavor = "multi_thread")]
+async fn other_machines_read_only_the_instructions_of_the_project() {
+    let rig = Rig::new();
+    let dir = &rig.host.dir;
+    std::fs::create_dir_all(dir.join("config")).unwrap();
+    std::fs::write(dir.join("CLAUDE.md"), "for all").unwrap();
+    std::fs::write(dir.join("CLAUDE.local.md"), "secret").unwrap();
+    std::fs::write(dir.join("config/CLAUDE.md"), "secret").unwrap();
+    let _seen = rig.open(&rig.id).await;
+    let (out, _) = out_channel();
+    let params = json!({ "chat_session_id": rig.id, "whose": "project", "text": "x" });
+    let call = async |method: &str, remote: bool| {
+        rig.sessions.rpc(method, &params, &me(), &out, remote).await
+    };
+    let here = call("get_claude_instructions", false).await.unwrap();
+    let here = here.unwrap();
+    assert_eq!(here["project"]["text"], "for all");
+    assert_eq!(here["local"]["text"], "secret");
+    assert_eq!(here["user"]["text"], "secret");
+    let there = call("get_claude_instructions", true).await.unwrap();
+    let there = there.unwrap();
+    assert_eq!(there["project"], here["project"]);
+    assert!(!there.to_string().contains("secret"), "{there}");
+    for method in ["save_claude_instructions", "list_claude_notes"] {
+        assert!(call(method, true).await.is_none(), "{method}");
+    }
+    #[cfg(unix)]
+    {
+        let outside = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(outside.path(), "secret").unwrap();
+        std::fs::remove_file(dir.join("CLAUDE.md")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), dir.join("CLAUDE.md")).unwrap();
+        let there = call("get_claude_instructions", true).await.unwrap();
+        assert_eq!(there.unwrap()["project"]["text"], "");
+    }
+    rig.sessions.hub.set_shared(&rig.id, false, Moment::now());
+    let refused = call("get_claude_instructions", true).await.unwrap();
+    assert_eq!(refused.unwrap_err(), NOT_FOUND);
+    rig.sessions.stop_all().await;
+}
+
 fn titled(title: &str) -> Value {
     json!({"type": "ai-title", "aiTitle": title})
 }

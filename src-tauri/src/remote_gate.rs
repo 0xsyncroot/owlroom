@@ -147,6 +147,7 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         | "list_claude_session_prompts"
         | "list_claude_session_activity"
         | "get_claude_session_overview"
+        | "get_claude_instructions"
         | "open_claude_chat"
         | "load_claude_chat"
         | "load_claude_chat_file"

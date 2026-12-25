@@ -137,13 +137,22 @@ The right panel has three tabs: **Overview**, **Files** and **Changes**. It is o
 
 **Overview** shows, for the session in front of you:
 
-- **Environment**: the computer, the project's folder and the branch with the number of changed lines. Click the folder to open it, or the branch to see **Changes**. **Instructions and memory** and **Connectors** open Claude's own `/memory` and `/mcp`; they wait while Claude works. **Remote** lets [other people](/owlroom/features/working-together/) into the session.
+- **Environment**: the computer, the project's folder and the branch with the number of changed lines. Click the folder to open it, or the branch to see **Changes**. **Instructions** and **Memory** show [what Claude reads and remembers](#instructions-and-memory). **Connectors** opens Claude's own `/mcp`; it waits while Claude works. **Remote** lets [other people](/owlroom/features/working-together/) into the session.
 - **Human Team**: the people connected to this computer. It appears when the computer is shared or the session is on another machine. See [Human Team](/owlroom/features/working-together/#human-team).
 - **Tasks**: Claude's task list, four lines around the task in progress.
 - **Background tasks**: agents and commands that Claude started and doesn't wait for, with their running time. Click one to see its place in the chat. **Manage in Claude Code** on a running one opens Claude Code's `/tasks`. The finished ones are folded, with the number that failed.
 - **Files**: the project's files that Claude wrote or changed in this session, the newest first. Click one to open it. Right-click it to open it in your editor or to copy its path.
 
 **Background tasks** and **Files** appear when there is something to show.
+
+### Instructions and memory
+
+Both open in a dialog, also while Claude works.
+
+- **Instructions** are the texts that Claude reads when a session starts. **Everyone on this project** is `CLAUDE.md` in the project's folder (or `.claude/CLAUDE.md`, if that is the one you have), **Only me** is `CLAUDE.local.md` there, and **Personal instructions** is `~/.claude/CLAUDE.md`, for all your projects. Write in the box and choose **Save**. Nothing is lost when you click beside the dialog, and Owlroom does not write over a file that somebody changed meanwhile.
+- **Memory** is what Claude saved about the project by itself, the newest first. **Ask Claude to edit** starts a message that names the note; say what to change and send it.
+
+In a session on another machine you can read the project's instructions. That machine's personal texts and Claude's memory stay there.
 
 ## Leave, stop, close
 

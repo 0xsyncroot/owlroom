@@ -3,6 +3,7 @@
 
 use owlroom::claude_sessions::activity::ActivityPage;
 use owlroom::claude_sessions::chat::{AskAnswer, CHAT_EVENT, ChatPage, OlderEntries, Picture};
+use owlroom::claude_sessions::notes::{InstructionFile, Instructions, Notes, Whose};
 use owlroom::claude_sessions::overview::Overview;
 use owlroom::claude_sessions::{
     ClaudeSessions, LOCAL_VIEWER, LiveSession, NOT_FOUND, OpenReply, PtyOut, Viewer,
@@ -205,6 +206,40 @@ pub async fn get_claude_session_overview(
     state: State<'_, AppState>,
 ) -> Result<Overview, String> {
     state.claude_sessions.overview(&chat_session_id).await
+}
+
+/// The files Claude reads when it starts: the project's, and the person's own.
+#[tauri::command]
+pub async fn get_claude_instructions(
+    chat_session_id: String,
+    state: State<'_, AppState>,
+) -> Result<Instructions, String> {
+    let sessions = &state.claude_sessions;
+    sessions.instructions(&chat_session_id, false).await
+}
+
+/// Fails with `CHANGED_MEANWHILE` when the file is not the one `stamp` names.
+#[tauri::command]
+pub async fn save_claude_instructions(
+    chat_session_id: String,
+    whose: Whose,
+    text: String,
+    stamp: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<InstructionFile, String> {
+    state
+        .claude_sessions
+        .save_instructions(&chat_session_id, whose, text, stamp)
+        .await
+}
+
+/// What Claude saved about the project by itself.
+#[tauri::command]
+pub async fn list_claude_notes(
+    chat_session_id: String,
+    state: State<'_, AppState>,
+) -> Result<Notes, String> {
+    state.claude_sessions.notes(&chat_session_id).await
 }
 
 /// A new session that goes on from the conversation of this one, which goes on

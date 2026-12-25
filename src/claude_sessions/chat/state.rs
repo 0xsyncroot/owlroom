@@ -20,8 +20,9 @@ use super::super::launch;
 use super::super::lead;
 use super::super::manager::ClaudeSessions;
 use super::super::mode;
-use super::super::{ClaudeHost, Moment, NativeCommand, OutSink};
+use super::super::{ClaudeHost, Moment, NOT_FOUND, NativeCommand, OutSink};
 use super::ask::Asks;
+use super::background::workspace_of;
 use super::follow::Follower;
 use super::http::{self, Pass, Receiver, Reply};
 use super::lines::complete_end;
@@ -260,6 +261,25 @@ impl Chats {
         let left = lock(&self.1);
         left.iter()
             .any(|(i, v, o)| i == id && v == viewer_id && o == opening)
+    }
+
+    /// The folder a session works in, and Claude's config folder for it. May
+    /// block.
+    pub(in super::super) fn folders(
+        &self,
+        host: &dyn ClaudeHost,
+        id: &str,
+    ) -> Result<(PathBuf, PathBuf), String> {
+        let db = host.open_db()?;
+        let workspace = workspace_of(&db, id)?.ok_or(NOT_FOUND)?;
+        let chat = self.of(id);
+        let running = lock(&chat.state)
+            .run
+            .as_ref()
+            .and_then(|run| run.config_dir.clone());
+        let config = running.or_else(|| place::config_dir_in(&db, &workspace.id));
+        let folder = workspace.worktree_path.map(PathBuf::from);
+        folder.zip(config).ok_or_else(|| NOT_FOUND.to_string())
     }
 
     pub(super) fn of(&self, id: &str) -> Arc<Chat> {

@@ -243,6 +243,17 @@ pub fn is_outside(folder: &Path) -> bool {
     !(folder.ancestors()).any(|up| up.join(".git").exists() || is_bare(up))
 }
 
+/// The main folder of the repository that `folder` is in, also when that is in
+/// another worktree of it. `None` outside a repository.
+pub fn main_checkout(folder: &Path) -> Option<PathBuf> {
+    let checkout = folder.ancestors().find(|up| up.join(".git").exists())?;
+    let shared = Refs::open(checkout).and_then(|refs| refs.common_dir.canonicalize().ok());
+    // Otherwise a submodule, or a repository without files of its own.
+    let shared = shared.filter(|dir| dir.file_name().is_some_and(|name| name == ".git"));
+    let main = shared.as_deref().and_then(Path::parent);
+    Some(main.unwrap_or(checkout).to_path_buf())
+}
+
 /// The top of the checkout that `folder` is in, and the way from there to
 /// `folder`: empty, or like `"packages/app/"`.
 pub(crate) fn place_in_checkout(folder: &Path) -> (PathBuf, String) {

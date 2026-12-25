@@ -2,17 +2,28 @@ import { errorText } from "../claude-session/openError";
 import { useAppStore } from "../../stores/useAppStore";
 
 /** The message boxes on screen, by session. */
-const boxes = new Map<string, (text: string) => void>();
+const boxes = new Map<string, (change: (now: string) => string) => void>();
 
 const inFront = (text: string, now: string) => [text, now].filter(Boolean).join("\n\n");
 
 /** Let `write` take what comes back while a session's box is on screen. */
 export function openBox(sessionId: string, write: (change: (now: string) => string) => void) {
-  const take = (text: string) => write((now) => inFront(text, now));
-  boxes.set(sessionId, take);
+  // Its own function each time: a box that goes takes only itself away.
+  const box = (change: (now: string) => string) => write(change);
+  boxes.set(sessionId, box);
   return () => {
-    if (boxes.get(sessionId) === take) boxes.delete(sessionId);
+    if (boxes.get(sessionId) === box) boxes.delete(sessionId);
   };
+}
+
+/** Write the start of a message for the person to go on with, after what is
+ *  in the box already. */
+export function startMessage(sessionId: string, text: string): void {
+  const change = (now: string) => inFront(now, text);
+  const box = boxes.get(sessionId);
+  if (box) return box(change);
+  const store = useAppStore.getState();
+  store.setChatDraft(sessionId, change(store.chatDrafts[sessionId] ?? ""));
 }
 
 /**
@@ -22,7 +33,7 @@ export function openBox(sessionId: string, write: (change: (now: string) => stri
  */
 export function giveBack(sessionId: string, text: string, error?: unknown): void {
   const box = boxes.get(sessionId);
-  if (box) return box(text);
+  if (box) return box((now) => inFront(text, now));
   const store = useAppStore.getState();
   store.setChatDraft(sessionId, inFront(text, store.chatDrafts[sessionId] ?? ""));
   store.setClaudeNotSent(sessionId, true, error === undefined ? "" : errorText(error));

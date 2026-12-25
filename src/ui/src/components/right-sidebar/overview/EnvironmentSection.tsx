@@ -5,6 +5,7 @@ import { selectClaudeSession } from "../../../stores/slices/claudeSessionsSlice"
 import { useAppStore } from "../../../stores/useAppStore";
 import type { Workspace } from "../../../types";
 import type { ClaudeSessionEntry } from "../../../types/claudeSession";
+import { NotesRows } from "../../claude-notes/NotesRows";
 import { useMachine } from "../../machines/machine";
 import { setSessionRemote } from "../../sessions/sessionActions";
 import { Icon, Switch, type IconName } from "../../ui";
@@ -37,7 +38,7 @@ export const EnvironmentSection = memo(function EnvironmentSection({
       <BranchRow workspace={workspace} />
       {claude && (
         <>
-          <CommandRow session={claude} icon="file-text" label={t("memory")} command="/memory" />
+          <NotesRows session={claude} workspace={workspace} />
           <CommandRow session={claude} icon="connector" label={t("connectors")} command="/mcp" />
           {claude.connectionId === null && <RemoteRow session={claude} />}
         </>

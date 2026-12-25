@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Instructions and memory** are two entries in the right column now, and each opens in the app. Before, a click only opened `/memory` in the terminal view, and the chat showed nothing. You can edit the instructions there, and see what Claude remembers about the project.
+
 ## 0.0.2 - 2026-12-25
 
 - **Windows:** Owlroom brings Microsoft's Visual C++ files with it. 0.0.1 did not open on a computer without them.

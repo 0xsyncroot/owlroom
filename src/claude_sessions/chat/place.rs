@@ -10,6 +10,7 @@ use super::super::{ClaudeHost, NOT_FOUND, NativeCommand};
 use crate::agent::naming::claude_transcript_path_in;
 use crate::agent_backend::AgentBackendRuntime;
 use crate::claude_accounts::{CLAUDE_CONFIG_DIR_ENV, apply_workspace_account};
+use crate::db::Database;
 
 /// The value `key` has for a process started with `command`.
 pub(super) fn env_of(command: &NativeCommand, key: &str) -> Option<OsString> {
@@ -237,12 +238,7 @@ pub(super) fn saved(
     let Some(worktree) = workspace.and_then(|w| w.worktree_path) else {
         return Ok(None);
     };
-    let config_dir = config_dir.or_else(|| {
-        let mut runtime = AgentBackendRuntime::default();
-        // Without its account there is no way to tell the folder.
-        apply_workspace_account(&db, &session.workspace_id, &mut runtime).ok()?;
-        super::super::launch::claude_config_dir(&runtime, None)
-    });
+    let config_dir = config_dir.or_else(|| config_dir_in(&db, &session.workspace_id));
     let Some(config_dir) = config_dir else {
         return Ok(None);
     };
@@ -258,6 +254,14 @@ pub(super) fn saved(
     let real = Path::new(&worktree).canonicalize().ok();
     let real = real.map(|real| at(&crate::path::plain(&real)));
     Ok(Some(real.unwrap_or(named)))
+}
+
+/// Claude's config folder for the sessions of a workspace that don't run.
+pub(super) fn config_dir_in(db: &Database, workspace_id: &str) -> Option<PathBuf> {
+    let mut runtime = AgentBackendRuntime::default();
+    // Without its account there is no way to tell the folder.
+    apply_workspace_account(db, workspace_id, &mut runtime).ok()?;
+    super::super::launch::claude_config_dir(&runtime, None)
 }
 
 /// It becomes a part of a path.

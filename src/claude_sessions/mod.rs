@@ -48,6 +48,8 @@ pub mod manager;
 mod message;
 #[cfg(feature = "native-pty")]
 pub mod mode;
+#[cfg(feature = "native-pty")]
+pub mod notes;
 pub mod overview;
 #[cfg(feature = "native-pty")]
 mod paste;

@@ -18,6 +18,8 @@ use super::row::{Item, Row, millis};
 use super::state::Chats;
 use super::tail::{Tail, open_line};
 use super::text::inside;
+use crate::db::Database;
+use crate::model::Workspace;
 
 const MAX_FINISHED: usize = 20;
 const MAX_FILES: usize = 50;
@@ -188,12 +190,15 @@ impl Chats {
 
 /// Where a session works.
 fn folder_of(host: &dyn ClaudeHost, id: &str) -> Result<Option<PathBuf>, String> {
-    let db = host.open_db()?;
+    let mine = workspace_of(&host.open_db()?, id)?;
+    Ok(mine.and_then(|w| w.worktree_path).map(PathBuf::from))
+}
+
+pub(super) fn workspace_of(db: &Database, id: &str) -> Result<Option<Workspace>, String> {
     let session = db.get_chat_session(id).map_err(|e| e.to_string())?;
     let workspace_id = session.ok_or(NOT_FOUND)?.workspace_id;
     let workspaces = db.list_workspaces().map_err(|e| e.to_string())?;
-    let mine = workspaces.into_iter().find(|w| w.id == workspace_id);
-    Ok(mine.and_then(|w| w.worktree_path).map(PathBuf::from))
+    Ok(workspaces.into_iter().find(|w| w.id == workspace_id))
 }
 
 /// The text of a line that Claude Code wrote for Claude.

@@ -30,6 +30,12 @@ export function cutPath(path: string): { folder: string; name: string; end: stri
 /** The user's own folder, on this machine or on another one. */
 const HOME = /^(?:[a-z]:[\\/]users[\\/][^\\/]+|\/home\/[^/]+|\/users\/[^/]+|\/root)(?=[\\/]|$)/i;
 
+/** A file as people know it: from the project's folder, else from their own. */
+export function shortPath(path: string, folder: string): string {
+  const rest = folder && path.startsWith(folder) ? path.slice(folder.length) : "";
+  return /^[\\/]/.test(rest) ? rest.slice(1) : path.replace(HOME, "~");
+}
+
 /** Where a project's folder is, without the part its name says already:
  *  "~/develop" for "co-claude" in /home/me/develop/co-claude. */
 export function folderAbove(path: string, project: string | undefined): string {

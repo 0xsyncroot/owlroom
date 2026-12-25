@@ -1,6 +1,9 @@
 import { useAppStore } from "../../stores/useAppStore";
 import { StartLeadModal } from "../lead/StartLeadModal";
 import { START_LEAD_MODAL } from "../lead/startLead";
+import { InstructionsModal } from "../claude-notes/InstructionsModal";
+import { MemoryModal } from "../claude-notes/MemoryModal";
+import { INSTRUCTIONS_MODAL, MEMORY_MODAL } from "../claude-notes/notesModel";
 import { AddRepoModal } from "./AddRepoModal";
 import { AddRemoteModal } from "./AddRemoteModal";
 import { PairRemoteModal } from "./PairRemoteModal";
@@ -74,6 +77,10 @@ export function OpenModal() {
       return <CreateScheduledTaskModal />;
     case START_LEAD_MODAL:
       return <StartLeadModal />;
+    case INSTRUCTIONS_MODAL:
+      return <InstructionsModal />;
+    case MEMORY_MODAL:
+      return <MemoryModal />;
     case METRIC_DETAIL_MODAL:
       return <MetricDetailModal />;
     case "createFactory":

@@ -541,6 +541,12 @@
       "HardDrive"
     ]
   },
+  "brain": {
+    "svg": "<path d=\"M8 3.5L7 2.5H5L3.5 4v1.5L2 7v2l1.5 1.5V12L5 13.5h2l1-1l1 1h2l1.5-1.5v-1.5L14 9V7l-1.5-1.5V4L11 2.5H9Z M8 3.5v9 M5 6h1.5v1.5 M5 10h1.5 M11 6H9.5 M11 10H9.5V8.5\"/>",
+    "lucide": [
+      "Brain"
+    ]
+  },
   "branch": {
     "svg": "<rect class=\"f\" x=\"3.5\" y=\"2\" width=\"3\" height=\"3\"/><rect class=\"f\" x=\"3.5\" y=\"11\" width=\"3\" height=\"3\"/><rect class=\"f\" x=\"9.5\" y=\"3.5\" width=\"3\" height=\"3\"/><path d=\"M5 5v6 M11 6.5V8l-3 3H6.5\"/>",
     "lucide": [

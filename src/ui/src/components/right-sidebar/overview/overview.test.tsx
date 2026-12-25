@@ -16,6 +16,7 @@ import {
   fewAround,
   folderAbove,
   insideProject,
+  shortPath,
   taskCalls,
   wslSystem,
 } from "./overviewModel";
@@ -107,6 +108,15 @@ describe("background tasks", () => {
   });
 });
 
+describe("the path of a file", () => {
+  it("starts at the project, else at the person's own folder", () => {
+    expect(shortPath("/home/me/shop/.claude/CLAUDE.md", "/home/me/shop")).toBe(".claude/CLAUDE.md");
+    expect(shortPath("D:\\shop\\CLAUDE.md", "D:\\shop")).toBe("CLAUDE.md");
+    expect(shortPath("/home/me/shopping/CLAUDE.md", "/home/me/shop")).toBe("~/shopping/CLAUDE.md");
+    expect(shortPath("C:\\Users\\me\\.claude\\CLAUDE.md", "")).toBe("~\\.claude\\CLAUDE.md");
+  });
+});
+
 describe("environment", () => {
   it("says why a command can't run while Claude works", async () => {
     useAppStore.setState({ claudeSessions: { s1: makeEntry({ state: "running" }) } });
@@ -120,6 +130,26 @@ describe("environment", () => {
     await actUi(() => useAppStore.setState({ claudeSessions: { s1: makeEntry() } }));
     await actUi(() => byText(container, "Connectors")?.click());
     expect(host.send).toHaveBeenCalledWith("s1", "/mcp");
+  });
+
+  it("opens the instructions and the memory in the app, also while Claude works", async () => {
+    const entry = makeEntry({ state: "running" });
+    useAppStore.setState({ claudeSessions: { s1: entry }, activeModal: null });
+    const { container } = await renderUi(
+      <EnvironmentSection workspace={workspace} sessionId="s1" />,
+    );
+    await actUi(() => byText(container, "Instructions")?.click());
+    expect(useAppStore.getState().activeModal).toBe("claudeInstructions");
+    expect(useAppStore.getState().modalData).toMatchObject({ sessionId: "s1", folder: "/home/me/shop" });
+    await actUi(() => byText(container, "Memory")?.click());
+    expect(useAppStore.getState().activeModal).toBe("claudeMemory");
+    expect(host.send).not.toHaveBeenCalled();
+    // Claude's notes stay with the person at its computer.
+    await actUi(() =>
+      useAppStore.setState({ claudeSessions: { s1: { ...entry, connectionId: "c1" } } }),
+    );
+    expect(byText(container, "Instructions")).toBeDefined();
+    expect(byText(container, "Memory")).toBeUndefined();
   });
 
   it("has only place, folder and branch for another agent's session", async () => {

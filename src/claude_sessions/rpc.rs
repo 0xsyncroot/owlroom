@@ -40,6 +40,7 @@ impl ClaudeSessions {
             "list_claude_session_prompts" => call.prompts().await,
             "list_claude_session_activity" => call.activity().await,
             "get_claude_session_overview" => call.overview().await,
+            "get_claude_instructions" => call.instructions().await,
             "set_claude_session_shared" => call.set_shared(),
             "list_team" => json_of(self.list_team(&viewer)),
             "open_claude_chat" => call.open_chat(out).await,
@@ -198,6 +199,14 @@ impl Call<'_> {
         // Sharing may have ended while it was read.
         self.visible_id()?;
         json_of(overview)
+    }
+
+    async fn instructions(&self) -> Result<Value, String> {
+        let instructions = self.sessions.instructions(self.visible_id()?, self.remote);
+        let instructions = instructions.await?;
+        // Sharing may have ended while they were read.
+        self.visible_id()?;
+        json_of(instructions)
     }
 
     async fn fork(&self) -> Result<Value, String> {

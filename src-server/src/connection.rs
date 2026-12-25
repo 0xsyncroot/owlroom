@@ -24,6 +24,7 @@ pub(crate) fn is_claude_method(method: &str) -> bool {
             | "list_claude_session_prompts"
             | "list_claude_session_activity"
             | "get_claude_session_overview"
+            | "get_claude_instructions"
             | "fork_claude_session"
             | "set_claude_session_shared"
             | "open_claude_chat"
