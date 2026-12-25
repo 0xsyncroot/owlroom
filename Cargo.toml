@@ -154,6 +154,14 @@ lto = "thin"
 codegen-units = 1
 strip = true
 
+# Our own two large crates are compiled in parallel parts. As one part each,
+# a build waited ten minutes for a single core at the end.
+[profile.release.package.owlroom]
+codegen-units = 16
+
+[profile.release.package.owlroom-tauri]
+codegen-units = 16
+
 # Keep `target/` small. Every workspace is its own git worktree with its own
 # `target/`, so debug info is paid for once per worktree. Line tables keep
 # file and line numbers in panic backtraces for our crates; dependencies get
