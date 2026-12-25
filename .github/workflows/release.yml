@@ -73,7 +73,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
-      fail-fast: true
+      # Each system shows its own errors, and "Re-run failed jobs" keeps the
+      # files of the others.
+      fail-fast: false
       matrix:
         include:
           # The oldest Ubuntu here: the app then also runs on newer systems.
