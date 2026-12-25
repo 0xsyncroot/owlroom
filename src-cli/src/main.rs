@@ -30,8 +30,8 @@ use crate::commands::{
 #[command(
     name = "claudette",
     version,
-    about = "Command-line client for the Coclaude desktop app",
-    long_about = "Drives the running Coclaude GUI over a local socket. \
+    about = "Command-line client for the Owlroom desktop app",
+    long_about = "Drives the running Owlroom GUI over a local socket. \
                   All operations require the desktop app to be open. \
                   See `claudette capabilities` for available methods."
 )]

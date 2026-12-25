@@ -2,7 +2,7 @@
   "app": {
     "windows": [
       {
-        "title": "Coclaude",
+        "title": "Owlroom",
         "width": 1200,
         "height": 800,
         "center": true,

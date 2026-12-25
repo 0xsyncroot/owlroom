@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Default capability set for Coclaude",
+  "description": "Default capability set for Owlroom",
   "windows": ["main"],
   "permissions": [
     "core:default",

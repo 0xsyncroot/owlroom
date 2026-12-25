@@ -1,6 +1,6 @@
-# Coclaude rich blocks
+# Owlroom rich blocks
 
-A rich block is JSON in a fenced code block whose tag is the block name (```` ```callout ````). Chat draws it as UI. In a Coclaude document the same JSON goes in the matching tag, `<cd-callout>` for `callout`, through `src="#id"` naming a `<script type="application/json" id="id">` or a `data` attribute.
+A rich block is JSON in a fenced code block whose tag is the block name (```` ```callout ````). Chat draws it as UI. In an Owlroom document the same JSON goes in the matching tag, `<cd-callout>` for `callout`, through `src="#id"` naming a `<script type="application/json" id="id">` or a `data` attribute.
 
 Rules for every block:
 

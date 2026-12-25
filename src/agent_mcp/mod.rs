@@ -106,7 +106,7 @@ pub fn rich_blocks_enabled(db: &crate::db::Database) -> bool {
 /// both spelled out, so the model doesn't reach for `send_to_user` on types
 /// it can't deliver.
 pub const SEND_TO_USER_NUDGE: &str = "\
-Inline file delivery: this Coclaude workspace exposes the MCP tool \
+Inline file delivery: this Owlroom workspace exposes the MCP tool \
 `mcp__claudette__send_to_user` (server `claudette`, tool `send_to_user`). \
 When the user asks you to send / share / show them a file, call this tool \
 with the absolute file path AFTER the file exists on disk. Saving a file \
@@ -127,7 +127,7 @@ they can open it manually.";
 pub const MCP_SCHEDULING_NUDGE: &str = "\
 Native scheduling: this server exposes `ScheduleWakeup`, `CronCreate`, \
 `CronList`, `CronDelete`, and `Monitor`. Use `ScheduleWakeup` when you need \
-Coclaude to wake this chat later with a prompt. Use the cron tools for \
+Owlroom to wake this chat later with a prompt. Use the cron tools for \
 recurring routines. Use `Monitor` to subscribe to future output from a \
 background Bash task instead of polling.";
 
@@ -141,10 +141,10 @@ background Bash task instead of polling.";
 /// steering toward our look-alike `mcp__claudette__ask_user` has to be repeated
 /// and explicit to win.
 pub const INTERACTION_PROMPT_NUDGE: &str = "\
-Interactive user prompts (REQUIRED tools): this Coclaude workspace exposes \
+Interactive user prompts (REQUIRED tools): this Owlroom workspace exposes \
 the MCP tools `mcp__claudette__ask_user`, `mcp__claudette__request_review`, \
 and `mcp__claudette__present_conclusion` (server `claudette`). These are the \
-required way to interact with the user in Coclaude — use them in preference \
+required way to interact with the user in Owlroom — use them in preference \
 to plain chat text and in preference to any similarly-named built-in tool. \
 - When you need the user to answer a question or choose between options, you \
 MUST call `mcp__claudette__ask_user` (NOT the native `AskUserQuestion`) and \
@@ -195,7 +195,7 @@ creating, call `doc_guide` once for the theme and rules, and revise with \
 /// Appended after [`DOCS_NUDGE`] for Claude Code sessions when the artifacts
 /// mode is "prefer documents".
 pub const DOCS_PREFER_NUDGE: &str = "\
-When you could publish either a Coclaude document or a Claude artifact, publish \
+When you could publish either an Owlroom document or a Claude artifact, publish \
 the document.";
 
 /// How [`compose_mcp_nudge`] treats documents.

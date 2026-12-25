@@ -94,7 +94,7 @@ describe("SetupFactorySheet recipe editor", () => {
     useAppStore.setState({
       activeModal: null,
       modalData: {},
-      repositories: [{ id: "repo-1", name: "Coclaude", path: "/tmp/repo-1", remote_connection_id: null } as Repository],
+      repositories: [{ id: "repo-1", name: "Owlroom", path: "/tmp/repo-1", remote_connection_id: null } as Repository],
       workspaces: [],
       factories: [],
       tasksByFactory: {},

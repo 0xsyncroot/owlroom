@@ -19,7 +19,7 @@ use crate::{discovery, ipc, output};
 pub enum Action {
     /// Publish an HTML file as a document: version 1 of a new one, or a new
     /// version of an existing one with --id.
-    #[command(long_about = "Publish an HTML file as a document in Coclaude.\n\n\
+    #[command(long_about = "Publish an HTML file as a document in Owlroom.\n\n\
         Without --id this creates a new document (version 1). With --id the \
         file replaces that document's HTML as a new version, on top of \
         whatever version is current. Add --base-version N to replace only if \
@@ -448,8 +448,8 @@ fn render_decisions_error(e: ipc::CallError, json: bool) -> Box<dyn Error> {
         && err.message.contains("Unknown method: doc.decisions")
     {
         return format!(
-            "{}. This version of the Coclaude app cannot search decisions; update the \
-             Coclaude app.",
+            "{}. This version of the Owlroom app cannot search decisions; update the \
+             Owlroom app.",
             err.message
         )
         .into();

@@ -254,7 +254,7 @@
 }
 
 /* "In progress" badge: an issue/PR row whose work is already underway in
-   a Coclaude workspace (issue #898). Accent-tinted pill, clickable to
+   an Owlroom workspace (issue #898). Accent-tinted pill, clickable to
    jump straight to that workspace. The alpha tints reuse the same
    color-mix idiom as `.labelColored` so the badge sits on hover
    backgrounds without a hard fill. */

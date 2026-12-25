@@ -55,13 +55,13 @@ impl std::fmt::Display for DiscoveryError {
         match self {
             Self::NotRunning => write!(
                 f,
-                "Coclaude is not running. Open the desktop app first, then re-run this command."
+                "Owlroom is not running. Open the desktop app first, then re-run this command."
             ),
             Self::Stale { pid } => write!(
                 f,
-                "Coclaude discovery file is stale (pid {pid} is no longer alive). Open the desktop app to refresh."
+                "Owlroom discovery file is stale (pid {pid} is no longer alive). Open the desktop app to refresh."
             ),
-            Self::Malformed(msg) => write!(f, "Coclaude discovery file is malformed: {msg}"),
+            Self::Malformed(msg) => write!(f, "Owlroom discovery file is malformed: {msg}"),
         }
     }
 }

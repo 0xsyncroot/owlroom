@@ -9,7 +9,7 @@ use claudette_server::{DEFAULT_PORT, ServerOptions, default_config_path};
 #[command(
     name = "claudette-server",
     version,
-    about = "Headless Coclaude backend for remote access"
+    about = "Headless Owlroom backend for remote access"
 )]
 struct Cli {
     /// WebSocket port.

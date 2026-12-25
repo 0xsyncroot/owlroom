@@ -115,7 +115,7 @@ describe("useWorkspaceFileIndex", () => {
     expect(serviceMocks.listFileNames).toHaveBeenCalledTimes(2);
   });
 
-  it("resolves absolute paths that point into a Coclaude worktree to the matching workspace file", async () => {
+  it("resolves absolute paths that point into an Owlroom worktree to the matching workspace file", async () => {
     await render("ws-claudette");
     await act(async () => {
       await Promise.resolve();

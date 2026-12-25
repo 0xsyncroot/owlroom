@@ -745,7 +745,7 @@ mod tests {
                 .as_std()
                 .get_envs()
                 .any(|(key, value)| key == "PATH" && value.is_some()),
-            "Codex CLI probes should use Coclaude's enriched PATH",
+            "Codex CLI probes should use Owlroom's enriched PATH",
         );
 
         // Rust does not expose a stable getter for Windows creation flags on

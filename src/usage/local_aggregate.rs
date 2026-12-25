@@ -2,7 +2,7 @@
 //!
 //! For backends that don't expose a remote subscription-quota API
 //! (Codex Native, OpenAI-compatible cards, Pi-routed local models),
-//! we compute usage from what Coclaude already records per chat
+//! we compute usage from what Owlroom already records per chat
 //! turn in `chat_messages`: `input_tokens`, `output_tokens`,
 //! `cache_*_tokens`, and `cost_usd` when populated.
 //!
@@ -218,7 +218,7 @@ pub fn snapshot_from_locals(
         ))
     } else {
         Some(String::from(
-            "Local tracking — based on tokens recorded by Coclaude per turn.",
+            "Local tracking — based on tokens recorded by Owlroom per turn.",
         ))
     };
 

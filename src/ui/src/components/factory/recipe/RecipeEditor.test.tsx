@@ -505,7 +505,7 @@ describe("RecipeEditor", () => {
       expect(prompt().append).toBeNull();
     });
 
-    it("suggests the repository's skills and commands from discovery, not Coclaude's native ones, and the briefs core lists", async () => {
+    it("suggests the repository's skills and commands from discovery, not Owlroom's native ones, and the briefs core lists", async () => {
       await mount();
       expect(mocks.listSlashCommands).toHaveBeenCalledWith("/tmp/repo-1");
       expect(mocks.listFactoryBuiltinBriefs).toHaveBeenCalled();

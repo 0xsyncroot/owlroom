@@ -126,15 +126,15 @@ private func platformSpeechStatus(prepare: Bool) -> ClaudettePlatformSpeechStatu
 private func tccPreflightFailureMessage() -> String? {
     let bundle = Bundle.main
     if bundle.bundleURL.pathExtension.lowercased() != "app" {
-        return "Apple Speech permissions require Coclaude to run from a macOS .app bundle. Start Coclaude with the dev helper (scripts/dev.sh) or a packaged build."
+        return "Apple Speech permissions require Owlroom to run from a macOS .app bundle. Start Owlroom with the dev helper (scripts/dev.sh) or a packaged build."
     }
 
     let infoDictionary = bundle.infoDictionary ?? [:]
     if usageDescriptionValue("NSMicrophoneUsageDescription", in: infoDictionary) == nil {
-        return "App bundle is missing NSMicrophoneUsageDescription. Rebuild Coclaude so macOS can show the required privacy prompt."
+        return "App bundle is missing NSMicrophoneUsageDescription. Rebuild Owlroom so macOS can show the required privacy prompt."
     }
     if usageDescriptionValue("NSSpeechRecognitionUsageDescription", in: infoDictionary) == nil {
-        return "App bundle is missing NSSpeechRecognitionUsageDescription. Rebuild Coclaude so macOS can show the required privacy prompt."
+        return "App bundle is missing NSSpeechRecognitionUsageDescription. Rebuild Owlroom so macOS can show the required privacy prompt."
     }
     return nil
 }

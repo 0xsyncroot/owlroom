@@ -11,7 +11,7 @@ homepage = "https://github.com/0xsyncroot/co-claude"
 [[bin]]
 # Renamed from "claudette" to "claudette-app" so the new `claudette-cli`
 # crate can claim the user-facing `claudette` binary name. The .app
-# bundle is called Coclaude.app via tauri.conf.json's
+# bundle is called Owlroom.app via tauri.conf.json's
 # productName + mainBinaryName.
 name = "claudette-app"
 path = "src/main.rs"

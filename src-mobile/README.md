@@ -1,6 +1,6 @@
 # claudette-mobile
 
-The Coclaude iOS / Android client. Thin WSS remote-control app — it pairs with a running Coclaude desktop or headless `claudette-server` and drives chat sessions over the same wire protocol the desktop's Remote Workspaces feature uses.
+The Owlroom iOS / Android client. Thin WSS remote-control app — it pairs with a running Owlroom desktop or headless `claudette-server` and drives chat sessions over the same wire protocol the desktop's Remote Workspaces feature uses.
 
 ## Status
 

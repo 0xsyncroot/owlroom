@@ -173,7 +173,7 @@
 
 /* The native input stays in the tree for keyboard and assistive tech, laid
  * invisibly over a drawn box: a pseudo-element check on the input itself
- * does not paint in every webview Coclaude ships on. */
+ * does not paint in every webview Owlroom ships on. */
 .checkInput {
   position: absolute;
   width: 16px;

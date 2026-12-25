@@ -40,7 +40,7 @@ describe("monacoFileLinkPath", () => {
     expect(monacoFileLinkPath("..\\README.md", "/repo")).toBeNull();
   });
 
-  it("resolves cross-worktree Coclaude paths to the equivalent file in the current worktree", () => {
+  it("resolves cross-worktree Owlroom paths to the equivalent file in the current worktree", () => {
     // Plan / chat authored under one workspace mentions an absolute path
     // that points into a sibling worktree of the same repo. The current
     // worktree prefix doesn't match, so relativizePath alone leaves the
@@ -69,7 +69,7 @@ describe("monacoFileLinkPath", () => {
     });
   });
 
-  it("does not match absolute paths outside any Coclaude worktree", () => {
+  it("does not match absolute paths outside any Owlroom worktree", () => {
     // Genuine out-of-project absolute paths still bail so the OS opener
     // handles them. The Claudette-pattern shortcut must not turn random
     // absolute paths into in-workspace links.

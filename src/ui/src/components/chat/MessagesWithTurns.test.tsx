@@ -809,7 +809,7 @@ describe("MessagesWithTurns conclusion gating", () => {
     message("assistant-1", "Assistant", "On it."),
   ];
 
-  it("renders conclusion cards when the Coclaude MCP flag is on", async () => {
+  it("renders conclusion cards when the Owlroom MCP flag is on", async () => {
     useAppStore.setState({
       claudetteMcpEnabled: true,
       chatConclusions: { [SESSION_ID]: [conclusion("Shipped the migration.")] },

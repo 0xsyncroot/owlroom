@@ -334,7 +334,7 @@ pub fn definitions() -> Vec<Value> {
         json!({
             "name": DOC_SEARCH,
             "annotations": read_only(),
-            "description": "Find Coclaude documents by words in their title, description, tags or \
+            "description": "Find Owlroom documents by words in their title, description, tags or \
                 visible text. With no query, lists the most recently updated. Search before \
                 creating a document, so you revise an existing one instead of duplicating it. \
                 Results carry each document's id and current version; call doc_get for the HTML. \
@@ -371,7 +371,7 @@ pub fn definitions() -> Vec<Value> {
         json!({
             "name": DOC_GUIDE,
             "annotations": read_only(),
-            "description": "Read how to write a Coclaude document: the writing guide, the theme \
+            "description": "Read how to write an Owlroom document: the writing guide, the theme \
                 stylesheet to inline, and the CDN hosts scripts, styles, fonts and images may \
                 load from. Call it once before your first doc_create in a session.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -379,7 +379,7 @@ pub fn definitions() -> Vec<Value> {
         json!({
             "name": DOC_CREATE,
             "annotations": adds_a_version(),
-            "description": "Publish a new Coclaude document: one self-contained HTML page (inline \
+            "description": "Publish a new Owlroom document: one self-contained HTML page (inline \
                 CSS and JS; external resources only from the CDN hosts doc_guide lists). The user \
                 sees it beside the chat. Returns the id, version 1, its URL and any warnings. To \
                 change an existing document use doc_edit or doc_replace instead.",

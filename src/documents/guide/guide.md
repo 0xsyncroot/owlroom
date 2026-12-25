@@ -1,6 +1,6 @@
-# Writing a Coclaude document
+# Writing an Owlroom document
 
-A document is one self-contained HTML file that you save with the `doc_*` tools. Coclaude shows it as a card in the chat and opens it in a pane beside the conversation. Call `doc_guide` once per session; it returns this guide, the theme stylesheet (`theme_css`) and the CDN allowlist. You do not need to call it again.
+A document is one self-contained HTML file that you save with the `doc_*` tools. Owlroom shows it as a card in the chat and opens it in a pane beside the conversation. Call `doc_guide` once per session; it returns this guide, the theme stylesheet (`theme_css`) and the CDN allowlist. You do not need to call it again.
 
 ## Tools
 
@@ -67,7 +67,7 @@ Paste `theme_css` at the top of your `<style>` and build on its custom propertie
 - Type and shape: `--cd-font-sans`, `--cd-font-mono`, `--cd-radius`, `--cd-radius-sm`.
 - Spacing and layout: `--cd-space-1`, `--cd-space-2`, `--cd-space-3`, `--cd-space-4`, `--cd-space-6`, `--cd-space-8`, `--cd-space-12`, `--cd-measure`, `--cd-page-width`.
 
-The theme is deliberately not Coclaude's coral. Coral belongs to the app's own interface, so never use it for primary, charts or decoration. Document content can be colourful: tint stat cards with chart colours (a translucent background with a solid number), and use the primary colour for links and active controls.
+The theme is deliberately not Owlroom's coral. Coral belongs to the app's own interface, so never use it for primary, charts or decoration. Document content can be colourful: tint stat cards with chart colours (a translucent background with a solid number), and use the primary colour for links and active controls.
 
 Load fonts from Google Fonts in `<head>` if you want Inter and JetBrains Mono; the theme falls back to system fonts without them.
 

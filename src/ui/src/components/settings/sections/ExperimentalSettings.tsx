@@ -6,7 +6,7 @@ import { SettingRow, SettingToggle } from "../SettingRow";
 import { defaultBool, isKeyModified } from "../registry";
 import styles from "../Settings.module.css";
 
-/** The Coclaude MCP row of the page for other agents. */
+/** The Owlroom MCP row of the page for other agents. */
 export function ExperimentalSettings() {
   const { t } = useTranslation("settings");
   const claudetteMcpEnabled = useAppStore((s) => s.claudetteMcpEnabled);

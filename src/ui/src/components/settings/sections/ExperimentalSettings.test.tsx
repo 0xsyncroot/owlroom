@@ -67,7 +67,7 @@ afterEach(async () => {
 });
 
 describe("ExperimentalSettings", () => {
-  it("renders only the Coclaude MCP toggle (usage graduated out of Experimental)", async () => {
+  it("renders only the Owlroom MCP toggle (usage graduated out of Experimental)", async () => {
     const container = await renderSettings();
     const labels = Array.from(
       container.querySelectorAll('[role="switch"]'),
@@ -76,7 +76,7 @@ describe("ExperimentalSettings", () => {
     expect(labels).toEqual(["experimental_claudette_mcp_aria"]);
   });
 
-  it("persists the Coclaude MCP toggle", async () => {
+  it("persists the Owlroom MCP toggle", async () => {
     const container = await renderSettings();
     const toggle = container.querySelector(
       'button[aria-label="experimental_claudette_mcp_aria"]',

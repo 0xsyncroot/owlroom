@@ -28,7 +28,7 @@
 //     to resolve, especially in the foreign-bundle case it's catching).
 //     Theme tokens cannot be the source of truth for an error overlay
 //     designed to render even when the surrounding app's CSS hasn't loaded.
-//   * `src/utils/theme.test.ts` — vitest cases that assert Base16 → Coclaude
+//   * `src/utils/theme.test.ts` — vitest cases that assert Base16 → Owlroom
 //     token conversion produces specific hex values. The hex literals are
 //     fixtures and expected outputs, not styling.
 //

@@ -14,7 +14,7 @@ import {
   CLAUDETTE_SHIKI_THEME_NAME,
 } from "./shikiClaudetteTheme";
 
-describe("Coclaude Shiki theme — Shiki integration", () => {
+describe("Owlroom Shiki theme — Shiki integration", () => {
   it("highlights real code and emits var(--syntax-*) color values in inline styles", async () => {
     const hl = await createHighlighterCore({
       themes: [buildClaudetteShikiTheme()],

@@ -1,4 +1,4 @@
-//! The one tool Coclaude gives to a lead session: opening another session.
+//! The one tool Owlroom gives to a lead session: opening another session.
 //!
 //! Only the MCP messages; the caller checks who is asking and opens the
 //! session. Everything after that is Claude Code's own work.

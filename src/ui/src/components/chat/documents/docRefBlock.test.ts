@@ -54,7 +54,7 @@ describe("serializeDocRef", () => {
     const lines = linesOf(block);
     expect(lines).toHaveLength(4);
     expect(lines[0]).toBe(DOC_REF_OPEN);
-    expect(lines[1]).toContain(`Coclaude document ${ID}, version 3`);
+    expect(lines[1]).toContain(`Owlroom document ${ID}, version 3`);
     expect(lines[1]).toContain("doc_edit");
     expect(lines[1]).toContain("doc_get");
     expect(JSON.parse(lines[2])).toEqual({

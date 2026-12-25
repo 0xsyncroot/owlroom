@@ -244,7 +244,7 @@ pub fn guidance_for(tool: &str) -> MissingCli {
         "claude" => MissingCli {
             tool: tool.to_string(),
             display_name: "Claude CLI".to_string(),
-            purpose: "Coclaude orchestrates Claude Code agents by running the \
+            purpose: "Owlroom orchestrates Claude Code agents by running the \
                 `claude` CLI as a subprocess — it needs to be installed and on PATH."
                 .to_string(),
             platform,
@@ -253,7 +253,7 @@ pub fn guidance_for(tool: &str) -> MissingCli {
         "git" => MissingCli {
             tool: tool.to_string(),
             display_name: "Git".to_string(),
-            purpose: "Coclaude uses Git for repository detection, worktrees, \
+            purpose: "Owlroom uses Git for repository detection, worktrees, \
                 diffs, and checkpoints."
                 .to_string(),
             platform,
@@ -262,7 +262,7 @@ pub fn guidance_for(tool: &str) -> MissingCli {
         "gh" => MissingCli {
             tool: tool.to_string(),
             display_name: "GitHub CLI".to_string(),
-            purpose: "Some Coclaude features talk to GitHub through the `gh` CLI \
+            purpose: "Some Owlroom features talk to GitHub through the `gh` CLI \
                 (for example the GitHub SCM plugin)."
                 .to_string(),
             platform,
@@ -271,7 +271,7 @@ pub fn guidance_for(tool: &str) -> MissingCli {
         "agy" => MissingCli {
             tool: tool.to_string(),
             display_name: "Antigravity CLI".to_string(),
-            purpose: "Coclaude runs Antigravity agents through the `agy` CLI's \
+            purpose: "Owlroom runs Antigravity agents through the `agy` CLI's \
                 ACP server — it needs to be installed and on PATH."
                 .to_string(),
             platform,
@@ -280,7 +280,7 @@ pub fn guidance_for(tool: &str) -> MissingCli {
         other => MissingCli {
             tool: other.to_string(),
             display_name: other.to_string(),
-            purpose: format!("Coclaude needs `{other}` on PATH, but it wasn't found."),
+            purpose: format!("Owlroom needs `{other}` on PATH, but it wasn't found."),
             platform,
             install_options: Vec::new(),
         },

@@ -159,7 +159,7 @@
   "detail_sessions_rows_capped": "Die {{shown}} neuesten von {{total}} Sitzungen. Tagesfilter gelten nur für diese.",
   "detail_commits_rows_capped": "Die {{shown}} neuesten von {{total}} Sitzungstagen. Tagesfilter gelten nur für diese.",
   "detail_churn_rows_capped": "Die {{shown}} größten von {{total}} Sitzungstagen. Tagesfilter gelten nur für diese.",
-  "detail_cost_unavailable": "Noch keine Kosten pro Sitzung. Sie erscheinen, sobald Coclaude Modell und Kosten jedes Turns erfasst.",
+  "detail_cost_unavailable": "Noch keine Kosten pro Sitzung. Sie erscheinen, sobald Owlroom Modell und Kosten jedes Turns erfasst.",
   "detail_cost_marker": "Ab hier wird das Modell pro Turn erfasst",
   "detail_cost_series_no_model": "Kein Modell erfasst",
   "detail_cost_series_unrecorded": "Nicht erfasst",

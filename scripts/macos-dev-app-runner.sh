@@ -5,7 +5,7 @@
 # process — when cargo-tauri exec's our binary directly, the responsible
 # process is the terminal that started cargo-tauri, and TCC checks the
 # terminal's Info.plist (not ours) for the privacy keys, then aborts when
-# they're missing. To get TCC to attribute the request to Coclaude itself
+# they're missing. To get TCC to attribute the request to Owlroom itself
 # we (1) wrap the built binary in a real .app bundle, (2) sign that bundle
 # with the packaged app's entitlements, and (3) launch via Launch Services
 # (`open -W`) so the .app becomes its own responsible process.
@@ -253,7 +253,7 @@ cat >"$contents_dir/Info.plist" <<'PLIST'
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>Coclaude Dev</string>
+  <string>Owlroom Dev</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -265,9 +265,9 @@ cat >"$contents_dir/Info.plist" <<'PLIST'
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Coclaude uses the microphone for voice input in chat prompts.</string>
+  <string>Owlroom uses the microphone for voice input in chat prompts.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Coclaude uses speech recognition to convert voice input into chat prompt text.</string>
+  <string>Owlroom uses speech recognition to convert voice input into chat prompt text.</string>
 </dict>
 </plist>
 PLIST
@@ -327,7 +327,7 @@ done
 
 echo "▸ Launching $bundle_dir via Launch Services"
 # `-n` matters for dev loops: the bundle identifier is stable, so Launch
-# Services may otherwise activate an already-running Coclaude Dev instance
+# Services may otherwise activate an already-running Owlroom Dev instance
 # and return immediately. That makes cargo-tauri tear down Vite, which Bun
 # reports as exit 143.
 #

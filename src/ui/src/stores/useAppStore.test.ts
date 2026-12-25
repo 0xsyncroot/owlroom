@@ -107,7 +107,7 @@ describe("effortLevel (per-workspace)", () => {
   });
 });
 
-describe("Coclaude terminal setting", () => {
+describe("Owlroom terminal setting", () => {
   it("defaults to enabled so workspace provisioning + agent shell output are visible out of the box", () => {
     // Read the default rather than resetting first — this asserts the
     // initial-state contract callers (GeneralSettings, TerminalPanel) rely
@@ -487,13 +487,13 @@ describe("plugin settings routing", () => {
     expect(state.pluginSettingsRepoId).toBeNull();
   });
 
-  it("keeps the Plugins (Coclaude) section accessible", () => {
+  it("keeps the Plugins (Owlroom) section accessible", () => {
     useAppStore.getState().setSettingsSection("plugins");
 
     expect(useAppStore.getState().settingsSection).toBe("plugins");
   });
 
-  it("openSettings('plugins') opens the Coclaude plugins section", () => {
+  it("openSettings('plugins') opens the Owlroom plugins section", () => {
     useAppStore.getState().openSettings("plugins");
 
     const state = useAppStore.getState();

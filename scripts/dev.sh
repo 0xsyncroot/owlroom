@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Coclaude dev launcher.
+# Owlroom dev launcher.
 #
 # Probes for the first free Vite port (starting at 14253 — deliberately NOT
 # Tauri's stock 1420, so other Tauri starter-template dev builds can't
@@ -60,9 +60,9 @@ print_usage() {
   cat <<EOF
 Usage: scripts/dev.sh [FLAGS] [-- TAURI_PASSTHROUGH_ARGS...]
 
-Launch the Coclaude Tauri dev build with port discovery, sidecar staging,
+Launch the Owlroom Tauri dev build with port discovery, sidecar staging,
 and (on macOS) the signed-bundle runner so TCC permissions attach to
-Coclaude rather than the terminal.
+Owlroom rather than the terminal.
 
 Flags:
   --new                Run as a fresh user — points three env vars at a
@@ -123,7 +123,7 @@ Env vars (each consulted at process start):
   CLAUDE_CONFIG_DIR    Override the Claude CLI's ~/.claude/ tree
                        (settings.json, .credentials.json, plugins,
                        marketplaces). Read by both the Claude CLI
-                       itself and Coclaude's plugin / auth code paths.
+                       itself and Owlroom's plugin / auth code paths.
   CLAUDETTE_LOG_DIR    Per-instance log dir override (otherwise derived
                        from CLAUDETTE_HOME).
   CLAUDETTE_DEV_KEEP_CLAUDE_AUTH_ENV
@@ -256,7 +256,7 @@ find_free_port() {
 # to avoid the cross-app dev-port hijack scenario where another Tauri
 # starter template (which also defaults to 1420) launches and rebinds
 # the port underneath our running webview, displaying its own bundle in
-# Coclaude's window. The inline guard in src/ui/index.html catches the
+# Owlroom's window. The inline guard in src/ui/index.html catches the
 # residual case where another app still picks the same number.
 vite_port=$(find_free_port "${VITE_PORT_BASE:-14253}")
 debug_port=$(find_free_port "${CLAUDETTE_DEBUG_PORT_BASE:-19432}")
@@ -331,7 +331,7 @@ if (( new_session )); then
   #
   # Three env vars get pointed at the sandbox — only the first two are
   # Claudette-specific. CLAUDE_CONFIG_DIR routes the *Claude CLI's*
-  # ~/.claude/ tree, which Coclaude actively reads and writes
+  # ~/.claude/ tree, which Owlroom actively reads and writes
   # (settings.json, .credentials.json, plugins/, plugins/marketplaces/).
   # Without that override, a --new run that touches plugins, auth, or
   # marketplaces silently writes those changes into the user's real
@@ -390,7 +390,7 @@ if (( clone_session )); then
   # One shared exclude list for all three rsyncs. Aggressively drops
   # dep caches, build outputs, virtualenvs, and tool scratch across
   # every common language ecosystem — the dev clone exists to exercise
-  # Coclaude itself, not to faithfully mirror project state. Patterns
+  # Owlroom itself, not to faithfully mirror project state. Patterns
   # without a leading `/` match by basename at any depth, so e.g.
   # `--exclude=target` skips every `target/` dir inside cloned
   # workspaces. File-glob patterns (`*.pyc`, `*.tsbuildinfo`) apply

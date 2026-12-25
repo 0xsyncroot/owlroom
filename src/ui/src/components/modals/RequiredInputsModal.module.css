@@ -93,7 +93,7 @@
   transition: background 120ms ease;
 }
 
-/* Same token the rest of Coclaude's toggles use (`.mcpToggleOn` in
+/* Same token the rest of Owlroom's toggles use (`.mcpToggleOn` in
  * Settings.module.css). The earlier `--accent-bg` fallback resolved to
  * `--text-dim` in this theme, which read as "off". */
 .toggleOn {

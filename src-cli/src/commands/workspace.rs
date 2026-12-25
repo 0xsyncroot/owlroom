@@ -123,7 +123,7 @@ pub async fn run(action: Action, json: bool) -> Result<(), Box<dyn Error>> {
         }
         Action::AllowCode { id } => {
             refuse_method_inside_agent(ALLOW_CODE_METHOD, |key| std::env::var_os(key).is_some())?;
-            eprintln!("Waiting for you to confirm in the Coclaude app...");
+            eprintln!("Waiting for you to confirm in the Owlroom app...");
             let params = serde_json::json!({ "workspace_id": id });
             let value = ipc::call(&info, ALLOW_CODE_METHOD, params).await?;
             if json {

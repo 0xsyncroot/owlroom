@@ -86,7 +86,7 @@ impl TeamAgentInputTracker {
                 )
                 .await
                 {
-                    tracing::warn!(target: "claudette::chat", error = %err, "failed to open Coclaude session for Claude Code team Agent tool");
+                    tracing::warn!(target: "claudette::chat", error = %err, "failed to open Owlroom session for Claude Code team Agent tool");
                 }
             });
         }
@@ -115,7 +115,7 @@ fn build_claudette_dispatch_for_team_agent(
     input_json: &str,
 ) -> Result<Option<ClaudeTeamAgentDispatch>, String> {
     let input: ClaudeTeamAgentInput = serde_json::from_str(input_json)
-        .map_err(|e| format!("parse Agent tool input for Coclaude session bridge: {e}"))?;
+        .map_err(|e| format!("parse Agent tool input for Owlroom session bridge: {e}"))?;
     let Some(team_name) = input
         .team_name
         .as_deref()
@@ -143,7 +143,7 @@ fn build_claudette_dispatch_for_team_agent(
 
     let mut content = format!(
         "You are Claude Code teammate `{agent_name}` in team `{team_name}`. \
-This teammate was redirected into a Coclaude session tab. Report progress and final results here.\n\n{prompt}"
+This teammate was redirected into an Owlroom session tab. Report progress and final results here.\n\n{prompt}"
     );
     if let Some(description) = input
         .description

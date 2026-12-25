@@ -96,7 +96,7 @@ describe("modelRegistry", () => {
       },
     );
 
-    it("labels the nickname rows with the versions Coclaude pins them to", () => {
+    it("labels the nickname rows with the versions Owlroom pins them to", () => {
       // Mirrors PINNED_MODEL_ALIASES in src/agent/model_aliases.rs.
       const label = (id: string) => MODELS.find((m) => m.id === id)?.label;
       expect([label("opus"), label("sonnet"), label("haiku")]).toEqual(["Opus 5.6", "Sonnet 5.6", "Haiku 5.5"]);

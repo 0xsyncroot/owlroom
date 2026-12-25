@@ -1313,7 +1313,7 @@ fn explain(err: &(dyn Error + 'static), json: bool) -> (Option<Value>, String) {
     };
     match call {
         CallError::Server(e) if e.message.starts_with("Unknown method: factory_") => {
-            let message = "the running Coclaude app has no factory support; \
+            let message = "the running Owlroom app has no factory support; \
                            update the desktop app to use `claudette factory`"
                 .to_string();
             let data = json.then(|| json!({ "code": "unsupported", "message": message }));

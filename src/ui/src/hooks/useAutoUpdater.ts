@@ -14,7 +14,7 @@ const CHECK_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
 
 export type UpdateCheckResult = "available" | "up-to-date" | "off" | "error";
 
-/** How the Rust side starts its refusal while Coclaude has no releases of
+/** How the Rust side starts its refusal while Owlroom has no releases of
  *  its own (`UPDATES_OFF` in `commands/updater.rs`). */
 const UPDATES_OFF = "Updates are off:";
 

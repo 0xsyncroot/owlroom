@@ -383,7 +383,7 @@ pub async fn run(options: ServerOptions) -> Result<(), Box<dyn std::error::Error
     );
     println!("Name: {}", handle.server_name);
     println!();
-    println!("Connection string (paste into Coclaude):");
+    println!("Connection string (paste into Owlroom):");
     println!("  {}", handle.connection_string);
     println!();
     println!("Certificate fingerprint: {}", handle.cert_fingerprint);

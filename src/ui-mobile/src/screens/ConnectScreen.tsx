@@ -74,7 +74,7 @@ export function ConnectScreen({ onConnected }: Props) {
   return (
     <div className="connect-screen">
       <header className="connect-header">
-        <h1>Coclaude</h1>
+        <h1>Owlroom</h1>
         <p className="subtitle">Pair with your desktop or headless server</p>
       </header>
 

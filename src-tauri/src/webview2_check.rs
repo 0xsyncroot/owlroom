@@ -79,12 +79,12 @@ mod imp {
     }
 
     fn show_missing_dialog_and_exit() -> ! {
-        let title = to_wide("Coclaude — WebView2 Runtime required");
+        let title = to_wide("Owlroom — WebView2 Runtime required");
         let body = to_wide(
-            "Coclaude needs the Microsoft Edge WebView2 Runtime, which isn't installed \
+            "Owlroom needs the Microsoft Edge WebView2 Runtime, which isn't installed \
             on this system.\n\n\
             Click OK to open Microsoft's download page. After installing the \
-            Evergreen Runtime, relaunch Coclaude.\n\n\
+            Evergreen Runtime, relaunch Owlroom.\n\n\
             Click Cancel to quit.",
         );
         // SAFETY: MessageBoxW with null hWnd is always safe; the pointers are

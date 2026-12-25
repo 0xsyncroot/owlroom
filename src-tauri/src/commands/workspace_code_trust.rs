@@ -113,7 +113,7 @@ impl Waiting {
             let mut slot = self.0.lock().map_err(|e| e.to_string())?;
             if slot.is_some() {
                 return Err(
-                    "Coclaude is already asking you to allow a workspace's code. \
+                    "Owlroom is already asking you to allow a workspace's code. \
                             Answer that first."
                         .into(),
                 );
@@ -197,8 +197,8 @@ pub(crate) async fn ipc_allow(
     match answer {
         Answer::Allowed { changed } => Ok(json!({ "changed": changed })),
         Answer::Failed(error) => Err(error),
-        Answer::Declined => Err("Declined in the Coclaude app. The code stays off.".into()),
-        Answer::TimedOut => Err("Nobody answered in the Coclaude app. The code stays off.".into()),
+        Answer::Declined => Err("Declined in the Owlroom app. The code stays off.".into()),
+        Answer::TimedOut => Err("Nobody answered in the Owlroom app. The code stays off.".into()),
     }
 }
 

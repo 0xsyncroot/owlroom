@@ -180,7 +180,7 @@ pub fn native_command_registry() -> Vec<SlashCommand> {
     });
     commands.push(SlashCommand {
         name: "config".to_string(),
-        description: "Open Coclaude settings".to_string(),
+        description: "Open Owlroom settings".to_string(),
         source: "builtin".to_string(),
         aliases: vec!["configure".to_string()],
         argument_hint: Some(
@@ -214,7 +214,7 @@ pub fn native_command_registry() -> Vec<SlashCommand> {
     });
     commands.push(SlashCommand {
         name: "release-notes".to_string(),
-        description: "Open Coclaude release notes".to_string(),
+        description: "Open Owlroom release notes".to_string(),
         source: "builtin".to_string(),
         aliases: vec!["changelog".to_string()],
         argument_hint: None,
@@ -222,7 +222,7 @@ pub fn native_command_registry() -> Vec<SlashCommand> {
     });
     commands.push(SlashCommand {
         name: "version".to_string(),
-        description: "Show the current Coclaude version".to_string(),
+        description: "Show the current Owlroom version".to_string(),
         source: "builtin".to_string(),
         aliases: vec!["about".to_string()],
         argument_hint: None,

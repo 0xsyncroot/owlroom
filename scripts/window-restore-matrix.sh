@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise Coclaude window bounds persistence across every attached macOS display.
+# Exercise Owlroom window bounds persistence across every attached macOS display.
 #
 # The script dynamically reads NSScreen layout, moves/resizes the dev app to
 # medium and large bounds on each display, waits for app_settings persistence,
@@ -32,11 +32,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="window-restore-matrix",
         description=(
-            "Move/resize Coclaude across every macOS monitor, restart between "
+            "Move/resize Owlroom across every macOS monitor, restart between "
             "cases, and verify restored bounds against app_settings."
         )
     )
-    parser.add_argument("--app", type=Path, default=DEFAULT_APP, help="Path to Coclaude Dev.app")
+    parser.add_argument("--app", type=Path, default=DEFAULT_APP, help="Path to Owlroom Dev.app")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Path to claudette.db")
     parser.add_argument(
         "--build",
@@ -74,7 +74,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--leave-closed",
         action="store_true",
-        help="Leave Coclaude closed after the matrix completes",
+        help="Leave Owlroom closed after the matrix completes",
     )
     return parser.parse_args()
 
@@ -181,7 +181,7 @@ def terminate_app(app: Path, timeout=12.0):
         if not app_pids(app):
             return
         time.sleep(0.1)
-    raise RuntimeError("failed to terminate Coclaude app")
+    raise RuntimeError("failed to terminate Owlroom app")
 
 
 def wait_app_running(app: Path, timeout=20.0):
@@ -191,7 +191,7 @@ def wait_app_running(app: Path, timeout=20.0):
         if pids:
             return pids[0]
         time.sleep(0.2)
-    raise RuntimeError("Coclaude app did not start")
+    raise RuntimeError("Owlroom app did not start")
 
 
 def launch_app(app: Path):
@@ -216,7 +216,7 @@ def wait_ax_ready(timeout=20.0):
         last = proc.stderr.strip()
         time.sleep(0.25)
     raise RuntimeError(
-        "System Events could not read Coclaude bounds. "
+        "System Events could not read Owlroom bounds. "
         "Grant Accessibility access to the terminal running this script. "
         f"Last error: {last}"
     )

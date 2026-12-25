@@ -200,7 +200,7 @@ Pick the launcher that matches your platform — `--new`, `--clean`, and `-h`/`-
 
 Both launchers do a few things `cargo tauri dev` doesn't:
 
-- **macOS only**: wraps the binary in a signed `Owlroom Dev.app` bundle so macOS's privacy system (TCC) grants Microphone and Speech Recognition permissions. A bare Mach-O binary will be killed by TCC the moment the prompt appears.
+- **macOS only**: wraps the binary in a signed `Claudette Dev.app` bundle so macOS's privacy system (TCC) grants Microphone and Speech Recognition permissions. A bare Mach-O binary will be killed by TCC the moment the prompt appears.
 - Probes free Vite + debug-eval ports so multiple dev instances can run side by side.
 - Stages the `claudette-cli` sidecar binary so the in-app CLI install path works in dev.
 

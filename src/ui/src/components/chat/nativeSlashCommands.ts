@@ -343,7 +343,7 @@ function reviewHandler(
     kind: "prompt_expansion",
     execute: (ctx, args) => {
       const header = [
-        "You are reviewing work inside a Coclaude workspace. Ground your review in this context:",
+        "You are reviewing work inside an Owlroom workspace. Ground your review in this context:",
         buildReviewContextBlock(ctx),
       ]
         .filter((section) => section.length > 0)

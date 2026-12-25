@@ -159,7 +159,7 @@
   "detail_sessions_rows_capped": "{{total}} 件中、最新の {{shown}} 件のセッションを表示しています。日付フィルターはこれらにのみ適用されます。",
   "detail_commits_rows_capped": "{{total}} 件中、最新の {{shown}} 件のセッション日を表示しています。日付フィルターはこれらにのみ適用されます。",
   "detail_churn_rows_capped": "{{total}} 件中、最大の {{shown}} 件のセッション日を表示しています。日付フィルターはこれらにのみ適用されます。",
-  "detail_cost_unavailable": "セッションごとのコストはまだありません。Coclaude が各ターンのモデルとコストを記録すると表示されます。",
+  "detail_cost_unavailable": "セッションごとのコストはまだありません。Owlroom が各ターンのモデルとコストを記録すると表示されます。",
   "detail_cost_marker": "ここからターンごとにモデルを記録",
   "detail_cost_series_no_model": "モデルの記録なし",
   "detail_cost_series_unrecorded": "記録なし",

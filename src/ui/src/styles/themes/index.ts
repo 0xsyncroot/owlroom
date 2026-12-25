@@ -22,7 +22,7 @@ export const BUILTIN_THEME_META: BuiltinThemeMeta[] = [
   {
     id: "default-dark",
     name: "Default Dark",
-    description: "The Coclaude look: coral on warm charcoal",
+    description: "The Owlroom look: coral on warm charcoal",
     colorScheme: "dark",
     accentPreview: "#e07850",
   },

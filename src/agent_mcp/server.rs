@@ -39,7 +39,7 @@ pub const ENV_TOKEN: &str = "CLAUDETTE_MCP_TOKEN";
 /// hook commands can post `HookEvent`s. The bridge rejects it for anything
 /// else.
 pub const ENV_HOOK_TOKEN: &str = "CLAUDETTE_HOOK_TOKEN";
-/// Set to `"true"` by the parent when the experimental "Coclaude MCP" feature
+/// Set to `"true"` by the parent when the experimental "Owlroom MCP" feature
 /// is on. The grandchild has no DB access, so this env var is how it learns
 /// whether to advertise + accept the interaction tools (`ask_user`,
 /// `request_review`, `present_conclusion`). Absent / any other value = off.
@@ -183,7 +183,7 @@ fn initialize_result(interaction_enabled: bool, rich_blocks_enabled: bool) -> Va
     // complements the per-tool description rather than duplicating it: the
     // tool description covers *how* to call `send_to_user`, this paragraph
     // covers *when* the whole server is the right tool to reach for.
-    let mut instructions = "The Coclaude MCP server lets the agent deliver a \
+    let mut instructions = "The Owlroom MCP server lets the agent deliver a \
             file inline in the user's chat surface and gives agents native \
             scheduling tools. Use `send_to_user` for deliverable artifacts. \
             Do NOT use it for arbitrary binaries, archives, or oversized \
@@ -199,7 +199,7 @@ fn initialize_result(interaction_enabled: bool, rich_blocks_enabled: bool) -> Va
     // point the model at tools it can't call.
     if interaction_enabled {
         instructions.push_str(
-            " For interaction with the user, prefer these Coclaude-native tools \
+            " For interaction with the user, prefer these Owlroom-native tools \
             over plain chat text (and over harness-specific controls when \
             present): `ask_user` to ask one or more questions and wait for the \
             answer, `request_review` to have the user approve / deny / suggest \
@@ -237,7 +237,7 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
     let mut result = json!({
         "tools": [{
             "name": SEND_TO_USER_TOOL_NAME,
-            "description": "Deliver a file to the user inline in the Coclaude chat surface. \
+            "description": "Deliver a file to the user inline in the Owlroom chat surface. \
                            Supported types: images (PNG/JPEG/GIF/WebP/SVG), PDF, plain text, \
                            CSV, JSON, and Markdown. Each type has its own size cap; the call \
                            is rejected for oversized or unsupported types. The file must \
@@ -268,8 +268,8 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
             }
         }, {
             "name": SCHEDULE_WAKEUP_TOOL_NAME,
-            "description": "Schedule a one-shot native Coclaude wakeup for this chat session. \
-                           Provide either delaySeconds or fireAt. When it fires, Coclaude \
+            "description": "Schedule a one-shot native Owlroom wakeup for this chat session. \
+                           Provide either delaySeconds or fireAt. When it fires, Owlroom \
                            persists a user-visible scheduled prompt and re-enters the agent.",
             "inputSchema": {
                 "type": "object",
@@ -283,7 +283,7 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
             }
         }, {
             "name": CRON_CREATE_TOOL_NAME,
-            "description": "Create a native Coclaude scheduled routine using a standard 5-field cron expression in local time.",
+            "description": "Create a native Owlroom scheduled routine using a standard 5-field cron expression in local time.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -296,14 +296,14 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
             }
         }, {
             "name": CRON_LIST_TOOL_NAME,
-            "description": "List native Coclaude scheduled wakeups and routines.",
+            "description": "List native Owlroom scheduled wakeups and routines.",
             "inputSchema": {
                 "type": "object",
                 "properties": {}
             }
         }, {
             "name": CRON_DELETE_TOOL_NAME,
-            "description": "Delete a native Coclaude scheduled routine by id or name.",
+            "description": "Delete a native Owlroom scheduled routine by id or name.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -326,11 +326,11 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
             }
         }, progress::definition(), {
             "name": ASK_USER_TOOL_NAME,
-            "description": "REQUIRED way to ask the user a question in Coclaude. Ask one or more \
+            "description": "REQUIRED way to ask the user a question in Owlroom. Ask one or more \
                            questions and BLOCK until they answer. Use this instead of asking in \
                            plain chat text, and instead of any native/built-in question tool \
                            (e.g. AskUserQuestion) — `mcp__claudette__ask_user` is the correct \
-                           tool here. Renders as interactive option buttons in the Coclaude \
+                           tool here. Renders as interactive option buttons in the Owlroom \
                            chat surface (the user can also type a freeform answer). Returns the \
                            user's answers keyed by question text.",
             "inputSchema": {
@@ -367,7 +367,7 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
         }, {
             "name": REQUEST_REVIEW_TOOL_NAME,
             "description": "REQUIRED way to get the user's sign-off on a plan or decision in \
-                           Coclaude. Ask the user to review and BLOCK until they respond with a \
+                           Owlroom. Ask the user to review and BLOCK until they respond with a \
                            verdict: approve, deny, or suggest changes (with an optional note). \
                            Call `mcp__claudette__request_review` (not plain chat) before acting \
                            on a plan or any consequential, hard-to-reverse decision. Returns the \
@@ -404,7 +404,7 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
         }]
     });
 
-    // Hide the interaction tools entirely when the experimental "Coclaude MCP"
+    // Hide the interaction tools entirely when the experimental "Owlroom MCP"
     // feature is off, so the model never sees — or tries to call — ask_user /
     // request_review / present_conclusion. Mirrors the env gate the grandchild
     // was launched with; the base attachment + scheduling tools always remain.

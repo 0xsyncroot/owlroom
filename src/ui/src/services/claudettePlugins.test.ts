@@ -20,7 +20,7 @@ afterEach(() => {
   invokeMock.mockReset();
 });
 
-describe("built-in Coclaude plugins service", () => {
+describe("built-in Owlroom plugins service", () => {
   it("listBuiltinClaudettePlugins invokes the matching command", async () => {
     invokeMock.mockResolvedValueOnce([
       {

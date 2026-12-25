@@ -712,11 +712,11 @@ describe("release-notes native handler", () => {
 
 describe("version native handler", () => {
   it("formats the version string with a v-prefix", async () => {
-    expect(formatVersionMessage("1.2.3")).toBe("Coclaude v1.2.3");
+    expect(formatVersionMessage("1.2.3")).toBe("Owlroom v1.2.3");
   });
 
   it("falls back to 'unknown' when no version is available", async () => {
-    expect(formatVersionMessage(null)).toBe("Coclaude vunknown");
+    expect(formatVersionMessage(null)).toBe("Owlroom vunknown");
   });
 
   it("posts a local message containing the provided app version", async () => {
@@ -725,14 +725,14 @@ describe("version native handler", () => {
     const result = await handler.execute(ctx, "");
     expect(result).toEqual({ kind: "handled", canonicalName: "version" });
     expect(ctx.addLocalMessage).toHaveBeenCalledTimes(1);
-    expect(ctx.addLocalMessage).toHaveBeenCalledWith("Coclaude v9.9.9");
+    expect(ctx.addLocalMessage).toHaveBeenCalledWith("Owlroom v9.9.9");
   });
 
   it("posts a local 'unknown' fallback when appVersion is null", async () => {
     const ctx = makeCtx({ appVersion: null });
     const handler = resolveNativeHandler("version")!;
     await handler.execute(ctx, "");
-    expect(ctx.addLocalMessage).toHaveBeenCalledWith("Coclaude vunknown");
+    expect(ctx.addLocalMessage).toHaveBeenCalledWith("Owlroom vunknown");
   });
 
   it("resolves the /about alias to the version handler", async () => {
@@ -1193,7 +1193,7 @@ const helpFixture: SlashCommand[] = [
   },
   {
     name: "config",
-    description: "Open Coclaude settings",
+    description: "Open Owlroom settings",
     source: "builtin",
     aliases: ["configure"],
     argument_hint: "[general|models|usage]",
@@ -1264,7 +1264,7 @@ describe("formatHelpMessage", () => {
   it("renders the command invocation as inline code and appends description", () => {
     const out = formatHelpMessage(helpFixture);
     expect(out).toContain(
-      "- `/config [general|models|usage]`  (alias: /configure) — Open Coclaude settings",
+      "- `/config [general|models|usage]`  (alias: /configure) — Open Owlroom settings",
     );
     expect(out).toContain(
       "- `/init [extra guidance]` — Bootstrap repo guidance (CLAUDE.md) via the agent",
@@ -1347,7 +1347,7 @@ describe("formatHelpMessage", () => {
     const allShadowed: SlashCommand[] = [
       {
         name: "config",
-        description: "Open Coclaude settings",
+        description: "Open Owlroom settings",
         source: "builtin",
         aliases: ["configure"],
         argument_hint: "[general|models]",
@@ -1361,7 +1361,7 @@ describe("formatHelpMessage", () => {
       },
     ];
     const out = formatHelpMessage(allShadowed);
-    expect(out).toContain("- `/config [general|models]` — Open Coclaude settings");
+    expect(out).toContain("- `/config [general|models]` — Open Owlroom settings");
     expect(out).not.toContain("(alias:");
   });
 
@@ -1369,7 +1369,7 @@ describe("formatHelpMessage", () => {
     const mixedCase: SlashCommand[] = [
       {
         name: "config",
-        description: "Open Coclaude settings",
+        description: "Open Owlroom settings",
         source: "builtin",
         aliases: ["Configure"],
         kind: "settings_route",
@@ -1399,7 +1399,7 @@ describe("formatHelpMessage", () => {
     const onlyNative: SlashCommand[] = [
       {
         name: "version",
-        description: "Show the current Coclaude version",
+        description: "Show the current Owlroom version",
         source: "builtin",
         aliases: ["about"],
         kind: "local_action",

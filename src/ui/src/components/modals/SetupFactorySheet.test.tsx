@@ -124,7 +124,7 @@ describe("SetupFactorySheet", () => {
     useAppStore.setState({
       activeModal: null,
       modalData: {},
-      repositories: [repo("repo-1", "Coclaude"), repo("repo-2", "Other")],
+      repositories: [repo("repo-1", "Owlroom"), repo("repo-2", "Other")],
       workspaces: [],
       factories: [],
       tasksByFactory: {},

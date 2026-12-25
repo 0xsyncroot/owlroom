@@ -240,7 +240,7 @@ describe("resolveSessionSurface", () => {
 
 describe("an older machine", () => {
   it("is known by the message of remote.rs, whatever the app is called", () => {
-    for (const app of ["Coclaude", "Claudette"]) {
+    for (const app of ["Owlroom", "Coclaude", "Claudette"]) {
       const message = `Update ${app} on BUILD-PC to open this session`;
       expect(classifyOpenError(message, true)).toEqual({ kind: "old-peer" });
     }

@@ -159,7 +159,7 @@
   "detail_sessions_rows_capped": "Affichage des {{shown}} plus récentes sur {{total}} sessions. Les filtres par jour ne portent que sur celles-ci.",
   "detail_commits_rows_capped": "Affichage des {{shown}} plus récents sur {{total}} jours de session. Les filtres par jour ne portent que sur ceux-ci.",
   "detail_churn_rows_capped": "Affichage des {{shown}} plus importants sur {{total}} jours de session. Les filtres par jour ne portent que sur ceux-ci.",
-  "detail_cost_unavailable": "Pas encore de coût par session. Il apparaîtra quand Coclaude enregistrera le modèle et le coût de chaque tour.",
+  "detail_cost_unavailable": "Pas encore de coût par session. Il apparaîtra quand Owlroom enregistrera le modèle et le coût de chaque tour.",
   "detail_cost_marker": "Modèle enregistré par tour à partir d'ici",
   "detail_cost_series_no_model": "Aucun modèle enregistré",
   "detail_cost_series_unrecorded": "Non enregistré",

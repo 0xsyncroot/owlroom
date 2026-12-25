@@ -159,7 +159,7 @@
   "detail_sessions_rows_capped": "Mostrando as {{shown}} mais recentes de {{total}} sessões. Os filtros por dia cobrem apenas estas.",
   "detail_commits_rows_capped": "Mostrando os {{shown}} mais recentes de {{total}} dias de sessão. Os filtros por dia cobrem apenas estes.",
   "detail_churn_rows_capped": "Mostrando os {{shown}} maiores de {{total}} dias de sessão. Os filtros por dia cobrem apenas estes.",
-  "detail_cost_unavailable": "Ainda não há custo por sessão. Ele aparece quando o Coclaude registrar o modelo e o custo de cada turno.",
+  "detail_cost_unavailable": "Ainda não há custo por sessão. Ele aparece quando o Owlroom registrar o modelo e o custo de cada turno.",
   "detail_cost_marker": "Modelo registrado por turno a partir daqui",
   "detail_cost_series_no_model": "Nenhum modelo registrado",
   "detail_cost_series_unrecorded": "Não registrado",

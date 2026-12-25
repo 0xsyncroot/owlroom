@@ -24,7 +24,7 @@ import { useAppStore } from "./useAppStore";
 const claudePayload = {
   tool: "claude",
   display_name: "Claude CLI",
-  purpose: "Coclaude runs the claude CLI as a subprocess.",
+  purpose: "Owlroom runs the claude CLI as a subprocess.",
   platform: "macos",
   install_options: [],
 };

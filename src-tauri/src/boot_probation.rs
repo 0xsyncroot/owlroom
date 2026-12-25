@@ -334,9 +334,9 @@ pub fn show_pending_report(app: &AppHandle, data_dir: &Path) {
     let _ = std::fs::remove_file(&path);
 
     let title = if report.restored {
-        "Coclaude update rolled back"
+        "Owlroom update rolled back"
     } else {
-        "Coclaude update rollback failed"
+        "Owlroom update rollback failed"
     };
     let message = rollback_report_message(&report);
 
@@ -834,10 +834,10 @@ fn rollback_report_from_probation(
 fn rollback_report_message(report: &BootRollbackReport) -> String {
     let reason = rollback_failure_reason(report);
     let action = if report.restored {
-        format!("Coclaude restored {}.", report.previous_version)
+        format!("Owlroom restored {}.", report.previous_version)
     } else {
         format!(
-            "Coclaude could not restore {}. Download the previous release from {}.",
+            "Owlroom could not restore {}. Download the previous release from {}.",
             report.previous_version, report.download_url
         )
     };
@@ -861,26 +861,26 @@ fn rollback_failure_reason(report: &BootRollbackReport) -> String {
         .filter(|value| !value.is_empty());
     match report.failure_stage.as_ref().map(|stage| &stage.stage) {
         None | Some(BootStage::ProcessStarted) | Some(BootStage::WebviewCreated) => format!(
-            "Coclaude {} couldn't display its interface within {timeout_secs}s after the update.",
+            "Owlroom {} couldn't display its interface within {timeout_secs}s after the update.",
             report.failed_version
         ),
         Some(BootStage::ReactMounted) => format!(
-            "Coclaude {} displayed its interface but didn't finish startup within {timeout_secs}s.",
+            "Owlroom {} displayed its interface but didn't finish startup within {timeout_secs}s.",
             report.failed_version
         ),
         Some(BootStage::InitialDataLoading) => format!(
-            "Coclaude {} took longer than {timeout_secs}s to load your workspaces after the update.",
+            "Owlroom {} took longer than {timeout_secs}s to load your workspaces after the update.",
             report.failed_version
         ),
         Some(BootStage::InitialDataFailed) => {
             if let Some(detail) = detail {
                 format!(
-                    "Coclaude {} couldn't load your workspaces after the update: {detail}.",
+                    "Owlroom {} couldn't load your workspaces after the update: {detail}.",
                     report.failed_version
                 )
             } else {
                 format!(
-                    "Coclaude {} couldn't load your workspaces after the update.",
+                    "Owlroom {} couldn't load your workspaces after the update.",
                     report.failed_version
                 )
             }
@@ -1262,7 +1262,7 @@ mod tests {
 
         assert!(message.contains("couldn't load your workspaces"));
         assert!(message.contains("database is locked"));
-        assert!(message.contains("Coclaude restored 0.24.0"));
+        assert!(message.contains("Owlroom restored 0.24.0"));
     }
 
     #[test]
@@ -1285,7 +1285,7 @@ mod tests {
         let message = rollback_report_message(&report);
 
         assert!(message.contains("took longer than 20s to load your workspaces"));
-        assert!(message.contains("Coclaude restored 0.24.0"));
+        assert!(message.contains("Owlroom restored 0.24.0"));
     }
 
     #[test]

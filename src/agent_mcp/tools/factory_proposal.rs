@@ -45,7 +45,7 @@ pub mod codes {
 pub fn definition() -> Value {
     json!({
         "name": NAME,
-        "description": "Propose running this work as a Coclaude factory: a lead agent that \
+        "description": "Propose running this work as an Owlroom factory: a lead agent that \
             works a backlog through parallel worker agents, each in its own workspace, with \
             reviews and the owner's approval. Call it when the work splits into several \
             independent tasks (separate files or areas) that would take long one after \

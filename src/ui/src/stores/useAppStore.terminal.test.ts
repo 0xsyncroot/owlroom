@@ -129,7 +129,7 @@ describe("terminal slice: terminal view", () => {
     expect(useAppStore.getState().terminalViewByWorkspace[WS_A]).toBe(false);
   });
 
-  it("selectTerminalTab reveals a Coclaude terminal and makes it the main pane", () => {
+  it("selectTerminalTab reveals an Owlroom terminal and makes it the main pane", () => {
     useAppStore.setState({
       terminalTabs: { [WS_A]: [{ ...makeTab(5, WS_A), kind: "agent_task" }] },
     });
@@ -181,7 +181,7 @@ describe("terminal slice: terminal view", () => {
     expect(state.activeTerminalTabId[WS_A]).toBeNull();
   });
 
-  it("hiding the selected Coclaude terminal falls back to the chat", () => {
+  it("hiding the selected Owlroom terminal falls back to the chat", () => {
     useAppStore.setState({
       terminalTabs: { [WS_A]: [{ ...makeTab(1, WS_A), kind: "agent_task" }] },
     });
@@ -267,14 +267,14 @@ describe("terminal slice: upsertAgentTaskTerminalTab", () => {
     };
     const otherSession: TerminalTab = {
       ...makeTab(11, WS_A),
-      title: "Coclaude terminal",
+      title: "Owlroom terminal",
       kind: "agent_task",
       agent_chat_session_id: "session-b",
       task_status: "running",
     };
     const replacement: TerminalTab = {
       ...makeTab(12, WS_A),
-      title: "Coclaude terminal",
+      title: "Owlroom terminal",
       kind: "agent_task",
       agent_chat_session_id: "session-a",
       task_status: "running",
@@ -311,7 +311,7 @@ describe("terminal slice: upsertAgentTaskTerminalTab", () => {
     const claudetteTerminal: TerminalTab = {
       ...makeTab(3, WS_A),
       sort_order: 0,
-      title: "Coclaude terminal",
+      title: "Owlroom terminal",
       kind: "agent_task",
       agent_chat_session_id: "session-a",
       task_status: "running",
@@ -336,7 +336,7 @@ describe("terminal slice: upsertAgentTaskTerminalTab", () => {
     const claudetteTerminal: TerminalTab = {
       ...makeTab(2, WS_A),
       sort_order: 1,
-      title: "Coclaude terminal",
+      title: "Owlroom terminal",
       kind: "agent_task",
       agent_chat_session_id: "session-a",
     };
@@ -356,7 +356,7 @@ describe("terminal slice: upsertAgentTaskTerminalTab", () => {
     const claudetteTerminal: TerminalTab = {
       ...makeTab(2, WS_A),
       sort_order: 1,
-      title: "Coclaude terminal",
+      title: "Owlroom terminal",
       kind: "agent_task",
       agent_chat_session_id: "session-a",
     };

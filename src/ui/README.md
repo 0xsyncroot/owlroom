@@ -1,6 +1,6 @@
-# Coclaude frontend (`src/ui`)
+# Owlroom frontend (`src/ui`)
 
-The React + TypeScript webview for the Coclaude desktop app. Built with
+The React + TypeScript webview for the Owlroom desktop app. Built with
 Vite and rendered inside the Tauri 2 webview. State lives in a single
 Zustand store (`src/stores/useAppStore.ts`, composed from domain slices
 under `src/stores/slices/`).

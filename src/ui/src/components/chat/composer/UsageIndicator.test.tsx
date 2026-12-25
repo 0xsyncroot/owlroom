@@ -115,7 +115,7 @@ function makeSnapshot(overrides: Partial<UsageSnapshot> = {}): UsageSnapshot {
         exhausted: false,
       },
     ],
-    note: "Local tracking — based on tokens recorded by Coclaude per turn.",
+    note: "Local tracking — based on tokens recorded by Owlroom per turn.",
     fetched_at_ms: Date.now(),
     ...overrides,
   };

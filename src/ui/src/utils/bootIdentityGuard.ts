@@ -45,14 +45,14 @@ export function bootIdentityGuard(): boolean {
       <div style="max-width: 560px;">
         <h1 style="margin: 0 0 16px; color: #f5a0b8;">Foreign content detected</h1>
         <p style="margin: 0 0 12px; line-height: 1.5; color: #e6dccf;">
-          Coclaude's dev webview is serving content from another app.
+          Owlroom's dev webview is serving content from another app.
           Expected app id <code style="font-family: 'JetBrains Mono', monospace;">${EXPECTED_APP_ID}</code>,
           observed <code style="font-family: 'JetBrains Mono', monospace;">${escapeHtml(observed)}</code>.
         </p>
         <p style="margin: 0 0 16px; line-height: 1.5; color: #e6dccf;">
           A Tauri app on this machine probably grabbed the dev port that
-          Coclaude's webview was pointed at. Quit any other Tauri dev
-          builds, then restart Coclaude via <code>scripts/dev.sh</code>.
+          Owlroom's webview was pointed at. Quit any other Tauri dev
+          builds, then restart Owlroom via <code>scripts/dev.sh</code>.
         </p>
         <p style="margin: 0; font-size: 12px; color: #c4b5fd;">
           You're seeing this instead of a silent UI swap because of
@@ -69,7 +69,7 @@ export function bootIdentityGuard(): boolean {
   // Print a clear diagnostic for anyone who hits this and opens devtools.
   console.error(
     "[bootIdentityGuard] Expected x-tauri-app-id meta to be %o, got %o. " +
-      "Refusing to mount the Coclaude React tree — see the rendered notice.",
+      "Refusing to mount the Owlroom React tree — see the rendered notice.",
     EXPECTED_APP_ID,
     observed,
   );

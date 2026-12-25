@@ -28,7 +28,7 @@ Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. C
 
 ### Changed
 
-- The app is called **Owlroom**. Until now it was Coclaude. The `claudette` command, your data folder and your settings keep their names.
+- The app is called **Owlroom**. Until now it was Coclaude. The `claudette` command, your data folder and your settings keep their names. On Windows, uninstall a Coclaude that you built and installed before, because both would be installed next to each other. Leave "Delete the application data" off, so that your data stays.
 - The app has a new icon, an owl whose eyes are a command prompt. The tray icon matches it. The same owl shows what your sessions do: only its face in small places, the whole owl in empty lists.
 - **+** starts a session in the project's folder. Before, it made a git worktree with a branch of its own. Sessions you already have keep theirs. Factories, pull request reviews, forks from a turn and the CLI still make worktrees. For a copy of your own, ask Claude to work in a worktree, or import one you made.
 - Owlroom starts git only when you ask for something of it, such as the tabs "Changes" and "Files". The number of changes shows when "Changes" is open.

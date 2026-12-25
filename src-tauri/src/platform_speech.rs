@@ -757,7 +757,7 @@ mod windows_speech {
         // string-based variant only handles the rare CoInitializeEx
         // failure where we don't yet have a structured stage.
         if detail.contains("CoInitializeEx") {
-            "Couldn't initialize Windows COM for speech recognition. Restart Coclaude; if it persists, switch to the offline Distil-Whisper provider in Plugins settings.".to_string()
+            "Couldn't initialize Windows COM for speech recognition. Restart Owlroom; if it persists, switch to the offline Distil-Whisper provider in Plugins settings.".to_string()
         } else {
             "Speech recognition failed. See Settings → Diagnostics → Open log directory for details.".to_string()
         }

@@ -195,7 +195,7 @@ fn warn_if_concurrent_dev_instance(peers: &[PeerInstance], db_path: &Path) {
             peer_cwd = %peer.cwd,
             peer_data_dir = peer.data_dir.as_ref().map(|p| p.display().to_string()),
             our_db_path = %db_path.display(),
-            "another Coclaude dev instance is alive — if it's running \
+            "another Owlroom dev instance is alive — if it's running \
              against the same DB, concurrent SQLite writers can cross-pollute \
              chat_messages rows and corrupt resumed Claude CLI transcripts"
         );
@@ -755,7 +755,7 @@ fn main() {
                         handle
                             .dialog()
                             .message("Agents are still running. Quit anyway?")
-                            .title("Quit Coclaude")
+                            .title("Quit Owlroom")
                             .buttons(MessageDialogButtons::OkCancelCustom(
                                 "Quit".into(),
                                 "Cancel".into(),
@@ -835,7 +835,7 @@ fn main() {
                     MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder,
                 };
                 let app_handle = app.handle();
-                let app_menu = SubmenuBuilder::new(app_handle, "Coclaude")
+                let app_menu = SubmenuBuilder::new(app_handle, "Owlroom")
                     .item(&PredefinedMenuItem::about(app_handle, None, None)?)
                     .separator()
                     .item(
@@ -851,7 +851,7 @@ fn main() {
                     .item(&PredefinedMenuItem::show_all(app_handle, None)?)
                     .separator()
                     .item(
-                        &MenuItemBuilder::with_id("quit-app", "Quit Coclaude")
+                        &MenuItemBuilder::with_id("quit-app", "Quit Owlroom")
                             .accelerator("CmdOrCtrl+Q")
                             .build(app_handle)?,
                     )
@@ -921,7 +921,7 @@ fn main() {
                     )
                     .separator()
                     .item(
-                        &MenuItemBuilder::with_id("help-open-docs", "Coclaude Documentation")
+                        &MenuItemBuilder::with_id("help-open-docs", "Owlroom Documentation")
                             .build(app_handle)?,
                     )
                     .item(
@@ -1614,7 +1614,7 @@ fn main() {
 
     builder
         .build(tauri::generate_context!())
-        .expect("error while building Coclaude")
+        .expect("error while building Owlroom")
         .run(shutdown_runtime_handler);
 }
 

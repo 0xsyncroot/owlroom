@@ -553,7 +553,7 @@ fn parse_theme_file(content: &str, file_stem: &str) -> Result<ThemeDefinition, S
     }
     if !missing.is_empty() {
         return Err(format!(
-            "not a Coclaude theme (native parse: {native_err}); base16 fallback rejected: {}",
+            "not an Owlroom theme (native parse: {native_err}); base16 fallback rejected: {}",
             missing.join(", ")
         ));
     }

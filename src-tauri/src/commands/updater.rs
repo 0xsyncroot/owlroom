@@ -26,7 +26,7 @@ const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(8);
 const UPDATES_ON: bool = false;
 
 /// The error of both commands while updates are off.
-const UPDATES_OFF: &str = "Updates are off: Coclaude has no release channel yet.";
+const UPDATES_OFF: &str = "Updates are off: Owlroom has no release channel yet.";
 
 /// Run `work`, which may reach the network, only when updates are `on`.
 async fn when<T, W: Future<Output = Result<T, String>>>(

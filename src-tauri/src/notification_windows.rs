@@ -32,7 +32,7 @@ use crate::tray::Place;
 
 /// Not the bundle identifier: Windows remembers a name that was once unknown
 /// until the person signs in again.
-const APP_ID: &str = "Coclaude";
+const APP_ID: &str = "Owlroom";
 /// The class that Windows calls after a click. Ours alone, never to change.
 const CLICKS: GUID = GUID::from_u128(0xf9997764_048b_4880_b054_7fec122e8be7);
 /// `build.rs` makes it.

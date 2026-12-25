@@ -152,7 +152,7 @@ pub fn build_acp_initialize_request(id: i64, client_version: &str) -> AcpRpcRequ
             },
             "clientInfo": {
                 "name": "claudette",
-                "title": "Coclaude",
+                "title": "Owlroom",
                 "version": client_version,
             },
         })),

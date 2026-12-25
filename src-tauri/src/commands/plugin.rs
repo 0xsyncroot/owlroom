@@ -353,7 +353,7 @@ fn resolve_repo_path(state: &State<'_, AppState>, repo_id: &str) -> Result<PathB
 
 fn require_non_managed_scope(scope: PluginScope) -> Result<(), String> {
     if scope == PluginScope::Managed {
-        Err("Managed scope is not editable in Coclaude".to_string())
+        Err("Managed scope is not editable in Owlroom".to_string())
     } else {
         Ok(())
     }

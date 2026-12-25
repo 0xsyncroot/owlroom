@@ -116,7 +116,7 @@ pub fn project_name(folder: &str, taken: &[&str]) -> String {
 pub fn check_files_can_go_back(ws: &Workspace) -> Result<(), String> {
     if ws.in_project {
         return Err(
-            "This session works in the project's own folder, so Coclaude does not reset its files. \
+            "This session works in the project's own folder, so Owlroom does not reset its files. \
              Use /rewind in Claude, or git."
                 .to_string(),
         );

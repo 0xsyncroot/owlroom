@@ -73,7 +73,7 @@ pub fn from_bridge(id: Value, resp: io::Result<BridgeResponse>) -> JsonRpcRespon
             &json!({
                 "error": "internal",
                 "message": format!(
-                    "Coclaude refused the call: {}.",
+                    "Owlroom refused the call: {}.",
                     error.as_deref().unwrap_or("malformed response")
                 ),
             }),
@@ -83,7 +83,7 @@ pub fn from_bridge(id: Value, resp: io::Result<BridgeResponse>) -> JsonRpcRespon
             &json!({
                 "error": "internal",
                 "message": format!(
-                    "Could not reach Coclaude ({e}). Check with doc_get or doc_versions \
+                    "Could not reach Owlroom ({e}). Check with doc_get or doc_versions \
                      whether the change was saved before retrying."
                 ),
             }),

@@ -6,7 +6,7 @@ function makeTab(id: number, kind: TerminalTab["kind"] = "pty"): TerminalTab {
   return {
     id,
     workspace_id: "ws-1",
-    title: kind === "agent_task" ? "Coclaude terminal" : `Terminal ${id}`,
+    title: kind === "agent_task" ? "Owlroom terminal" : `Terminal ${id}`,
     kind,
     is_script_output: false,
     sort_order: id,
@@ -29,7 +29,7 @@ describe("stripTerminalTabs", () => {
     expect(stripTerminalTabs(tabs, [2, 1], true).map((t) => t.id)).toEqual([1, 2]);
   });
 
-  it("hides an opened Coclaude terminal while the setting is off", () => {
+  it("hides an opened Owlroom terminal while the setting is off", () => {
     const tabs = [makeTab(1, "agent_task"), makeTab(2)];
     expect(stripTerminalTabs(tabs, [1, 2], false).map((t) => t.id)).toEqual([2]);
   });

@@ -1,5 +1,5 @@
 {
-  "productName": "Coclaude",
+  "productName": "Owlroom",
   "mainBinaryName": "claudette-app",
   "identifier": "com.claudette.app",
   "build": {
@@ -11,7 +11,7 @@
   "app": {
     "windows": [
       {
-        "title": "Coclaude",
+        "title": "Owlroom",
         "width": 1200,
         "height": 800,
         "center": true,

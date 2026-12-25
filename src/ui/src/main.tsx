@@ -8,7 +8,7 @@
 // is set; we abort early so no further side effects (state, network calls)
 // touch the foreign bundle's environment.
 if ((window as unknown as { __claudetteHijackBlocked?: boolean }).__claudetteHijackBlocked) {
-  throw new Error("Coclaude hijack guard refused to mount React.");
+  throw new Error("Owlroom hijack guard refused to mount React.");
 }
 
 // Frontend → backend log bridge — imported FIRST so the module's

@@ -1856,7 +1856,7 @@ fn validate_purge_target(
     });
     if claimed {
         return Err(
-            "Path is tracked as a Coclaude workspace — archive and clean it from the workspace list instead"
+            "Path is tracked as an Owlroom workspace — archive and clean it from the workspace list instead"
                 .into(),
         );
     }
@@ -2344,7 +2344,7 @@ mod tests {
         assert!(
             result
                 .unwrap_err()
-                .contains("tracked as a Coclaude workspace"),
+                .contains("tracked as an Owlroom workspace"),
             "wrong rejection reason"
         );
     }

@@ -458,7 +458,7 @@ pub(super) fn append_custom_model_env(
     ));
     env.push((
         "ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION".to_string(),
-        format!("{} via Coclaude", backend.label),
+        format!("{} via Owlroom", backend.label),
     ));
     env.push(("CLAUDE_CODE_SUBAGENT_MODEL".to_string(), model.to_string()));
 }

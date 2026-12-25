@@ -737,7 +737,7 @@ fn an_app_without_factories_gets_a_clear_message() {
     let (data, message) = explain(err.as_ref(), true);
     assert_eq!(
         message,
-        "the running Coclaude app has no factory support; update the desktop app to use `claudette factory`"
+        "the running Owlroom app has no factory support; update the desktop app to use `claudette factory`"
     );
     assert_eq!(data.unwrap()["code"], "unsupported");
     assert_eq!(explain(err.as_ref(), false).0, None);

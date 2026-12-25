@@ -173,7 +173,7 @@ export async function openClaudetteTerminal(workspaceId: string): Promise<void> 
     next.setTerminalTabs(workspaceId, tabs);
     next.selectTerminalTab(workspaceId, tab.id);
   } catch (err) {
-    console.error("Failed to open the Coclaude terminal:", err);
+    console.error("Failed to open the Owlroom terminal:", err);
   }
 }
 

@@ -91,7 +91,7 @@ describe("CreateScheduledTaskModal", () => {
     useAppStore.setState({
       activeModal: "createScheduledTask",
       modalData: {},
-      repositories: [makeRepo("repo-1", "Coclaude")],
+      repositories: [makeRepo("repo-1", "Owlroom")],
       workspaces: [],
       selectedWorkspaceId: null,
       sessionsByWorkspace: {},
@@ -144,7 +144,7 @@ describe("CreateScheduledTaskModal", () => {
 
   it("allows switching from an existing workspace to new workspace each run for a recurring cron loop", async () => {
     useAppStore.setState({
-      repositories: [makeRepo("repo-1", "Coclaude"), makeRepo("repo-2", "Other")],
+      repositories: [makeRepo("repo-1", "Owlroom"), makeRepo("repo-2", "Other")],
       workspaces: [
         makeWorkspace("ws-1", "repo-1", "existing-ws"),
         makeWorkspace("ws-2", "repo-2", "other-ws"),

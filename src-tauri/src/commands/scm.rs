@@ -2472,7 +2472,7 @@ async fn auto_archive_workspace(
     crate::tray::send_notification(
         handle,
         "",
-        "Coclaude",
+        "Owlroom",
         &body,
         &resolved.sound,
         resolved.volume,

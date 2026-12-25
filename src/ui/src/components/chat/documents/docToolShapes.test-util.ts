@@ -160,13 +160,13 @@ export const RECORDED: RecordedCall[] = [
     label: "doc_guide",
     toolName: "mcp__claudette__doc_guide",
     inputJson: "",
-    resultText: "[{\"text\":\"{\\\"cdn_allowlist\\\":[\\\"cdn.jsdelivr.net\\\",\\\"cdnjs.cloudflare.com\\\",\\\"unpkg.com\\\"],\\\"guide_markdown\\\":\\\"(in content block 2, verbatim)\\\",\\\"theme_css\\\":\\\"(in content block 3, verbatim)\\\",\\\"warnings\\\":[]}\",\"type\":\"text\"},{\"text\":\"# Writing a Coclaude document\\n\\nA document is one self-contained HTML file that you save with the `doc_*` tools. Coclaude shows it as a card in the chat and opens it in a pane beside the conversation. Call `doc_guide` once per session; it returns this guide, the theme stylesheet (`theme_css`) and the CDN allowlist. You do not need to call it again.\\n\\n## Tool…(truncated by lead)",
+    resultText: "[{\"text\":\"{\\\"cdn_allowlist\\\":[\\\"cdn.jsdelivr.net\\\",\\\"cdnjs.cloudflare.com\\\",\\\"unpkg.com\\\"],\\\"guide_markdown\\\":\\\"(in content block 2, verbatim)\\\",\\\"theme_css\\\":\\\"(in content block 3, verbatim)\\\",\\\"warnings\\\":[]}\",\"type\":\"text\"},{\"text\":\"# Writing an Owlroom document\\n\\nA document is one self-contained HTML file that you save with the `doc_*` tools. Owlroom shows it as a card in the chat and opens it in a pane beside the conversation. Call `doc_guide` once per session; it returns this guide, the theme stylesheet (`theme_css`) and the CDN allowlist. You do not need to call it again.\\n\\n## Tool…(truncated by lead)",
   },
   {
     harness: "claude_code",
     label: "doc_create ok",
     toolName: "mcp__claudette__doc_create",
-    inputJson: "{\"title\": \"UAT Claude Code\", \"description\": \"Small test document for UAT of the Coclaude Documents tools.\", \"tags\": [\"uat\", \"test\"], \"html\": \"<!doctype html><html><head><title>UAT</title></head><body><h1>UAT</h1></body></html>\"}",
+    inputJson: "{\"title\": \"UAT Claude Code\", \"description\": \"Small test document for UAT of the Owlroom Documents tools.\", \"tags\": [\"uat\", \"test\"], \"html\": \"<!doctype html><html><head><title>UAT</title></head><body><h1>UAT</h1></body></html>\"}",
     resultText: "[{\"text\":\"{\\\"diff_from_previous\\\":null,\\\"id\\\":\\\"1145a5a7-8cca-4ffb-b084-ff2425cdbad0\\\",\\\"message\\\":\\\"Saved version 1. Use base_version 1 for your next doc_edit or doc_replace.\\\",\\\"title\\\":\\\"UAT Claude Code\\\",\\\"url\\\":\\\"claudette-doc://1145a5a7-8cca-4ffb-b084-ff2425cdbad0/v1\\\",\\\"version\\\":1,\\\"warnings\\\":[]}\",\"type\":\"text\"}]",
   },
   {
@@ -187,14 +187,14 @@ export const RECORDED: RecordedCall[] = [
     harness: "antigravity",
     label: "doc_guide",
     toolName: "mcp__claudette__doc_guide",
-    inputJson: "{\"toolSummary\":\"Read Coclaude document guide\"}",
-    resultText: "The tool's output was truncated due to being too long. You can find the full output in a file at file:///Users/example/.gemini/antigravity-cli/brain/6eda085f-e869-48fe-97ec-48984a13d5eb/.system_generated/steps/3/output.txt.\n\nHere is a preview with the middle of the output truncated:\n{\"cdn_allowlist\":[\"cdn.jsdelivr.net\",\"cdnjs.cloudflare.com\",\"unpkg.com\"],\"guide_markdown\":\"(in content block 2, verbatim)\",\"theme_css\":\"(in content block 3, verbatim)\",\"warnings\":[]}\n# Writing a Coclaude document\n\nA document is one self-contained HTML file that you save with the `doc_*` tools. Coclaude shows it a…(truncated by lead)",
+    inputJson: "{\"toolSummary\":\"Read Owlroom document guide\"}",
+    resultText: "The tool's output was truncated due to being too long. You can find the full output in a file at file:///Users/example/.gemini/antigravity-cli/brain/6eda085f-e869-48fe-97ec-48984a13d5eb/.system_generated/steps/3/output.txt.\n\nHere is a preview with the middle of the output truncated:\n{\"cdn_allowlist\":[\"cdn.jsdelivr.net\",\"cdnjs.cloudflare.com\",\"unpkg.com\"],\"guide_markdown\":\"(in content block 2, verbatim)\",\"theme_css\":\"(in content block 3, verbatim)\",\"warnings\":[]}\n# Writing an Owlroom document\n\nA document is one self-contained HTML file that you save with the `doc_*` tools. Owlroom shows it a…(truncated by lead)",
   },
   {
     harness: "antigravity",
     label: "doc_create ok",
     toolName: "mcp__claudette__doc_create",
-    inputJson: "{\"description\":\"A small test document for verifying Coclaude Documents create and edit behavior.\",\"html\":\"<!doctype html><html><head><title>UAT</title></head><body><h1>UAT</h1></body></html>\",\"tags\":[\"uat\",\"test\"],\"title\":\"UAT Antigravity\",\"toolSummary\":\"Create UAT Antigravity document\"}",
+    inputJson: "{\"description\":\"A small test document for verifying Owlroom Documents create and edit behavior.\",\"html\":\"<!doctype html><html><head><title>UAT</title></head><body><h1>UAT</h1></body></html>\",\"tags\":[\"uat\",\"test\"],\"title\":\"UAT Antigravity\",\"toolSummary\":\"Create UAT Antigravity document\"}",
     resultText: "{\"diff_from_previous\":null,\"id\":\"9eb932b3-5133-4b4f-bce6-7289d23197a9\",\"message\":\"Saved version 1. Use base_version 1 for your next doc_edit or doc_replace.\",\"title\":\"UAT Antigravity\",\"url\":\"claudette-doc://9eb932b3-5133-4b4f-bce6-7289d23197a9/v1\",\"version\":1,\"warnings\":[]}",
   },
   {

@@ -55,7 +55,7 @@ pub struct RepoConfigInfo {
     pub parse_error: Option<String>,
 }
 
-const ALREADY_ADDED: &str = "This folder is already in Coclaude.";
+const ALREADY_ADDED: &str = "This folder is already in Owlroom.";
 
 /// The folder at `path`. Any will do, with or without git, as in an editor.
 fn folder_at(path: &str) -> Result<String, String> {

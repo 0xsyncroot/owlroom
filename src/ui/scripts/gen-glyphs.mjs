@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates src/components/ui/glyphs.generated.ts from the Coclaude glyph
+// Generates src/components/ui/glyphs.generated.ts from the Owlroom glyph
 // source (src/components/ui/glyphs/glyphs.json). Each glyph is the inner SVG
 // of a 16x16 viewBox, limited to <path d> and <rect x y width height>, with
 // class="f" marking a filled pixel node.

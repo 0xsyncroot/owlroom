@@ -100,7 +100,7 @@ describe("checkForUpdate", () => {
   it('returns "off" without logging an error while updates are switched off', async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     mockCheckForUpdatesWithChannel.mockRejectedValue(
-      "Updates are off: Coclaude has no release channel yet.",
+      "Updates are off: Owlroom has no release channel yet.",
     );
 
     expect(await checkForUpdate()).toBe("off");

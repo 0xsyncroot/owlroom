@@ -63,7 +63,7 @@ pub(crate) async fn run_send_chat_from_args(args: Vec<String>) -> Result<(), Str
 pub(crate) async fn run_from_args(args: Vec<String>) -> Result<(), String> {
     let launch = TeammateLaunch::parse(&args)?;
     println!(
-        "Coclaude teammate bridge: redirecting Claude Code teammate '{}' from team '{}' into Coclaude",
+        "Owlroom teammate bridge: redirecting Claude Code teammate '{}' from team '{}' into Owlroom",
         launch.agent_name, launch.team_name
     );
 
@@ -93,7 +93,7 @@ pub(crate) async fn run_from_args(args: Vec<String>) -> Result<(), String> {
     .await;
 
     println!(
-        "Coclaude teammate bridge: session '{}' opened in workspace '{}'; polling Claude Code mailbox for initial instructions",
+        "Owlroom teammate bridge: session '{}' opened in workspace '{}'; polling Claude Code mailbox for initial instructions",
         session_id, workspace.name
     );
 
@@ -111,7 +111,7 @@ pub(crate) async fn run_from_args(args: Vec<String>) -> Result<(), String> {
             saw_any_message = true;
             let content = launch.decorate_prompt(&message.text);
             println!(
-                "Coclaude teammate bridge: forwarding mailbox message from team lead to Coclaude session {}",
+                "Owlroom teammate bridge: forwarding mailbox message from team lead to Owlroom session {}",
                 session_id
             );
             let mut params = json!({
@@ -134,7 +134,7 @@ pub(crate) async fn run_from_args(args: Vec<String>) -> Result<(), String> {
         if changed {
             write_mailbox(&inbox, &messages).await?;
             println!(
-                "Coclaude teammate bridge: initial instructions forwarded; exiting bridge child"
+                "Owlroom teammate bridge: initial instructions forwarded; exiting bridge child"
             );
             return Ok(());
         }
@@ -204,7 +204,7 @@ impl TeammateLaunch {
             header.push_str("Start in plan mode and wait for approval before making edits. ");
         }
         header.push_str(
-            "This teammate was redirected into a Coclaude workspace; report progress in this chat.\n\n",
+            "This teammate was redirected into an Owlroom workspace; report progress in this chat.\n\n",
         );
         header.push_str(prompt);
         header
@@ -243,7 +243,7 @@ fn select_workspace(workspaces: &Value, cwd: &Path) -> Result<WorkspaceSummary, 
         .max_by_key(|workspace| workspace.worktree_path.as_ref().map_or(0, |p| p.len()))
         .ok_or_else(|| {
             format!(
-                "no active Coclaude workspace matches teammate working directory {}",
+                "no active Owlroom workspace matches teammate working directory {}",
                 cwd.display()
             )
         })

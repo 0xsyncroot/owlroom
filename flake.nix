@@ -1,5 +1,5 @@
 {
-  description = "Coclaude — cross-platform desktop orchestrator for parallel Claude Code agents";
+  description = "Owlroom — cross-platform desktop orchestrator for parallel Claude Code agents";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -318,7 +318,7 @@
               cargoExtraArgs = "-p claudette-server";
 
               meta = commonMeta // {
-                description = "Headless Coclaude backend for remote access";
+                description = "Headless Owlroom backend for remote access";
                 mainProgram = "claudette-server";
               };
             }
@@ -619,7 +619,7 @@
               {
                 name = "window-restore-matrix";
                 command = ''exec "$PRJ_ROOT/scripts/window-restore-matrix.sh" "$@"'';
-                help = "macOS: move/resize Coclaude across every monitor and verify window restore after restart";
+                help = "macOS: move/resize Owlroom across every monitor and verify window restore after restart";
                 category = "quality";
               }
               # Windows cross-build helpers. The logic is in scripts/build-win.sh.

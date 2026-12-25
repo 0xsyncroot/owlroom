@@ -1,5 +1,5 @@
 /* ============================================================
-   Coclaude — Colors, Type, Space, Radii, Motion.
+   Owlroom — Colors, Type, Space, Radii, Motion.
    Canonical design-system foundations. Every token lives here;
    component CSS should reference `var(--*)` and never hardcode
    hex, rgb, px sizes, or font families.
@@ -77,7 +77,7 @@
 }
 
 /* ============================================================
-   DEFAULT-DARK — Coclaude's signature theme.
+   DEFAULT-DARK — Owlroom's signature theme.
    Coral accent on warm charcoal.
    ============================================================ */
 :root {
@@ -1115,7 +1115,7 @@
      solarized), the 8 accent hues stay identical between dark and light
      variants — only the base ramp inverts. Mapping all 8 onto category
      slots A–H in spectral order surfaces orange and violet (previously
-     unused in Coclaude) and gives users 8 distinct, hand-tuned tags. */
+     unused in Owlroom) and gives users 8 distinct, hand-tuned tags. */
   --category-a-fg: #dc322f;  /* red     */
   --category-a-bg: color-mix(in srgb, #dc322f 14%, transparent);
   --category-a-border: color-mix(in srgb, #dc322f 34%, transparent);
@@ -1850,7 +1850,7 @@ html :focus-visible {
 /*
  * Shiki code highlighting.
  *
- * The Shiki worker uses a single Coclaude theme whose foreground colors
+ * The Shiki worker uses a single Owlroom theme whose foreground colors
  * are `var(--syntax-*)` references (see styles/shikiClaudetteTheme.ts).
  * Token spans render with inline `style="color: var(--syntax-keyword)"`
  * etc., which the cascade resolves per-theme — no JS-side dual-theme

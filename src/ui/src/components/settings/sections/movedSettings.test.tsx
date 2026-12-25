@@ -61,7 +61,7 @@ describe("settings that moved to another page", () => {
     expect(c.querySelector('[role="alert"]')?.textContent).toBe("database is locked");
   });
 
-  it("Coclaude terminal: saves, updates the app at once, and switches back on failure", async () => {
+  it("Owlroom terminal: saves, updates the app at once, and switches back on failure", async () => {
     const c = await render(<CoclaudeTerminalSetting />);
     await act(async () => toggle(c).click());
     expect(setAppSetting).toHaveBeenCalledWith("claudette_terminal_enabled", "false");

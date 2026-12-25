@@ -145,7 +145,7 @@
   line-height: 14px;
 }
 
-/* Background-task status on a Coclaude terminal tab ("running",
+/* Background-task status on an Owlroom terminal tab ("running",
  * "completed"). */
 .terminalStatus {
   flex-shrink: 0;

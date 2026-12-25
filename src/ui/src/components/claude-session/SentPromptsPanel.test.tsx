@@ -155,7 +155,7 @@ describe("SentPromptsPanel", () => {
   it("tells an older machine from a failure that is worth another try", async () => {
     host.invoke.mockRejectedValueOnce("Unknown method: list_claude_session_prompts");
     await show(null);
-    expect(box.textContent).toContain("Update Coclaude there to see the history.");
+    expect(box.textContent).toContain("Update Owlroom there to see the history.");
     expect(box.querySelector("input")).toBeNull();
     expect(document.activeElement).toBe(box.querySelector('[role="dialog"]'));
     expect(box.querySelector('[role="alert"]')).toBeNull();

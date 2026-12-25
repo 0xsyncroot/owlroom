@@ -355,7 +355,7 @@ fn decisions_against_an_older_app_says_to_update_it() {
     });
     let msg = render_decisions_error(old_app, false).to_string();
     assert!(msg.starts_with("Unknown method: doc.decisions"), "{msg}");
-    assert!(msg.contains("update the Coclaude app"), "{msg}");
+    assert!(msg.contains("update the Owlroom app"), "{msg}");
     let other = render_decisions_error(conflict_error(), false).to_string();
-    assert!(!other.contains("update the Coclaude app"), "{other}");
+    assert!(!other.contains("update the Owlroom app"), "{other}");
 }

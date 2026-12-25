@@ -81,7 +81,7 @@
   font-style: italic;
 }
 
-/* Code blocks — Coclaude palette + Shiki token coloring (theme.css).
+/* Code blocks — Owlroom palette + Shiki token coloring (theme.css).
    No `!important` on the background: Shiki's HTML lands inside the `<code>`
    we construct via `dangerouslySetInnerHTML` (token spans, not the outer
    `<pre>`), so nothing inline is fighting this rule. Keeping it as plain

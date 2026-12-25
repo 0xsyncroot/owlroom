@@ -1890,7 +1890,7 @@ pub fn build_initialize_request(id: i64, client_version: &str) -> JsonRpcRequest
         params: Some(json!({
             "clientInfo": {
                 "name": "claudette",
-                "title": "Coclaude",
+                "title": "Owlroom",
                 "version": client_version,
             },
             "capabilities": {

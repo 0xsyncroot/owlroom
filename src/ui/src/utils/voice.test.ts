@@ -113,7 +113,7 @@ describe("chooseVoiceProvider", () => {
       status: "needs-setup",
       statusLabel: "Needs Speech Recognition permission",
       setupRequired: true,
-      error: "Enable Speech Recognition permission for Coclaude.",
+      error: "Enable Speech Recognition permission for Owlroom.",
     });
 
     expect(chooseVoiceProvider([selected])).toBe(selected);
@@ -233,7 +233,7 @@ describe("describeSpeechRecognitionError", () => {
         message: "Speech recognition service permission check has failed",
       }),
     ).toBe(
-      "System dictation needs Microphone and Speech Recognition permission. Enable both for Coclaude in System Settings, then restart the app.",
+      "System dictation needs Microphone and Speech Recognition permission. Enable both for Owlroom in System Settings, then restart the app.",
     );
   });
 

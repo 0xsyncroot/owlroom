@@ -159,7 +159,7 @@ impl RemoteConnectionManager {
             .iter()
             .find(|c| c.info.id == connection_id)
             .map_or("the other machine", |c| c.info.name.as_str());
-        format!("Update Coclaude on {name} to open this session")
+        format!("Update Owlroom on {name} to open this session")
     }
 
     /// Drop `connection_id` only if it still refers to `transport`. A

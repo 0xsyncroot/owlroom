@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2.0.0",
-  "productName": "Coclaude",
+  "productName": "Owlroom",
   "mainBinaryName": "claudette-mobile",
   "version": "0.24.0",
   "identifier": "dev.claudette.mobile",
@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "Coclaude",
+        "title": "Owlroom",
         "width": 390,
         "height": 844,
         "minWidth": 320,
@@ -28,8 +28,8 @@
   "bundle": {
     "active": true,
     "category": "DeveloperTool",
-    "shortDescription": "Coclaude mobile client",
-    "longDescription": "Pair your iPhone with a running Coclaude desktop or headless claudette-server to drive chat sessions remotely.",
+    "shortDescription": "Owlroom mobile client",
+    "longDescription": "Pair your iPhone with a running Owlroom desktop or headless claudette-server to drive chat sessions remotely.",
     "icon": [
       "icons/icon.png"
     ],

@@ -427,8 +427,8 @@ describe("groupCommandsByCategory — keyboard navigation invariant", () => {
   });
 });
 
-describe("show Coclaude terminal command", () => {
-  it("is offered for a selected workspace when the Coclaude terminal is on", () => {
+describe("show Owlroom terminal command", () => {
+  it("is offered for a selected workspace when the Owlroom terminal is on", () => {
     const show = vi.fn();
     const ctx = makeContext({ selectedWorkspaceId: "ws-1", showClaudetteTerminal: show });
     const cmd = buildCommands(ctx).find((c) => c.id === "show-claudette-terminal");

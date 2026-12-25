@@ -12,8 +12,9 @@ use crate::model::{TerminalTab, TerminalTabKind};
 use super::Database;
 
 /// Stored in `terminal_tabs.title`. Rows written by earlier releases say
-/// "Claudette terminal" or "Agent shell"; every query below accepts all three.
-pub const CLAUDETTE_TERMINAL_TITLE: &str = "Coclaude terminal";
+/// "Coclaude terminal", "Claudette terminal" or "Agent shell"; every query
+/// below accepts all four.
+pub const CLAUDETTE_TERMINAL_TITLE: &str = "Owlroom terminal";
 
 impl Database {
     // --- Terminal Tabs ---
@@ -68,9 +69,9 @@ impl Database {
                        SELECT id FROM terminal_tabs AS agent_terminal
                        WHERE agent_terminal.workspace_id = ?1
                          AND agent_terminal.kind = 'agent_task'
-                         AND agent_terminal.title IN ('Coclaude terminal', 'Claudette terminal', 'Agent shell')
+                         AND agent_terminal.title IN ('Owlroom terminal', 'Coclaude terminal', 'Claudette terminal', 'Agent shell')
                        ORDER BY
-                         CASE agent_terminal.title WHEN 'Coclaude terminal' THEN 0 WHEN 'Claudette terminal' THEN 1 ELSE 2 END,
+                         CASE agent_terminal.title WHEN 'Owlroom terminal' THEN 0 WHEN 'Coclaude terminal' THEN 1 WHEN 'Claudette terminal' THEN 2 ELSE 3 END,
                          agent_terminal.id
                        LIMIT 1
                    )
@@ -145,8 +146,8 @@ impl Database {
              FROM terminal_tabs
              WHERE agent_chat_session_id = ?1
                AND kind = 'agent_task'
-               AND title IN ('Coclaude terminal', 'Claudette terminal', 'Agent shell')
-             ORDER BY CASE title WHEN 'Coclaude terminal' THEN 0 WHEN 'Claudette terminal' THEN 1 ELSE 2 END, id
+               AND title IN ('Owlroom terminal', 'Coclaude terminal', 'Claudette terminal', 'Agent shell')
+             ORDER BY CASE title WHEN 'Owlroom terminal' THEN 0 WHEN 'Coclaude terminal' THEN 1 WHEN 'Claudette terminal' THEN 2 ELSE 3 END, id
              LIMIT 1",
         )?;
         let mut rows = stmt.query(params![chat_session_id])?;
@@ -183,8 +184,8 @@ impl Database {
              FROM terminal_tabs
              WHERE workspace_id = ?1
                AND kind = 'agent_task'
-               AND title IN ('Coclaude terminal', 'Claudette terminal', 'Agent shell')
-             ORDER BY CASE title WHEN 'Coclaude terminal' THEN 0 WHEN 'Claudette terminal' THEN 1 ELSE 2 END, id
+               AND title IN ('Owlroom terminal', 'Coclaude terminal', 'Claudette terminal', 'Agent shell')
+             ORDER BY CASE title WHEN 'Owlroom terminal' THEN 0 WHEN 'Coclaude terminal' THEN 1 WHEN 'Claudette terminal' THEN 2 ELSE 3 END, id
              LIMIT 1",
         )?;
         let mut rows = stmt.query(params![workspace_id])?;
@@ -218,7 +219,7 @@ impl Database {
     ) -> Result<(), rusqlite::Error> {
         self.conn.execute(
             "UPDATE terminal_tabs
-             SET title = 'Coclaude terminal',
+             SET title = 'Owlroom terminal',
                  agent_chat_session_id = ?1,
                  agent_tool_use_id = NULL,
                  agent_task_id = NULL,
@@ -296,7 +297,7 @@ impl Database {
                  task_summary = COALESCE(?3, task_summary)
              WHERE agent_chat_session_id = ?4
                AND kind = 'agent_task'
-               AND title IN ('Coclaude terminal', 'Claudette terminal', 'Agent shell')",
+               AND title IN ('Owlroom terminal', 'Coclaude terminal', 'Claudette terminal', 'Agent shell')",
             params![task_id, status, summary, chat_session_id],
         )?;
         Ok(())
@@ -456,7 +457,11 @@ mod tests {
 
     #[test]
     fn tabs_titled_by_earlier_releases_are_still_found() {
-        for (old, id) in [("Claudette terminal", 1), ("Agent shell", 2)] {
+        for (old, id) in [
+            ("Coclaude terminal", 1),
+            ("Claudette terminal", 2),
+            ("Agent shell", 3),
+        ] {
             let db = setup_db_with_workspace();
             db.insert_terminal_tab(&make_agent_terminal_tab(id, "w1", old, "s1"))
                 .unwrap();

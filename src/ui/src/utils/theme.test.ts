@@ -311,12 +311,12 @@ describe("detectBase16", () => {
     expect(detectBase16(bad)).toBe(false);
   });
 
-  it("returns false when the file also declares Coclaude tokens (hybrid is Coclaude)", () => {
+  it("returns false when the file also declares Owlroom tokens (hybrid is Owlroom)", () => {
     const hybrid = { ...TOMORROW_NIGHT, "accent-primary": "#abcdef" };
     expect(detectBase16(hybrid)).toBe(false);
   });
 
-  it("treats any THEMEABLE_VARS token as a Coclaude signal, not just accent-primary", () => {
+  it("treats any THEMEABLE_VARS token as an Owlroom signal, not just accent-primary", () => {
     // A hybrid that overrides only `terminal-bg` (a deep-in-the-list themeable
     // var) must still be treated as Claudette so the author's override survives.
     const hybridTerminal = { ...TOMORROW_NIGHT, "terminal-bg": "#abcdef" };
@@ -326,7 +326,7 @@ describe("detectBase16", () => {
     expect(detectBase16(hybridSyntax)).toBe(false);
   });
 
-  it("returns false for a plain Coclaude theme without any base keys", () => {
+  it("returns false for a plain Owlroom theme without any base keys", () => {
     expect(detectBase16({ "accent-primary": "#e07850", "app-bg": "#1c1815" })).toBe(false);
   });
 
@@ -347,7 +347,7 @@ describe("convertBase16ToClaudette", () => {
     colors: { ...TOMORROW_NIGHT },
   };
 
-  it("maps base16 roles onto Coclaude tokens following the canonical spec", () => {
+  it("maps base16 roles onto Owlroom tokens following the canonical spec", () => {
     const out = convertBase16ToClaudette(input).colors;
     expect(out["app-bg"]).toBe("#1d1f21");           // base00
     expect(out["terminal-bg"]).toBe("#1d1f21");      // base00

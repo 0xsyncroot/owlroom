@@ -114,7 +114,7 @@ pub fn write_marker(worktree: &Path) -> io::Result<()> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "not a git worktree"))?;
     std::fs::write(
         git_dir.join(MARKER),
-        "Coclaude runs no code from this worktree until you allow it.\n",
+        "Owlroom runs no code from this worktree until you allow it.\n",
     )
 }
 

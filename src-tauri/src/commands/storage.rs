@@ -342,7 +342,7 @@ fn validate_orphaned_purge_target(
     });
     if claimed {
         return Err(
-            "Path is tracked as a Coclaude workspace — use the workspace's archive flow instead"
+            "Path is tracked as an Owlroom workspace — use the workspace's archive flow instead"
                 .into(),
         );
     }
@@ -624,7 +624,7 @@ mod tests {
         assert!(
             result
                 .unwrap_err()
-                .contains("tracked as a Coclaude workspace"),
+                .contains("tracked as an Owlroom workspace"),
             "wrong rejection reason"
         );
     }

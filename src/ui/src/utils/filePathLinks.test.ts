@@ -263,7 +263,7 @@ describe("localhost file URL decoding", () => {
 });
 
 describe("extractClaudetteWorktreeRelativePath", () => {
-  it("returns the workspace-relative tail of a Coclaude worktree path", () => {
+  it("returns the workspace-relative tail of an Owlroom worktree path", () => {
     expect(
       extractClaudetteWorktreeRelativePath(
         "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/main.rs",
@@ -284,7 +284,7 @@ describe("extractClaudetteWorktreeRelativePath", () => {
     ).toBe("src/main.rs");
   });
 
-  it("returns null for paths outside any Coclaude worktree", () => {
+  it("returns null for paths outside any Owlroom worktree", () => {
     expect(
       extractClaudetteWorktreeRelativePath("/Users/me/Documents/notes.md"),
     ).toBeNull();

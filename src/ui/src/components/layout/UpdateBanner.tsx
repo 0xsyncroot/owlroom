@@ -61,7 +61,7 @@ export function UpdateBanner() {
   if (!updateAvailable || updateDismissed) return null;
 
   const productLabel =
-    updateChannel === "nightly" ? "Coclaude nightly" : "Coclaude";
+    updateChannel === "nightly" ? "Owlroom nightly" : "Owlroom";
 
   return (
     <div className={styles.banner}>
