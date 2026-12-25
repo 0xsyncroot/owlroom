@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       version: ${{ steps.version.outputs.version }}
+      published: ${{ steps.version.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +58,11 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Publishing a draft makes the tag, and the tag starts this again.
+          if [ "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            echo "::notice::v$version is already published, so there is nothing to build."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: The changelog has a section for it
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -81,6 +87,7 @@ jobs:
   build:
     name: Build for ${{ matrix.name }}
     needs: prepare
+    if: needs.prepare.outputs.published != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
