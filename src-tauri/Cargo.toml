@@ -2,7 +2,11 @@
 name = "claudette-tauri"
 version = "0.30.0"
 edition = "2024"
+description = "Many Claude Code sessions in one place, shared with your team"
+authors = ["0xsyncroot"]
 license = "MIT"
+repository = "https://github.com/0xsyncroot/co-claude"
+homepage = "https://github.com/0xsyncroot/co-claude"
 
 [[bin]]
 # Renamed from "claudette" to "claudette-app" so the new `claudette-cli`

@@ -1,5 +1,9 @@
 {
   "name": "claudette-docs",
+  "private": true,
+  "license": "MIT",
+  "author": "0xsyncroot",
+  "homepage": "https://github.com/0xsyncroot/co-claude",
   "type": "module",
   "version": "0.0.1",
   "scripts": {

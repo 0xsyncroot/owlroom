@@ -4,50 +4,62 @@
 
 <h1 align="center">Coclaude</h1>
 
-<p align="center">Manage many Claude Code sessions in one place, and work in them with your team.</p>
+<p align="center">Many Claude Code sessions in one place, shared with your team.</p>
 
-Coclaude is a desktop app for Windows, macOS and Linux that runs many [Claude Code](https://code.claude.com/docs/en/overview) sessions side by side. Each session is the real `claude` CLI that you installed, shown as a chat or as a terminal. People on other computers can join a session, read along, type and answer Claude's questions.
+Coclaude is a desktop app for Windows, macOS and Linux. It runs many [Claude Code](https://code.claude.com/docs/en/overview) sessions side by side. Each session is the real `claude` command that you installed, shown as a chat or as a terminal. People on other computers can join a session, read along, type, and answer Claude's questions.
+
+It is not an official Anthropic product. It is based on [Claudette](https://github.com/utensils/Claudette) by Utensils.
 
 ## What it does
 
 - **Real Claude Code.** Opening a session is the same as typing `claude` in that folder. Your sign-in, model, MCP servers, plugins, hooks and `CLAUDE.md` apply. An internal gateway set through `ANTHROPIC_BASE_URL` works too.
-- **Many sessions.** A dot on each session and a dashboard show which ones work, are done or need you. Put the idle ones to sleep together to free memory.
-- **Right in your folder.** A project is a folder, with or without git, like in an editor. Sessions run Claude there. Coclaude makes no copy or branch and changes nothing in it.
+- **Many sessions.** A dot on each session and a dashboard show which ones work, are done, or need you. Put the idle ones to sleep together to free memory.
+- **Right in your folder.** A project is a folder, with or without git, like in an editor. Sessions run Claude there. Coclaude makes no copy and no branch.
 - **Fork.** Go on from a conversation in a second session and keep the first.
 - **Work together.** Turn on Remote for a session, tag people with `@`, and see who asked and decided what.
 - **Lead sessions.** One Claude session splits a list of work and opens the sessions it needs.
-- **Also included:** changes and file editor, terminals, pull request status for GitHub, scheduled messages, and other agents such as Codex.
+- **Also included:** changes and a file editor, terminals, pull request status for GitHub, scheduled messages, and other agents such as Codex.
 
 > [!WARNING]
 > Sessions open with `--dangerously-skip-permissions` by default, so Claude runs commands without asking. When Remote is on, everyone who joins can make it do so on your computer. Let in only people you would give a terminal. To change the default, set **Settings → Claude → Open Claude with** to **My CLI settings**.
 
 ## Build and install
 
-There are no prebuilt downloads yet; build it from source.
+There are no downloads yet, and the app does not update itself. You build it from source.
 
-You need [Claude Code](https://code.claude.com/docs/en/setup), git, [Rust](https://rustup.rs/), [Bun](https://bun.sh/), the [Tauri system packages](https://tauri.app/start/prerequisites/) and the Tauri CLI (`cargo install tauri-cli --version "^2" --locked`).
+You need:
 
-- **Windows 10 or 11:** the Visual Studio C++ Build Tools and the WebView2 runtime. WebView2 is part of Windows 11 and of most Windows 10 systems; on Windows 10 LTSC you must install it. Run the commands in Git Bash.
-- **Debian or Ubuntu:** also install `libasound2-dev`.
+- [Claude Code](https://code.claude.com/docs/en/setup), installed and signed in, and git
+- [Bun](https://bun.sh/)
+- [Rust](https://rustup.rs/) **1.99.1**. Rust 1.100 and newer cannot build the app yet.
+- the Tauri command line: `cargo install tauri-cli --version "^2" --locked`
+- what your system needs:
+
+| System | Install first |
+|---|---|
+| Windows 10 or 11 | Visual Studio C++ Build Tools and [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). Windows 11 and most Windows 10 systems have WebView2; Windows 10 LTSC does not. Run the commands below in Git Bash. |
+| Debian or Ubuntu | `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev` |
+| macOS | `xcode-select --install` |
+
+Then:
 
 ```sh
 git clone https://github.com/0xsyncroot/co-claude.git
 cd co-claude
+rustup override set 1.99.1
 make setup
 make build
 ```
 
-The program is in `target/release`, the installers in `target/release/bundle`. Without `make`, see [the install guide](site/src/content/docs/getting-started/installation.mdx).
+The program is in `target/release`, the installers are in `target/release/bundle`. The first build takes a while. Your build is not signed, so Windows and macOS may warn when you open it. The [install guide](site/src/content/docs/getting-started/installation.mdx) has the commands without `make`, and help for other systems.
 
-To run it from source during development, use `make dev`, or `.\scripts\dev.ps1` on Windows.
-
-## Work together
+## Share a session
 
 1. On the computer that runs the session, click **Share this machine** and copy the connection string.
-2. On the other computer, click **Add remote machine**, paste it, and check your name and role. The name starts as the computer's name.
-3. On the first computer, open the session, click **Remote** and turn on **This session**. Nobody sees a session before that.
+2. Open the session, click **Remote** and turn on **This session**. Nobody sees a session before that.
+3. On the other computer, click **Add remote machine**, paste the string, and check your name and role.
 
-Traffic is encrypted with TLS, and the certificate is pinned on the first connection. A paired machine can also open terminals and files on the host, so pair only with people you trust. Names and roles are what people typed; they are not verified.
+Traffic is encrypted with TLS, and the certificate is pinned on the first connection. A paired machine can also open terminals on the host and reach its files that way, so treat the string like a password.
 
 For a machine without a screen, run the server on its own:
 
@@ -55,6 +67,14 @@ For a machine without a screen, run the server on its own:
 cargo install --path src-server
 claudette-server
 ```
+
+## Limits
+
+- **Accounts.** Everyone in a session uses the Claude account of the host. [Anthropic's Consumer Terms](https://www.anthropic.com/legal/consumer-terms) do not let you make your account available to anyone else. To let other people in, sign the host in with an API key or your company's gateway.
+- **Names are not checked.** Name and role are what people typed.
+- **Pull requests** show for GitHub only. Everything that is plain git works with any server.
+- **No signed builds**, no downloads and no updates in the app yet.
+- **Mobile.** The iOS and Android client in [`src-mobile`](src-mobile/README.md) is early work.
 
 ## Documentation
 
@@ -67,20 +87,20 @@ The guides are in [`site/src/content/docs`](site/src/content/docs). Good startin
 - [Many sessions on small machines](site/src/content/docs/features/many-sessions.mdx)
 - [Settings](site/src/content/docs/features/settings.mdx)
 - [Command line](site/src/content/docs/features/cli-client.mdx)
+- [Privacy](site/src/content/docs/privacy.mdx)
 
-Some technical names still say `claudette`: the CLI, the server, the data folder and `claudette://` links. They stay so that existing data and paired machines keep working.
+What changed is in the [changelog](CHANGELOG.md).
 
-## Development
+Some technical names still say `claudette`: the CLI, the server, the data folder and `claudette://` links. They stay, so that existing data and paired machines keep working.
 
-```sh
-make check         # format, lint, types and tests
-make check-tauri   # the same for the desktop app
-```
+## Contributing
 
-The architecture and the rules for changes are in [AGENTS.md](AGENTS.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to build, check and send a change. Report security problems as [SECURITY.md](SECURITY.md) describes, not in a public issue.
 
-## Credits and license
+## Author and license
 
-Coclaude is based on [Claudette](https://github.com/utensils/Claudette) by Utensils. Both are under the [MIT License](LICENSE).
+Coclaude is made by [0xsyncroot](https://github.com/0xsyncroot). It is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0 by [Utensils](https://github.com/utensils), and much of the code is theirs.
 
-Coclaude is an independent project. It is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, PBC. The app starts the official `claude` CLI, which signs in by itself. Each person should use their own account; for a team, use an API key or your own gateway.
+Both are under the [MIT License](LICENSE). Libraries, fonts and icons from others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Coclaude is an independent project. It is not made, endorsed or supported by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, PBC. The app starts the unmodified `claude` command, which signs in by itself.

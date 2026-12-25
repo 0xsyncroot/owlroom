@@ -3,7 +3,10 @@ name = "claudette-mobile"
 version = "0.30.0"
 edition = "2024"
 description = "Coclaude iOS / Android client — thin WSS remote-control client"
+authors = ["0xsyncroot"]
 license = "MIT"
+repository = "https://github.com/0xsyncroot/co-claude"
+homepage = "https://github.com/0xsyncroot/co-claude"
 
 # Tauri Mobile compiles the Rust side as a staticlib for iOS (linked into a
 # Swift wrapper) and a cdylib for Android (loaded by the JNI bridge).

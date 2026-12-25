@@ -33,7 +33,7 @@ If `claude` is missing, a session shows "Claude is not installed". Other agents,
 On every system you need:
 
 - git
-- [Rust](https://rustup.rs/)
+- [Rust](https://rustup.rs/) 1.99.1. Rust 1.100 and newer cannot build the app yet.
 - [Bun](https://bun.sh/)
 - The [Tauri](https://tauri.app/start/) command line: `cargo install tauri-cli --version "^2" --locked`
 
@@ -66,6 +66,9 @@ Then install what your system needs:
 ```bash
 git clone https://github.com/0xsyncroot/co-claude.git
 cd co-claude
+
+# Use the Rust version that can build the app, for this folder only
+rustup override set 1.99.1
 
 # Fetch the Rust and frontend dependencies
 make setup

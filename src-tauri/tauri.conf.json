@@ -56,6 +56,10 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": false,
+    "homepage": "https://github.com/0xsyncroot/co-claude",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2026 Utensils, 0xsyncroot",
+    "shortDescription": "Many Claude Code sessions in one place, shared with your team",
     "externalBin": ["binaries/claudette"],
     "resources": [],
     "icon": [

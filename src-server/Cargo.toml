@@ -3,7 +3,10 @@ name = "claudette-server"
 version = "0.30.0"
 edition = "2024"
 description = "Headless Coclaude backend for remote access"
+authors = ["0xsyncroot"]
 license = "MIT"
+repository = "https://github.com/0xsyncroot/co-claude"
+homepage = "https://github.com/0xsyncroot/co-claude"
 
 [lib]
 name = "claudette_server"
