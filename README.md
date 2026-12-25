@@ -8,7 +8,7 @@
 
 Owlroom is a desktop app for Windows, macOS and Linux. It runs many [Claude Code](https://code.claude.com/docs/en/overview) sessions side by side. Each session is the real `claude` command that you installed, shown as a chat or as a terminal. People on other computers can join a session, read along, type, and answer Claude's questions.
 
-It is not an official Anthropic product. It is based on [Claudette](https://github.com/utensils/Claudette) by Utensils.
+It is not an official Anthropic product.
 
 <img src="assets/screenshots/session.png" alt="A session shown as a chat, with the other sessions in the sidebar" />
 
@@ -108,8 +108,6 @@ Before 0.0.1 the app was called Coclaude. If you built it then, your sessions an
 
 ## Author and license
 
-Owlroom is made by [0xsyncroot](https://github.com/0xsyncroot). It is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0 by [Utensils](https://github.com/utensils), and much of the code is theirs.
-
-Both are under the [MIT License](LICENSE). Libraries, fonts and icons from others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Owlroom is made by [0xsyncroot](https://github.com/0xsyncroot) and is under the [MIT License](LICENSE). Code, libraries, fonts and icons from others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Owlroom is an independent project. It is not made, endorsed or supported by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, PBC. The app starts the unmodified `claude` command, which signs in by itself.

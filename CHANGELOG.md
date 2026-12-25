@@ -1,7 +1,5 @@
 # Changelog
 
-Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. Changes before that are in [its changelog](https://github.com/utensils/Claudette/blob/main/CHANGELOG.md).
-
 ## Unreleased
 
 ## 0.0.2 - 2026-12-25

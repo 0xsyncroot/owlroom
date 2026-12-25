@@ -1,6 +1,6 @@
 # Third-party notices
 
-Owlroom is under the [MIT License](LICENSE). It is based on Claudette by Utensils and ships work from other people. This page lists that work, first of all the parts whose license is not a plain MIT, Apache-2.0, BSD, ISC, Zlib or Unicode license.
+Owlroom is under the [MIT License](LICENSE). It ships work from other people. This page lists that work, first of all the parts whose license is not a plain MIT, Apache-2.0, BSD, ISC, Zlib or Unicode license.
 
 The full list, with the version, the authors and the license text of every package, is long and changes with every update. This command writes it:
 
@@ -11,11 +11,11 @@ python3 .github/scripts/third_party_licenses.py > THIRD-PARTY-LICENSES.txt
 
 Every release carries this file. If you give somebody a build that you made yourself, give them the file too.
 
-## The original project
+## Code from other projects
 
 | Work | Author | License |
 |---|---|---|
-| [Claudette](https://github.com/utensils/Claudette) 0.30.0, the base of this code | Copyright (c) 2026 Utensils | MIT, see [LICENSE](LICENSE) |
+| [Claudette](https://github.com/utensils/Claudette) 0.30.0, code and small icons in the app | Copyright (c) 2026 Utensils | MIT, see [LICENSE](LICENSE) |
 
 ## Rust crates
 
@@ -72,7 +72,6 @@ All three are under the SIL Open Font License 1.1 and are shipped unchanged. The
 |---|---|---|
 | [Lucide](https://github.com/lucide-icons/lucide), in the icon picker and in `assets/icons` | Copyright (c) 2026 Lucide Icons and Contributors; parts from Feather, Copyright (c) 2013-2026 Cole Bemis | ISC, Feather parts MIT |
 | `src/ui/public/icons.svg` | From the [Vite](https://github.com/vitejs/vite) starter template | MIT; it holds logos of Bluesky, Discord, GitHub and X, which belong to those companies |
-| Small icons inside the app, but not the owl | From Claudette | MIT |
 
 ## Code highlighting
 

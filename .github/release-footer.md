@@ -19,4 +19,4 @@ You also need [Claude Code](https://code.claude.com/docs/en/setup), installed an
 
 `SHA256SUMS` has the checksums. To update, put the new version in the place of the old one; the app does not update itself.
 
-Owlroom is based on [Claudette](https://github.com/utensils/Claudette) by Utensils. It is not an official Anthropic product. The licenses of other people's work are in `THIRD-PARTY-LICENSES.txt`.
+Owlroom is not an official Anthropic product. The licenses of other people's work are in `THIRD-PARTY-LICENSES.txt`.

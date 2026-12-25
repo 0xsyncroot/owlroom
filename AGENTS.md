@@ -4,7 +4,7 @@ Cross-platform desktop orchestrator for parallel Claude Code agents: Rust (Tauri
 
 ## Name
 
-The app, its crates, commands, settings, folders and variables are called **Owlroom** (`owlroom`). It was called Coclaude before, it is based on Claudette, and it used Claudette's name inside. Do not bring those names back.
+The app, its crates, commands, settings, folders and variables are called **Owlroom** (`owlroom`). It was called Coclaude before, and it used Claudette's name inside. Do not bring those names back.
 
 What earlier copies left has to keep working: data folders, databases, `.claudette.json`, variables in people's scripts, pairing links, saved chats. `src/old_names.rs` recognises the old names for Rust; the UI does it where it reads saved text (`docRefBlock.ts`, `docToolCall.ts`, `filePathLinks.ts`, `draftStorage.ts`). Old folders are used where they are and never moved, because worktrees and Claude's session history hold full paths into them. The names also stay in `LICENSE`, in the credits, in released migrations, and for the community registry `utensils/claudette-community`, which belongs to the original project. The GitHub repository was called `co-claude`; GitHub redirects the old address.
 
