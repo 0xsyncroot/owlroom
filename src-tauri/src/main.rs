@@ -325,11 +325,11 @@ const MACOS_CLOSE_WINDOW_ACCELERATOR: &str = "CmdOrCtrl+Shift+W";
 // when any of these change. The frontend Help menu and Settings → Help
 // section import the matching constants from that file.
 #[cfg(target_os = "macos")]
-const HELP_DOCS_URL: &str = "https://github.com/0xsyncroot/co-claude#readme";
+const HELP_DOCS_URL: &str = "https://github.com/0xsyncroot/owlroom#readme";
 #[cfg(target_os = "macos")]
-const HELP_CHANGELOG_URL: &str = "https://github.com/0xsyncroot/co-claude/blob/main/CHANGELOG.md";
+const HELP_CHANGELOG_URL: &str = "https://github.com/0xsyncroot/owlroom/blob/main/CHANGELOG.md";
 #[cfg(target_os = "macos")]
-const HELP_ISSUES_URL: &str = "https://github.com/0xsyncroot/co-claude/issues/new";
+const HELP_ISSUES_URL: &str = "https://github.com/0xsyncroot/owlroom/issues/new";
 
 fn main() {
     // Claude started us as a hook of one of its sessions: pass the note on

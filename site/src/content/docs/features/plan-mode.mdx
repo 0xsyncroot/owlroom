@@ -4,7 +4,7 @@ description: Have the agent draft a plan and wait for your approval before runni
 ---
 
 :::note
-This page is about agents other than Claude. In a [Claude session](/co-claude/features/claude-sessions/#answer-claude) plan mode is Claude Code's own: choose **+**, **Permission mode**, **Plan**, or press `Shift+Tab` in the terminal view. The plan appears as a card in the chat with **Approve** and **Keep planning**. The dashboard and notifications tell you when a plan is waiting.
+This page is about agents other than Claude. In a [Claude session](/owlroom/features/claude-sessions/#answer-claude) plan mode is Claude Code's own: choose **+**, **Permission mode**, **Plan**, or press `Shift+Tab` in the terminal view. The plan appears as a card in the chat with **Approve** and **Keep planning**. The dashboard and notifications tell you when a plan is waiting.
 :::
 
 Plan mode runs the agent in a **read-only** state until it produces a plan and you explicitly approve it. The agent can read files and reason out loud; it cannot use tools that modify state until the plan is accepted.
@@ -27,7 +27,7 @@ Per-session toggles (toolbar chip, `Shift + Tab`, `/plan`) are sticky: an explic
 
 Codex sessions use Codex's `collaborationMode: plan` workflow. Codex may still run non-mutating exploration commands while planning, then Owlroom surfaces Codex's completed plan in the same approval card before implementation begins.
 
-From the [CLI](/co-claude/features/cli-client/):
+From the [CLI](/owlroom/features/cli-client/):
 
 ```sh
 claudette chat send <session-id> "Refactor the auth middleware" --plan
@@ -92,12 +92,12 @@ The `chat show` snapshot includes a `pending_controls` array; iterate it to find
 
 ## Tips
 
-- **Plan + fork** is a powerful pair — read the plan, fork the workspace from the plan checkpoint to try it, and keep the original session alive in case you want to deny and try again. See [Checkpoints and forking](/co-claude/features/checkpoints-and-forking/).
+- **Plan + fork** is a powerful pair — read the plan, fork the workspace from the plan checkpoint to try it, and keep the original session alive in case you want to deny and try again. See [Checkpoints and forking](/owlroom/features/checkpoints-and-forking/).
 - **Plan without permanent toggle** — `Shift + Tab` is faster than touching settings if you only need plan mode for one turn.
 - **Notifications fire on every attention transition.** If they're noisy, dial them down in **Settings > Keyboard and notifications** or mute the per-event sound while keeping the badge.
 
 ## See also
 
-- [Agent configuration](/co-claude/features/agent-configuration/) — model, effort, thinking, fast-mode and how they interact with plan mode
-- [Notifications](/co-claude/features/notifications/) — controlling the attention pathway
-- [Command-line client](/co-claude/features/cli-client/#resolving-pending-controls) — driving approvals from a script
+- [Agent configuration](/owlroom/features/agent-configuration/) — model, effort, thinking, fast-mode and how they interact with plan mode
+- [Notifications](/owlroom/features/notifications/) — controlling the attention pathway
+- [Command-line client](/owlroom/features/cli-client/#resolving-pending-controls) — driving approvals from a script

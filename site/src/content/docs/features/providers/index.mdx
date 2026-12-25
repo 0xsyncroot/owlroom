@@ -5,19 +5,19 @@ description: Run Owlroom agents against Ollama, OpenAI, native Codex, or Google 
 
 By default Owlroom opens the official `claude` CLI with your own sign-in. In **Settings > Agents and providers**, you can also point agents at:
 
-- **[Ollama](/co-claude/features/providers/ollama/)** — local LLMs running on your own machine, talking Claude's wire format directly.
-- **[OpenAI](/co-claude/features/providers/openai-codex/#openai-api)** — `gpt-*` models via the OpenAI API gateway, or any vendor's models through an [OpenAI-compatible endpoint](/co-claude/features/providers/openai-codex/#openai-compatible-endpoints).
-- **[Codex](/co-claude/features/providers/openai-codex/#codex)** — ChatGPT subscription-backed Codex through the native `codex app-server` harness.
-- **[Antigravity](/co-claude/features/providers/antigravity/)** — Google Antigravity models (Gemini and partner models) through the native `agy acp` (Agent Client Protocol) harness.
+- **[Ollama](/owlroom/features/providers/ollama/)** — local LLMs running on your own machine, talking Claude's wire format directly.
+- **[OpenAI](/owlroom/features/providers/openai-codex/#openai-api)** — `gpt-*` models via the OpenAI API gateway, or any vendor's models through an [OpenAI-compatible endpoint](/owlroom/features/providers/openai-codex/#openai-compatible-endpoints).
+- **[Codex](/owlroom/features/providers/openai-codex/#codex)** — ChatGPT subscription-backed Codex through the native `codex app-server` harness.
+- **[Antigravity](/owlroom/features/providers/antigravity/)** — Google Antigravity models (Gemini and partner models) through the native `agy acp` (Agent Client Protocol) harness.
 
 On startup Owlroom quietly checks for local providers. If it finds the Codex CLI, the Antigravity CLI (`agy`), or an Ollama daemon on `localhost:11434`, that provider is auto-enabled and its model list is refreshed. Turning a local provider off in Settings records an opt-out, so Owlroom will not re-enable it on the next launch. OpenAI API stays manual because it requires an API key and a remote account.
 
-Self-hosted and proxied endpoints are covered by the **API endpoints** card: the built-in endpoint accepts any base URL, and you can [add more](/co-claude/features/providers/openai-codex/#several-endpoints) as tabs in the same card, each with its own key and models. The data model also defines `CustomAnthropic` and `CustomOpenAi` kinds, which Settings does not expose.
+Self-hosted and proxied endpoints are covered by the **API endpoints** card: the built-in endpoint accepts any base URL, and you can [add more](/owlroom/features/providers/openai-codex/#several-endpoints) as tabs in the same card, each with its own key and models. The data model also defines `CustomAnthropic` and `CustomOpenAi` kinds, which Settings does not expose.
 
 Some Claude-specific features only have clean equivalents on particular backends. Owlroom hides or disables unsupported controls instead of sending ignored settings.
 
 :::note[Claude Code or another agent]
-Claude Code, Ollama and the OpenAI API all run through the `claude` CLI, so they open as a [Claude session](/co-claude/features/claude-sessions/). Codex and Antigravity use Owlroom's own chat, with its controls in the chat header.
+Claude Code, Ollama and the OpenAI API all run through the `claude` CLI, so they open as a [Claude session](/owlroom/features/claude-sessions/). Codex and Antigravity use Owlroom's own chat, with its controls in the chat header.
 :::
 
 ## Enabling providers
@@ -35,11 +35,11 @@ When every provider gate is off, the built-in `Anthropic` harness remains expose
 
 | Provider | Kind | Default base URL | Auth | Setup |
 |---|---|---|---|---|
-| Claude Code | `Anthropic` | (uses `claude` CLI) | Inherits from Claude Code | [Authentication](/co-claude/features/authentication/) |
-| Ollama | `Ollama` | `http://localhost:11434` | None (or optional bearer token) | [Ollama](/co-claude/features/providers/ollama/) |
-| OpenAI API | `OpenAiApi` | `https://api.openai.com` | API key (required) | [OpenAI & Codex](/co-claude/features/providers/openai-codex/) |
-| Codex | `CodexNative` | (uses `codex app-server`) | `codex login` (managed by `codex` CLI) | [OpenAI & Codex](/co-claude/features/providers/openai-codex/) |
-| Antigravity | `Antigravity` | (uses `agy acp`) | `agy acp --login` (managed by `agy` CLI) | [Antigravity](/co-claude/features/providers/antigravity/) |
+| Claude Code | `Anthropic` | (uses `claude` CLI) | Inherits from Claude Code | [Authentication](/owlroom/features/authentication/) |
+| Ollama | `Ollama` | `http://localhost:11434` | None (or optional bearer token) | [Ollama](/owlroom/features/providers/ollama/) |
+| OpenAI API | `OpenAiApi` | `https://api.openai.com` | API key (required) | [OpenAI & Codex](/owlroom/features/providers/openai-codex/) |
+| Codex | `CodexNative` | (uses `codex app-server`) | `codex login` (managed by `codex` CLI) | [OpenAI & Codex](/owlroom/features/providers/openai-codex/) |
+| Antigravity | `Antigravity` | (uses `agy acp`) | `agy acp --login` (managed by `agy` CLI) | [Antigravity](/owlroom/features/providers/antigravity/) |
 
 ## Two execution paths: direct vs gateway
 
@@ -51,7 +51,7 @@ Owlroom splits providers into two architectural categories:
 
 **Native harnesses** (`CodexNative`, `Antigravity`) — Owlroom speaks to a purpose-built subprocess instead of spawning `claude`. Codex uses `codex app-server --listen stdio://`, and Antigravity uses `agy acp` (Agent Client Protocol JSON-RPC 2.0 over stdio).
 
-> **Heads up if you configure a custom OpenAI endpoint**: the gateway posts to `/v1/responses`, not `/v1/chat/completions`. An endpoint that exposes Anthropic's `/v1/messages` instead skips the gateway entirely: the OpenAI API card [detects it](/co-claude/features/providers/openai-codex/#protocol) and lets Claude Code talk to it directly. Providers that only implement Chat Completions won't work.
+> **Heads up if you configure a custom OpenAI endpoint**: the gateway posts to `/v1/responses`, not `/v1/chat/completions`. An endpoint that exposes Anthropic's `/v1/messages` instead skips the gateway entirely: the OpenAI API card [detects it](/owlroom/features/providers/openai-codex/#protocol) and lets Claude Code talk to it directly. Providers that only implement Chat Completions won't work.
 
 ## Capability matrix
 
@@ -89,19 +89,19 @@ Per-session model selection is persisted in `app_settings` as `model:<session_id
 ## When to choose what
 
 - **Default Claude Code (`anthropic`)** — the default. Keep this unless you have a specific reason to switch.
-- **[Ollama](/co-claude/features/providers/ollama/)** — air-gapped work, privacy-sensitive code, or offline travel. Quality varies wildly by model.
-- **[OpenAI API](/co-claude/features/providers/openai-codex/#openai-api)** — if you specifically want `gpt-*` or OpenAI reasoning models, or have prepaid OpenAI credit you'd rather burn than your Claude quota.
-- **[Codex](/co-claude/features/providers/openai-codex/#codex)** — if you're already paying for ChatGPT Plus/Pro/Team and want to reuse that quota through the native Codex CLI.
-- **[Antigravity](/co-claude/features/providers/antigravity/)** — if you have Google Antigravity (`agy`) installed and want native ACP access to Gemini and partner models with MCP, vision, and live quota tracking.
+- **[Ollama](/owlroom/features/providers/ollama/)** — air-gapped work, privacy-sensitive code, or offline travel. Quality varies wildly by model.
+- **[OpenAI API](/owlroom/features/providers/openai-codex/#openai-api)** — if you specifically want `gpt-*` or OpenAI reasoning models, or have prepaid OpenAI credit you'd rather burn than your Claude quota.
+- **[Codex](/owlroom/features/providers/openai-codex/#codex)** — if you're already paying for ChatGPT Plus/Pro/Team and want to reuse that quota through the native Codex CLI.
+- **[Antigravity](/owlroom/features/providers/antigravity/)** — if you have Google Antigravity (`agy`) installed and want native ACP access to Gemini and partner models with MCP, vision, and live quota tracking.
 
 ## Caveats
 
 - The Anthropic-compatible providers should accept the full Claude Code request shape; not all proxies and self-hosted gateways implement everything (especially the `system` prompt format and tool-use protocol). If a provider silently drops fields, agents may behave oddly.
 - Gateway providers translate tool calls and vision payloads, but lossy edge cases exist around streaming partial messages. Test on a small turn before running long agent sessions on a new provider.
-- The [Usage panel](/co-claude/features/usage-and-metrics/#usage-panel) reads subscription limits for Claude, Codex, and Antigravity. The billing of other providers is not visible inside Owlroom.
+- The [Usage panel](/owlroom/features/usage-and-metrics/#usage-panel) reads subscription limits for Claude, Codex, and Antigravity. The billing of other providers is not visible inside Owlroom.
 
 ## See also
 
-- [Ollama](/co-claude/features/providers/ollama/), [OpenAI & Codex](/co-claude/features/providers/openai-codex/), and [Antigravity](/co-claude/features/providers/antigravity/) — per-provider setup pages
-- [Agent configuration](/co-claude/features/agent-configuration/) — model selection, effort, thinking, and which knobs apply per provider
-- [Authentication](/co-claude/features/authentication/) — credential handling for the default Anthropic backend
+- [Ollama](/owlroom/features/providers/ollama/), [OpenAI & Codex](/owlroom/features/providers/openai-codex/), and [Antigravity](/owlroom/features/providers/antigravity/) — per-provider setup pages
+- [Agent configuration](/owlroom/features/agent-configuration/) — model selection, effort, thinking, and which knobs apply per provider
+- [Authentication](/owlroom/features/authentication/) — credential handling for the default Anthropic backend

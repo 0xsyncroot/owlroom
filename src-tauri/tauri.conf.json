@@ -56,9 +56,9 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": false,
-    "homepage": "https://github.com/0xsyncroot/co-claude",
+    "homepage": "https://github.com/0xsyncroot/owlroom",
     "license": "MIT",
-    "copyright": "Copyright (c) 2026 Utensils, 0xsyncroot",
+    "copyright": "Copyright (c) 2026 0xsyncroot",
     "shortDescription": "Many Claude Code sessions in one place, shared with your team",
     "externalBin": ["binaries/claudette"],
     "resources": [],
@@ -89,7 +89,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI1NkQwQUJEQ0REREVDOUIKUldTYjdOM052UXB0SmZMdFNVRnhXQmJMTitTaGtUZjdjcWNQWmFsR0JJUmxVYTV6STVxN0F3TVUK",
       "endpoints": [
-        "https://github.com/0xsyncroot/co-claude/releases/latest/download/latest.json"
+        "https://github.com/0xsyncroot/owlroom/releases/latest/download/latest.json"
       ]
     }
   }

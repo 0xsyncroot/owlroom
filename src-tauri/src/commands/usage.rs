@@ -374,7 +374,7 @@ pub async fn open_usage_settings() -> Result<(), String> {
 
 #[tauri::command]
 pub async fn open_release_notes() -> Result<(), String> {
-    open_external_url("https://github.com/0xsyncroot/co-claude/blob/main/CHANGELOG.md").await
+    open_external_url("https://github.com/0xsyncroot/owlroom/blob/main/CHANGELOG.md").await
 }
 
 async fn open_external_url(url: &str) -> Result<(), String> {

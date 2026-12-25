@@ -13,7 +13,7 @@ Owlroom has no user registration, no login, and no accounts. You build the app a
 
 Owlroom is an independent, community-built tool. It is **not affiliated with, endorsed by, or sponsored by Anthropic, PBC.** "Claude" and "Claude Code" are trademarks of Anthropic, PBC; their use here is descriptive — Owlroom orchestrates the official Claude Code CLI — and does not imply any partnership.
 
-Owlroom does not authenticate to Anthropic on your behalf. It spawns the official `claude` CLI you have installed locally as a subprocess; the CLI authenticates itself with whatever credentials you have configured. For agent runs, Owlroom never reads, copies or forwards your Claude OAuth tokens. The Usage panel does read your login, to ask Anthropic for your limits; see [Authentication](/co-claude/features/authentication/).
+Owlroom does not authenticate to Anthropic on your behalf. It spawns the official `claude` CLI you have installed locally as a subprocess; the CLI authenticates itself with whatever credentials you have configured. For agent runs, Owlroom never reads, copies or forwards your Claude OAuth tokens. The Usage panel does read your login, to ask Anthropic for your limits; see [Authentication](/owlroom/features/authentication/).
 
 Per the [Claude Code legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance), "advertised usage limits for Pro and Max plans assume ordinary, individual usage of Claude Code and the Agent SDK." We recommend keeping default parallelism low (1–3 simultaneous agents) and treating heavier use as something you explicitly opt into. Responsibility for staying within your plan's terms is yours.
 
@@ -45,7 +45,7 @@ Beyond the Claude API traffic that flows through your locally-installed `claude`
 
 | Destination | What it's for | When |
 |---|---|---|
-| `raw.githubusercontent.com/utensils/claudette-community/` | [Community registry](/co-claude/features/community-registry-trust/), run by the original Claudette project | When you open the Community settings or install from them |
+| `raw.githubusercontent.com/utensils/claudette-community/` | [Community registry](/owlroom/features/community-registry-trust/), run by the original Claudette project | When you open the Community settings or install from them |
 | `codeload.github.com/utensils/claudette-community/` | Community themes, plugins and languages | When you install one |
 | `peonping.github.io/registry/` | Soundpack registry index | If you open the soundpack picker |
 | `github.com/<repo>/archive/refs/tags/<tag>.tar.gz` | Soundpack downloads | Only when you install a pack |
@@ -67,7 +67,7 @@ Owlroom stores workspace metadata and chat history in a local **SQLite database*
 - **Linux**: `~/.local/share/claudette/claudette.db`
 - **Windows**: `%APPDATA%\claudette\claudette.db`
 
-This database contains workspace names, chat messages and settings. The conversations of Claude sessions are stored by the `claude` CLI itself, under `~/.claude/`. For the session's [History](/co-claude/features/working-together/#history), Owlroom also keeps the messages sent to Claude and what people decided and did in the session, with the person's name, role and the time. For a session with Remote on they stay on the host. You can back it up, delete it, or move it at any time.
+This database contains workspace names, chat messages and settings. The conversations of Claude sessions are stored by the `claude` CLI itself, under `~/.claude/`. For the session's [History](/owlroom/features/working-together/#history), Owlroom also keeps the messages sent to Claude and what people decided and did in the session, with the person's name, role and the time. For a session with Remote on they stay on the host. You can back it up, delete it, or move it at any time.
 
 ## Plugin secrets
 
@@ -75,14 +75,14 @@ Claude Code plugins may require their own secrets — API keys, tokens, etc. Owl
 
 ## Remote machines
 
-The optional [connection to other machines](/co-claude/features/remote-workspaces/) connects your machines directly to each other. Nothing goes through a server of ours. The connection is:
+The optional [connection to other machines](/owlroom/features/remote-workspaces/) connects your machines directly to each other. Nothing goes through a server of ours. The connection is:
 
 - **End-to-end encrypted** with TLS
 - **Authenticated** with trust-on-first-use certificate pinning
 - **Your machines only** — a desktop app with **Share this machine** on, or `claudette-server` that you run yourself
 
-When you turn on [Remote](/co-claude/features/working-together/) for a session, paired machines can read its whole conversation, and see the name and role that each person typed. Names and roles go only to connected machines. Owlroom does not tell Claude who wrote a message. A name that somebody types, such as `+Mai` in a tag, is part of the message and does go to Claude.
+When you turn on [Remote](/owlroom/features/working-together/) for a session, paired machines can read its whole conversation, and see the name and role that each person typed. Names and roles go only to connected machines. Owlroom does not tell Claude who wrote a message. A name that somebody types, such as `+Mai` in a tag, is part of the message and does go to Claude.
 
 ## Open source
 
-Owlroom is fully open source under the [MIT License](https://github.com/0xsyncroot/co-claude/blob/main/LICENSE). The code is at [github.com/0xsyncroot/co-claude](https://github.com/0xsyncroot/co-claude). It is a fork of [Claudette](https://github.com/utensils/Claudette) by Utensils.
+Owlroom is fully open source under the [MIT License](https://github.com/0xsyncroot/owlroom/blob/main/LICENSE). The code is at [github.com/0xsyncroot/owlroom](https://github.com/0xsyncroot/owlroom). It is a fork of [Claudette](https://github.com/utensils/Claudette) by Utensils.

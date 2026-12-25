@@ -23,7 +23,7 @@ The sections below follow the nav order.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Language | UI language: English, Spanish, Brazilian Portuguese, Japanese, Simplified Chinese, German, or French. See [Internationalization](/co-claude/features/internationalization/). | English |
+| Language | UI language: English, Spanish, Brazilian Portuguese, Japanese, Simplified Chinese, German, or French. See [Internationalization](/owlroom/features/internationalization/). | English |
 | Folder for copies | Directory for sessions that have their own copy of the files | `~/.claudette/workspaces` |
 | System tray | Show Owlroom in the tray. Closing the window keeps it running there while Claude works or this machine is shared. When off, closing the window always ends Owlroom. | Enabled |
 
@@ -42,7 +42,7 @@ Controls for a session's **Open in** menu (it opens the session's folder in an e
 |---------|-------------|---------|
 | Install the `claudette` command | Installs (or reinstalls / updates / uninstalls) the bundled `claudette` command-line client to a directory on your `PATH`. When the installed copy is stale, the button offers an **Update**. If the target directory isn't on `PATH`, a hint shows how to add it. | Not installed |
 
-See [CLI client](/co-claude/features/cli-client/) for what the `claudette` command can do.
+See [CLI client](/owlroom/features/cli-client/) for what the `claudette` command can do.
 
 ### Help
 
@@ -60,9 +60,9 @@ Settings for the Claude Code sessions you open. Model, effort, thinking and plan
 | Setting | Description | Default |
 |---------|-------------|---------|
 | Claude Code | Checks local Claude Code sign-in state with the official CLI. The refresh button performs an authenticated CLI validation request; sign-in runs `claude auth login`, streams progress back into Owlroom, and accepts the pasted browser code when Claude Code asks for one. Sign-in problems in a session or the Usage panel lead here. | — |
-| Claude accounts | Add, sign in, rename and remove extra Claude accounts. Each project then chooses which ones its sessions may use in **Claude accounts** in the project's settings. See [Multiple Claude accounts](/co-claude/features/claude-accounts/). | None (system login only) |
+| Claude accounts | Add, sign in, rename and remove extra Claude accounts. Each project then chooses which ones its sessions may use in **Claude accounts** in the project's settings. See [Multiple Claude accounts](/owlroom/features/claude-accounts/). | None (system login only) |
 | Open sessions as | **Chat** or **Terminal**: how a Claude session looks when you open it. You can switch in each session; Claude is the same in both. | Chat |
-| Open Claude with | **Permissions bypassed** starts Claude with `--dangerously-skip-permissions`, so it runs commands without asking. **My CLI settings** uses the mode from your own Claude settings. Applies to the next session you open. See [Permissions](/co-claude/features/claude-sessions/#permissions-are-bypassed-by-default). | Permissions bypassed |
+| Open Claude with | **Permissions bypassed** starts Claude with `--dangerously-skip-permissions`, so it runs commands without asking. **My CLI settings** uses the mode from your own Claude settings. Applies to the next session you open. See [Permissions](/owlroom/features/claude-sessions/#permissions-are-bypassed-by-default). | Permissions bypassed |
 
 ### Claude CLI flags
 
@@ -73,9 +73,9 @@ Settings for the Claude Code sessions you open. Model, effort, thinking and plan
 
 Flags are discovered at startup from `claude --help`. Owlroom's own reserved flags (model, session ID, etc.) are excluded from the list. Enabled flags are passed when a Claude session starts, so restart a running session to apply a change. Flags that only work in print mode, such as `--max-turns`, are left out.
 
-Overrides for one project are set under **Claude CLI flags** in the project's settings and documented in [Per-repo settings → Claude CLI flag overrides](/co-claude/features/per-repo-settings/#claude-cli-flag-overrides).
+Overrides for one project are set under **Claude CLI flags** in the project's settings and documented in [Per-repo settings → Claude CLI flag overrides](/owlroom/features/per-repo-settings/#claude-cli-flag-overrides).
 
-See [Agent configuration → Claude CLI flags](/co-claude/features/agent-configuration/#claude-cli-flags) for details.
+See [Agent configuration → Claude CLI flags](/owlroom/features/agent-configuration/#claude-cli-flags) for details.
 
 ## Claude Code plugins
 
@@ -92,15 +92,15 @@ Which agent and model a new session starts with, and which agents you can start.
 | Antigravity | One switch turns the Antigravity CLI (`agy acp`) on: its models in the chat model picker, the new session menu and the Usage panel. Independent from Agent providers. Turned on when the `agy` CLI is detected; turning it off by hand records an opt-out so detection leaves it off. | On (on upgrade, follows your previous Agent providers setting) |
 | Agent providers | Show Ollama, OpenAI API, and custom providers here and in the chat model picker. Ollama is auto-enabled when its daemon is detected unless manually disabled. Codex and Antigravity have their own switches. | On (turned on once at first launch; Off and unavailable in builds without agent provider support) |
 | Provider cards | Enable, test, sign in to, and refresh model lists for providers such as Codex, Antigravity, Ollama, and OpenAI API. | Provider-specific |
-| Session naming model (Codex, Antigravity, custom agents) | The model used to name branches and sessions when that agent runs. Runs with the provider's own CLI. Claude sessions take the title [that Claude Code gives them](/co-claude/features/claude-sessions/#the-session-names-itself) instead. | Auto (smallest available model) |
+| Session naming model (Codex, Antigravity, custom agents) | The model used to name branches and sessions when that agent runs. Runs with the provider's own CLI. Claude sessions take the title [that Claude Code gives them](/owlroom/features/claude-sessions/#the-session-names-itself) instead. | Auto (smallest available model) |
 | OpenAI API: endpoint name | The card is headed **API endpoints**; each tab carries its endpoint's name: "OpenAI API" for `api.openai.com`, otherwise taken from the Base URL's host. Click the name on the selected tab to rename it; it is also the group heading in the chat model picker. | `OpenAI API`, or the endpoint host |
-| OpenAI API: Protocol | Fixed to OpenAI Responses once the Base URL names `api.openai.com`. Otherwise **Auto-detect** checks whether the endpoint speaks Anthropic Messages (used directly by Claude Code) and otherwise uses OpenAI Responses through the gateway. Choose one to override. See [Protocol](/co-claude/features/providers/openai-codex/#protocol). | Auto-detect |
-| OpenAI API: Models | Checklist of every model the endpoint reports. Unchecked models are left out of the chat model picker. Includes a filter, **Selected only**, **Select all** and **Select none**. See [Choosing which models appear in the picker](/co-claude/features/providers/openai-codex/#choosing-which-models-appear-in-the-picker). | All checked |
+| OpenAI API: Protocol | Fixed to OpenAI Responses once the Base URL names `api.openai.com`. Otherwise **Auto-detect** checks whether the endpoint speaks Anthropic Messages (used directly by Claude Code) and otherwise uses OpenAI Responses through the gateway. Choose one to override. See [Protocol](/owlroom/features/providers/openai-codex/#protocol). | Auto-detect |
+| OpenAI API: Models | Checklist of every model the endpoint reports. Unchecked models are left out of the chat model picker. Includes a filter, **Selected only**, **Select all** and **Select none**. See [Choosing which models appear in the picker](/owlroom/features/providers/openai-codex/#choosing-which-models-appear-in-the-picker). | All checked |
 | OpenAI API: Add model ID | Adds a model id an OpenAI-compatible endpoint serves but does not report. Shown in the same list marked **Custom**, and kept across refreshes. | None |
-| API endpoints: tabs and **+** | Every API endpoint is a tab in the one **API endpoints** card. **+** adds an endpoint from a Base URL and API key, tested on add. Each has its own key, protocol and models; added ones have a **Remove** button. See [Several endpoints](/co-claude/features/providers/openai-codex/#several-endpoints). | One endpoint |
+| API endpoints: tabs and **+** | Every API endpoint is a tab in the one **API endpoints** card. **+** adds an endpoint from a Base URL and API key, tested on add. Each has its own key, protocol and models; added ones have a **Remove** button. See [Several endpoints](/owlroom/features/providers/openai-codex/#several-endpoints). | One endpoint |
 | Custom ACP agents | Add any local [Agent Client Protocol](https://agentclientprotocol.com) stdio CLI (presets for Gemini CLI, Goose, and OpenCode, or any custom command and arguments). Supports connectivity testing, ACP model discovery, manual fallback models, and removal. | None |
 
-See [Agent configuration](/co-claude/features/agent-configuration/) for detailed descriptions of each option.
+See [Agent configuration](/owlroom/features/agent-configuration/) for detailed descriptions of each option.
 
 ## Other agents
 
@@ -121,7 +121,7 @@ For Codex, Antigravity and other agents. Claude sessions use Claude Code's own s
 |---------|-------------|---------|
 | Group adjacent tool calls | Collapse adjacent regular tool calls into summary blocks that start collapsed (even while still running); the collapsed header lists which tools ran (e.g. `Read ×3 · Edit · Bash`). Click a chevron to expand. Each Agent call gets its own collapsible block whose status glyph, call count, token and duration usage stay visible while collapsed — before and after the turn ends — and two or more consecutive Agent calls roll up under one "N agents" header with per-state counts. When off, every top-level tool call, Agent call, and thinking block is shown inline and always expanded. | On |
 | Show tool call input | Add expandable, copyable input details under tool call rows. | Off |
-| Draw data blocks | Lets other agents show numbers, decisions, plans, screenshots and code as drawn blocks in chat. Off shows the raw JSON and stops prompting agents to use them. Claude is never asked to. See [Rich blocks](/co-claude/features/rich-blocks/). | On |
+| Draw data blocks | Lets other agents show numbers, decisions, plans, screenshots and code as drawn blocks in chat. Off shows the raw JSON and stops prompting agents to use them. Claude is never asked to. See [Rich blocks](/owlroom/features/rich-blocks/). | On |
 
 ### Tools for agents
 
@@ -133,7 +133,7 @@ For Codex, Antigravity and other agents. Claude sessions use Claude Code's own s
 | Attachments from agents | Lets agents put images, PDFs and files into the chat. | On |
 | Let agents publish documents | Adds the document tools and a short note to agents other than Claude. Claude sessions do not get them. Turning it off removes both from new sessions, and running agents get a `documents_disabled` error from the tools; documents you already have stay as they are and stay searchable and restorable in the library. | On |
 
-[Documents](/co-claude/features/documents/) are self-contained HTML pages you can reopen, search and ask agents to revise. Not available on Windows yet; the toggle is disabled there with the reason. Turning documents on applies to sessions you start afterwards. Turning them off also stops running agents from using the document tools.
+[Documents](/owlroom/features/documents/) are self-contained HTML pages you can reopen, search and ask agents to revise. Not available on Windows yet; the toggle is disabled there with the reason. Turning documents on applies to sessions you start afterwards. Turning them off also stops running agents from using the document tools.
 
 ### File checkpoints
 
@@ -143,7 +143,7 @@ For Codex, Antigravity and other agents. Claude sessions use Claude Code's own s
 
 ## Pinned prompts
 
-Manage [pinned prompts](/co-claude/features/pinned-prompts/): reusable prompt snippets for the chat box. The page has two panes. The left list shows prompts in composer order, grouped as the selected project's prompts, **All projects**, and **Under More**; each row shows a behavior icon, the name, a summary such as "Sends · new chat · gpt-5-codex", and its slot (**Pill 1** to **Pill 5**, or **More**). The right pane edits the selected prompt and saves automatically. Use the scope switch at the top of the page to list a single repository's prompts together with the global ones; per-repository prompts are also reachable from **Settings > Projects**.
+Manage [pinned prompts](/owlroom/features/pinned-prompts/): reusable prompt snippets for the chat box. The page has two panes. The left list shows prompts in composer order, grouped as the selected project's prompts, **All projects**, and **Under More**; each row shows a behavior icon, the name, a summary such as "Sends · new chat · gpt-5-codex", and its slot (**Pill 1** to **Pill 5**, or **More**). The right pane edits the selected prompt and saves automatically. Use the scope switch at the top of the page to list a single repository's prompts together with the global ones; per-repository prompts are also reachable from **Settings > Projects**.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -167,12 +167,12 @@ Manage [pinned prompts](/co-claude/features/pinned-prompts/): reusable prompt sn
 |---------|-------------|---------|
 | Branch name prefix | What the branches of sessions with their own copy of the files start with: **Git username**, **Custom** or **None**. **Custom** shows a field for the text. | Git username |
 | Delete branch on archive | Delete the local branch when archiving a session that has its own copy of the files | Off |
-| Archive on merge | Automatically archive a session when its pull request is merged. Only fires when the merge is attributable to that session — see [Auto-archive on merge](/co-claude/features/scm-providers/#auto-archive-on-merge). | Off |
+| Archive on merge | Automatically archive a session when its pull request is merged. Only fires when the merge is attributable to that session — see [Auto-archive on merge](/owlroom/features/scm-providers/#auto-archive-on-merge). | Off |
 | Auto-fix CI failures | Start a new agent session when the CI of a session's branch transitions from passing/running to failed. The session prompt includes failed checks and, when supported by the SCM provider, failed log output. | Off |
 | CI automation: Model | Picks the agent for auto-fix sessions. Claude then uses its own model; other agents use the model you pick. Leave unset to use the global default. | Use default model |
 | CI automation: Prompt template | Prompt template for the created session. Supports `{{failed_checks}}`, `{{failure_logs}}`, `{{branch}}`, `{{pr_title}}`, `{{pr_url}}`, `{{pr_number}}`, and `{{all_checks}}`. | Built-in template |
 | CI automation: Cooldown (seconds) | Minimum seconds between auto-fix session creations per session. Values are clamped to 60-3600. | 300 seconds |
-| Show open issues in project view | List open issues from the resolved SCM provider on the project page. Pull requests are always shown. Requires a configured SCM provider (such as `scm-github`). See [Project page](/co-claude/features/project-view-issues-prs/). | Off |
+| Show open issues in project view | List open issues from the resolved SCM provider on the project page. Pull requests are always shown. Requires a configured SCM provider (such as `scm-github`). See [Project page](/owlroom/features/project-view-issues-prs/). | Off |
 
 ### Branch name prefix
 
@@ -216,7 +216,7 @@ The cleanup modal shows live per-row progress while a run is in flight: a spinne
 
 Each row in the cleanup modal also shows the on-disk size of its worktree (binary units, sourced from the same `compute_storage_stats` scan the page uses), and the selection counter renders a running "X B to free" total so the user can see the disk impact before confirming. Rows whose archive is still in flight — i.e. `useWorkspaceLifecycle.archive` flipped the store entry to Archived but the backend hasn't yet committed the status flip — render disabled with a "still archiving" hint instead of letting the user click Delete and get a misleading "session no longer archived" failure. The modal re-runs the storage scan whenever the archived-id set in the store changes, so those rows become selectable as soon as the backend confirms.
 
-The same modal is reachable from the project page's **Archived sessions** tab and from each per-repo settings page's **Session cleanup** field. See [Bulk cleanup of archived workspaces](/co-claude/features/git-worktrees/#bulk-cleanup-of-archived-workspaces) for the full UI walkthrough and the matching CLI subcommand.
+The same modal is reachable from the project page's **Archived sessions** tab and from each per-repo settings page's **Session cleanup** field. See [Bulk cleanup of archived workspaces](/owlroom/features/git-worktrees/#bulk-cleanup-of-archived-workspaces) for the full UI walkthrough and the matching CLI subcommand.
 
 ## Appearance and editor
 
@@ -235,13 +235,13 @@ The same modal is reachable from the project page's **Archived sessions** tab an
 
 When the theme is light or dark (including a custom theme's `color-scheme`), Owlroom also sets the native window theme to match, so window chrome, native dialogs and sandboxed documents follow the app theme rather than the OS. With **Follow system** on, the override is cleared and the OS setting applies.
 
-See [Theming](/co-claude/features/theming/) for details on built-in themes and creating custom themes.
+See [Theming](/owlroom/features/theming/) for details on built-in themes and creating custom themes.
 
 ### Editor
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Git gutter base | Which revision the editor's git gutter compares your buffer against. **Last commit (HEAD)** shows uncommitted changes only; **Start of the session's branch** shows every change made on this session's branch since it diverged from the repository's base branch (matches the [Changes panel](/co-claude/features/diff-viewer/)). | Last commit (HEAD) |
+| Git gutter base | Which revision the editor's git gutter compares your buffer against. **Last commit (HEAD)** shows uncommitted changes only; **Start of the session's branch** shows every change made on this session's branch since it diverged from the repository's base branch (matches the [Changes panel](/owlroom/features/diff-viewer/)). | Last commit (HEAD) |
 | Show minimap | Displays Monaco's scaled-down file overview along the right edge of the editor. | Off |
 | Show the open file in Files | Auto-expands ancestor folders, highlights the active editor file, and scrolls it into view in the Files tree. | On |
 
@@ -288,7 +288,7 @@ curl -X POST "$SLACK_WEBHOOK_URL" \
 
 ### Keyboard
 
-Use this list to review, rebind, or disable keyboard shortcuts. Disabled and rebound shortcuts are reflected in tooltips, command-palette labels, and the [Keyboard shortcuts](/co-claude/features/keyboard-shortcuts/) reference.
+Use this list to review, rebind, or disable keyboard shortcuts. Disabled and rebound shortcuts are reflected in tooltips, command-palette labels, and the [Keyboard shortcuts](/owlroom/features/keyboard-shortcuts/) reference.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -332,17 +332,17 @@ Agent sessions in the desktop app also get these:
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `CLAUDETTE_SESSION_ID` | The chat session the agent runs in | `9f8e7d6c-...` |
-| `CLAUDETTE_FACTORY_ID` | The [factory](/co-claude/features/factories/) the session's run belongs to. Set only for factory runs. | `5a4b3c2d-...` |
+| `CLAUDETTE_FACTORY_ID` | The [factory](/owlroom/features/factories/) the session's run belongs to. Set only for factory runs. | `5a4b3c2d-...` |
 | `CLAUDETTE_FACTORY_RUN_ID` | The factory run | `1e2f3a4b-...` |
 | `CLAUDETTE_FACTORY_ROLE` | The run's recipe role id | `implement-routine` |
 
 They are fixed when the agent process starts. A fix round sent into a worker's running session keeps the original run's values, so identify the session with `CLAUDETTE_SESSION_ID`.
 
-These are useful in [setup scripts](/co-claude/features/per-repo-settings/#setup-script), [archive scripts](/co-claude/features/per-repo-settings/#archive-script), [notification commands](#notification-command), and any tools you run in the [integrated terminal](/co-claude/features/integrated-terminal/).
+These are useful in [setup scripts](/owlroom/features/per-repo-settings/#setup-script), [archive scripts](/owlroom/features/per-repo-settings/#archive-script), [notification commands](#notification-command), and any tools you run in the [integrated terminal](/owlroom/features/integrated-terminal/).
 
 #### Shell environment
 
-The **Shell environment** card shows env vars Owlroom captured from your interactive shell init (`.zshrc`, `.bashrc`, `.zprofile`, etc.). See [Shell environment](/co-claude/features/shell-environment/) for the full feature page.
+The **Shell environment** card shows env vars Owlroom captured from your interactive shell init (`.zshrc`, `.bashrc`, `.zprofile`, etc.). See [Shell environment](/owlroom/features/shell-environment/) for the full feature page.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -363,11 +363,11 @@ The **Shell environment** card shows env vars Owlroom captured from your interac
 
 ### Community plugins
 
-From the Claudette community, not made by Owlroom. Browse, install and remove themes, plugins and language grammars from the community registry, and approve new permissions an update asks for. See [Community registry and trust](/co-claude/features/community-registry-trust/).
+From the Claudette community, not made by Owlroom. Browse, install and remove themes, plugins and language grammars from the community registry, and approve new permissions an update asks for. See [Community registry and trust](/owlroom/features/community-registry-trust/).
 
 ### Factories
 
-App-level recipe templates for [factories](/co-claude/features/factories/): who does what, with which model and prompt. A factory's own recipe is edited from its header, see [Editing a recipe](/co-claude/features/factories/#editing-a-recipe).
+App-level recipe templates for [factories](/owlroom/features/factories/): who does what, with which model and prompt. A factory's own recipe is edited from its header, see [Editing a recipe](/owlroom/features/factories/#editing-a-recipe).
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -408,15 +408,15 @@ A change applies the next time a document is opened.
 
 When `RUST_LOG` is set in the process's environment, the **Log level** select is disabled — the env var always wins. Uncaught browser errors and unhandled promise rejections are forwarded regardless of the **Interface log level** setting; the verbosity only gates the explicit `console.*` calls.
 
-See [Diagnostics and logging](/co-claude/features/diagnostics/) for the full pipeline (where logs go, JSON output, per-domain `RUST_LOG` filtering, multi-instance behavior, bug-report workflow).
+See [Diagnostics and logging](/owlroom/features/diagnostics/) for the full pipeline (where logs go, JSON output, per-domain `RUST_LOG` filtering, multi-instance behavior, bug-report workflow).
 
 ## Projects
 
-Per-repository settings (setup and archive scripts, branch overrides, Claude CLI flag overrides, pinned prompts, and more) are documented in [Per-repo settings](/co-claude/features/per-repo-settings/). Each registered repository has its own entry in the nav, under **Projects**.
+Per-repository settings (setup and archive scripts, branch overrides, Claude CLI flag overrides, pinned prompts, and more) are documented in [Per-repo settings](/owlroom/features/per-repo-settings/). Each registered repository has its own entry in the nav, under **Projects**.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Review prompt | The prompt a [pull request review](/co-claude/features/per-repo-settings/#pull-request-reviews) starts with. | The repository's `.claudette.json` prompt, else the built-in one |
+| Review prompt | The prompt a [pull request review](/owlroom/features/per-repo-settings/#pull-request-reviews) starts with. | The repository's `.claudette.json` prompt, else the built-in one |
 | Model (pull request reviews) | The model reviews run on. ACP agents aren't listed. | The repository's `.claudette.json` model, else the app default |
-| Permissions (pull request reviews) | Always **Review (read-only)**, with fixed rules you can read but not change. See [what a reviewer can do, and the exceptions](/co-claude/features/project-view-issues-prs/#what-a-reviewer-can-and-cant-do). | Review (read-only) |
+| Permissions (pull request reviews) | Always **Review (read-only)**, with fixed rules you can read but not change. See [what a reviewer can do, and the exceptions](/owlroom/features/project-view-issues-prs/#what-a-reviewer-can-and-cant-do). | Review (read-only) |
 | Branch naming instructions | For agents other than Claude, at the bottom of the page: how to name a branch after the first message. | None |

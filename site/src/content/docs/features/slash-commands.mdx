@@ -4,7 +4,7 @@ description: Built-in shortcuts, project-level custom commands, and how plugins 
 ---
 
 :::note
-This page is about agents other than Claude. In a [Claude session](/co-claude/features/claude-sessions/#commands-and-names), `/` lists Claude Code's own commands and your skills. Owlroom's own commands, such as `/loop`, `/schedule` and `/factory`, are not there; use the [Scheduled view](/co-claude/features/agent-scheduling/#scheduled-view) or the [`claudette` CLI](/co-claude/features/cli-client/) instead.
+This page is about agents other than Claude. In a [Claude session](/owlroom/features/claude-sessions/#commands-and-names), `/` lists Claude Code's own commands and your skills. Owlroom's own commands, such as `/loop`, `/schedule` and `/factory`, are not there; use the [Scheduled view](/owlroom/features/agent-scheduling/#scheduled-view) or the [`claudette` CLI](/owlroom/features/cli-client/) instead.
 :::
 
 Type `/` in the message box to open the slash-command picker. Owlroom aggregates commands from four sources, deduplicates them, and ranks the picker by recency so what you used last is one keystroke away.
@@ -22,12 +22,12 @@ Native commands ship with the app and always work. They split into two flavors:
 | `/compact` | Compact the conversation. Works on every harness. On Claude Code the CLI handles it natively; on Codex Native Owlroom issues the `thread/compact/start` JSON-RPC. The timeline renders a compaction divider when the compaction completes. A failed compaction surfaces a notice instead of a divider. |
 | `/plan` | Toggle plan mode on for the next turn. |
 | `/model` `[<model>]` | Show the active workspace model, or set it inline (`/model opus`, `/model claude-3-5-sonnet`, ...). |
-| `/permissions` `[readonly\|standard\|full]` | Show the current permission mode, or set it inline (`/permissions full`). At `readonly` and `standard`, Claude agents can't use shell or file-edit tools the level excludes, even read-only commands like `ls` or tools your own Claude settings `allow`. In a [review workspace](/co-claude/features/project-view-issues-prs/#review-workspaces) the mode is always `review` (read-only) and can't be changed. Alias: `/allowed-tools`. |
+| `/permissions` `[readonly\|standard\|full]` | Show the current permission mode, or set it inline (`/permissions full`). At `readonly` and `standard`, Claude agents can't use shell or file-edit tools the level excludes, even read-only commands like `ls` or tools your own Claude settings `allow`. In a [review workspace](/owlroom/features/project-view-issues-prs/#review-workspaces) the mode is always `review` (read-only) and can't be changed. Alias: `/allowed-tools`. |
 | `/status` | Show session/permission status. |
 | `/help` | Show available commands. |
 | `/init` | Generate a `CLAUDE.md` for the current repo. |
-| `/factory` `[goal \| status]` | Open the **Set up factory** sheet on this chat's project, with the goal filled in and this chat as context for the lead. `/factory status` opens the board of the project's active factory instead; it does not clear a refusal, so an agent still cannot propose again after it. It never sends a prompt to the agent and never starts anything: you finish the sheet. It also lets an agent propose a factory again in this chat after you chose **Keep working here**. Needs a local project. See [Starting a factory](/co-claude/features/factories/#starting-a-factory). |
-| `/loop` `<interval> <prompt>` | Schedule a recurring cron routine on this chat session (e.g. `/loop 5m run the tests`). See [Agent scheduling → Scheduled view](/co-claude/features/agent-scheduling/#scheduled-view). |
+| `/factory` `[goal \| status]` | Open the **Set up factory** sheet on this chat's project, with the goal filled in and this chat as context for the lead. `/factory status` opens the board of the project's active factory instead; it does not clear a refusal, so an agent still cannot propose again after it. It never sends a prompt to the agent and never starts anything: you finish the sheet. It also lets an agent propose a factory again in this chat after you chose **Keep working here**. Needs a local project. See [Starting a factory](/owlroom/features/factories/#starting-a-factory). |
+| `/loop` `<interval> <prompt>` | Schedule a recurring cron routine on this chat session (e.g. `/loop 5m run the tests`). See [Agent scheduling → Scheduled view](/owlroom/features/agent-scheduling/#scheduled-view). |
 | `/schedule` `[<when>] [<prompt>]` | Schedule a one-shot wakeup on this chat session, or open the New scheduled task dialog if args are missing. |
 | `/login` | Start sign-in for the active model provider. Claude models open the Claude Code browser/manual-code flow; Codex models run `codex login`. |
 | `/config` `[section]` | Open Owlroom settings (optional section: `general`, `models`, `appearance`, `notifications`, `git`, `plugins`, `experimental`; `usage` opens the Usage panel). |
@@ -92,7 +92,7 @@ The skill's directory name is the command name; `SKILL.md` provides the seeded p
 
 When the agent pulls in a skill mid-turn, the chat transcript shows a **Loaded skill** marker with the skill's name (book icon) as its own entry — not bundled into the collapsible "N tool calls" group, the same way agent runs and thinking blocks stand on their own — so you can see which skills shaped a response at a glance.
 
-A [factory recipe](/co-claude/features/factories/#editing-a-recipe) can name a skill or command as a role's prompt. The recipe editor suggests the names discovered here, and a name the project does not have is refused before a run starts.
+A [factory recipe](/owlroom/features/factories/#editing-a-recipe) can name a skill or command as a role's prompt. The recipe editor suggests the names discovered here, and a name the project does not have is refused before a run starts.
 
 ## Plugin-contributed commands
 
@@ -117,6 +117,6 @@ The picker sorts by recency of last use, then alphabetical. Use **Tab** to autoc
 
 ## See also
 
-- [Pinned prompts](/co-claude/features/pinned-prompts/) — for prompts you reuse but don't want polluting the slash-command namespace
-- [Per-repo settings](/co-claude/features/per-repo-settings/) — `.claude/commands/` lives alongside other repo-scoped config
-- [Factories](/co-claude/features/factories/) — recipes brief workers and reviewers from skills and commands; in a reviewer's tab `/permissions` cannot raise the `review` level
+- [Pinned prompts](/owlroom/features/pinned-prompts/) — for prompts you reuse but don't want polluting the slash-command namespace
+- [Per-repo settings](/owlroom/features/per-repo-settings/) — `.claude/commands/` lives alongside other repo-scoped config
+- [Factories](/owlroom/features/factories/) — recipes brief workers and reviewers from skills and commands; in a reviewer's tab `/permissions` cannot raise the `review` level

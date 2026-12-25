@@ -26,7 +26,7 @@ python -m venv .venv && source .venv/bin/activate && pip install -r requirements
 mix deps.get && mix ecto.setup
 ```
 
-The script prepares a fresh copy of the files, so it only runs for sessions that [have their own](/co-claude/features/git-worktrees/). It runs in the workspace's worktree directory using your platform's default shell — `sh -c` on macOS and Linux, `cmd.exe /S /C` on Windows — so write the script in whichever syntax matches your host. [Workspace environment variables](/co-claude/features/settings/#environment-variables) like `$CLAUDETTE_WORKSPACE_NAME` and `$CLAUDETTE_ROOT_PATH` are available in setup scripts (use `%CLAUDETTE_WORKSPACE_NAME%` etc. in `cmd.exe`).
+The script prepares a fresh copy of the files, so it only runs for sessions that [have their own](/owlroom/features/git-worktrees/). It runs in the workspace's worktree directory using your platform's default shell — `sh -c` on macOS and Linux, `cmd.exe /S /C` on Windows — so write the script in whichever syntax matches your host. [Workspace environment variables](/owlroom/features/settings/#environment-variables) like `$CLAUDETTE_WORKSPACE_NAME` and `$CLAUDETTE_ROOT_PATH` are available in setup scripts (use `%CLAUDETTE_WORKSPACE_NAME%` etc. in `cmd.exe`).
 
 By default, Owlroom shows a confirmation modal with the script contents before running it. Tick **Run setup scripts without asking** in the project settings (or **Always run setup scripts for this project** in the modal) to opt into auto-run for that repository.
 
@@ -63,7 +63,7 @@ The most common reason to set a per-repo override is **timeout**: the default ca
 
 direnv and mise both refuse to evaluate config files that haven't been explicitly approved per worktree (`direnv allow` / `mise trust`). The first time a workspace under a repo hits this, Owlroom opens the **Environment trust needed** modal with one row per affected provider:
 
-- **Trust** — runs the trust command (`mise trust` / `direnv allow`) in the repo's main checkout AND every existing worktree under it. For mise, Owlroom persists `repo_trust = "allow"` so future workspaces in this repo can auto-trust on first resolve. For direnv, Owlroom records approved `.envrc` SHA-256 digests instead: future worktrees auto-allow only when their `.envrc` content matches a digest you approved. Workspaces holding [code from a fork](/co-claude/features/untrusted-code/) are skipped.
+- **Trust** — runs the trust command (`mise trust` / `direnv allow`) in the repo's main checkout AND every existing worktree under it. For mise, Owlroom persists `repo_trust = "allow"` so future workspaces in this repo can auto-trust on first resolve. For direnv, Owlroom records approved `.envrc` SHA-256 digests instead: future worktrees auto-allow only when their `.envrc` content matches a digest you approved. Workspaces holding [code from a fork](/owlroom/features/untrusted-code/) are skipped.
 - **Disable for project** — toggles the per-repo `enabled = false` flag so the dispatcher skips the provider entirely for any worktree under this repo. Other env-providers still run. You can re-enable from the row's toggle under **Environment** in the project settings.
 - **Decide later** — dismisses the modal without persisting a choice. The same prompt surfaces again the next time a workspace fails resolve.
 
@@ -105,17 +105,17 @@ Only flags under **Project overrides** are active as overrides — inherited fla
 
 The **Inherited from global** section (read-only) shows which flags are currently coming from global defaults, along with their values, so you can see the full effective configuration without switching screens. Promote an inherited flag to a repo override by clicking the **Override** button on its row.
 
-See [Agent configuration → Claude CLI flags](/co-claude/features/agent-configuration/#claude-cli-flags) for the full list of available flags and how global defaults work.
+See [Agent configuration → Claude CLI flags](/owlroom/features/agent-configuration/#claude-cli-flags) for the full list of available flags and how global defaults work.
 
 ## Required inputs
 
 Declare named inputs that every new workspace must supply before it can be created. Each input has a name (the env var key), a type (string / number / boolean) used for client-side validation, and an optional label / description for the workspace-create prompt. The supplied values become environment variables in the workspace session — visible to the agent, the terminal, and the setup/archive scripts.
 
-See [Required inputs](/co-claude/features/required-inputs/) for the full reference.
+See [Required inputs](/owlroom/features/required-inputs/) for the full reference.
 
 ## Claude accounts
 
-Tick the [Claude accounts](/co-claude/features/claude-accounts/) this repository's workspaces may use and pick the **Default** they use. With nothing ticked, workspaces use the system login, as before.
+Tick the [Claude accounts](/owlroom/features/claude-accounts/) this repository's workspaces may use and pick the **Default** they use. With nothing ticked, workspaces use the system login, as before.
 
 ## Custom instructions
 
@@ -138,7 +138,7 @@ Leave the repo prompt override empty to use the global template. The same variab
 
 ## Pull request reviews
 
-Each repository has a review prompt and a review model, used when you start a [pull request](/co-claude/features/project-view-issues-prs/) review from the project page. Your own setting wins, then the `review` block of `.claudette.json`, then the built-in prompt and the app's default model. A blank value counts as not set. Reviews always run at the read-only **Review** permission level ([with exceptions](/co-claude/features/project-view-issues-prs/#exceptions)); there is no setting for it.
+Each repository has a review prompt and a review model, used when you start a [pull request](/owlroom/features/project-view-issues-prs/) review from the project page. Your own setting wins, then the `review` block of `.claudette.json`, then the built-in prompt and the app's default model. A blank value counts as not set. Reviews always run at the read-only **Review** permission level ([with exceptions](/owlroom/features/project-view-issues-prs/#exceptions)); there is no setting for it.
 
 Change both under **Pull request reviews** in the repository's settings. The section says whose prompt will run: yours, the repository's (`.claudette.json`, written by its contributors) or the default.
 
@@ -197,14 +197,14 @@ You can also configure these settings via a `.claudette.json` file in your repos
 | `review.prompt` | string | [Pull request review](#pull-request-reviews) prompt |
 | `review.model` | string | Model for pull request reviews |
 | `review.backend_id` | string | Backend `review.model` runs on, such as `anthropic` or `codex`. Leave it out to let Owlroom pick the backend that has the model |
-| `factory.recipe` | object | Default recipe for new [factories](/co-claude/features/factories/) in this repository |
-| `factory.review` | object | Reviewers, merge step and [review loop](/co-claude/features/factory-review-loops/) for the review role of new factories in this repository |
+| `factory.recipe` | object | Default recipe for new [factories](/owlroom/features/factories/) in this repository |
+| `factory.review` | object | Reviewers, merge step and [review loop](/owlroom/features/factory-review-loops/) for the review role of new factories in this repository |
 | `factory.max_workers` | integer | Default worker limit for new factories (at least 1) |
 | `factory.delivery_mode` | string | Default delivery mode for new factories: `per_task_pr` (default) or `integration_branch` |
 
 ### `factory`
 
-The optional `factory` key gives every new factory created in this repository a shared starting point, so a team agrees on one set of roles. A factory copies the recipe when it is created; editing the file later does not change factories that already exist. To produce this key from a recipe you edited in the app, use **Copy as .claudette.json** in the [recipe editor](/co-claude/features/factories/#editing-a-recipe); `claudette factory settings --recipe-file` sets an existing factory's recipe from a file.
+The optional `factory` key gives every new factory created in this repository a shared starting point, so a team agrees on one set of roles. A factory copies the recipe when it is created; editing the file later does not change factories that already exist. To produce this key from a recipe you edited in the app, use **Copy as .claudette.json** in the [recipe editor](/owlroom/features/factories/#editing-a-recipe); `claudette factory settings --recipe-file` sets an existing factory's recipe from a file.
 
 ```json
 {
@@ -246,20 +246,20 @@ Each role has:
 |-------|-------------|
 | `id` | Unique name the lead uses to pick the role |
 | `kind` | `lead`, `implement`, `review`, `merge_review`, or `fix` (default `implement`). A recipe needs at least one `lead` role. |
-| `agents` | Who runs the role: `backend_id` (or `backend`), `model`, `effort`. Leave a field out to use the app default; `{}` means the app's default agent entirely. Only `review` roles may list more than one agent; they then fan out and need a `merge` entry, and each of them may carry its own `prompt` (see [Factory review loops](/co-claude/features/factory-review-loops/#a-prompt-for-each-reviewer)). A `review` role can also have a `review_loop`. |
+| `agents` | Who runs the role: `backend_id` (or `backend`), `model`, `effort`. Leave a field out to use the app default; `{}` means the app's default agent entirely. Only `review` roles may list more than one agent; they then fan out and need a `merge` entry, and each of them may carry its own `prompt` (see [Factory review loops](/owlroom/features/factory-review-loops/#a-prompt-for-each-reviewer)). A `review` role can also have a `review_loop`. |
 | `prompt` | Where the brief comes from: `inline` text, a `skill`, a slash `command`, or a `builtin` brief (`lead`, `worker`, `reviewer`, `resume`, `merge-reviews`), tried in that order. `append` adds a built-in brief (`builtin:reviewer-brief`) or literal text after it. Leave it out to use the kind's built-in brief. |
 | `permission` | `readonly`, `standard`, `full`, or `review`. Leave it out for the kind's default (`review` for reviewers, `full` otherwise). |
 | `timeout_minutes` | Deadline for a run (default 45 for workers, 20 for reviewers). Must be at least 1. |
 | `fallback` | Agents to use if the first choice is unavailable |
 | `use_when` | Plain-language guidance the lead reads when choosing a role |
 
-Prompts can use `{{task_title}}`, `{{task_spec}}`, `{{acceptance}}`, `{{out_of_scope}}`, `{{worktree_path}}`, `{{branch}}`, `{{base_branch}}`, `{{hot_files}}`, `{{factory_name}}`, `{{blocking_findings}}`, `{{risks}}`, `{{decided}}`, and `{{standing_permissions}}`. Unknown `{{names}}` are left as written. The task's title, spec, acceptance bullets, worktree, branch, and the factory's standing permissions are always appended to the prompt, so a role works even when its prompt uses no variables. A worker, fixer, reviewer, or merger whose prompt never mentions `report_submit` also gets the built-in instructions for submitting its report. A `skill` or `command` must exist in the repository or your user configuration (see [Slash commands](/co-claude/features/slash-commands/#skills)); a run whose prompt names one that does not exist is not started.
+Prompts can use `{{task_title}}`, `{{task_spec}}`, `{{acceptance}}`, `{{out_of_scope}}`, `{{worktree_path}}`, `{{branch}}`, `{{base_branch}}`, `{{hot_files}}`, `{{factory_name}}`, `{{blocking_findings}}`, `{{risks}}`, `{{decided}}`, and `{{standing_permissions}}`. Unknown `{{names}}` are left as written. The task's title, spec, acceptance bullets, worktree, branch, and the factory's standing permissions are always appended to the prompt, so a role works even when its prompt uses no variables. A worker, fixer, reviewer, or merger whose prompt never mentions `report_submit` also gets the built-in instructions for submitting its report. A `skill` or `command` must exist in the repository or your user configuration (see [Slash commands](/owlroom/features/slash-commands/#skills)); a run whose prompt names one that does not exist is not started.
 
 A mistake in `factory` never stops the rest of the file from loading. If the value has the wrong shape (including an unknown `delivery_mode`), Owlroom ignores the whole `factory` key; if the recipe fails validation (a duplicate role id, no `lead` role, an unknown permission or built-in brief, a timeout of 0, and so on) or `max_workers` is 0, only that field is ignored. Each case is written to the Owlroom log as a warning. New factories then fall back to the first recipe template in app settings, or to the built-in default recipe.
 
 #### `factory.review`
 
-`factory.review` is a shorthand for the review role of a recipe: who reviews, how their reports are merged, and the review loop. It works on its own or beside `factory.recipe`, and produces the same role as **Describe it** and the loop controls in the recipe editor (see [Factory review loops](/co-claude/features/factory-review-loops/)). This is the full shape:
+`factory.review` is a shorthand for the review role of a recipe: who reviews, how their reports are merged, and the review loop. It works on its own or beside `factory.recipe`, and produces the same role as **Describe it** and the loop controls in the recipe editor (see [Factory review loops](/owlroom/features/factory-review-loops/)). This is the full shape:
 
 ```json
 {
@@ -305,6 +305,6 @@ Unknown keys in `.claudette.json` are silently ignored, so the file is forward-c
 
 ## See also
 
-- [Checkpoints and forking](/co-claude/features/checkpoints-and-forking/) — repo-scoped chat history and snapshot retention
-- [MCP Servers](/co-claude/features/mcp-servers/) — repo-scoped MCP configuration
-- [SCM providers](/co-claude/features/scm-providers/#environment-provider-plugins) — env-providers that augment scripts and agents per repo
+- [Checkpoints and forking](/owlroom/features/checkpoints-and-forking/) — repo-scoped chat history and snapshot retention
+- [MCP Servers](/owlroom/features/mcp-servers/) — repo-scoped MCP configuration
+- [SCM providers](/owlroom/features/scm-providers/#environment-provider-plugins) — env-providers that augment scripts and agents per repo

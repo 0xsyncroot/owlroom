@@ -3,14 +3,14 @@ import starlight from '@astrojs/starlight';
 
 export default defineConfig({
   site: 'https://0xsyncroot.github.io',
-  base: '/co-claude',
+  base: '/owlroom',
   // Redirects from old slugs that have been published. Keep these even after
   // the slug is renamed so external links / bookmarks don't 404.
   // Note: Astro applies the `base` prefix to source paths but not to
-  // destination paths, so the destination must include `/co-claude` itself.
+  // destination paths, so the destination must include `/owlroom` itself.
   redirects: {
-    '/features/alternative-backends': '/co-claude/features/providers',
-    '/features/experimental-features': '/co-claude/features/settings',
+    '/features/alternative-backends': '/owlroom/features/providers',
+    '/features/experimental-features': '/owlroom/features/settings',
   },
   integrations: [
     starlight({
@@ -22,7 +22,7 @@ export default defineConfig({
         {
           icon: 'github',
           label: 'GitHub',
-          href: 'https://github.com/0xsyncroot/co-claude',
+          href: 'https://github.com/0xsyncroot/owlroom',
         },
       ],
       customCss: [
@@ -146,7 +146,7 @@ export default defineConfig({
         },
       ],
       editLink: {
-        baseUrl: 'https://github.com/0xsyncroot/co-claude/edit/main/site/',
+        baseUrl: 'https://github.com/0xsyncroot/owlroom/edit/main/site/',
       },
       lastUpdated: true,
     }),

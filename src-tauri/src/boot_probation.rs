@@ -842,7 +842,7 @@ fn rollback_report_message(report: &BootRollbackReport) -> String {
         )
     };
     let mut message = format!(
-        "{} {}\n\nPlease report this at https://github.com/0xsyncroot/co-claude/issues.",
+        "{} {}\n\nPlease report this at https://github.com/0xsyncroot/owlroom/issues.",
         reason, action
     );
     if !report.restored {

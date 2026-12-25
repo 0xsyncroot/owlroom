@@ -3,9 +3,9 @@ title: Rich blocks
 description: Agents show numbers, decisions, plans, screenshots and code as drawn blocks in chat, and the same blocks work inside documents.
 ---
 
-A rich block is a piece of an agent's answer that Owlroom draws as interface instead of text: a row of metrics, a chart, a table, a status list, or one of the seven blocks that help an agent hand you a decision. The agent writes a fenced code block whose tag is the block name, holding JSON, and the transcript draws it. The same eleven blocks work inside [documents](/co-claude/features/documents/#rich-blocks-in-a-document), where they are written as `cd-*` tags.
+A rich block is a piece of an agent's answer that Owlroom draws as interface instead of text: a row of metrics, a chart, a table, a status list, or one of the seven blocks that help an agent hand you a decision. The agent writes a fenced code block whose tag is the block name, holding JSON, and the transcript draws it. The same eleven blocks work inside [documents](/owlroom/features/documents/#rich-blocks-in-a-document), where they are written as `cd-*` tags.
 
-The agent still answers in prose and puts a sentence before each block saying what it shows. Owlroom tells agents other than Claude about the blocks in the system prompt. [Claude sessions](/co-claude/features/claude-sessions/#what-claude-sessions-do-not-use) do not use them. The prompt gives one-line shapes for `callout`, `choice`, `code` and `plan`. The full shapes of all eleven blocks, with limits and an example of each, are in the resource `claudette://rich-blocks` on Owlroom's MCP server, for harnesses that read MCP resources.
+The agent still answers in prose and puts a sentence before each block saying what it shows. Owlroom tells agents other than Claude about the blocks in the system prompt. [Claude sessions](/owlroom/features/claude-sessions/#what-claude-sessions-do-not-use) do not use them. The prompt gives one-line shapes for `callout`, `choice`, `code` and `plan`. The full shapes of all eleven blocks, with limits and an example of each, are in the resource `claudette://rich-blocks` on Owlroom's MCP server, for harnesses that read MCP resources.
 
 To turn rich blocks off, switch off **Settings → Other agents → Draw data blocks**. The transcript then shows the blocks as raw JSON, and new agent sessions are no longer told about them or offered the `claudette://rich-blocks` resource. A session that is already running keeps its system prompt until it restarts.
 
@@ -78,11 +78,11 @@ Each option has a **Choose** button. Choosing writes a reply and never stops the
 - Add a note if you like and press Return to send, or remove the pill with its close button. The agent keeps working in the meantime.
 - Choosing another option of the same block replaces the pill. The sent message shows the pill again.
 - Choose is not shown where there is no composer, such as a file or diff preview.
-- In a document open beside a chat, Choose puts the same pill in that chat's composer, naming the document and version ([Choose in a document](/co-claude/features/documents/#choose-in-a-document)).
+- In a document open beside a chat, Choose puts the same pill in that chat's composer, naming the document and version ([Choose in a document](/owlroom/features/documents/#choose-in-a-document)).
 
 ### decision
 
-A settled decision, kept as a record. `rejected` holds at most 6 entries. Owlroom indexes the decisions in [documents](/co-claude/features/documents/#decisions) so agents and you can find them later. In chat, the optional `supersedes` is shown only; a document replaces another through its metadata, not through this field.
+A settled decision, kept as a record. `rejected` holds at most 6 entries. Owlroom indexes the decisions in [documents](/owlroom/features/documents/#decisions) so agents and you can find them later. In chat, the optional `supersedes` is shown only; a document replaces another through its metadata, not through this field.
 
 ````md
 ```decision
@@ -158,9 +158,9 @@ Lines of a workspace file, pinned to a commit, so the lines stay what the agent 
 ```
 ````
 
-`commit` is optional in chat. Without it the block reads the lines at the workspace's current `HEAD` and labels them as pinned to that commit, so they can change under the reader later; agents are asked to give `commit`. In a document, a `cd-code` with no `commit` raises the [`code_unpinned`](/co-claude/features/documents/#warnings) warning and is pinned to the workspace's `HEAD` when the document is saved.
+`commit` is optional in chat. Without it the block reads the lines at the workspace's current `HEAD` and labels them as pinned to that commit, so they can change under the reader later; agents are asked to give `commit`. In a document, a `cd-code` with no `commit` raises the [`code_unpinned`](/owlroom/features/documents/#warnings) warning and is pinned to the workspace's `HEAD` when the document is saved.
 
-The block shows the pinned lines and says whether they are unchanged or have changed at `HEAD`. **show current** swaps to the lines at `HEAD` and **show pinned** swaps back. **Open in editor** opens the file in a tab at the first cited line. A path that does not exist at that commit says so. It reads the workspace you have selected only. In a document the lines are read once, when the version is saved, and stored with it; a document shows the commit they were read at and never says whether they changed at `HEAD`, and it has no **Open in editor** ([Blocks that read workspace files](/co-claude/features/documents/#blocks-that-read-workspace-files)).
+The block shows the pinned lines and says whether they are unchanged or have changed at `HEAD`. **show current** swaps to the lines at `HEAD` and **show pinned** swaps back. **Open in editor** opens the file in a tab at the first cited line. A path that does not exist at that commit says so. It reads the workspace you have selected only. In a document the lines are read once, when the version is saved, and stored with it; a document shows the commit they were read at and never says whether they changed at `HEAD`, and it has no **Open in editor** ([Blocks that read workspace files](/owlroom/features/documents/#blocks-that-read-workspace-files)).
 
 ## Blocks that show data
 
@@ -248,4 +248,4 @@ Transcripts written before sources existed now show **No source given** under th
 
 ## In documents
 
-A document draws the same blocks as custom elements (`<cd-callout>`, `<cd-choice>` and so on) from a script Owlroom serves. The tags, how a block takes its JSON, and the checks that run when a document is saved are on the [Documents](/co-claude/features/documents/#rich-blocks-in-a-document) page.
+A document draws the same blocks as custom elements (`<cd-callout>`, `<cd-choice>` and so on) from a script Owlroom serves. The tags, how a block takes its JSON, and the checks that run when a document is saved are on the [Documents](/owlroom/features/documents/#rich-blocks-in-a-document) page.

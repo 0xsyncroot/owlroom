@@ -4,7 +4,7 @@
 
 Please do not open a public issue for a security problem.
 
-Go to the [Security page of this repository](https://github.com/0xsyncroot/co-claude/security) and click **Report a vulnerability**. Only you and the maintainer can read the report.
+Go to the [Security page of this repository](https://github.com/0xsyncroot/owlroom/security) and click **Report a vulnerability**. Only you and the maintainer can read the report.
 
 Please write what happens, how to repeat it, your system, and the commit you built. Leave out real tokens, connection strings and private code.
 
@@ -12,7 +12,7 @@ There is no promised answer time.
 
 ## Which versions get fixes
 
-Only the newest state of `main`. There are no releases yet.
+The newest release and the newest state of `main`.
 
 If the problem is also in the original project, please tell [Claudette](https://github.com/utensils/Claudette) too. For a problem in Claude Code itself, report it to Anthropic.
 

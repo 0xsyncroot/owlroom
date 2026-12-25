@@ -4,7 +4,7 @@ description: See and stop the agent CLIs a chat's scripts start, such as a revie
 ---
 
 :::note
-**Launched agents** works for every agent, also in a [Claude session](/co-claude/features/claude-sessions/#what-claude-sessions-do-not-use). **Running under this chat** covers only agents other than Claude, such as Codex.
+**Launched agents** works for every agent, also in a [Claude session](/owlroom/features/claude-sessions/#what-claude-sessions-do-not-use). **Running under this chat** covers only agents other than Claude, such as Codex.
 :::
 
 A chat's agent often shells out to other agents. A review script might run `claude -p`, `codex exec` and `cursor-agent` one after another for many minutes, and in the chat that shows up as a single Bash command. Owlroom gives you two views of that work in the **Overview** tab of the right panel:
@@ -20,7 +20,7 @@ When an agent CLI or a launched run is among them, the list shows only those pro
 
 The process of a running `claudette agent run` is shown under its run's name, marked **Run**, with the agent it started nested below.
 
-See [Task history](/co-claude/features/task-history/#running-under-this-chat) for the platform limits of this view.
+See [Task history](/owlroom/features/task-history/#running-under-this-chat) for the platform limits of this view.
 
 ## Launched agents
 
@@ -49,7 +49,7 @@ claudette agent run [--name <label>] -- <command> [args…]
 claudette agent report [--id <run-id>] <summary…>
 ```
 
-The launcher passes input, output and the exit code through unchanged, copies the output to the run's log, and records the run in the chat. Outside an Owlroom chat, or when the desktop app is not running, the command just runs, so scripts work the same everywhere. See [Tracking agent runs from scripts](/co-claude/features/cli-client/#tracking-agent-runs-from-scripts) in the CLI reference for its full behaviour, including logs, signals and limits.
+The launcher passes input, output and the exit code through unchanged, copies the output to the run's log, and records the run in the chat. Outside an Owlroom chat, or when the desktop app is not running, the command just runs, so scripts work the same everywhere. See [Tracking agent runs from scripts](/owlroom/features/cli-client/#tracking-agent-runs-from-scripts) in the CLI reference for its full behaviour, including logs, signals and limits.
 
 ## Environment variables
 
@@ -59,7 +59,7 @@ The launcher passes input, output and the exit code through unchanged, copies th
 | `CLAUDETTE_CHILD_AUTH` | Owlroom, on the chat's agent process | Credential that lets commands in this chat register runs. Valid only for this chat and only until Owlroom quits. Never shown or stored. |
 | `CLAUDETTE_CHILD_RUN_ID` | `claudette agent run`, on the wrapped command | ID of the run; the default for `claudette agent report --id` |
 
-Claude Code and Antigravity (`agy acp`) shell commands inherit the first two. Codex receives them through `shell_environment_policy.set` on each Codex thread, never on its command line. See [Settings](/co-claude/features/settings/#environment-variables) for details.
+Claude Code and Antigravity (`agy acp`) shell commands inherit the first two. Codex receives them through `shell_environment_policy.set` on each Codex thread, never on its command line. See [Settings](/owlroom/features/settings/#environment-variables) for details.
 
 ## Example: a multi-agent review
 

@@ -4,6 +4,8 @@ Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. C
 
 ## Unreleased
 
+## 0.0.1 - 2026-12-25
+
 ### New
 
 - **Open a folder and work in it.** A project is a folder, like in an editor, with or without git. Sessions run Claude right there. Owlroom makes no copy and no branch, starts no git for it, and changes nothing in the folder. The right panel and the line under the message box show the folder and its branch.
@@ -46,7 +48,7 @@ Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. C
 ### Removed
 
 - The bundled GitLab plugin. Any git server keeps working for everything that is git; only pull request state needs a plugin (GitHub is included).
-- The update check and the update channel. There are no releases to update from yet.
+- The update check and the update channel. To update, install the new version over the old one.
 - Settings that had no effect on the real CLI: extended thinking by default, Claude Code with Chrome, publishing Claude artifacts, team agents as session tabs, and a naming model for Claude. Use Claude Code's own settings and commands.
 - The "Thinking" and "Claude in Chrome" choices of pinned prompts.
 - The settings page "Experimental". Its settings are under "Other agents".

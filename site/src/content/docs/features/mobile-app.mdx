@@ -11,9 +11,9 @@ The mobile app is unfinished and there is no ready-made build. Pairing, browsing
 
 ## What's there today
 
-- **Encrypted WebSocket transport** — same WSS + TOFU-pinned TLS the desktop's remote-workspace feature uses (see [Remote machines](/co-claude/features/remote-workspaces/)). No protocol changes on the wire.
+- **Encrypted WebSocket transport** — same WSS + TOFU-pinned TLS the desktop's remote-workspace feature uses (see [Remote machines](/owlroom/features/remote-workspaces/)). No protocol changes on the wire.
 - **Chat with agents that run inside the app**, such as Codex: send prompts, answer questions, approve plans.
-- **Claude sessions: send only.** On a desktop host you can send a prompt to a Claude session that has [Remote](/co-claude/features/working-together/#let-somebody-in) turned on. The reply shows on the computer, not on the phone.
+- **Claude sessions: send only.** On a desktop host you can send a prompt to a Claude session that has [Remote](/owlroom/features/working-together/#let-somebody-in) turned on. The reply shows on the computer, not on the phone.
 - **QR pairing** — the desktop's **Share this machine** modal renders the connection string as a QR code. Open the iOS app, tap **Scan to pair**, point at the QR, done.
 - **Headless server support** — works against both the GUI's embedded server and a standalone `claudette-server` daemon. For headless deployments, the iOS app's **Advanced** entry lets you paste a connection string by hand instead of scanning.
 
@@ -36,7 +36,7 @@ If you're running `claudette-server` on a Linux VM or Mac mini without a GUI, th
 - **`claudette-server show-connection-string`** — prints the current string without restarting the server. Paste it into the iOS app's Advanced entry.
 - **mDNS** — if your phone and the server are on the same Wi-Fi network, the server's mDNS advertisement (`_claudette._tcp.local.`) is not used by the phone yet. Use copy and paste.
 
-See [Remote machines → Headless server](/co-claude/features/remote-workspaces/#headless-server-standalone) for the full headless install + run flow.
+See [Remote machines → Headless server](/owlroom/features/remote-workspaces/#headless-server-standalone) for the full headless install + run flow.
 
 ## Security model
 
@@ -52,13 +52,13 @@ These are missing:
 
 - **No agent runtime on the phone.** All `claude` subprocesses run on the paired desktop or server — the phone is a thin remote-control client. (This is what makes a single-codebase Tauri Mobile build feasible.)
 - **No diff viewer / terminal / file editor / voice.** These desktop features stay on the desktop; the mobile app focuses on chat.
-- **No factory views.** [Factories](/co-claude/features/factories/) have no board or controls on the phone. You can still chat in a factory worker's or the lead's session.
+- **No factory views.** [Factories](/owlroom/features/factories/) have no board or controls on the phone. You can still chat in a factory worker's or the lead's session.
 - **No file-mention attachments.** Sending images, screenshots, or files alongside a prompt isn't wired yet.
 - **No push notifications.** Agent-finished and `AskUserQuestion` events come in over the active WSS connection only; close the app and you'll miss prompts until you reopen.
 - **Not on the App Store or TestFlight.** You build it and install it on your own iPhone with Xcode.
 
 ## Privacy implications
 
-The mobile app inherits the same single-account contract as desktop sharing — agents on the server run under the server machine's Claude credentials, not the phone's. The [Pro/Max account-sharing note on remote machines](/co-claude/features/remote-workspaces/) applies identically: pair only your own devices to a server tied to your own subscription.
+The mobile app inherits the same single-account contract as desktop sharing — agents on the server run under the server machine's Claude credentials, not the phone's. The [Pro/Max account-sharing note on remote machines](/owlroom/features/remote-workspaces/) applies identically: pair only your own devices to a server tied to your own subscription.
 
 Camera access is requested only when you tap **Scan to pair**. The QR scan happens entirely on-device — the camera frame is never transmitted off the phone.

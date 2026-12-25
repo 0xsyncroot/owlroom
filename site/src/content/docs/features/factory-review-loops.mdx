@@ -4,10 +4,10 @@ description: Per-reviewer prompts and the review loop a factory recipe's review 
 ---
 
 :::note
-Claude cannot be a factory agent in this version; see [Factories](/co-claude/features/factories/). Where this page names Claude Code as a worker or reviewer, use another agent such as Codex.
+Claude cannot be a factory agent in this version; see [Factories](/owlroom/features/factories/). Where this page names Claude Code as a worker or reviewer, use another agent such as Codex.
 :::
 
-A review role in a [factory](/co-claude/features/factories/) recipe says who reviews a change and how their findings are merged (see [Reviews with several agents](/co-claude/features/factories/#reviews-with-several-agents)). Two settings on that role shape the review itself:
+A review role in a [factory](/owlroom/features/factories/) recipe says who reviews a change and how their findings are merged (see [Reviews with several agents](/owlroom/features/factories/#reviews-with-several-agents)). Two settings on that role shape the review itself:
 
 - a **prompt for each reviewer**, so Codex can read the change with the built-in reviewer brief while Claude Code runs `/security-review`;
 - a **review loop**: how many review rounds run without asking you, what happens after that, which findings make another round needed, and who fixes them.
@@ -16,7 +16,7 @@ A review role without a loop behaves as it did before loops existed: one review 
 
 ## A prompt for each reviewer
 
-Every agent of a review role can carry its own `prompt`, with the same fields as a role's prompt (see [Recipes](/co-claude/features/factories/#recipes)):
+Every agent of a review role can carry its own `prompt`, with the same fields as a role's prompt (see [Recipes](/owlroom/features/factories/#recipes)):
 
 | Field | Meaning |
 |---|---|
@@ -212,7 +212,7 @@ The keys:
 - With no `factory.recipe` in the file, the shorthand is applied to the recipe a new factory starts from (your first recipe template, or the built-in default), in its first review role. A review role is added if there is none. Every other role stays as it was.
 - With a `factory.recipe` in the file, the shorthand is folded into that recipe's first review role the same way, and the shorthand wins for the parts it sets.
 
-A mistake never stops the rest of the file from loading. If the `review` section cannot be read, or has an error (an unknown loop value, `auto_rounds` out of range, an unknown built-in brief), the whole section is ignored and a warning is written to the Owlroom log. If the shorthand would leave the recipe invalid, it is ignored the same way when there is no `factory.recipe`; with one, the file's recipe is ignored with a warning, as for any invalid recipe (see [`factory`](/co-claude/features/per-repo-settings/#factory)).
+A mistake never stops the rest of the file from loading. If the `review` section cannot be read, or has an error (an unknown loop value, `auto_rounds` out of range, an unknown built-in brief), the whole section is ignored and a warning is written to the Owlroom log. If the shorthand would leave the recipe invalid, it is ignored the same way when there is no `factory.recipe`; with one, the file's recipe is ignored with a warning, as for any invalid recipe (see [`factory`](/owlroom/features/per-repo-settings/#factory)).
 
 ## Warnings
 

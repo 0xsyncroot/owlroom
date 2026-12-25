@@ -11,7 +11,7 @@ A git worktree is a feature of git that lets you check out multiple branches of 
 
 ## Automatic management
 
-[Factories](/co-claude/features/factories/), pull request reviews, forks from a turn, `claudette workspace create` and `claudette batch` make worktrees. For each one:
+[Factories](/owlroom/features/factories/), pull request reviews, forks from a turn, `claudette workspace create` and `claudette batch` make worktrees. For each one:
 
 1. A new **branch** is created from your repository's default branch
 2. A **worktree** is checked out to a directory under your configured worktree base path (default: `~/.claudette/workspaces`)
@@ -32,7 +32,7 @@ Both open the **Existing worktrees found** dialog, which lists each untracked wo
 
 The branch of a worktree starts with a random name. After your first prompt, the agent automatically renames it to something descriptive based on the work being done. Owlroom never renames or deletes the branch in the project's own folder.
 
-You can configure branch naming behavior in [Settings > Git and worktrees](/co-claude/features/settings/):
+You can configure branch naming behavior in [Settings > Git and worktrees](/owlroom/features/settings/):
 
 - **Username prefix**: branches are prefixed with your git username (e.g., `sean/add-health-check`)
 - **Custom prefix**: use your own prefix (e.g., `feature/`, `fix/`)
@@ -82,4 +82,4 @@ By default, worktrees are created under `~/.claudette/workspaces`. You can chang
 
 ## Checkpoints and forking
 
-Owlroom captures conversation checkpoints automatically as the agent works, and lets you **fork** a workspace from any checkpoint into a new branch — original session preserved. See [Checkpoints and forking](/co-claude/features/checkpoints-and-forking/) for the full workflow.
+Owlroom captures conversation checkpoints automatically as the agent works, and lets you **fork** a workspace from any checkpoint into a new branch — original session preserved. See [Checkpoints and forking](/owlroom/features/checkpoints-and-forking/) for the full workflow.

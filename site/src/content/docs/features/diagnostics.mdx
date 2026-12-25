@@ -143,7 +143,7 @@ Each discovery file records the effective `CLAUDETTE_DATA_DIR` for its launch, s
 ## Update boot-health rollback
 
 :::note
-In-app updates are off, because Owlroom has no releases yet, so none of this runs today. The code is in place for later.
+In-app updates are off, so none of this runs today. The code is in place for later.
 :::
 
 After an in-app update, Owlroom starts the new build on a short probation window (20 s by default). During that window Owlroom records boot-stage breadcrumbs in the probation sentinel: process start, webview creation, React mount, initial workspace-data loading, and any initial-data load error. The React app sends the final boot heartbeat after the first commit past the loader (`viewStateHydrated` is true and `loadInitialData` resolved). If that heartbeat never arrives, Owlroom treats the update as failed to start and tries to restore the previous self-contained install.

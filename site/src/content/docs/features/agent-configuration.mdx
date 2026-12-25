@@ -8,7 +8,7 @@ You can set the model, effort and mode for each session, or set defaults for new
 :::note[Which agents this page is about]
 Most of this page is about agents other than Claude, such as Codex. They have a message box and a header with these controls.
 
-A [Claude session](/co-claude/features/claude-sessions/) runs the real `claude` CLI. It has no app header: use `/model`, `/effort`, `/fast`, `Shift+Tab` and the other commands inside Claude, and it reads your own Claude settings. Two parts of this page still apply to Claude: [Claude CLI flags](#claude-cli-flags) and the model names you use in [scheduled tasks](/co-claude/features/agent-scheduling/) and the [`claudette` CLI](/co-claude/features/cli-client/).
+A [Claude session](/owlroom/features/claude-sessions/) runs the real `claude` CLI. It has no app header: use `/model`, `/effort`, `/fast`, `Shift+Tab` and the other commands inside Claude, and it reads your own Claude settings. Two parts of this page still apply to Claude: [Claude CLI flags](#claude-cli-flags) and the model names you use in [scheduled tasks](/owlroom/features/agent-scheduling/) and the [`claudette` CLI](/owlroom/features/cli-client/).
 :::
 
 ## Model selection
@@ -96,11 +96,11 @@ Owlroom does not show a per-sub-agent cost: the CLI reports only a sub-agent's t
 
 ## Data blocks in chat
 
-An agent can show numbers, decisions, plans, screenshots and code as drawn blocks instead of prose: it writes a fenced code block tagged `metrics`, `chart`, `table`, `status`, `callout`, `choice`, `decision`, `plan`, `compare`, `annotate` or `code`, holding JSON, and the transcript draws it. Owlroom tells agents other than Claude about them. Claude sessions do not use data blocks. Every block, with an example of each, the limits, the **Choose** reply and the source line is on the [Rich blocks](/co-claude/features/rich-blocks/) page.
+An agent can show numbers, decisions, plans, screenshots and code as drawn blocks instead of prose: it writes a fenced code block tagged `metrics`, `chart`, `table`, `status`, `callout`, `choice`, `decision`, `plan`, `compare`, `annotate` or `code`, holding JSON, and the transcript draws it. Owlroom tells agents other than Claude about them. Claude sessions do not use data blocks. Every block, with an example of each, the limits, the **Choose** reply and the source line is on the [Rich blocks](/owlroom/features/rich-blocks/) page.
 
 To turn them off, switch off `Settings > Other agents > Draw data blocks`. The transcript then shows the blocks as raw JSON, and new agent sessions are no longer told about them or offered the `claudette://rich-blocks` resource. A session that is already running keeps its system prompt until it restarts.
 
-For a whole page the user will want to reopen, search and ask the agent to revise, agents publish a document instead. See [Documents](/co-claude/features/documents/).
+For a whole page the user will want to reopen, search and ask the agent to revise, agents publish a document instead. See [Documents](/owlroom/features/documents/).
 
 ## Fast mode
 
@@ -110,13 +110,13 @@ Toggle fast mode in the chat header toolbar. Set the default in `Settings > Othe
 
 ## Plan mode
 
-In plan mode, the agent runs read-only until it produces a plan you explicitly approve. See the dedicated [Plan mode](/co-claude/features/plan-mode/) page for the full approval workflow, denial-with-feedback path, and CLI integration.
+In plan mode, the agent runs read-only until it produces a plan you explicitly approve. See the dedicated [Plan mode](/owlroom/features/plan-mode/) page for the full approval workflow, denial-with-feedback path, and CLI integration.
 
 - **Toggle**: Click the plan mode button in the chat header, or press `Shift + Tab`
 - **Default**: Set in `Settings > Other agents > Default to plan mode`
 - **Slash command**: `/plan` enables plan mode for the next turn
 
-In a Claude session, choose **+**, **Permission mode**, **Plan**, or press `Shift + Tab` in the terminal view. The plan then appears [as a card](/co-claude/features/claude-sessions/#answer-claude) in the chat. Codex sessions use Codex's `collaborationMode: plan` workflow. Codex plan mode allows non-mutating repo inspection while planning; Owlroom shows the completed Codex plan in the normal approval card before sending the implementation turn.
+In a Claude session, choose **+**, **Permission mode**, **Plan**, or press `Shift + Tab` in the terminal view. The plan then appears [as a card](/owlroom/features/claude-sessions/#answer-claude) in the chat. Codex sessions use Codex's `collaborationMode: plan` workflow. Codex plan mode allows non-mutating repo inspection while planning; Owlroom shows the completed Codex plan in the normal approval card before sending the implementation turn.
 
 ## Chrome browser mode
 
@@ -134,7 +134,7 @@ Use the **Steer** action in the queue popover to send any queued item into the c
 
 If you stop the running agent with **Escape** or the stop button, queued messages stay in the popover and stop auto-draining. You can send a fresh prompt from the composer, send one queued message manually, cancel individual queued messages, or clear the queue.
 
-From the [CLI](/co-claude/features/cli-client/):
+From the [CLI](/owlroom/features/cli-client/):
 
 ```sh
 claudette chat steer <session-id> "Also update the integration tests"
@@ -144,7 +144,7 @@ claudette chat steer <session-id> "Also update the integration tests"
 
 The **Settings > Claude > Claude CLI flags** panel lets you choose which flags Owlroom passes when it starts a Claude session. A running session keeps the flags it started with until you restart it. Flags are discovered at startup by parsing `claude --help`; flags that Owlroom already controls internally (model, session ID, etc.) are filtered out so you can't set them twice. Flags that only work in print mode, such as `--output-format` or `--max-turns`, are never passed.
 
-The same page has **Open Claude with**, which decides whether Claude starts with [permissions bypassed](/co-claude/features/claude-sessions/#permissions-are-bypassed-by-default). A `--permission-mode` flag you add here wins over it.
+The same page has **Open Claude with**, which decides whether Claude starts with [permissions bypassed](/owlroom/features/claude-sessions/#permissions-are-bypassed-by-default). A `--permission-mode` flag you add here wins over it.
 
 ### Global defaults
 
@@ -166,15 +166,15 @@ A project can override the global flags. Open its settings and find **Claude CLI
 | **Project overrides**, ticked | Passed in every workspace of this project, whatever the global setting is |
 | **Project overrides**, not ticked | Not passed in this project, whatever the global setting is |
 
-An override only takes effect when explicitly set — unset repo fields fall through to the global value. See [Per-repo settings](/co-claude/features/per-repo-settings/#claude-cli-flag-overrides) for details.
+An override only takes effect when explicitly set — unset repo fields fall through to the global value. See [Per-repo settings](/owlroom/features/per-repo-settings/#claude-cli-flag-overrides) for details.
 
 ## Agent providers
 
-Owlroom can use other providers. [Codex](/co-claude/features/providers/openai-codex/#codex) and [Antigravity](/co-claude/features/providers/antigravity/) are their own agents other than Claude. [Ollama](/co-claude/features/providers/ollama/) and the [OpenAI API](/co-claude/features/providers/openai-codex/#openai-api) are models that the `claude` CLI uses, so they open as Claude sessions. These providers are configured in **Settings > Agents and providers**; Codex and Ollama are auto-detected and their model lists refreshed on startup when available, unless you manually turn them off.
+Owlroom can use other providers. [Codex](/owlroom/features/providers/openai-codex/#codex) and [Antigravity](/owlroom/features/providers/antigravity/) are their own agents other than Claude. [Ollama](/owlroom/features/providers/ollama/) and the [OpenAI API](/owlroom/features/providers/openai-codex/#openai-api) are models that the `claude` CLI uses, so they open as Claude sessions. These providers are configured in **Settings > Agents and providers**; Codex and Ollama are auto-detected and their model lists refreshed on startup when available, unless you manually turn them off.
 
 The chat header shows only the controls the current agent supports.
 
-→ Full setup, capability matrix, and per-provider instructions: **[Agent providers](/co-claude/features/providers/)**
+→ Full setup, capability matrix, and per-provider instructions: **[Agent providers](/owlroom/features/providers/)**
 
 ### Forward/backward compat: warning banner in models
 
@@ -188,7 +188,7 @@ This is useful for directing the agent's attention to specific files:
 
 > "Review the error handling in @src/api/handler.ts and suggest improvements"
 
-When documents are on, the picker also lists documents whose title matches, after the files. Choosing one adds a pill that points the agent at that document. See [Documents](/co-claude/features/documents/#ask-about-this-and--mentions).
+When documents are on, the picker also lists documents whose title matches, after the files. Choosing one adds a pill that points the agent at that document. See [Documents](/owlroom/features/documents/#ask-about-this-and--mentions).
 
 ## Default settings
 

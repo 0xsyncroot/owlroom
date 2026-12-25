@@ -63,7 +63,7 @@
           inherit (crateInfo) version;
 
           commonMeta = {
-            homepage = "https://github.com/0xsyncroot/co-claude";
+            homepage = "https://github.com/0xsyncroot/owlroom";
             license = lib.licenses.mit;
             platforms = [
               "x86_64-linux"

@@ -4,7 +4,7 @@ description: Agents publish self-contained HTML pages you can read beside the ch
 ---
 
 :::note
-[Claude sessions](/co-claude/features/claude-sessions/#what-claude-sessions-do-not-use) do not have the document tools and are not told about documents. A Claude session can still save one with [`claudette doc publish`](#from-the-command-line) if you ask it to.
+[Claude sessions](/owlroom/features/claude-sessions/#what-claude-sessions-do-not-use) do not have the document tools and are not told about documents. A Claude session can still save one with [`claudette doc publish`](#from-the-command-line) if you ask it to.
 :::
 
 A document is one self-contained HTML page that an agent saves in Owlroom. It appears as a card in the chat, opens in a pane beside the conversation, and stays in a searchable library after the chat is over. Every change is saved as a new version, so you can compare versions and restore an old one.
@@ -23,7 +23,7 @@ Owlroom tells agents other than Claude about documents when they are on. The not
 
 | What the agent wants to hand over | What it uses |
 |---|---|
-| A few numbers inside its reply | A [rich block](/co-claude/features/rich-blocks/) |
+| A few numbers inside its reply | A [rich block](/owlroom/features/rich-blocks/) |
 | A file that already exists on disk | `send_to_user` |
 | A page you will want to reopen, search and ask it to revise | A document |
 
@@ -33,7 +33,7 @@ The agent searches for an existing document before it creates one, reads a writi
 
 Codex and Antigravity sessions get the document tools through Owlroom's built-in MCP server. The CLI covers anything else that can run a shell (see [From the command line](#from-the-command-line)). Each agent applies its own approval policy.
 
-Turn the feature off with **Settings → Other agents → Let agents publish documents**. See [Settings](/co-claude/features/settings/#documents) for every control.
+Turn the feature off with **Settings → Other agents → Let agents publish documents**. See [Settings](/owlroom/features/settings/#documents) for every control.
 
 ## The eight tools
 
@@ -127,7 +127,7 @@ The pane belongs to the workspace you opened it in: it disappears when you switc
 
 If the agent saves a new version while you are looking at the latest one in that chat, the pane moves to it. If you are looking at an older version, or the new version came from another chat or the CLI, the pane stays where it is and shows **Newer version available (vN)**.
 
-Documents follow the app's theme. When the theme is light or dark, a document that uses Owlroom's document theme shows the matching colours. See [Settings](/co-claude/features/settings/#appearance).
+Documents follow the app's theme. When the theme is light or dark, a document that uses Owlroom's document theme shows the matching colours. See [Settings](/owlroom/features/settings/#appearance).
 
 ### Links inside a document
 
@@ -191,7 +191,7 @@ A document that uses rich blocks gets Owlroom's block kit copied into the file i
 
 ## Rich blocks in a document
 
-A document can draw the same [rich blocks](/co-claude/features/rich-blocks/) as the chat, as custom elements, one tag for each block:
+A document can draw the same [rich blocks](/owlroom/features/rich-blocks/) as the chat, as custom elements, one tag for each block:
 
 | Tag | Block |
 |---|---|
@@ -199,7 +199,7 @@ A document can draw the same [rich blocks](/co-claude/features/rich-blocks/) as 
 | `cd-plan`, `cd-compare`, `cd-annotate`, `cd-code` | A schedule, two images or files, a pinned screenshot, lines of code |
 | `cd-metrics`, `cd-chart`, `cd-table`, `cd-status` | Numbers, a chart, rows, and item states |
 
-The JSON inside a tag is the one described for that block on the [Rich blocks](/co-claude/features/rich-blocks/) page. The page loads Owlroom's block kit from the app, never from a CDN, with a classic script tag:
+The JSON inside a tag is the one described for that block on the [Rich blocks](/owlroom/features/rich-blocks/) page. The page loads Owlroom's block kit from the app, never from a CDN, with a classic script tag:
 
 ```html
 <script src="claudette-doc://kit/blocks.js"></script>
@@ -345,15 +345,15 @@ With `--decisions` it searches [decisions](#decisions) instead and prints one li
 
 It prints `updated <id> · <status>`, then the proposed status and a note when there is one.
 
-Add `--json` to any of these commands to print the result object. Publishing and `doc meta` fail with a message while documents are switched off in Settings or unavailable on the platform. The `doc` commands are local only: they run on the machine where Owlroom is running, and a paired remote device that calls them is refused. See the [CLI client](/co-claude/features/cli-client/#documents) page for the rest of the CLI.
+Add `--json` to any of these commands to print the result object. Publishing and `doc meta` fail with a message while documents are switched off in Settings or unavailable on the platform. The `doc` commands are local only: they run on the machine where Owlroom is running, and a paired remote device that calls them is refused. See the [CLI client](/owlroom/features/cli-client/#documents) page for the rest of the CLI.
 
 ## Claude artifacts
 
-Claude can publish artifacts to claude.ai with its own tools. In a Claude session, Owlroom neither turns this on nor off; see [Claude artifacts](/co-claude/features/agent-configuration/#claude-artifacts).
+Claude can publish artifacts to claude.ai with its own tools. In a Claude session, Owlroom neither turns this on nor off; see [Claude artifacts](/owlroom/features/agent-configuration/#claude-artifacts).
 
 ## Where documents are stored
 
-Each version's HTML is a file at `documents/<document-id>/<number>.html` inside Owlroom's data folder (`~/Library/Application Support/claudette/` on macOS and `$XDG_DATA_HOME/claudette/` on Linux, or the folder named by `CLAUDETTE_DATA_DIR`). Titles, descriptions, tags, versions, who made each one and the search index are in `claudette.db`. See [Diagnostics](/co-claude/features/diagnostics/) for the data folder. A version whose blocks read workspace files also has `documents/<document-id>/<number>.resources.json` beside its HTML, holding what was read; it is never changed after the version is saved.
+Each version's HTML is a file at `documents/<document-id>/<number>.html` inside Owlroom's data folder (`~/Library/Application Support/claudette/` on macOS and `$XDG_DATA_HOME/claudette/` on Linux, or the folder named by `CLAUDETTE_DATA_DIR`). Titles, descriptions, tags, versions, who made each one and the search index are in `claudette.db`. See [Diagnostics](/owlroom/features/diagnostics/) for the data folder. A version whose blocks read workspace files also has `documents/<document-id>/<number>.resources.json` beside its HTML, holding what was read; it is never changed after the version is saved.
 
 Documents belong to Owlroom, not to a workspace. Deleting a workspace, a repository or a chat session does not delete its documents. Each version keeps the names it was made under. There is no way to delete a document in this version: archive it to hide it.
 

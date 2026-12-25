@@ -25,7 +25,9 @@ It is not an official Anthropic product. It is based on [Claudette](https://gith
 
 ## Build and install
 
-There are no downloads yet, and the app does not update itself. You build it from source.
+Download the file for Windows, Linux or macOS from the [Releases page](https://github.com/0xsyncroot/owlroom/releases). The files are not signed, so your system warns when you open them; the release notes say what to click. The app does not update itself: install the new version over the old one.
+
+You can also build it from source.
 
 You need:
 
@@ -44,8 +46,8 @@ You need:
 Then:
 
 ```sh
-git clone https://github.com/0xsyncroot/co-claude.git
-cd co-claude
+git clone https://github.com/0xsyncroot/owlroom.git
+cd owlroom
 rustup override set 1.99.1
 make setup
 make build
@@ -73,7 +75,7 @@ claudette-server
 - **Accounts.** Everyone in a session uses the Claude account of the host. [Anthropic's Consumer Terms](https://www.anthropic.com/legal/consumer-terms) do not let you make your account available to anyone else. To let other people in, sign the host in with an API key or your company's gateway.
 - **Names are not checked.** Name and role are what people typed.
 - **Pull requests** show for GitHub only. Everything that is plain git works with any server.
-- **No signed builds**, no downloads and no updates in the app yet.
+- **No signed builds**, and no updates in the app yet.
 - **Mobile.** The iOS and Android client in [`src-mobile`](src-mobile/README.md) is early work.
 
 ## Documentation

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Print the section of CHANGELOG.md for one version, without its heading.
-# Usage: .github/scripts/release-notes.sh 0.31.0
+# Usage: .github/scripts/release-notes.sh 0.0.2
 set -euo pipefail
 
 version="${1:?usage: release-notes.sh <version>}"
 changelog="$(dirname "$0")/../../CHANGELOG.md"
 
-# The heading is "## 0.31.0", with or without a date behind it.
+# The heading is "## 0.0.2", with or without a date behind it.
 notes="$(awk -v version="$version" '
   /^## / { inside = ($2 == version); next }
   inside

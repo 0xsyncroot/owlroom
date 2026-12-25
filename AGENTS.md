@@ -4,7 +4,7 @@ Cross-platform desktop orchestrator for parallel Claude Code agents: Rust (Tauri
 
 ## Name
 
-People see **Owlroom**. Before that the app was called Coclaude, and it is based on Claudette. Crates, binaries, the app identifier, data folders, settings keys, environment variables and the `coclaude` MCP server keep their older names, because installed copies and running sessions depend on them. Do not rename them. The GitHub repository is still `co-claude`.
+People see **Owlroom**. Before that the app was called Coclaude, and it is based on Claudette. Crates, binaries, the app identifier, data folders, settings keys, environment variables and the `coclaude` MCP server keep their older names, because installed copies and running sessions depend on them. Do not rename them. The GitHub repository was called `co-claude` before; GitHub redirects the old address.
 
 ## About these instruction files
 
@@ -169,7 +169,7 @@ CI does not cover:
 - edits to a released migration
 - the docs site (`cd site && bun install && bun run build`) and docs updates
 
-There are no releases yet, and the in-app updater is off (`UPDATES_ON` in `src-tauri/src/commands/updater.rs`). Do not promise downloads or updates in the docs or the UI. Builds are not signed.
+The in-app updater is off (`UPDATES_ON` in `src-tauri/src/commands/updater.rs`). Do not promise updates inside the app in the docs or the UI. Builds are not signed.
 
 ## Working in parallel worktrees
 

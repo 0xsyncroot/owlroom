@@ -5,7 +5,7 @@ description: What Owlroom keeps off in a workspace made from a fork pull request
 
 A pull request from a fork is code from someone you may not know. Checking it out is safe, but many tools run files they find in a folder: a setup script, `.envrc`, `mise.toml`, an agent's hooks. So a workspace that holds code from a fork starts **untrusted**, and nothing from its files runs until you allow it. A pull request whose origin Owlroom can't determine is treated the same way.
 
-Pull requests from a branch of the same repository are not held back: their project settings and `.env` load as in any workspace, because their authors can already push to the repository. In a review, that [limits what read-only can guarantee](/co-claude/features/project-view-issues-prs/#exceptions).
+Pull requests from a branch of the same repository are not held back: their project settings and `.env` load as in any workspace, because their authors can already push to the repository. In a review, that [limits what read-only can guarantee](/owlroom/features/project-view-issues-prs/#exceptions).
 
 You can read the code, view diffs, chat with an agent about it, and open a terminal.
 

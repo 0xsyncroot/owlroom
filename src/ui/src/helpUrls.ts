@@ -2,7 +2,7 @@
 // macOS Help submenu). `src-tauri/src/main.rs` repeats them as `const`s for
 // the macOS submenu; change both together.
 
-const REPO_URL = "https://github.com/0xsyncroot/co-claude";
+const REPO_URL = "https://github.com/0xsyncroot/owlroom";
 
 /** Overview, install steps and links to the guides. */
 export const HELP_DOCS_URL = `${REPO_URL}#readme`;

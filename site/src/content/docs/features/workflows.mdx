@@ -4,7 +4,7 @@ description: Watch Claude Code's multi-agent Workflow runs unfold in the transcr
 ---
 
 :::note
-The workflow card shows only in Claude chats made with an earlier version. In a [Claude session](/co-claude/features/claude-sessions/#what-claude-sessions-do-not-use), Claude Code shows workflow progress in the terminal view, and `/workflows` controls the runs.
+The workflow card shows only in Claude chats made with an earlier version. In a [Claude session](/owlroom/features/claude-sessions/#what-claude-sessions-do-not-use), Claude Code shows workflow progress in the terminal view, and `/workflows` controls the runs.
 :::
 
 Claude Code's **Workflow** tool orchestrates many subagents from a script — fan out a review across dimensions, pipeline a migration over dozens of files, run a judge panel over competing designs. Owlroom renders each run as a live tree in the chat transcript: phases, per-agent state, token and tool counts, and elapsed time.
@@ -32,7 +32,7 @@ The pill disappears when the run ends — whether it completed, failed, or was t
 
 ## Persistence
 
-A completed run's tree is stored with the turn, so it renders the same after an app restart, in [forked sessions](/co-claude/features/checkpoints-and-forking/), and when history is replayed from disk.
+A completed run's tree is stored with the turn, so it renders the same after an app restart, in [forked sessions](/owlroom/features/checkpoints-and-forking/), and when history is replayed from disk.
 
 Because a workflow typically finishes long after its turn was saved, Owlroom writes the final tree back to that turn when the completion notification arrives. That happens whether or not the run's session is the one on screen — you can start a workflow, switch to another workspace, and still find the finished tree waiting when you come back.
 
@@ -64,5 +64,5 @@ If workflows are unavailable in your Claude Code install, the tool is never offe
 
 ## Related
 
-- [Task history](/co-claude/features/task-history/) — the Tasks panel, which tracks agent-declared checklists rather than runtime-spawned agents.
-- [Sessions side by side](/co-claude/features/parallel-agents/) — running independent agents across separate workspaces.
+- [Task history](/owlroom/features/task-history/) — the Tasks panel, which tracks agent-declared checklists rather than runtime-spawned agents.
+- [Sessions side by side](/owlroom/features/parallel-agents/) — running independent agents across separate workspaces.

@@ -10,9 +10,9 @@ Owlroom **does not authenticate to Anthropic on your behalf for agent runs**. It
 For agent traffic — the bulk of what Owlroom does — credentials are off-limits:
 
 - Owlroom does **not** read or forward your Claude OAuth tokens to spawned agent subprocesses.
-- A [Claude session](/co-claude/features/claude-sessions/) gets the sign-in variables of your own environment unchanged (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and the Bedrock and Foundry keys), so an internal gateway works as it does in your terminal. When the session uses an [extra Claude account](/co-claude/features/claude-accounts/), inherited sign-in variables are left out so that account is the one used.
+- A [Claude session](/owlroom/features/claude-sessions/) gets the sign-in variables of your own environment unchanged (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and the Bedrock and Foundry keys), so an internal gateway works as it does in your terminal. When the session uses an [extra Claude account](/owlroom/features/claude-accounts/), inherited sign-in variables are left out so that account is the one used.
 - Your Claude Code credentials live where the official CLI puts them: macOS Keychain entry **`Claude Code-credentials`**, or `~/.claude/.credentials.json` on Linux.
-- [Extra Claude accounts](/co-claude/features/claude-accounts/) each sign in with the same CLI inside their own config directory, so their logins are stored separately by Claude Code and are never read by Owlroom.
+- [Extra Claude accounts](/owlroom/features/claude-accounts/) each sign in with the same CLI inside their own config directory, so their logins are stored separately by Claude Code and are never read by Owlroom.
 
 There is one exception: the **Usage panel**. To surface your subscription type, rate-limit tier, and current consumption, Owlroom reads the OAuth tokens from the keychain / credentials file and calls Anthropic's usage API directly. It never refreshes or rewrites them: when the stored access token has expired, the Usage panel says so and updates after the CLI renews it. Tokens never leave the local process boundary except as the standard `Authorization` header on those requests. This runs when you open the Usage panel or when a usage meter in the app refreshes.
 
@@ -62,7 +62,7 @@ Your Claude OAuth tokens (`claudeAiOauth.*`) are never read or written by Owlroo
 
 ## Agent providers
 
-Owlroom supports running an agent against [agent providers](/co-claude/features/providers/) (Ollama, OpenAI, Codex) via **Settings > Agents and providers**. Each provider has its own credential expectations — see the per-provider docs. The Anthropic Pro/Max OAuth flow described above only applies when the active provider is the official `claude` CLI.
+Owlroom supports running an agent against [agent providers](/owlroom/features/providers/) (Ollama, OpenAI, Codex) via **Settings > Agents and providers**. Each provider has its own credential expectations — see the per-provider docs. The Anthropic Pro/Max OAuth flow described above only applies when the active provider is the official `claude` CLI.
 
 ## Signing out
 
@@ -70,5 +70,5 @@ To sign out, run `claude auth logout` in a terminal — Owlroom has no separate 
 
 ## See also
 
-- [Usage & Metrics](/co-claude/features/usage-and-metrics/) — viewing your token consumption and quota
-- [Privacy](/co-claude/privacy/) — what Owlroom stores locally and what flows over the network
+- [Usage & Metrics](/owlroom/features/usage-and-metrics/) — viewing your token consumption and quota
+- [Privacy](/owlroom/privacy/) — what Owlroom stores locally and what flows over the network

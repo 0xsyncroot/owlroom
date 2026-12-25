@@ -11,7 +11,7 @@ The metrics below include Claude sessions. After each turn, Owlroom reads the to
 
 1. **Composer usage meter** — small battery indicator next to the mic button in the chat composer. It shows the active session's provider: Codex or Antigravity plan quotas, or Owlroom's per-turn token records.
 2. **Usage panel** — every provider's subscription limits in one place, independent of the open chat. Open it from the gauge button in the sidebar footer, the command palette (**Open usage**), or the `/usage` slash command. The dashboard's **Plan usage left** row and the bars beside the footer's gauge button summarize the same data.
-3. **Owlroom metrics** — local activity (sessions, commits, tokens, slash commands), shown under **Usage** on the [Dashboard](/co-claude/features/dashboard/#usage). Computed from Owlroom's database; never sent off-machine.
+3. **Owlroom metrics** — local activity (sessions, commits, tokens, slash commands), shown under **Usage** on the [Dashboard](/owlroom/features/dashboard/#usage). Computed from Owlroom's database; never sent off-machine.
 
 ## Composer usage meter
 
@@ -55,11 +55,11 @@ Both deep-link to [claude.ai/settings/usage](https://claude.ai/settings/usage). 
 
 ### Parallel agents and your plan
 
-Owlroom can run multiple agents in parallel git worktrees, but [Anthropic's plan terms](/co-claude/features/authentication/#parallel-agents-and-your-plan) treat Pro/Max usage as "ordinary, individual" use. Keep parallelism conservative (1–3 agents) unless you've moved to API-key billing.
+Owlroom can run multiple agents in parallel git worktrees, but [Anthropic's plan terms](/owlroom/features/authentication/#parallel-agents-and-your-plan) treat Pro/Max usage as "ordinary, individual" use. Keep parallelism conservative (1–3 agents) unless you've moved to API-key billing.
 
 ## Owlroom metrics
 
-The **Usage** section at the bottom of the [Dashboard](/co-claude/features/dashboard/) shows your activity. It uses local data only.
+The **Usage** section at the bottom of the [Dashboard](/owlroom/features/dashboard/) shows your activity. It uses local data only.
 
 ### Time range
 
@@ -104,11 +104,11 @@ The Tokens detail view still shows the tile's number with an empty chart and lis
 
 ### Factories tile
 
-When at least one [factory](/co-claude/features/factories/) is active or paused, the dashboard shows a **Factories** tile above **Usage**: how many factories are running, agents running now, tasks awaiting your approval, and spend today (since local midnight, "est." when part of it is estimated, a dash when nothing is priced). Each factory has a row that opens its board. With no active or paused factory the tile is not shown. Each factory's own dashboard is on its **Dashboard** tab.
+When at least one [factory](/owlroom/features/factories/) is active or paused, the dashboard shows a **Factories** tile above **Usage**: how many factories are running, agents running now, tasks awaiting your approval, and spend today (since local midnight, "est." when part of it is estimated, a dash when nothing is priced). Each factory has a row that opens its board. With no active or paused factory the tile is not shown. Each factory's own dashboard is on its **Dashboard** tab.
 
 ### Per-workspace metrics
 
-Each card under [**Not running**](/co-claude/features/dashboard/#not-running) shows in its footer:
+Each card under [**Not running**](/owlroom/features/dashboard/#not-running) shows in its footer:
 
 - Lines added and removed on the workspace's branch.
 - Commit count on the branch.
@@ -162,9 +162,9 @@ Archiving a workspace doesn't drop its activity from the metrics. Closed-out wor
 | OpenRouter credits API | Total, used, and remaining credits for OpenRouter-backed sessions | Composer meter refresh; 5-min cadence while active |
 | Local SQLite | Everything else | On view; never network |
 
-See [Privacy](/co-claude/privacy/) for the full network-activity ledger.
+See [Privacy](/owlroom/privacy/) for the full network-activity ledger.
 
 ## See also
 
-- [Authentication](/co-claude/features/authentication/) — context on Pro/Max vs API-key billing
-- [Privacy](/co-claude/privacy/) — data flow and local-only guarantees
+- [Authentication](/owlroom/features/authentication/) — context on Pro/Max vs API-key billing
+- [Privacy](/owlroom/privacy/) — data flow and local-only guarantees

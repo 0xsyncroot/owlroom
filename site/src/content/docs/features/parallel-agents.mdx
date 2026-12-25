@@ -7,7 +7,7 @@ Owlroom can run several agents at the same time, in one project or in many.
 
 ## How it works
 
-**+** next to a project starts a session with your default agent in the project's folder. For Claude that is the real `claude` CLI, as a [Claude session](/co-claude/features/claude-sessions/). Owlroom makes no copy and no branch, and starts no git for it. It is like opening several terminals in the same folder.
+**+** next to a project starts a session with your default agent in the project's folder. For Claude that is the real `claude` CLI, as a [Claude session](/owlroom/features/claude-sessions/). Owlroom makes no copy and no branch, and starts no git for it. It is like opening several terminals in the same folder.
 
 So one agent can build a feature while another writes tests and a third answers questions, all in the same project.
 
@@ -16,9 +16,9 @@ So one agent can build a feature while another writes tests and a third answers 
 Sessions of one project see each other's changes at once. When two of them would change the same files, give one a copy of its own:
 
 - Ask Claude to work in a worktree. Claude Code makes and removes it by itself.
-- Or make one yourself with `git worktree add`, and [import it](/co-claude/features/git-worktrees/#discovering-existing-worktrees) as a session.
+- Or make one yourself with `git worktree add`, and [import it](/owlroom/features/git-worktrees/#discovering-existing-worktrees) as a session.
 
-[Factories](/co-claude/features/factories/), pull request reviews, forks from a turn and [`claudette batch`](/co-claude/features/cli-client/) make such copies automatically, because their agents work on their own at the same time.
+[Factories](/owlroom/features/factories/), pull request reviews, forks from a turn and [`claudette batch`](/owlroom/features/cli-client/) make such copies automatically, because their agents work on their own at the same time.
 
 :::note[The word workspace]
 These pages and the `claudette` CLI call a session with everything open in it a **workspace**. In the app you see its session instead.
@@ -26,7 +26,7 @@ These pages and the `claudette` CLI call a session with everything open in it a 
 
 ## Your first session
 
-When nothing is open, the Dashboard suggests the project you used last and offers **Create session** and **Add project**. It also lists your other projects: click one to start a session in it. See [Your first session](/co-claude/getting-started/first-workspace/).
+When nothing is open, the Dashboard suggests the project you used last and offers **Create session** and **Add project**. It also lists your other projects: click one to start a session in it. See [Your first session](/owlroom/getting-started/first-workspace/).
 
 ### The mascot
 
@@ -34,7 +34,7 @@ The Dashboard header shows the face of the Owlroom owl, and its eyes sum up your
 
 ### Project page
 
-Click any project header in the sidebar (or, with the sidebar grouped by **Project**, press `⌘/Ctrl + 1` – `⌘/Ctrl + 9` to jump to the Nth project) to open its [project page](/co-claude/features/project-view-issues-prs/): active workspaces, open pull requests and archived workspaces. Selecting a workspace from there leaves the project page; the **Dashboard** button in the toolbar (top-left) returns to the global view.
+Click any project header in the sidebar (or, with the sidebar grouped by **Project**, press `⌘/Ctrl + 1` – `⌘/Ctrl + 9` to jump to the Nth project) to open its [project page](/owlroom/features/project-view-issues-prs/): active workspaces, open pull requests and archived workspaces. Selecting a workspace from there leaves the project page; the **Dashboard** button in the toolbar (top-left) returns to the global view.
 
 With the sidebar grouped by **Project**, the shortcut counts only the projects the view menu's **Projects** filter shows. Grouped by **Agent**, **PR** or **None**, the same `⌘/Ctrl + 1` – `⌘/Ctrl + 9` shortcut jumps directly to the Nth **visible workspace** instead — counting top-to-bottom in the order the sidebar shows, after its sort, and skipping any rows inside a collapsed group. Hold `⌘/Ctrl` to see the position badges (1–9) overlaid on the rows they target.
 
@@ -71,7 +71,7 @@ Each chat tab shows the session's status glyph, its name and, once known, the mo
 
 - **+** next to a project starts a session in a new copy of its code. The project's group opens in the sidebar, so you see the new one.
 - `⌘/Ctrl + T`, or **New session on the same files** in a session's menu, starts another session in the same copy. It stands below the first one.
-- **New session with** in the same menu, or in a project's menu, starts another agent or a [pinned prompt](/co-claude/features/pinned-prompts/).
+- **New session with** in the same menu, or in a project's menu, starts another agent or a [pinned prompt](/owlroom/features/pinned-prompts/).
 
 ## Switch between sessions
 
@@ -102,7 +102,7 @@ Agents other than Claude, such as Codex, have three states:
 - **Idle** — the agent is waiting for your next prompt
 - **Stopped** — the session has ended; send a new message to restart it
 
-Press **Escape** to stop a running agent at any time. For Claude sessions, see [what the status means](/co-claude/features/claude-sessions/#what-the-status-means).
+Press **Escape** to stop a running agent at any time. For Claude sessions, see [what the status means](/owlroom/features/claude-sessions/#what-the-status-means).
 
 When an agent mentions a workspace file such as `README.md` or `src/main.rs` in the chat transcript, click it to open that file in Owlroom's editor tab. Absolute paths in inline code, such as `/tmp/report.csv`, can also be clicked; Owlroom opens them with your system's default app when they are outside the current workspace. Web links in the transcript still open in your default browser.
 
@@ -124,7 +124,7 @@ A session with its own copy of the files is different. **Delete…** also delete
 
 ## Sleeping workspaces
 
-Put a workspace you aren't using right now to sleep to stop everything Owlroom runs for it in the background, without archiving it. Right-click its session in the sidebar and choose **Sleep**. Its name dims in the sidebar, and the [Dashboard](/co-claude/features/dashboard/#not-running) lists it under **Not running**.
+Put a workspace you aren't using right now to sleep to stop everything Owlroom runs for it in the background, without archiving it. Right-click its session in the sidebar and choose **Sleep**. Its name dims in the sidebar, and the [Dashboard](/owlroom/features/dashboard/#not-running) lists it under **Not running**.
 
 While a workspace sleeps:
 
@@ -142,7 +142,7 @@ Every running Claude Code process keeps memory. To free it for everything you do
 - waits for a decision or for a person
 - has text or files in the box that you haven't sent
 - is open in somebody else's window, or is the one you have open
-- is a lead, was opened by one, or is a [fork](/co-claude/features/claude-sessions/#fork)
+- is a lead, was opened by one, or is a [fork](/owlroom/features/claude-sessions/#fork)
 - left something running, such as a dev server or a command in a terminal
 
 To wake a workspace, open it, or right-click it and choose **Wake**. A message sent to a sleeping workspace from the CLI also wakes it. Archiving a sleeping workspace clears its sleep state, so it comes back awake if you restore it.
@@ -158,13 +158,13 @@ A project can run a script when a session gets its own copy of the files, and an
 - **Setup script** — runs once after the worktree is created. Good for `bun install`, `pnpm install`, `cargo fetch`, `nix develop --build` — anything that primes the dev environment.
 - **Archive script** — runs once before the worktree is removed. Good for cleanup of side-effect resources (Docker volumes, ngrok tunnels, etc.).
 
-Configure them per repository with **Setup script** and **Archive script** in the project's settings. See [Per-repo settings](/co-claude/features/per-repo-settings/) for the full schema.
+Configure them per repository with **Setup script** and **Archive script** in the project's settings. See [Per-repo settings](/owlroom/features/per-repo-settings/) for the full schema.
 
 While a setup script runs, the new session shows that it runs and for how long. When it finishes, you can open the full log. A run that fails or times out opens by itself and shows a message.
 
 ## Start many from the CLI
 
-With the [`claudette` CLI](/co-claude/features/cli-client/) you can write a plan that creates several workspaces and sends a prompt to each.
+With the [`claudette` CLI](/owlroom/features/cli-client/) you can write a plan that creates several workspaces and sends a prompt to each.
 
 ```yaml
 # plan.yaml
@@ -186,4 +186,4 @@ claudette batch validate plan.yaml    # Lint without creating
 claudette batch run plan.yaml         # Create + dispatch
 ```
 
-The CLI talks to the running desktop app, so the new workspaces appear in the sidebar and start their agents immediately. An agent can run the same commands. If you want Claude to split the work itself, use a [lead session](/co-claude/features/lead-sessions/).
+The CLI talks to the running desktop app, so the new workspaces appear in the sidebar and start their agents immediately. An agent can run the same commands. If you want Claude to split the work itself, use a [lead session](/owlroom/features/lead-sessions/).

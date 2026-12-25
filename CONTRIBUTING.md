@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports, ideas and pull requests are welcome. Use the [issues](https://github.com/0xsyncroot/co-claude/issues) for bugs and ideas. For a security problem, read [SECURITY.md](SECURITY.md) first.
+Bug reports, ideas and pull requests are welcome. Use the [issues](https://github.com/0xsyncroot/owlroom/issues) for bugs and ideas. For a security problem, read [SECURITY.md](SECURITY.md) first.
 
 ## Build and check
 
@@ -37,21 +37,21 @@ A push or a new pull request starts nothing, to save build time. When a pull req
 
 ## Make a release: the tag `vX.Y.Z`
 
-Only a version tag builds the app for Linux, Windows and macOS. Nothing else starts it. For version 0.31.0, for example:
+Only a version tag builds the app for Linux, Windows and macOS. Nothing else starts it. For version 0.0.2, for example:
 
-1. Set `version = "0.31.0"` in the five `Cargo.toml` files (the root, `src-tauri`, `src-server`, `src-cli`, `src-mobile`). Then run `cargo update --workspace`, which writes the version to `Cargo.lock`.
-2. In `CHANGELOG.md`, change the heading `## Unreleased` to `## 0.31.0 - 2026-12-31`, and put a new, empty `## Unreleased` above it. This section becomes the text of the release.
+1. Set `version = "0.0.2"` in the five `Cargo.toml` files (the root, `src-tauri`, `src-server`, `src-cli`, `src-mobile`). Then run `cargo update --workspace`, which writes the version to `Cargo.lock`.
+2. In `CHANGELOG.md`, change the heading `## Unreleased` to `## 0.0.2 - 2026-12-31`, and put a new, empty `## Unreleased` above it. This section becomes the text of the release.
 3. Commit both and get them onto `main`.
 4. Tag that commit and push the tag:
 
    ```sh
-   git tag v0.31.0
-   git push origin v0.31.0
+   git tag v0.0.2
+   git push origin v0.0.2
    ```
 
 5. Wait for **Actions → Release**. It stops at once when the tag does not match the version, or when the changelog has no section for it.
 6. Open the draft under **Releases**, try the files, and click **Publish release**. Nobody sees the draft before that.
 
-To see the text of a release before you tag it, run `.github/scripts/release-notes.sh 0.31.0`.
+To see the text of a release before you tag it, run `.github/scripts/release-notes.sh 0.0.2`.
 
 The files are not signed, because the project has no certificates. The release text says so. The app does not update itself; people install a new version over the old one.

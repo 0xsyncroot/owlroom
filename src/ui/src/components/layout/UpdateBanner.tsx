@@ -11,8 +11,8 @@ import { openUrl } from "../../services/tauri";
 import styles from "./UpdateBanner.module.css";
 
 const RELEASE_URL_BY_CHANNEL = {
-  stable: "https://github.com/0xsyncroot/co-claude/releases/latest",
-  nightly: "https://github.com/0xsyncroot/co-claude/releases/tag/nightly",
+  stable: "https://github.com/0xsyncroot/owlroom/releases/latest",
+  nightly: "https://github.com/0xsyncroot/owlroom/releases/tag/nightly",
 } as const;
 
 export function UpdateBanner() {

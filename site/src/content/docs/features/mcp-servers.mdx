@@ -45,7 +45,7 @@ Each server moves through a small state machine:
 
 Status changes broadcast to the UI via `tokio::sync::watch`, so the indicator updates the instant something flips. The terminal-error pattern list is the same one Claude Code uses internally; if Claude considers a connection terminally broken, Owlroom does too.
 
-The supervisor lives in the `claudette` library crate, so the same behavior applies whether you're running the desktop app or the standalone `claudette-server` for [remote machines](/co-claude/features/remote-workspaces/).
+The supervisor lives in the `claudette` library crate, so the same behavior applies whether you're running the desktop app or the standalone `claudette-server` for [remote machines](/owlroom/features/remote-workspaces/).
 
 ## Transports
 
@@ -83,7 +83,7 @@ Commit this file to share servers across the team. Use `<repo>/.claude.json` (gi
 
 ## Env-provider integration
 
-MCP servers run with the merged environment from the workspace's [env-provider plugins](/co-claude/features/scm-providers/#environment-provider-plugins). If you use direnv, mise, dotenv, or `nix print-dev-env`, those variables are available to MCP server processes — so a server's `env` block can reference variables resolved by the env stack.
+MCP servers run with the merged environment from the workspace's [env-provider plugins](/owlroom/features/scm-providers/#environment-provider-plugins). If you use direnv, mise, dotenv, or `nix print-dev-env`, those variables are available to MCP server processes — so a server's `env` block can reference variables resolved by the env stack.
 
 ## Troubleshooting
 
@@ -95,5 +95,5 @@ MCP servers run with the merged environment from the workspace's [env-provider p
 
 ## See also
 
-- [Per-repo settings](/co-claude/features/per-repo-settings/) — where the MCP panel lives and how it interacts with other repo-scoped state
-- [Remote machines](/co-claude/features/remote-workspaces/) — supervision behaves identically when running `claudette-server` headless
+- [Per-repo settings](/owlroom/features/per-repo-settings/) — where the MCP panel lives and how it interacts with other repo-scoped state
+- [Remote machines](/owlroom/features/remote-workspaces/) — supervision behaves identically when running `claudette-server` headless

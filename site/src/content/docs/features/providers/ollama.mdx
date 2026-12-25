@@ -42,7 +42,7 @@ Pulled models are cached under `~/.ollama/models/`. Run `ollama list` to see wha
 
 ## Picking a session model
 
-Set an Ollama model under **Settings > Agents and providers > Default agent and model**. New sessions then open the `claude` CLI, as a [Claude session](/co-claude/features/claude-sessions/), with that model. A [scheduled task](/co-claude/features/agent-scheduling/) or [pinned prompt](/co-claude/features/pinned-prompts/) can also name an Ollama model.
+Set an Ollama model under **Settings > Agents and providers > Default agent and model**. New sessions then open the `claude` CLI, as a [Claude session](/owlroom/features/claude-sessions/), with that model. A [scheduled task](/owlroom/features/agent-scheduling/) or [pinned prompt](/owlroom/features/pinned-prompts/) can also name an Ollama model.
 
 Owlroom points `claude` at your Ollama address with `ANTHROPIC_BASE_URL`. Ollama speaks Claude's wire format, so nothing is translated in between. Ollama does not support effort levels, fast mode or the 1M-context models. Extended thinking works on models that have a thinking mode.
 
@@ -73,6 +73,6 @@ If a model misbehaves, try switching to a different one before assuming Owlroom 
 
 ## See also
 
-- [Agent providers overview](/co-claude/features/providers/) — capability matrix and architecture
-- [OpenAI & Codex](/co-claude/features/providers/openai-codex/) — the gateway-based alternatives
-- [Agent configuration](/co-claude/features/agent-configuration/) — chat-header toggles and how they map to provider capabilities
+- [Agent providers overview](/owlroom/features/providers/) — capability matrix and architecture
+- [OpenAI & Codex](/owlroom/features/providers/openai-codex/) — the gateway-based alternatives
+- [Agent configuration](/owlroom/features/agent-configuration/) — chat-header toggles and how they map to provider capabilities

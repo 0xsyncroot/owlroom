@@ -1,11 +1,13 @@
 ---
 title: Installation
-description: Build Owlroom from source on Windows, macOS or Linux.
+description: Download Owlroom, or build it from source, on Windows, macOS or Linux.
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-There are no prebuilt downloads yet, and the app does not update itself. You build it from source, and you update it by pulling the new code and building again.
+Download the file for your system from the [Releases page](https://github.com/0xsyncroot/owlroom/releases), or build Owlroom from source with the steps below. The files are not signed, so your system warns when you open them; the release notes say what to click.
+
+The app does not update itself. Install the new version over the old one, or pull the new code and build again.
 
 ## What you need
 
@@ -13,7 +15,7 @@ There are no prebuilt downloads yet, and the app does not update itself. You bui
 - **Claude Code**, installed and signed in.
 - **git**.
 
-A graphics card is not needed. See [Many sessions on small machines](/co-claude/features/many-sessions/).
+A graphics card is not needed. See [Many sessions on small machines](/owlroom/features/many-sessions/).
 
 :::note[WebView2 on Windows]
 Owlroom draws its window with Microsoft's WebView2 runtime. It is part of Windows 11 and of most Windows 10 systems. **Windows 10 LTSC does not have it**, so [install it from Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) first. When it is missing, Owlroom says so at the start and can open the download page.
@@ -26,7 +28,7 @@ Owlroom runs the `claude` CLI that is on your machine. Install it and sign in on
 1. Follow the [Claude Code setup guide](https://code.claude.com/docs/en/setup).
 2. Run `claude` in a terminal and finish the sign-in.
 
-If `claude` is missing, a session shows "Claude is not installed". Other agents, such as Codex, need their own CLI; see [Agent providers](/co-claude/features/providers/).
+If `claude` is missing, a session shows "Claude is not installed". Other agents, such as Codex, need their own CLI; see [Agent providers](/owlroom/features/providers/).
 
 ## 2. Install the build tools
 
@@ -64,8 +66,8 @@ Then install what your system needs:
 ## 3. Build
 
 ```bash
-git clone https://github.com/0xsyncroot/co-claude.git
-cd co-claude
+git clone https://github.com/0xsyncroot/owlroom.git
+cd owlroom
 
 # Use the Rust version that can build the app, for this folder only
 rustup override set 1.99.1
@@ -91,7 +93,7 @@ make setup
 make build
 ```
 
-Install the new build over the old one. Your projects, sessions and settings are kept in the data folder, not in the app. See [Privacy](/co-claude/privacy/) for where that is.
+Install the new build over the old one. Your projects, sessions and settings are kept in the data folder, not in the app. See [Privacy](/owlroom/privacy/) for where that is.
 
 ## Linux: native file dialogs
 
@@ -113,7 +115,7 @@ macOS asks before an app uses some features. Two prompts, **Local Network** and 
 
 ### "Owlroom would like to find and connect to devices on your local network."
 
-This is macOS's **Local Network** prompt (Sonoma 14+). It appears shortly after first launch because Owlroom runs an mDNS browser that discovers other Owlroom instances on your LAN to populate the **Nearby** section of the sidebar (used by [remote machines](/co-claude/features/remote-workspaces/)). The app only listens for others at this point. It announces itself when you click **Share this machine** or run `claudette-server`.
+This is macOS's **Local Network** prompt (Sonoma 14+). It appears shortly after first launch because Owlroom runs an mDNS browser that discovers other Owlroom instances on your LAN to populate the **Nearby** section of the sidebar (used by [remote machines](/owlroom/features/remote-workspaces/)). The app only listens for others at this point. It announces itself when you click **Share this machine** or run `claudette-server`.
 
 - **Grant it** to see nearby Owlroom machines in the sidebar.
 - **Deny it** and the app keeps working — the Nearby list just stays empty. Direct connections to a server by IP/hostname still work, since those don't need mDNS.
@@ -121,7 +123,7 @@ This is macOS's **Local Network** prompt (Sonoma 14+). It appears shortly after 
 
 ### "Owlroom would like to send you notifications."
 
-The standard macOS notification prompt. It fires at first launch so the app can post native banners later for events like *agent finished a turn*, *agent is asking a question*, and *plan needs review*. See [Notifications](/co-claude/features/notifications/) for the per-event toggles inside the app.
+The standard macOS notification prompt. It fires at first launch so the app can post native banners later for events like *agent finished a turn*, *agent is asking a question*, and *plan needs review*. See [Notifications](/owlroom/features/notifications/) for the per-event toggles inside the app.
 
 - **Grant it** for OS-level banners and click-to-navigate (clicking a banner opens the session).
 - **Deny it** and in-app indicators (sidebar badges, tray tooltip, optional custom sound) still work — only the native banners are suppressed.
@@ -129,7 +131,7 @@ The standard macOS notification prompt. It fires at first launch so the app can 
 
 ### "Owlroom wants to use the microphone" / "speech recognition"
 
-These appear the first time you click the microphone in the message box. See [Voice Input → Apple Speech](/co-claude/features/voice-input/#apple-speech) for the full setup.
+These appear the first time you click the microphone in the message box. See [Voice Input → Apple Speech](/owlroom/features/voice-input/#apple-speech) for the full setup.
 
 ### "Owlroom wants to control Terminal" (or "iTerm")
 
@@ -146,7 +148,7 @@ When you click **Share this machine**, or run `claudette-server`, Owlroom accept
 
 ## Next step
 
-[Start your first session](/co-claude/getting-started/first-workspace/).
+[Start your first session](/owlroom/getting-started/first-workspace/).
 
 ## Run from source
 
@@ -191,7 +193,7 @@ Pick the launcher that matches your platform — `--new`, `--clean`, and `-h`/`-
 
     ```powershell
     function dev {
-        $repo = "<absolute path to your co-claude clone>"
+        $repo = "<absolute path to your owlroom clone>"
         & "$repo\scripts\dev.ps1" @args
     }
     ```
@@ -220,4 +222,4 @@ scripts/stage-cli-sidecar.sh
 cargo tauri build --no-default-features --features tauri/custom-protocol,server
 ```
 
-The `server` feature keeps the embedded WebSocket server for [remote machines](/co-claude/features/remote-workspaces/); drop it too if you don't need that.
+The `server` feature keeps the embedded WebSocket server for [remote machines](/owlroom/features/remote-workspaces/); drop it too if you don't need that.

@@ -9,12 +9,12 @@ use crate::boot_probation;
 use crate::state::AppState;
 
 const STABLE_URL: &str =
-    "https://github.com/0xsyncroot/co-claude/releases/latest/download/latest.json";
+    "https://github.com/0xsyncroot/owlroom/releases/latest/download/latest.json";
 const NIGHTLY_URL: &str =
-    "https://github.com/0xsyncroot/co-claude/releases/download/nightly/latest.json";
+    "https://github.com/0xsyncroot/owlroom/releases/download/nightly/latest.json";
 
 const GITHUB_RELEASES_API: &str =
-    "https://api.github.com/repos/0xsyncroot/co-claude/releases?per_page=10";
+    "https://api.github.com/repos/0xsyncroot/owlroom/releases?per_page=10";
 const NIGHTLY_CANDIDATE_LIMIT: usize = 3;
 const USER_AGENT: &str = concat!("claudette-updater/", env!("CARGO_PKG_VERSION"));
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(8);
@@ -102,7 +102,7 @@ fn nightly_candidate_urls_from_json(body: &str, limit: usize) -> Vec<Url> {
     let mut urls: Vec<Url> = Vec::new();
     for r in filtered {
         let raw = format!(
-            "https://github.com/0xsyncroot/co-claude/releases/download/{}/latest.json",
+            "https://github.com/0xsyncroot/owlroom/releases/download/{}/latest.json",
             r.tag_name
         );
         if let Ok(url) = Url::parse(&raw)
@@ -433,7 +433,7 @@ mod tests {
 
     fn url(tag: &str) -> Url {
         Url::parse(&format!(
-            "https://github.com/0xsyncroot/co-claude/releases/download/{tag}/latest.json"
+            "https://github.com/0xsyncroot/owlroom/releases/download/{tag}/latest.json"
         ))
         .unwrap()
     }

@@ -4,14 +4,14 @@ description: The factory's Overview, board cards, Tracks, all-factories table, t
 ---
 
 :::note
-Claude cannot be a factory agent in this version; see [Factories](/co-claude/features/factories/). Where this page names Claude Code as a worker or reviewer, use another agent such as Codex.
+Claude cannot be a factory agent in this version; see [Factories](/owlroom/features/factories/). Where this page names Claude Code as a worker or reviewer, use another agent such as Codex.
 :::
 
-A factory can run for hours without you. These pages of the app answer three questions at a glance: is it moving, what is waiting on you, and what is it costing. They read the same facts as `claudette factory show` and `claudette factory overview`. The rest of the factory is described in [Factories](/co-claude/features/factories/).
+A factory can run for hours without you. These pages of the app answer three questions at a glance: is it moving, what is waiting on you, and what is it costing. They read the same facts as `claudette factory show` and `claudette factory overview`. The rest of the factory is described in [Factories](/owlroom/features/factories/).
 
 ## The tabs
 
-Selecting a factory's lead workspace opens its view. The header has five tabs, in this order: **Overview** (the default), **Board**, **Tracks**, **Dashboard** (see [Dashboard](/co-claude/features/factories/#dashboard)) and **Lead chat**, which is the ordinary chat with the lead. Use the Left and Right arrow keys to move between tabs. Switching tabs keeps the chat running, and a tab you have opened keeps its place (zoom, scroll, open panels) while you look at another; the choice is not remembered after a restart.
+Selecting a factory's lead workspace opens its view. The header has five tabs, in this order: **Overview** (the default), **Board**, **Tracks**, **Dashboard** (see [Dashboard](/owlroom/features/factories/#dashboard)) and **Lead chat**, which is the ordinary chat with the lead. Use the Left and Right arrow keys to move between tabs. Switching tabs keeps the chat running, and a tab you have opened keeps its place (zoom, scroll, open panels) while you look at another; the choice is not remembered after a restart.
 
 When something waits on you, the Board carries a link, "N things need you. See them in Overview".
 
@@ -30,7 +30,7 @@ The Overview is the page to open first. It reads one summary of the factory from
 - **Spend**: the total, a by-the-hour chart, and the budget. When the pace would pass the budget, it says "On pace for about $X, over the $Y budget".
 - **Waiting on you**: how many things wait on you, the oldest, and how many tasks they hold up.
 
-**Needs you.** Each thing waiting on you is a row, sorted by what it unblocks. A task's approval has **Approve** (or **Approve and merge**, with a note that the merge runs right after), **Request changes** with a box for what should change, and **Open PR**. A worker's question has **Open session**. Other owner actions have **Mark done** and **Add a note**. A review that ran shows how many agents reviewed it and how many blocking findings they left. An owner action of an [asking review loop](/co-claude/features/factory-review-loops/#when-the-loop-asks-you) is answered, not marked done. Tasks that wait outside the factory (for a person or a change elsewhere) are summed up in one line.
+**Needs you.** Each thing waiting on you is a row, sorted by what it unblocks. A task's approval has **Approve** (or **Approve and merge**, with a note that the merge runs right after), **Request changes** with a box for what should change, and **Open PR**. A worker's question has **Open session**. Other owner actions have **Mark done** and **Add a note**. A review that ran shows how many agents reviewed it and how many blocking findings they left. An owner action of an [asking review loop](/owlroom/features/factory-review-loops/#when-the-loop-asks-you) is answered, not marked done. Tasks that wait outside the factory (for a person or a change elsewhere) are summed up in one line.
 
 **Lead.** What the lead is doing, a scrollable list of its recent decisions (`D-12`, newest first, with the full decision text and reason), and a box to message it. If the lead has no session, or is stopped, the box says so; sending a message wakes a stopped lead.
 
@@ -55,7 +55,7 @@ Click a card on the **Board** (or a title in **Done**), or a task title on the *
 
 ### When the loop asks you
 
-When a [review loop](/co-claude/features/factory-review-loops/#when-the-loop-asks-you) stops and asks you, its card sits at the top of **Right now** and, as a need, under **Needs you** on the Overview. It is the same card in both places. It gives the reason, the open findings, the size of the original change against the fixes so far, how many findings are on code a fix wrote, the cost of the rounds and the lead's take. It offers only the answers that apply, as buttons: **Run round 3**, **Accept with the finding open** and **Stop and take it over**. A task's loop question has no **Mark done**: it is answered with these. Each extra round is its own click, and a refusal appears on the card.
+When a [review loop](/owlroom/features/factory-review-loops/#when-the-loop-asks-you) stops and asks you, its card sits at the top of **Right now** and, as a need, under **Needs you** on the Overview. It is the same card in both places. It gives the reason, the open findings, the size of the original change against the fixes so far, how many findings are on code a fix wrote, the cost of the rounds and the lead's take. It offers only the answers that apply, as buttons: **Run round 3**, **Accept with the finding open** and **Stop and take it over**. A task's loop question has no **Mark done**: it is answered with these. Each extra round is its own click, and a refusal appears on the card.
 
 ### Changing the loop for one task
 
@@ -87,7 +87,7 @@ Every stall is a plain line on its task, naming the cause and how long. The Over
 
 **On a board card**, the line has one link-button after it: the first suggested action that has a command (nudge, stop, resume, open session, or **Answer** for a worker's question, which opens its session, or the task when it has none). Reassign, restart, wait and approve have no button on a card. A refusal, such as a nudge for a run that cannot be steered, is shown under the line. A card shows the word **Stalled** only for data from an older app that has no stall record; otherwise the glyph and the line say it: a task with no run gets the Stopped glyph, and a silent run keeps the Running glyph.
 
-Do the actions that have no button with the commands in [Starting a task over](/co-claude/features/factories/#starting-a-task-over) or from the lead. Nothing in the app says a factory was paused by you: a paused factory reads "Paused", with how long.
+Do the actions that have no button with the commands in [Starting a task over](/owlroom/features/factories/#starting-a-task-over) or from the lead. Nothing in the app says a factory was paused by you: a paused factory reads "Paused", with how long.
 
 ## Tracks
 
@@ -161,15 +161,15 @@ A paused, completed or archived factory reports only waiting on the owner, becau
 
 The threshold is 600 seconds (10 minutes) by default. Set it in **Settings → Advanced → Factories**, under **Silence threshold (seconds)**: a whole number from 30 to 86400 (one day). A value outside that range is refused and the saved one is kept. The app setting behind it is `factory_silence_threshold_seconds`.
 
-**Escalation time.** When the lead leaves a worker's or reviewer's question, plan or approval request unanswered, the prompt moves to **Needs you** after 300 seconds (5 minutes) by default. The app setting is `factory_prompt_escalation_seconds`. It has no control in Settings. `0` turns escalation off, a value from 1 to 29 is raised to 30, and a value that is not a whole number or is negative uses the default. When it fires, you get one notification even with per-subagent notifications off, and `claudette factory events` records it. It fires once per request, including across restarts. See [Prompts the lead leaves unanswered](/co-claude/features/factories/#prompts-the-lead-leaves-unanswered).
+**Escalation time.** When the lead leaves a worker's or reviewer's question, plan or approval request unanswered, the prompt moves to **Needs you** after 300 seconds (5 minutes) by default. The app setting is `factory_prompt_escalation_seconds`. It has no control in Settings. `0` turns escalation off, a value from 1 to 29 is raised to 30, and a value that is not a whole number or is negative uses the default. When it fires, you get one notification even with per-subagent notifications off, and `claudette factory events` records it. It fires once per request, including across restarts. See [Prompts the lead leaves unanswered](/owlroom/features/factories/#prompts-the-lead-leaves-unanswered).
 
 **Where it shows.**
 
 - **Overview and board.** A stall line on the task, with its actions (see [Stall lines](#stall-lines)). A board card has the line and one action button (see [Stall lines](#stall-lines)). The `[stalled]` mark of `claudette factory show` is only for the no-run and silent causes: a task that waits on you or on a lease shows the line without it, because it is waiting, not stuck.
-- **`claudette factory show`** (see [From the command line](/co-claude/features/factories/#from-the-command-line)): a task with the no-run or silent cause is marked `[stalled]`. Every stall, of any cause, has a line under its task giving the cause, how long, and the suggested action. A silent run is marked `[silent 14m]` in the list of active runs, and a silent lead has a `Lead:` line. A `Health:` line sums the factory up (see [Health](#health)).
+- **`claudette factory show`** (see [From the command line](/owlroom/features/factories/#from-the-command-line)): a task with the no-run or silent cause is marked `[stalled]`. Every stall, of any cause, has a line under its task giving the cause, how long, and the suggested action. A silent run is marked `[silent 14m]` in the list of active runs, and a silent lead has a `Lead:` line. A `Health:` line sums the factory up (see [Health](#health)).
 - **`--json`** carries the same facts: each stall with its cause, since when, detail and actions, and the threshold used.
 
-**The lead is told once.** The first time a run other than the lead's own is seen silent in a stretch of silence, the lead gets a wake line such as `has had no output for 12 min; deadline in 8 min` (the deadline part only when the role has one), once for that stretch (see [Waking the lead](/co-claude/features/factories/#waking-the-lead)). A silent lead is shown to you, not woken.
+**The lead is told once.** The first time a run other than the lead's own is seen silent in a stretch of silence, the lead gets a wake line such as `has had no output for 12 min; deadline in 8 min` (the deadline part only when the role has one), once for that stretch (see [Waking the lead](/owlroom/features/factories/#waking-the-lead)). A silent lead is shown to you, not woken.
 
 **Nudging a silent run.** `claudette factory run nudge <run>` steers a short check-in into the run's running turn. It asks an implement, fix, review or merge run to say what it is doing and to submit its report with `report_submit` if it is done or stuck, and asks the lead where things stand. The command is not owner-only, so the lead can use it too. A run is nudged at most once per stretch of silence; asking again returns `sent: false` and sends nothing.
 

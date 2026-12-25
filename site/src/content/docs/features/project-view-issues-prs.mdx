@@ -10,7 +10,7 @@ Click a project in the sidebar to open its page. From top to bottom it has:
 - **Issues**: only if you [turn them on](#issues).
 - **Tabs**: **Pull requests** and **Archived sessions**. The second lets you restore a workspace or clean up old ones.
 
-Pull requests come from your `gh` CLI through the project's [SCM provider](/co-claude/features/scm-providers/). Projects without a provider, and projects on a remote server, show a short note instead.
+Pull requests come from your `gh` CLI through the project's [SCM provider](/owlroom/features/scm-providers/). Projects without a provider, and projects on a remote server, show a short note instead.
 
 ## The pull request table
 
@@ -36,11 +36,11 @@ If a refresh fails, the earlier rows stay on screen under **Couldn't refresh**, 
 
 ## Review a pull request
 
-**Review** starts an agent on the pull request in the background. You stay on the page, so you can start several. If the project has [required inputs](/co-claude/features/required-inputs/), Owlroom asks for them before it makes a new review workspace, one prompt at a time. Cancelling starts nothing. Reviewing again in an existing workspace doesn't ask.
+**Review** starts an agent on the pull request in the background. You stay on the page, so you can start several. If the project has [required inputs](/owlroom/features/required-inputs/), Owlroom asks for them before it makes a new review workspace, one prompt at a time. Cancelling starts nothing. Reviewing again in an existing workspace doesn't ask.
 
 The arrow beside it changes this one review: the model, the effort (if the model has one), and a note added to the prompt. It also says whose prompt will run and links to the project's review settings.
 
-The prompt and model come from [your project settings, then `.claudette.json`, then the defaults](/co-claude/features/per-repo-settings/#pull-request-reviews).
+The prompt and model come from [your project settings, then `.claudette.json`, then the defaults](/owlroom/features/per-repo-settings/#pull-request-reviews).
 
 | The row shows | Meaning | What you can do |
 | --- | --- | --- |
@@ -62,14 +62,14 @@ Rows from a fork also say **Its code won't run until you allow it**. **Setup scr
 
 ## Review workspaces
 
-A review runs in its own workspace, named `review-<N>` (or `review-<N>-2` and so on if that is taken), on a new local branch at the pull request's latest commit. The pull request's own branch is never checked out or moved. You can also start one with [`claudette rpc create_review_workspace`](/co-claude/features/cli-client/#escape-hatch-raw-rpc).
+A review runs in its own workspace, named `review-<N>` (or `review-<N>-2` and so on if that is taken), on a new local branch at the pull request's latest commit. The pull request's own branch is never checked out or moved. You can also start one with [`claudette rpc create_review_workspace`](/owlroom/features/cli-client/#escape-hatch-raw-rpc).
 
 - **One per pull request.** Reviewing again reuses the workspace and moves it to the latest commit. Nothing moves while an agent is still working there, or if it would lose changes or commits made there, including ignored files the pull request now adds.
 - **Only what's new.** After new commits, the agent is asked to review just those since the last finished review. After a force push it reviews the whole pull request. The count on the button follows the branch itself, so merging `main` into it counts as one commit.
 - **Finished means reviewed.** A commit counts as reviewed only when the review ends successfully, including work its subagents do afterwards. A stopped or failed review doesn't count.
 - **Setup script.** It runs only if you set it to run automatically, and never on code from a fork.
-- **Forks.** A fork's code is [untrusted](/co-claude/features/untrusted-code/): its scripts, environment, git hooks, MCP servers and agent settings stay off until you choose **Allow for this workspace**. Reviewing again after new commits turns them off again. If the provider can't say whether a pull request is from a fork, Owlroom treats it as one.
-- **Limits.** You can't fork a review workspace. You can't restore an archived one while another workspace reviews the same pull request. [Archive on merge](/co-claude/features/scm-providers/#auto-archive-on-merge) applies to them too.
+- **Forks.** A fork's code is [untrusted](/owlroom/features/untrusted-code/): its scripts, environment, git hooks, MCP servers and agent settings stay off until you choose **Allow for this workspace**. Reviewing again after new commits turns them off again. If the provider can't say whether a pull request is from a fork, Owlroom treats it as one.
+- **Limits.** You can't fork a review workspace. You can't restore an archived one while another workspace reviews the same pull request. [Archive on merge](/owlroom/features/scm-providers/#auto-archive-on-merge) applies to them too.
 
 ## What a reviewer can and can't do
 
@@ -90,7 +90,7 @@ Your own agent settings stay in force.
 
 `GH_REPO`, `GH_HOST` and `GH_CONFIG_DIR` from environment files such as `.env` are ignored for the reviewer. That doesn't cover a `nix develop` shell or the `env` section of `.claude/settings.json`.
 
-Claude Code and Codex can run reviews. [ACP agents can't](/co-claude/features/per-repo-settings/#pull-request-reviews).
+Claude Code and Codex can run reviews. [ACP agents can't](/owlroom/features/per-repo-settings/#pull-request-reviews).
 
 ## Right-click actions
 
@@ -112,7 +112,7 @@ Choose **Open**, **Mine** (issues you opened) or **Assigned** (issues assigned t
 ## Known limits
 
 - After you restart Owlroom, a review that was still running or waiting for you shows as **Review didn't finish**.
-- A custom SCM plugin must report a pull request's [`head_sha`](/co-claude/features/scm-providers/#optional-pull-request-data), or it can't be reviewed. Without `is_fork`, Owlroom treats it as a fork.
+- A custom SCM plugin must report a pull request's [`head_sha`](/owlroom/features/scm-providers/#optional-pull-request-data), or it can't be reviewed. Without `is_fork`, Owlroom treats it as a fork.
 
 ## Troubleshooting
 

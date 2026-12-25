@@ -11,7 +11,7 @@ Five events can play a sound:
 
 | Event | Setting key | Fires when… |
 |-------|-------------|-------------|
-| **Agent question** | `notification_sound_ask` | An agent waits for you: a question, a plan, or a permission in a [Claude session](/co-claude/features/claude-sessions/#answer-claude). Also when somebody [tags you](/co-claude/features/working-together/#tag-people). |
+| **Agent question** | `notification_sound_ask` | An agent waits for you: a question, a plan, or a permission in a [Claude session](/owlroom/features/claude-sessions/#answer-claude). Also when somebody [tags you](/owlroom/features/working-together/#tag-people). |
 | **Plan ready** | `notification_sound_plan` | An agent has a plan for you to review. |
 | **Work complete** | `notification_sound_finished` | The agent has finished its turn. |
 | **Error** | `notification_sound_error` | The agent run failed. |
@@ -19,7 +19,7 @@ Five events can play a sound:
 
 ## Tags
 
-When somebody tags you with `@`, a notice such as "Mai tagged you in Checkout" appears at the top right of the Owlroom window for 12 seconds. A click opens the session. While the window is hidden, the notice comes from the system. The session also gets a purple dot. See [Tag people](/co-claude/features/working-together/#tag-people).
+When somebody tags you with `@`, a notice such as "Mai tagged you in Checkout" appears at the top right of the Owlroom window for 12 seconds. A click opens the session. While the window is hidden, the notice comes from the system. The session also gets a purple dot. See [Tag people](/owlroom/features/working-together/#tag-people).
 
 ## Settings
 
@@ -86,7 +86,7 @@ The split is intentional: short system beeps don't need a decoder pipeline, and 
 
 ## Custom notification command
 
-**Settings → Keyboard and notifications → Notification command** runs a command of your own for each notification, for example to send a message to a chat. The command gets the [environment variables](/co-claude/features/settings/#environment-variables) of the session.
+**Settings → Keyboard and notifications → Notification command** runs a command of your own for each notification, for example to send a message to a chat. The command gets the [environment variables](/owlroom/features/settings/#environment-variables) of the session.
 
 The command runs in your platform's default shell:
 

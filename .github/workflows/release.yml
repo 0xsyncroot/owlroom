@@ -1,5 +1,5 @@
 # Builds the app for Linux, Windows and macOS and makes a draft release, but
-# only when a version tag such as v0.31.0 is pushed. The owner publishes the
+# only when a version tag such as v0.0.2 is pushed. The owner publishes the
 # draft by hand. See CONTRIBUTING.md.
 name: Release
 

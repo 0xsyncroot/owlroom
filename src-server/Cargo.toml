@@ -1,12 +1,12 @@
 [package]
 name = "claudette-server"
-version = "0.30.0"
+version = "0.0.1"
 edition = "2024"
 description = "Headless Owlroom backend for remote access"
 authors = ["0xsyncroot"]
 license = "MIT"
-repository = "https://github.com/0xsyncroot/co-claude"
-homepage = "https://github.com/0xsyncroot/co-claude"
+repository = "https://github.com/0xsyncroot/owlroom"
+homepage = "https://github.com/0xsyncroot/owlroom"
 
 [lib]
 name = "claudette_server"

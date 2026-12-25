@@ -53,9 +53,9 @@ If any step fails — missing signature, signature signed by a key Owlroom doesn
 
 ## Key rotation
 
-Only the registry's maintainers can change the signing key. Owlroom accepts a signature from any key embedded in [`src/community/trust/`](https://github.com/0xsyncroot/co-claude/tree/main/src/community/trust). Today that is one key.
+Only the registry's maintainers can change the signing key. Owlroom accepts a signature from any key embedded in [`src/community/trust/`](https://github.com/0xsyncroot/owlroom/tree/main/src/community/trust). Today that is one key.
 
-If the maintainers switch to a new key, Owlroom refuses the registry until the new public key is added to that folder and you [build the app again](/co-claude/getting-started/installation/#update). Extensions you already installed keep working.
+If the maintainers switch to a new key, Owlroom refuses the registry until the new public key is added to that folder and you [build the app again](/owlroom/getting-started/installation/#update). Extensions you already installed keep working.
 
 ## Verifying a published registry yourself
 
@@ -84,4 +84,4 @@ git ls-remote https://github.com/utensils/claudette-community.git main
 ## See also
 
 - [`utensils/claudette-community/keys/README.md`](https://github.com/utensils/claudette-community/blob/main/keys/README.md) — the published pubkey + maintainer-side rotation procedure
-- [Privacy](/co-claude/privacy/#network-activity) — the addresses the app contacts
+- [Privacy](/owlroom/privacy/#network-activity) — the addresses the app contacts
