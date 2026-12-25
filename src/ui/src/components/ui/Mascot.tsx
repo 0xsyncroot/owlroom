@@ -3,6 +3,11 @@ import workingUrl from "./mascot/mascot-working.svg";
 import doneUrl from "./mascot/mascot-done.svg";
 import needsYouUrl from "./mascot/mascot-needs-you.svg";
 import offlineUrl from "./mascot/mascot-offline.svg";
+import smallIdleUrl from "./mascot/mascot-small-idle.svg";
+import smallWorkingUrl from "./mascot/mascot-small-working.svg";
+import smallDoneUrl from "./mascot/mascot-small-done.svg";
+import smallNeedsYouUrl from "./mascot/mascot-small-needs-you.svg";
+import smallOfflineUrl from "./mascot/mascot-small-offline.svg";
 import styles from "./Mascot.module.css";
 
 /**
@@ -37,7 +42,17 @@ const SRC: Record<MascotPose, string> = {
   offline: offlineUrl,
 };
 
-// The artwork's viewBox is 1024 × 820.
+/** Only the face, for sizes where the whole owl has too much detail. */
+const SMALL_SRC: Record<MascotPose, string> = {
+  idle: smallIdleUrl,
+  working: smallWorkingUrl,
+  done: smallDoneUrl,
+  "needs-you": smallNeedsYouUrl,
+  offline: smallOfflineUrl,
+};
+const SMALL_UP_TO = 48;
+
+// The viewBox of both sets is 1024 × 820.
 const ASPECT = 820 / 1024;
 
 export interface MascotProps {
@@ -52,7 +67,7 @@ export interface MascotProps {
 export function Mascot({ pose, size = 64, label, className }: MascotProps) {
   return (
     <img
-      src={SRC[pose]}
+      src={(size <= SMALL_UP_TO ? SMALL_SRC : SRC)[pose]}
       width={size}
       height={Math.round(size * ASPECT)}
       alt={label ?? ""}

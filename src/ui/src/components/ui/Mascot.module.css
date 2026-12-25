@@ -1,6 +1,5 @@
 .mascot {
   display: block;
   flex-shrink: 0;
-  image-rendering: pixelated;
   user-select: none;
 }

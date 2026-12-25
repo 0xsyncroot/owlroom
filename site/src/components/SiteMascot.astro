@@ -13,6 +13,7 @@
 import idleUrl from '../../../assets/mascot/mascot-idle.svg?url';
 import waveUrl from '../../../assets/mascot/mascot-needs-you.svg?url';
 import offlineUrl from '../../../assets/mascot/mascot-offline.svg?url';
+import smallIdleUrl from '../../../assets/mascot/mascot-small-idle.svg?url';
 
 interface Props {
   pose?: 'idle' | 'offline';
@@ -26,7 +27,8 @@ interface Props {
 
 const { pose = 'idle', greet, width, alt = '', class: className, loading = 'lazy' } = Astro.props;
 const height = Math.round((width * 820) / 1024);
-const restUrl = pose === 'offline' ? offlineUrl : idleUrl;
+// Up to 48px only the face, as in the app.
+const restUrl = pose === 'offline' ? offlineUrl : width <= 48 ? smallIdleUrl : idleUrl;
 ---
 
 <span class:list={['site-mascot', className]} data-greet={greet} style={`--m-w:${width}px;--m-h:${height}px`}>
@@ -47,7 +49,6 @@ const restUrl = pose === 'offline' ? offlineUrl : idleUrl;
     grid-area: 1 / 1;
     width: 100%;
     height: 100%;
-    image-rendering: pixelated;
     /* Docs article styles frame images; the mascot is art, not a figure. */
     margin: 0;
     border: 0;
@@ -55,15 +56,15 @@ const restUrl = pose === 'offline' ? offlineUrl : idleUrl;
     box-shadow: none;
     max-width: none;
   }
-  /* Two waves of the needs-you pose (1.12s each), then the resting pose. */
+  /* Two waves of the needs-you pose (2s each), then the resting pose. */
   .site-mascot[data-greet='load'] .m-rest,
   .site-mascot[data-greet='view'].is-greeting .m-rest {
     visibility: hidden;
-    animation: m-show 0s 2.24s forwards;
+    animation: m-show 0s 4s forwards;
   }
   .site-mascot[data-greet='load'] .m-wave,
   .site-mascot[data-greet='view'].is-greeting .m-wave {
-    animation: m-hide 0s 2.24s forwards;
+    animation: m-hide 0s 4s forwards;
   }
   .site-mascot[data-greet='view']:not(.is-greeting) .m-wave {
     visibility: hidden;

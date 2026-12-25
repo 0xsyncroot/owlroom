@@ -41,7 +41,22 @@ describe("Mascot", () => {
     expect(img.getAttribute("height")).toBe("77");
   });
 
-  it.each(MASCOT_POSES)("%s ships the design system's SVG, with a reduced-motion rule", (pose) => {
+  it("shows only the face up to 48px and the whole owl above", async () => {
+    const { container } = await renderUi(
+      <>
+        <Mascot pose="done" size={32} />
+        <Mascot pose="done" size={48} />
+        <Mascot pose="done" size={64} />
+      </>,
+    );
+    const [tiny, small, big] = [...container.querySelectorAll("img")].map((img) => img.src);
+    expect(tiny).toBe(small);
+    expect(big).not.toBe(small);
+  });
+
+  it.each(
+    MASCOT_POSES.flatMap((pose) => [pose, `small-${pose}`]),
+  )("%s ships the design system's SVG, with a reduced-motion rule", (pose) => {
     const bundled = readFileSync(resolve(UI_DIR, `mascot-${pose}.svg`), "utf8");
     // The copy under assets/mascot is the canonical source the docs and
     // packaging use; the webview bundles its own copy. Keep them identical.
