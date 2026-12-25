@@ -24,7 +24,7 @@ use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{Message, Utf8Bytes};
 
 use crate::auth::ServerConfig;
-use crate::auth::pairing_of;
+use crate::auth::{pairing_of, viewer};
 use crate::connection::{
     Lanes, Opened, PtyGate, forward_claude_output, is_claude_method, too_much_attached,
 };
@@ -297,12 +297,6 @@ struct Established {
     session_token: String,
     /// Who is on the other end, for shared Claude sessions.
     viewer: Viewer,
-}
-
-/// Each connection is a viewer of its own, even with the same token.
-fn viewer(session_token: &str, name: &str, role: &str) -> Viewer {
-    Viewer::new(format!("conn-{}", uuid::Uuid::new_v4()), name, role)
-        .paired_as(pairing_of(session_token))
 }
 
 /// Handshake and authenticate. `None` means the connection was dropped.
@@ -600,6 +594,17 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                 break;
             }
 
+            // They stay paired, and nobody waits for them any more.
+            if request.get("method").and_then(|m| m.as_str()) == Some("leave_team") {
+                let id = request.get("id").cloned().unwrap_or_default();
+                config.lock().await.went(&session_token, true);
+                saving.soon();
+                host.person_left(&pairing_of(&session_token));
+                let done = Ok(serde_json::Value::Null);
+                send_message(&writer, &handler::rpc_envelope(id, done)).await;
+                break;
+            }
+
             let id = request
                 .get("id")
                 .cloned()
@@ -694,6 +699,8 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
     drop(requests);
     forwarding.abort();
     host.viewer_left(&viewer.id).await;
+    config.lock().await.went(&session_token, false);
+    saving.soon();
     if sent_away {
         let _ = tokio::time::timeout(CLOSE_WAIT, close_socket(&writer)).await;
     }

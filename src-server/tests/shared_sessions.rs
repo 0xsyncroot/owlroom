@@ -6,7 +6,7 @@ mod common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{Server, call, event, output_bytes, request};
+use common::{Server, call, event, output_bytes, request, until};
 use futures_util::{SinkExt, StreamExt};
 use owlroom::claude_sessions::{OutSink, PtyOut, Viewer};
 use owlroom::rpc::RpcError;
@@ -21,6 +21,10 @@ struct FakeHost {
     calls: Mutex<Vec<(String, Viewer)>>,
     left: Mutex<Vec<String>>,
     removed: Mutex<Vec<String>>,
+    /// Who disconnected on purpose, by pairing.
+    gone: Mutex<Vec<String>>,
+    /// Who may come back, when a server begins.
+    expected: Mutex<Vec<(String, String)>>,
     events: broadcast::Sender<Value>,
 }
 
@@ -30,6 +34,8 @@ impl FakeHost {
             calls: Mutex::default(),
             left: Mutex::default(),
             removed: Mutex::default(),
+            gone: Mutex::default(),
+            expected: Mutex::default(),
             events: broadcast::channel(16).0,
         })
     }
@@ -102,6 +108,16 @@ impl RpcHost for FakeHost {
         self.removed.lock().unwrap().push(pairing.to_string());
     }
 
+    fn person_left(&self, pairing: &str) {
+        self.gone.lock().unwrap().push(pairing.to_string());
+    }
+
+    fn expect_people(&self, people: Vec<(Viewer, String)>) {
+        let people = people.into_iter();
+        let people = people.map(|(who, _)| (who.name.clone(), who.pairing().to_string()));
+        *self.expected.lock().unwrap() = people.collect();
+    }
+
     fn subscribe(&self) -> broadcast::Receiver<Value> {
         self.events.subscribe()
     }
@@ -125,6 +141,53 @@ async fn the_host_learns_which_pairing_was_given_up() {
     assert!(!first.is_empty() && first != second);
     call(&one, "revoke_session", json!({})).await;
     assert_eq!(*host.removed.lock().unwrap(), [first]);
+}
+
+/// Who disconnects leaves, everybody else is waited for.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_next_server_expects_those_who_did_not_leave() {
+    let host = FakeHost::new();
+    let mut server = Server::start(host.clone()).await;
+    assert!(host.expected.lock().unwrap().is_empty());
+    let clients = [server.pair("Mai").await, server.pair("Hieu").await];
+    // A client that says no name.
+    let unnamed = server.pair("").await;
+    let mut pairings = Vec::new();
+    for client in &clients {
+        call(client, "list_claude_sessions", json!({})).await;
+        pairings.push(host.viewers().last().unwrap().pairing().to_string());
+    }
+    call(&clients[1], "leave_team", json!({})).await;
+    assert_eq!(*host.gone.lock().unwrap(), pairings[1..]);
+    // Still paired, and the connection is over.
+    until("it ended", || !clients[1].is_connected()).await;
+    drop(unnamed);
+    server.handle.stop_and_wait().await;
+
+    let expected = async || {
+        let host = FakeHost::new();
+        let mut again = server.start_again(host.clone()).await;
+        again.stop_and_wait().await;
+        host.expected.lock().unwrap().clone()
+    };
+    assert_eq!(expected().await, [("Mai".to_string(), pairings[0].clone())]);
+
+    // Whoever connects again is back.
+    let config = std::fs::read_to_string(&server.config_path).unwrap();
+    assert_eq!(config.matches("left = true").count(), 1);
+    let host = FakeHost::new();
+    let mut again = server.start_again(host.clone()).await;
+    let client = WebSocketTransport::connect("127.0.0.1", again.port, None).await;
+    let client = client.unwrap().transport;
+    let config: owlroom_server::auth::ServerConfig = toml::from_str(&config).unwrap();
+    let token = &config.sessions[1].token;
+    // With the link of the invitation, as the same person.
+    let auth = client.authenticate_pairing_again(token, &server.pairing_token, "Hieu", "SA");
+    assert_eq!(auth.await.unwrap().session_token, None);
+    call(&client, "list_claude_sessions", json!({})).await;
+    assert_eq!(host.viewers()[0].pairing(), pairings[1]);
+    again.stop_and_wait().await;
+    assert_eq!(expected().await.len(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]

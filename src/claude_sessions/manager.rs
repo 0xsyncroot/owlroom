@@ -327,11 +327,12 @@ impl ClaudeSessions {
 
     /// The viewer's window or connection is gone. Sessions keep running.
     pub fn viewer_left(&self, viewer_id: &str) {
+        let was_in = self.sessions_of(viewer_id);
         self.chats.viewer_left(viewer_id);
         for id in self.hub.viewer_left(viewer_id, Moment::now()) {
             self.touched(&id);
         }
-        self.left_team(viewer_id);
+        self.left_team(viewer_id, was_in);
     }
 
     /// Type into a session. Only someone who has it open can.

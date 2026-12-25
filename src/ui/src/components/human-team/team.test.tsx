@@ -97,6 +97,19 @@ describe("HumanTeam", () => {
     expect(container.querySelectorAll("button")).toHaveLength(3);
   });
 
+  it("keeps those who are away, after everybody else", async () => {
+    host.invoke.mockResolvedValue([
+      person({ name: "Minh", role: "Dev", is_host: true, is_you: true }),
+      person({ name: "Tú", role: "" }),
+      person({ name: "An", is_away: true }),
+    ]);
+    const { container } = await renderUi(<HumanTeam connectionId={null} />);
+    expect(items(container)).toEqual(["TTú", "Connected, not in a session", "MMinh - DevYou", "AAn - BAAway"]);
+    expect(container.querySelector("h3")?.textContent).toBe("Human Team3");
+    expect(container.querySelectorAll("[data-away]")).toHaveLength(1);
+    expect(container.innerHTML).toContain("told when they are back");
+  });
+
   it("follows the event of its machine only", async () => {
     host.invoke.mockResolvedValue([]);
     const { container } = await renderUi(<HumanTeam connectionId={null} />);

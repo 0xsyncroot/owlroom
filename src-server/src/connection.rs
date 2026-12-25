@@ -37,6 +37,7 @@ pub(crate) fn is_claude_method(method: &str) -> bool {
             | "get_cowork_identity"
             | "set_cowork_identity"
             | "list_team"
+            | "list_claude_tags"
             | "set_workspace_shared"
             | "set_project_shared"
             | "list_shared_workspaces"

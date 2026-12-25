@@ -157,10 +157,15 @@ export function StartLeadModal() {
                           checked={on}
                           onChange={(e) => choose(member, { asked: e.target.checked })}
                         />
-                        <PersonDot name={member.name} color={member.color} />
+                        <PersonDot name={member.name} color={member.color} away={member.is_away} />
                         <span className={styles.name} title={name}>
                           {name}
                         </span>
+                        {member.is_away && (
+                          <span className={styles.away} title={t("panel:team_away_hint")}>
+                            {t("panel:team_away")}
+                          </span>
+                        )}
                       </label>
                       {on && (
                         <input

@@ -65,6 +65,8 @@
   "team_you": "Tú",
   "team_host": "Es su equipo",
   "team_no_session": "En línea, sin sesión abierta",
+  "team_away": "Ausente",
+  "team_away_hint": "Sin conexión. Aún puedes etiquetar a esta persona; se enterará cuando vuelva.",
   "team_a_session": "Una sesión",
   "team_typing": "escribiendo",
   "team_looking": "mirando",

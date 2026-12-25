@@ -107,6 +107,11 @@ it("lists who sees this session first, then the others, and finds names without 
   expect(names("dev")).toEqual(["Phuoc"]);
   expect(names("xyz")).toEqual([]);
   expect(matchPeople([team[3]], "a", "")).toEqual([]);
+  // Who is away comes last, but can be tagged.
+  const [first, ...others] = matchPeople(team, "a", "");
+  const nowAway = team.map((member) => ({ ...member, is_away: member === first }));
+  const after = matchPeople(nowAway, "a", "").map(({ name }) => name);
+  expect(after).toEqual([...others.map(({ name }) => name), first.name]);
 });
 
 it("puts the name that was typed before a role that has the same letters, and oneself last", () => {

@@ -362,7 +362,20 @@ impl RpcHost for TauriRpcHost {
         Some(self.state().claude_sessions.team_events())
     }
 
+    fn person_left(&self, pairing: &str) {
+        self.state().claude_sessions.left_for_good(pairing);
+    }
+
+    fn expect_people(&self, people: Vec<(Viewer, String)>) {
+        self.state().claude_sessions.expect_people(people);
+    }
+
+    fn room_closed(&self) {
+        self.state().claude_sessions.room_closed();
+    }
+
     async fn pairing_removed(&self, pairing: &str) {
+        self.person_left(pairing);
         if let Err(e) = crate::commands::scheduling::end_pairing(&self.app, Some(pairing)) {
             tracing::warn!(target: "owlroom::remote", "tasks of a removed pairing: {e}");
         }

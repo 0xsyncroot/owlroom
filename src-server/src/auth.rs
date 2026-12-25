@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use owlroom::claude_sessions::clean_identity;
+use owlroom::claude_sessions::{Viewer, clean_identity};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -55,7 +55,11 @@ pub struct SessionEntry {
     #[serde(default)]
     pub role: String,
     pub created_at: String,
+    /// When they came or went last.
     pub last_seen: String,
+    /// They disconnected on purpose: nobody waits for them to come back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub left: bool,
 }
 
 impl ServerConfig {
@@ -116,6 +120,7 @@ impl ServerConfig {
             role: clean_identity(role),
             created_at: now.clone(),
             last_seen: now,
+            left: false,
         });
         Some(session_token)
     }
@@ -157,11 +162,36 @@ impl ServerConfig {
     pub fn validate_session(&mut self, session_token: &str) -> bool {
         if let Some(session) = self.sessions.iter_mut().find(|s| s.token == session_token) {
             session.last_seen = now_iso();
+            session.left = false;
             true
         } else {
             false
         }
     }
+
+    /// The connection of this session ended, on purpose or not.
+    pub(crate) fn went(&mut self, session_token: &str, on_purpose: bool) {
+        if let Some(session) = self.sessions.iter_mut().find(|s| s.token == session_token) {
+            session.last_seen = now_iso();
+            session.left |= on_purpose;
+        }
+    }
+
+    /// Those who may come back, with the time they were seen last. A client
+    /// that gave no name is nobody one could ask for.
+    pub(crate) fn expected(&self) -> Vec<(Viewer, String)> {
+        let sessions = self.sessions.iter();
+        let expected = sessions.filter(|s| !s.left && known_name(&s.name) != UNKNOWN_CLIENT);
+        expected
+            .map(|s| (viewer(&s.token, &s.name, &s.role), s.last_seen.clone()))
+            .collect()
+    }
+}
+
+/// Each connection is a viewer of its own, even with the same token.
+pub(crate) fn viewer(session_token: &str, name: &str, role: &str) -> Viewer {
+    Viewer::new(format!("conn-{}", uuid::Uuid::new_v4()), name, role)
+        .paired_as(pairing_of(session_token))
 }
 
 fn known_name(raw: &str) -> String {

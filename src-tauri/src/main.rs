@@ -4,6 +4,8 @@
 mod agent_mcp_documents;
 mod agent_mcp_sink;
 mod app_info;
+#[cfg(not(target_os = "macos"))]
+mod background;
 mod boot_probation;
 mod claude_attention;
 mod claude_host;
@@ -16,6 +18,7 @@ mod ipc;
 mod ipc_documents;
 mod mdns;
 mod missing_cli;
+mod notice_click;
 #[cfg(target_os = "macos")]
 mod notification_macos;
 #[cfg(windows)]
@@ -1155,10 +1158,11 @@ fn main() {
                     {
                         let state = window.app_handle().state::<state::AppState>();
                         let has_tray = state.tray_handle.lock().is_ok_and(|g| g.is_some());
-                        if has_tray && tray::is_needed(&state) {
+                        if has_tray && background::is_needed(window.app_handle()) {
                             api.prevent_close();
                             let _ = window.hide();
                             webview_memory::set(window.app_handle(), true);
+                            background::say_that_it_goes_on(window.app_handle());
                         }
                     }
                 }
@@ -1522,6 +1526,7 @@ fn main() {
             commands::remote::add_remote_connection,
             commands::remote::send_remote_command,
             commands::remote::list_active_remote_connections,
+            notice_click::take_clicked_notice,
             commands::remote::set_remote_auto_connect,
             // Usage
             commands::usage::get_claude_code_usage,

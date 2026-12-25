@@ -61,6 +61,8 @@ mod pty;
 pub mod question;
 pub mod reader;
 #[cfg(feature = "native-pty")]
+mod room;
+#[cfg(feature = "native-pty")]
 mod rpc;
 #[cfg(feature = "native-pty")]
 mod screen;

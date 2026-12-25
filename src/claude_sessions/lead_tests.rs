@@ -388,7 +388,7 @@ async fn two_people_never_have_one_name() {
         sessions.viewer_joined(Viewer::new(id, "Mai", "").paired_as(pairing.into()))
     };
     assert_eq!(join("c1", "a").name, "Mai");
-    sessions.left_team("c1");
+    sessions.left_team("c1", Vec::new());
     assert_eq!(join("c2", "b").name, "Mai 2", "Mai may come back");
     assert_eq!(join("c3", "a").name, "Mai");
     // The host takes the name of somebody who is here.
@@ -484,4 +484,106 @@ async fn a_tag_does_not_keep_others_from_writing() {
     }
     sessions.send_prompt(&id, "Postgres", hieu).await.unwrap();
     sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_is_away_can_be_tagged_and_is_told_later() {
+    let (rig, id) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let join = |id: &str, pairing: &str, name: &str| {
+        sessions.viewer_joined(Viewer::new(id, name, "SA").paired_as(pairing.into()))
+    };
+    let _in = enter(&rig, &id, "Host").await;
+    let pty_id = sessions.get(&id).unwrap().pty_id;
+    let hieu = join("c1", "a", "Hieu");
+    let mai = join("c2", "b", "Mai");
+    let _mai_in = enter(&rig, &id, "c2").await;
+    sessions.viewer_left("c1");
+    sessions.viewer_left("c2");
+
+    let host = Viewer::new(LOCAL_VIEWER, "", "");
+    let away = |by: &Viewer| {
+        let team = sessions.list_team(by).into_iter();
+        let away = team.filter(|one| one.is_away).map(|one| one.name);
+        let mut away: Vec<String> = away.collect();
+        away.sort();
+        away
+    };
+    assert_eq!(away(&host), ["Hieu", "Mai"]);
+    let long = join("c3", "c", "Long");
+    assert_eq!(away(&long), ["Mai"], "whose session is shared");
+
+    let says = |text: &str| {
+        sessions.mentions(&id, pty_id, text, By::Claude, None, Moment::now());
+    };
+    says("@Hieu which database?");
+    says("@Hieu and @Mai, which port?");
+    assert_eq!(sessions.get(&id).unwrap().waiting_for.len(), 2);
+
+    // Another computer with that name is somebody else.
+    let other = join("c4", "d", "Hieu");
+    assert_eq!(other.name, "Hieu 2");
+    assert!(sessions.tags_waiting_for(&other).is_empty());
+
+    let back = join("c5", "a", "Hieu");
+    assert_eq!((back.name.as_str(), back.color), ("Hieu", hieu.color));
+    assert_eq!(away(&host), ["Mai"]);
+    let (out, _seen) = out_channel();
+    let nothing = json!({});
+    let told = sessions.rpc("list_claude_tags", &nothing, &back, &out, true);
+    let told = told.await.unwrap().unwrap();
+    assert_eq!(told.as_array().unwrap().len(), 1, "the latest one: {told}");
+    assert_eq!(told[0]["text"], "@Hieu and @Mai, which port?");
+    assert_eq!(told[0]["chat_session_id"], json!(id));
+    assert!(told[0]["at_ms"].is_u64());
+    // Until they look.
+    let opened = sessions.open(&id, back.clone(), 100, 30, out).await;
+    opened.unwrap();
+    assert!(sessions.tags_waiting_for(&back).is_empty());
+
+    // What is private by now is told to nobody.
+    sessions.set_shared(&id, false);
+    let mai = join("c6", "b", &mai.name);
+    assert!(sessions.tags_waiting_for(&mai).is_empty());
+    sessions.set_shared(&id, true);
+    assert_eq!(sessions.tags_waiting_for(&mai).len(), 1);
+
+    // Whoever disconnects has left, also while the connection still ends.
+    sessions.left_for_good("b");
+    sessions.viewer_left("c6");
+    assert_eq!(away(&host), [""; 0]);
+    says("@Mai are you there?");
+    assert!(sessions.tags_waiting_for(&mai).is_empty());
+    sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn people_of_an_earlier_run_are_expected() {
+    let (rig, _) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let seen = |hours: i64| (chrono::Utc::now() - chrono::Duration::hours(hours)).to_rfc3339();
+    let one =
+        |id: &str, pairing: &str, name: &str| Viewer::new(id, name, "BA").paired_as(pairing.into());
+    let here = sessions.viewer_joined(one("c1", "a", "Hieu"));
+    sessions.expect_people(vec![
+        (here, seen(1)),
+        (one("e1", "b", "Mai"), seen(30)),
+        (one("e2", "c", "mai"), seen(3)),
+        (one("e3", "d", "Long"), seen(24 * 8)),
+        (one("e4", "e", "Phuoc"), "yesterday".into()),
+    ]);
+    let names = || {
+        let people = sessions.team.people().into_iter();
+        people.map(|one| one.name).collect::<Vec<_>>()
+    };
+    assert_eq!(names(), ["Hieu", "mai"]);
+    let host = Viewer::new(LOCAL_VIEWER, "", "");
+    let team = sessions.list_team(&host);
+    let away: Vec<bool> = team.iter().map(|one| one.is_away).collect();
+    assert_eq!(away, [false, true]);
+    assert_eq!(sessions.viewer_joined(one("c2", "c", "mai")).name, "mai");
+    assert_eq!(names(), ["Hieu", "mai"]);
+    sessions.viewer_left("c2");
+    sessions.room_closed();
+    assert_eq!(names(), ["Hieu"]);
 }

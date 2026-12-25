@@ -194,3 +194,9 @@
   border-top: 1px solid var(--divider);
   background: var(--surface-overlay);
 }
+
+.away {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+}

@@ -24,5 +24,7 @@
   "notification_failed": "Le tour s'est terminé par une erreur",
   "notification_tagged_by": "{{name}} vous a mentionné",
   "notification_tagged_by_claude": "Claude vous pose une question",
+  "notification_background_title": "Owlroom continue de tourner",
+  "notification_background": "Vous êtes prévenu quand quelqu’un a besoin de vous. Pour quitter, utilisez son icône près de l’horloge.",
   "notification_unknown_workspace": "Un agent"
 }

@@ -24,5 +24,7 @@
   "notification_failed": "El turno terminó con un error",
   "notification_tagged_by": "{{name}} te etiquetó",
   "notification_tagged_by_claude": "Claude te pregunta",
+  "notification_background_title": "Owlroom sigue en marcha",
+  "notification_background": "Te avisa cuando alguien te necesita. Para salir, usa su icono junto al reloj.",
   "notification_unknown_workspace": "Un agente"
 }

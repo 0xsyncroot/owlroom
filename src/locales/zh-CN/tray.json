@@ -24,5 +24,7 @@
   "notification_failed": "本轮以错误结束",
   "notification_tagged_by": "{{name}} 标记了你",
   "notification_tagged_by_claude": "Claude 向你提问",
+  "notification_background_title": "Owlroom 仍在运行",
+  "notification_background": "有人需要你时会通知你。要退出，请使用时钟旁边的图标。",
   "notification_unknown_workspace": "一个智能体"
 }

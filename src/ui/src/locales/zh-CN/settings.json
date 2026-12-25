@@ -52,7 +52,7 @@
   "general_owlroom_terminal": "显示 Owlroom 终端",
   "general_owlroom_terminal_desc": "只读标签页，显示设置脚本和环境的输出。隐藏它不会停止任何任务。",
   "general_system_tray": "系统托盘",
-  "general_system_tray_desc": "在托盘中显示 Owlroom。Claude 正在工作或本机处于共享状态时，关闭窗口后它会继续在托盘中运行。",
+  "general_system_tray_desc": "在托盘中显示 Owlroom。Claude 正在工作、本机处于共享状态或已连接到其他机器时，关闭窗口后它会继续在托盘中运行。",
   "general_tray_icon_style": "托盘图标样式",
   "general_tray_icon_style_desc": "“自动”会适应你的系统。深色面板选浅色，浅色面板选深色，橙色图标选彩色。",
   "general_tray_auto": "自动",

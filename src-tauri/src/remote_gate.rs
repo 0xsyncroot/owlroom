@@ -102,8 +102,10 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         | "doc.search"
         | "doc.meta"
         | "doc.decisions"
-        // List shared sessions, and who is in them, only.
+        // List shared sessions, who is in them and what this person is asked
+        // there, only.
         | "list_claude_sessions"
+        | "list_claude_tags"
         | "list_team" => Open,
 
         "load_initial_data" => InitialData,

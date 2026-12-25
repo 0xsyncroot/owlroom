@@ -65,6 +65,8 @@
   "team_you": "你",
   "team_host": "电脑的主人",
   "team_no_session": "已连接，未在会话中",
+  "team_away": "离开",
+  "team_away_hint": "未连接。仍可标记此人，对方回来后会收到通知。",
   "team_a_session": "某个会话",
   "team_typing": "正在输入",
   "team_looking": "正在查看",

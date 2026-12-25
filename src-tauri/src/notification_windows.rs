@@ -123,7 +123,7 @@ fn open(app: &AppHandle, place: &str) {
     crate::tray::show_and_focus(app);
     match from_text(place) {
         Some((workspace, Some(session))) => {
-            let _ = app.emit("notice-open-session", [workspace, session]);
+            crate::notice_click::open(app, workspace, session);
         }
         Some((workspace, None)) if !workspace.is_empty() => {
             let _ = app.emit("tray-select-workspace", workspace);

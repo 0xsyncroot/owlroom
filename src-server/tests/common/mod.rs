@@ -47,6 +47,19 @@ impl Server {
         }
     }
 
+    /// Another server with the same list of paired people.
+    pub async fn start_again(&self, host: Arc<dyn RpcHost>) -> ServerHandle {
+        let options = ServerOptions {
+            port: 0,
+            bind: "127.0.0.1".into(),
+            name: Some("test-server".into()),
+            no_mdns: true,
+            config_path: Some(self.config_path.clone()),
+            tls_dir: self.config_path.parent().map(PathBuf::from),
+        };
+        owlroom_server::start(options, host).await.unwrap()
+    }
+
     pub async fn connect(&self) -> WebSocketTransport {
         WebSocketTransport::connect("127.0.0.1", self.handle.port, None)
             .await
@@ -119,4 +132,14 @@ pub async fn see(events: &mut broadcast::Receiver<ServerEvent>, pty_id: u64, tex
         String::from_utf8_lossy(&shown).contains(text)
     })
     .await;
+}
+
+pub async fn until(what: &str, ready: impl Fn() -> bool) {
+    let wait = async {
+        while !ready() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let waited = tokio::time::timeout(Duration::from_secs(10), wait).await;
+    waited.unwrap_or_else(|_| panic!("never: {what}"));
 }

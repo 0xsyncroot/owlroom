@@ -43,6 +43,7 @@ impl ClaudeSessions {
             "get_claude_instructions" => call.instructions().await,
             "set_claude_session_shared" => call.set_shared(),
             "list_team" => json_of(self.list_team(&viewer)),
+            "list_claude_tags" => json_of(self.tags_waiting_for(&viewer)),
             "open_claude_chat" => call.open_chat(out).await,
             "load_claude_chat" => call.load_chat().await,
             "load_claude_chat_file" => call.load_chat_file().await,

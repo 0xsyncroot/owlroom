@@ -14,6 +14,15 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 
+const clicked = vi.hoisted(() => ({ now: null as unknown }));
+vi.mock("../../services/tauri/notices", () => ({
+  takeClickedNotice: async () => {
+    const notice = clicked.now;
+    clicked.now = null;
+    return notice;
+  },
+}));
+
 function App() {
   useNoticeClicks();
   return null;
@@ -32,18 +41,48 @@ beforeEach(() =>
 );
 afterEach(cleanupUi);
 
+const click = (workspace_id: string, chat_session_id: string) => {
+  clicked.now = { workspace_id, chat_session_id };
+  return actUi(() => listeners.get("notice-clicked")?.({ payload: null }));
+};
+const arrives = (id: string) =>
+  actUi(() =>
+    useAppStore.setState((s) => ({
+      workspaces: [...s.workspaces, { id, name: id } as Workspace],
+      sessionsByWorkspace: { ...s.sessionsByWorkspace, [id]: [{ ...chat("s9"), workspace_id: id }] },
+    })),
+  );
+const selected = () => useAppStore.getState().selectedWorkspaceId;
+
 it("opens the session a notice is about, not the first one of its folder", async () => {
   await renderUi(<App />);
-  await actUi(() => listeners.get("notice-open-session")?.({ payload: ["w1", "s2"] }));
-  const s = useAppStore.getState();
-  expect(s.selectedWorkspaceId).toBe("w1");
-  expect(s.selectedSessionIdByWorkspaceId.w1).toBe("s2");
+  await click("w1", "s2");
+  expect(selected()).toBe("w1");
+  expect(useAppStore.getState().selectedSessionIdByWorkspaceId.w1).toBe("s2");
   await cleanupUi();
   expect(listeners.size).toBe(0);
 });
 
+it("waits for the machine that has it when the click started the app", async () => {
+  clicked.now = { workspace_id: "far", chat_session_id: "s9" };
+  await renderUi(<App />);
+  await arrives("other");
+  expect(selected()).toBe("w0");
+  await arrives("far");
+  expect(selected()).toBe("far");
+  expect(useAppStore.getState().selectedSessionIdByWorkspaceId.far).toBe("s9");
+});
+
+it("takes nobody away from what they do meanwhile", async () => {
+  await renderUi(<App />);
+  await click("far", "s9");
+  await actUi(() => window.dispatchEvent(new Event("pointerdown")));
+  await arrives("far");
+  expect(selected()).toBe("w0");
+});
+
 it("ignores an old notice about a folder that is gone", async () => {
   await renderUi(<App />);
-  await actUi(() => listeners.get("notice-open-session")?.({ payload: ["old", "s9"] }));
-  expect(useAppStore.getState().selectedWorkspaceId).toBe("w0");
+  await click("old", "s9");
+  expect(selected()).toBe("w0");
 });

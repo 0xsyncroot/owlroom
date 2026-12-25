@@ -261,6 +261,25 @@ impl WebSocketTransport {
         .await
     }
 
+    /// [`Self::authenticate_pairing_as`] for somebody who was paired before.
+    /// While the server still knows `session_token` they stay the same person
+    /// to it, and it issues no new one.
+    pub async fn authenticate_pairing_again(
+        &self,
+        session_token: &str,
+        pairing_token: &str,
+        name: &str,
+        role: &str,
+    ) -> Result<AuthResult, String> {
+        self.authenticate(serde_json::json!({
+            "session_token": session_token,
+            "pairing_token": pairing_token,
+            "client_name": name,
+            "client_role": role,
+        }))
+        .await
+    }
+
     /// Authenticate with a saved session token.
     pub async fn authenticate_session(&self, session_token: &str) -> Result<AuthResult, String> {
         self.authenticate(serde_json::json!({ "session_token": session_token }))

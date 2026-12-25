@@ -1,7 +1,8 @@
 //! Tells people that somebody, or Claude, mentions them in a session.
 //!
-//! Best effort: only who is connected at that moment is told, and nothing is
-//! kept for later except the entry in the history.
+//! Whoever is connected at that moment is told at once, the others when they
+//! are back, see [`super::room`]. As long as this app runs: what is kept for
+//! longer is the entry in the history.
 
 use serde_json::json;
 
@@ -144,10 +145,15 @@ impl ClaudeSessions {
             "connection_id": null,
             "by": by,
             "text": line,
+            // Which one it is, for whoever is told twice.
+            "at_ms": now.ms,
         });
         let (local, remote): (Vec<&Viewer>, Vec<&Viewer>) =
             tagged.into_iter().partition(|one| one.is_local());
         if !remote.is_empty() {
+            for one in &remote {
+                self.keep_tag(one, id, &payload);
+            }
             let to: Vec<String> = remote.iter().map(|one| one.person()).collect();
             self.team
                 .send(json!({ "event": TAGGED_EVENT, "to": to, "payload": payload }));

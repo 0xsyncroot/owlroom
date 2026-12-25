@@ -65,6 +65,8 @@
   "team_you": "Du",
   "team_host": "Gehört dieser Computer",
   "team_no_session": "Verbunden, in keiner Sitzung",
+  "team_away": "Abwesend",
+  "team_away_hint": "Nicht verbunden. Du kannst die Person trotzdem markieren; sie erfährt es, sobald sie zurück ist.",
   "team_a_session": "Eine Sitzung",
   "team_typing": "schreibt",
   "team_looking": "schaut zu",

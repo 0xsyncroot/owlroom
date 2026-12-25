@@ -52,7 +52,7 @@
   "general_owlroom_terminal": "Owlroom ターミナルを表示",
   "general_owlroom_terminal_desc": "セットアップスクリプトと環境の出力を表示する読み取り専用タブです。非表示にしても何も停止しません。",
   "general_system_tray": "システムトレイ",
-  "general_system_tray_desc": "Owlroom をトレイに表示します。Claude の作業中、またはこのマシンの共有中は、ウィンドウを閉じてもトレイで動作し続けます。",
+  "general_system_tray_desc": "Owlroom をトレイに表示します。Claude の作業中、このマシンの共有中、または別のマシンへの接続中は、ウィンドウを閉じてもトレイで動作し続けます。",
   "general_tray_icon_style": "トレイアイコンのスタイル",
   "general_tray_icon_style_desc": "自動はシステムに合わせます。暗いパネルにはライト、明るいパネルにはダーク、オレンジにするにはカラーを選びます。",
   "general_tray_auto": "自動",

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{Server, call, request};
+use common::{Server, call, request, until};
 use owlroom::claude_sessions::{OutSink, Viewer};
 use owlroom::rpc::RpcError;
 use owlroom::transport::Transport;
@@ -79,16 +79,6 @@ impl RpcHost for SlowHost {
     fn subscribe(&self) -> broadcast::Receiver<Value> {
         self.events.subscribe()
     }
-}
-
-async fn until(what: &str, ready: impl Fn() -> bool) {
-    let wait = async {
-        while !ready() {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    };
-    let waited = tokio::time::timeout(Duration::from_secs(10), wait).await;
-    waited.unwrap_or_else(|_| panic!("never: {what}"));
 }
 
 /// Three calls that run one after the other; the first one is running.

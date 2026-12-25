@@ -24,5 +24,7 @@
   "notification_failed": "Der Turn endete mit einem Fehler",
   "notification_tagged_by": "{{name}} hat dich markiert",
   "notification_tagged_by_claude": "Claude fragt dich",
+  "notification_background_title": "Owlroom läuft weiter",
+  "notification_background": "Du erfährst, wenn dich jemand braucht. Beenden kannst du es über das Symbol neben der Uhr.",
   "notification_unknown_workspace": "Ein Agent"
 }

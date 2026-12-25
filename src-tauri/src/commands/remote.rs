@@ -110,21 +110,36 @@ pub async fn pair_with_server(
         ));
     }
 
-    let me = cowork_identity(&state)?;
-    let auth = transport
-        .authenticate_pairing_as(&pairing_token, &me.name, &me.role)
-        .await?;
-    let session_token = auth
-        .session_token
-        .clone()
-        .ok_or("Server did not issue a session token")?;
-
-    let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    let existing = db
-        .list_remote_connections()
+    let existing = Database::open(&state.db_path)
+        .and_then(|db| db.list_remote_connections())
         .map_err(|e| e.to_string())?
         .into_iter()
         .find(|c| c.host == host && c.port == port);
+    // Only for the very same server, or another one could use it there.
+    let known = existing
+        .as_ref()
+        .filter(|c| c.cert_fingerprint.as_deref() == Some(&cert_fingerprint))
+        .and_then(|c| c.session_token.clone());
+    let me = cowork_identity(&state)?;
+    let auth = match &known {
+        Some(known) => {
+            transport
+                .authenticate_pairing_again(known, &pairing_token, &me.name, &me.role)
+                .await?
+        }
+        None => {
+            transport
+                .authenticate_pairing_as(&pairing_token, &me.name, &me.role)
+                .await?
+        }
+    };
+    let session_token = auth
+        .session_token
+        .clone()
+        .or(known)
+        .ok_or("Server did not issue a session token")?;
+
+    let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
     let connection_id = match existing {
         Some(existing) => {
             db.update_remote_connection_session(&existing.id, &session_token, &cert_fingerprint)
@@ -236,8 +251,20 @@ pub async fn disconnect_remote(
     id: String,
     manager: State<'_, RemoteConnectionManager>,
 ) -> Result<(), String> {
-    manager.remove(&id).await
+    use owlroom::transport::Transport;
+    let Some(transport) = manager.take(&id).await else {
+        return Ok(());
+    };
+    // Somebody whose network is gone or who closes the app stays in the team
+    // over there; whoever disconnects doesn't. An older server knows no
+    // difference, and a silent one is not waited for.
+    let leave = transport.send(serde_json::json!({ "method": "leave_team", "params": {} }));
+    let _ = tokio::time::timeout(LEAVE_TIMEOUT, leave).await;
+    let _ = transport.close().await;
+    Ok(())
 }
+
+const LEAVE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// How long removing a server may spend revoking its session.
 const REVOKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);

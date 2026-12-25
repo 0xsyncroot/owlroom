@@ -1,10 +1,12 @@
 //! "Somebody mentions you in a session": a notice of the system, with sound,
 //! while another app is in front. The window shows its own otherwise.
 
+use std::sync::{Mutex, PoisonError};
+
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
-use owlroom::claude_sessions::team::TAGGED_EVENT;
+use owlroom::claude_sessions::team::{TAGGED_EVENT, TagsTold};
 use owlroom::db::Database;
 use owlroom::i18n::{t, t_args};
 
@@ -19,6 +21,14 @@ pub(crate) fn follow(app: &AppHandle, name: &str, payload: &Value) {
     let (app, payload) = (app.clone(), payload.clone());
     // It reads settings, and waits for the sound in places.
     tauri::async_runtime::spawn_blocking(move || show(&app, &payload));
+}
+
+static TOLD: Mutex<Option<TagsTold>> = Mutex::new(None);
+
+/// Whether the event `name` is a tag that this person was told of before.
+pub(crate) fn is_repeated(name: &str, payload: &Value) -> bool {
+    let mut told = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
+    name == TAGGED_EVENT && !told.get_or_insert_default().is_new(payload)
 }
 
 /// What Claude asks here, and that it is done, has a notice of its own. Not so

@@ -65,6 +65,8 @@
   "team_you": "You",
   "team_host": "This is their computer",
   "team_no_session": "Connected, not in a session",
+  "team_away": "Away",
+  "team_away_hint": "Not connected. They can still be tagged, and are told when they are back.",
   "team_a_session": "A session",
   "team_typing": "typing",
   "team_looking": "looking",

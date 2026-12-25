@@ -1,7 +1,7 @@
 //! The people at this machine: whoever sits here and everybody who is
 //! connected. They all see the same colours and the same list.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
@@ -13,12 +13,35 @@ use tokio::sync::broadcast;
 use super::activity::ACTIVITY_EVENT;
 use super::manager::{ClaudeSessions, lock};
 use super::overview::OVERVIEW_EVENT;
+use super::room::Room;
 use super::team_names::{free_color, unique_name};
-use super::{LiveSession, Viewer};
+use super::{LiveSession, Moment, Viewer};
 
 pub const TEAM_EVENT: &str = "claude-team";
 pub const TAGGED_EVENT: &str = "claude-session-tagged";
 pub(super) const CHANGED_EVENT: &str = "claude-session-changed";
+
+/// The tags this person was told of, on the side of whoever is tagged. The
+/// other machine tells one at once, and again after each connection for as long
+/// as they haven't looked.
+#[derive(Debug, Default)]
+pub struct TagsTold(HashMap<String, u64>);
+
+impl TagsTold {
+    /// Call it once for each: from then on this one is known.
+    pub fn is_new(&mut self, payload: &Value) -> bool {
+        // An older machine tells each one once, and doesn't say when it was.
+        let Some(at) = payload["at_ms"].as_u64() else {
+            return true;
+        };
+        let id = payload["chat_session_id"].as_str().unwrap_or_default();
+        if self.0.get(id).is_some_and(|before| *before >= at) {
+            return false;
+        }
+        self.0.insert(id.to_string(), at);
+        true
+    }
+}
 
 /// Changes within this time are told together. The list goes to everybody, so
 /// the more there are the longer it waits.
@@ -37,8 +60,14 @@ pub struct Member {
     pub color: Option<u32>,
     pub is_host: bool,
     pub is_you: bool,
+    /// They joined and aren't connected now. Whoever tags them reaches them
+    /// later.
+    pub is_away: bool,
     /// Empty for one who is connected and in no session.
     pub sessions: Vec<Place>,
+    /// Away, and others than the host may know that.
+    #[serde(skip)]
+    known_away: bool,
     /// Their connections.
     #[serde(skip)]
     viewers: Vec<String>,
@@ -74,6 +103,7 @@ struct State {
     /// The numbered names of those whose own was taken, by [`Viewer::person`]
     /// with their own.
     names: HashMap<String, String>,
+    room: Room,
     told: Vec<Member>,
 }
 
@@ -121,6 +151,10 @@ impl State {
         color
     }
 
+    fn is_here(&self, pairing: &str) -> bool {
+        self.here.iter().any(|viewer| viewer.pairing() == pairing)
+    }
+
     /// A name means one person here: whoever comes later with the same one gets
     /// a number, and keeps it.
     fn named(&mut self, viewer: Viewer) -> Viewer {
@@ -161,9 +195,9 @@ impl State {
         self.color(viewer)
     }
 
-    /// Everybody, whoever sits here first. The same person on two connections
-    /// is one.
-    fn members(&self, places: Vec<Place>) -> Vec<Member> {
+    /// Everybody, whoever sits here first and those who are away last. The same
+    /// person on two connections is one.
+    fn members(&self, places: Vec<Place>, known_away: &HashSet<String>) -> Vec<Member> {
         let mut members: Vec<Member> = Vec::new();
         let mut at: HashMap<String, usize> = HashMap::new();
         for viewer in self.me.iter().chain(&self.here) {
@@ -175,7 +209,9 @@ impl State {
                     color: viewer.color,
                     is_host: viewer.is_local(),
                     is_you: false,
+                    is_away: false,
                     sessions: Vec::new(),
+                    known_away: false,
                     viewers: Vec::new(),
                 });
                 members.len() - 1
@@ -198,6 +234,20 @@ impl State {
                 None => sessions.push(place),
             }
         }
+        let away = self.room.away(Moment::now().ms).map(|one| &one.viewer);
+        let away = away.filter(|viewer| !at.contains_key(&viewer.person()));
+        members.extend(away.map(|viewer| Member {
+            id: viewer.id.clone(),
+            name: viewer.name.clone(),
+            role: viewer.role.clone(),
+            color: viewer.color,
+            is_host: false,
+            is_you: false,
+            is_away: true,
+            sessions: Vec::new(),
+            known_away: known_away.contains(&viewer.id),
+            viewers: Vec::new(),
+        }));
         members
     }
 }
@@ -232,11 +282,35 @@ impl Team {
         here.map(|viewer| viewer.color).next().unwrap_or_else(known)
     }
 
-    /// The people who can be tagged, each once.
+    pub(super) fn room<R>(&self, with: impl FnOnce(&mut Room) -> R) -> R {
+        with(&mut self.state().room)
+    }
+
+    /// People who may come back, with the time they were seen last.
+    pub(super) fn expect(&self, people: Vec<(Viewer, u64)>) {
+        let mut state = self.state();
+        for (viewer, seen) in people {
+            if state.is_here(viewer.pairing()) {
+                continue;
+            }
+            let viewer = state.named(viewer);
+            let color = state.color(&viewer);
+            state.room.keep(viewer.with_color(color), seen, Vec::new());
+        }
+    }
+
+    /// They end soon, and nobody waits for them to come back.
+    pub(super) fn drop_connections(&self, pairing: &str) {
+        let mut state = self.state();
+        state.here.retain(|viewer| viewer.pairing() != pairing);
+    }
+
+    /// The people who can be tagged, each once, also those who are away.
     pub(super) fn people(&self) -> Vec<Viewer> {
         let state = self.state();
         let mut people: Vec<Viewer> = Vec::new();
-        for viewer in state.me.iter().chain(&state.here) {
+        let away = state.room.away(Moment::now().ms).map(|one| &one.viewer);
+        for viewer in state.me.iter().chain(&state.here).chain(away) {
             if !viewer.name.is_empty() && !people.iter().any(|one| one.person() == viewer.person())
             {
                 people.push(viewer.clone());
@@ -262,7 +336,8 @@ impl Team {
             member.is_you = member.viewers.contains(&viewer.id);
             if !viewer.is_local() {
                 member.sessions.retain(|place| place.shared);
-                if !member.is_you && !member.is_host && member.sessions.is_empty() {
+                let is_known = member.is_you || member.is_host || member.known_away;
+                if !is_known && member.sessions.is_empty() {
                     return None;
                 }
             }
@@ -304,21 +379,35 @@ impl ClaudeSessions {
         let viewer = state.named(viewer);
         let color = state.color_for_newcomer(&viewer);
         let viewer = viewer.with_color(color);
+        if !viewer.pairing().is_empty() {
+            state.room.is_back(viewer.pairing());
+        }
         state.here.push(viewer.clone());
         drop(state);
         self.team_changed();
         viewer
     }
 
-    pub(super) fn left_team(&self, viewer_id: &str) {
+    /// The connection of somebody is gone. They stay in the team as away, who
+    /// had the sessions `was_in` open.
+    pub(super) fn left_team(&self, viewer_id: &str, was_in: Vec<String>) {
         let mut state = self.team.state();
-        let before = state.here.len();
-        state.here.retain(|viewer| viewer.id != viewer_id);
-        let left = state.here.len() != before;
-        drop(state);
-        if left {
-            self.team_changed();
+        let Some(at) = state.here.iter().position(|one| one.id == viewer_id) else {
+            return;
+        };
+        let viewer = state.here.remove(at);
+        if !viewer.is_local() && !state.is_here(viewer.pairing()) {
+            state.room.keep(viewer, Moment::now().ms, was_in);
         }
+        drop(state);
+        self.team_changed();
+    }
+
+    /// The sessions this connection has open.
+    pub(super) fn sessions_of(&self, viewer_id: &str) -> Vec<String> {
+        let places = self.places().into_iter();
+        let places = places.filter(|place| place.viewer_id == viewer_id);
+        places.map(|place| place.chat_session_id).collect()
     }
 
     /// Who is in which session may have changed: tell it soon.
@@ -347,9 +436,9 @@ impl ClaudeSessions {
     }
 
     fn tell_team(&self) {
-        let places = self.places();
+        let (places, away) = (self.places(), self.known_away());
         let mut state = self.team.state();
-        let members = state.members(places);
+        let members = state.members(places, &away);
         if members == state.told {
             return;
         }
@@ -406,8 +495,8 @@ impl ClaudeSessions {
 
     /// Everybody here, as `viewer` may see it.
     pub fn list_team(&self, viewer: &Viewer) -> Vec<Member> {
-        let places = self.places();
-        let members = self.team.state().members(places);
+        let (places, away) = (self.places(), self.known_away());
+        let members = self.team.state().members(places, &away);
         Team::shown_to(viewer, &members)
     }
 
@@ -497,6 +586,19 @@ mod tests {
     }
 
     #[test]
+    fn a_tag_is_told_once() {
+        let tag = |id: &str, at: u64| json!({"chat_session_id": id, "at_ms": at});
+        let mut told = TagsTold::default();
+        assert!(told.is_new(&tag("s1", 5)));
+        assert!(!told.is_new(&tag("s1", 5)), "after a new connection");
+        assert!(!told.is_new(&tag("s1", 4)));
+        assert!(told.is_new(&tag("s2", 5)));
+        assert!(told.is_new(&tag("s1", 6)), "tagged again");
+        let old = json!({"chat_session_id": "s1"});
+        assert!(told.is_new(&old) && told.is_new(&old));
+    }
+
+    #[test]
     fn a_person_keeps_the_colour_and_nobody_shares_one() {
         let mut state = State::default();
         let mai = join(&mut state, guest("1", "a", "Mai"));
@@ -579,7 +681,7 @@ mod tests {
             viewer_id: viewer_id.into(),
             shared,
         };
-        let members = state.members(vec![
+        let places = vec![
             place("local", "private", "typing", false),
             place("local", "s1", "looking", true),
             place("1", "s1", "looking", true),
@@ -587,7 +689,8 @@ mod tests {
             place("2", "s2", "looking", true),
             place("3", "s1", "looking", true),
             place("gone", "s1", "looking", true),
-        ]);
+        ];
+        let members = state.members(places, &HashSet::new());
         let mai = &members[1];
         assert_eq!((mai.name.as_str(), mai.sessions.len()), ("Mai", 2));
         assert_eq!(mai.sessions[0].state, "typing");

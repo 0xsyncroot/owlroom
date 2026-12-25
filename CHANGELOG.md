@@ -5,6 +5,9 @@
 - **Instructions and memory** are two entries in the right column now, and each opens in the app. Before, a click only opened `/memory` in the terminal view, and the chat showed nothing. You can edit the instructions there, and see what Claude remembers about the project.
 - **A new session opens in the chat and stays there.** Before, it jumped to the terminal and back when Claude needed more than 2.5 seconds to start.
 - **Messages with pictures arrive on a busy computer.** Claude Code may need seconds to read a picture. Owlroom waited two, and then said "someone is typing" although nobody was.
+- **You stay in the Human Team when you close the window.** Owlroom goes on in the system tray while you are connected to another computer, so you hear at any time when Claude or somebody tags you. Whoever isn't connected is shown as **Away**, can still be tagged, and is told when they are back.
+- **A click on a notice opens its session** also when Owlroom wasn't running, once that computer is connected.
+- **Pairing again with a computer you know** keeps you the same person there. Before, you could become "Mai 2".
 - **History** begins with the newest entry.
 - **Everybody sees a message as soon as it is sent**, with the name of its sender. Before, the others saw it when Claude had taken it, which took seconds when many people sent at the same time.
 - **A half-written text in the terminal no longer blocks a message.** Owlroom puts it aside with Claude Code's own `Ctrl + S`, and Claude Code puts it back after the message.

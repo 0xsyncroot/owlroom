@@ -52,6 +52,7 @@ const CLAUDE_METHODS: &[&str] = &[
     "get_cowork_identity",
     "set_cowork_identity",
     "list_team",
+    "list_claude_tags",
     "set_workspace_shared",
     "set_project_shared",
     "list_shared_workspaces",

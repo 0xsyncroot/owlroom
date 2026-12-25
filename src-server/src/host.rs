@@ -76,6 +76,16 @@ pub trait RpcHost: Send + Sync + 'static {
     /// A machine gave up its own pairing ([`Viewer::pairing`]).
     async fn pairing_removed(&self, _pairing: &str) {}
 
+    /// Whoever came through this pairing disconnected on purpose.
+    fn person_left(&self, _pairing: &str) {}
+
+    /// The server begins: these joined earlier and may come back, each with
+    /// the time (RFC 3339) they were seen last.
+    fn expect_people(&self, _people: Vec<(Viewer, String)>) {}
+
+    /// The server has ended, and every connection with it.
+    fn room_closed(&self) {}
+
     /// What of an event is for this connection. It must return quickly.
     fn personal(&self, _viewer: &Viewer, _event: &serde_json::Value) -> Personal {
         Personal::AsItIs
@@ -144,6 +154,22 @@ impl RpcHost for StandaloneHost {
 
     fn viewer_joined(&self, viewer: Viewer) -> Viewer {
         self.state.claude.sessions().viewer_joined(viewer)
+    }
+
+    async fn pairing_removed(&self, pairing: &str) {
+        self.person_left(pairing);
+    }
+
+    fn person_left(&self, pairing: &str) {
+        self.state.claude.sessions().left_for_good(pairing);
+    }
+
+    fn expect_people(&self, people: Vec<(Viewer, String)>) {
+        self.state.claude.sessions().expect_people(people);
+    }
+
+    fn room_closed(&self) {
+        self.state.claude.sessions().room_closed();
     }
 
     fn personal(&self, viewer: &Viewer, event: &serde_json::Value) -> Personal {

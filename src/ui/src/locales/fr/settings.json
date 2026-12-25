@@ -52,7 +52,7 @@
   "general_owlroom_terminal": "Afficher le terminal Owlroom",
   "general_owlroom_terminal_desc": "Un onglet en lecture seule avec la sortie des scripts de configuration et de l’environnement. Le masquer n’arrête rien.",
   "general_system_tray": "Zone de notification",
-  "general_system_tray_desc": "Afficher Owlroom dans la zone de notification. Quand vous fermez la fenêtre, il y reste actif tant que Claude travaille ou que cette machine est partagée.",
+  "general_system_tray_desc": "Afficher Owlroom dans la zone de notification. Quand vous fermez la fenêtre, il y reste actif tant que Claude travaille, que cette machine est partagée ou que vous êtes connecté à une autre.",
   "general_tray_icon_style": "Style de l'icône de la zone de notification",
   "general_tray_icon_style_desc": "Auto s'adapte à votre système. Choisissez Clair pour les barres sombres, Sombre pour les barres claires ou Couleur pour l'orange.",
   "general_tray_auto": "Auto",

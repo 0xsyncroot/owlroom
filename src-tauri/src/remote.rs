@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{RwLock, broadcast};
 
+use owlroom::claude_sessions::team::TAGGED_EVENT;
 use owlroom::transport::Transport;
 use owlroom::transport::ws::WebSocketTransport;
 
@@ -71,6 +72,7 @@ impl RemoteConnectionManager {
         let transport = Arc::new(transport);
         let event_rx = transport.event_stream();
         let closed_rx = transport.closed();
+        ask_for_tags(&app, &info.id, &transport);
         let event_task = tokio::spawn(forward_remote_events(
             app,
             info.id.clone(),
@@ -272,6 +274,7 @@ async fn forward_remote_events(
             received = event_rx.recv() => match received {
                 Ok(event) if event.event == owlroom::transport::EVENTS_DROPPED_EVENT => {
                     notify_events_lost(&app, &connection_id);
+                    ask_for_tags(&app, &connection_id, &transport);
                 }
                 Ok(event) if !relayed_from_remotes(&event.event) => {}
                 Ok(event) => {
@@ -282,6 +285,9 @@ async fn forward_remote_events(
                         continue;
                     };
                     let payload = tag_remote_payload(payload, &connection_id);
+                    if crate::tag_notice::is_repeated(&event.event, &payload) {
+                        continue;
+                    }
                     crate::tag_notice::follow(&app, &event.event, &payload);
                     let _ = app.emit(&event.event, payload);
                 }
@@ -293,6 +299,7 @@ async fn forward_remote_events(
                         "remote event forwarder lagged; events dropped"
                     );
                     notify_events_lost(&app, &connection_id);
+                    ask_for_tags(&app, &connection_id, &transport);
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
             },
@@ -315,6 +322,27 @@ async fn forward_remote_events(
             serde_json::json!({ "connection_id": connection_id }),
         );
     }
+}
+
+/// Who tagged this person while they were away, told as if it was now.
+fn ask_for_tags(app: &AppHandle, connection_id: &str, transport: &Arc<WebSocketTransport>) {
+    let (app, connection_id) = (app.clone(), connection_id.to_string());
+    let transport = Arc::clone(transport);
+    tokio::spawn(async move {
+        let request = serde_json::json!({ "method": "list_claude_tags", "params": {} });
+        // An older machine doesn't know it.
+        let answer = transport.send(request).await.and_then(rpc_result);
+        let Ok(serde_json::Value::Array(tags)) = answer else {
+            return;
+        };
+        for tag in tags {
+            let tag = tag_remote_payload(tag, &connection_id);
+            if !crate::tag_notice::is_repeated(TAGGED_EVENT, &tag) {
+                crate::tag_notice::follow(&app, TAGGED_EVENT, &tag);
+                let _ = app.emit(TAGGED_EVENT, tag);
+            }
+        }
+    });
 }
 
 /// Whether a remote server's event is re-emitted locally. `factory-updated`

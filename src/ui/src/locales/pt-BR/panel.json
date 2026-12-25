@@ -65,6 +65,8 @@
   "team_you": "Você",
   "team_host": "É o computador dessa pessoa",
   "team_no_session": "Conectado, fora de sessões",
+  "team_away": "Ausente",
+  "team_away_hint": "Sem conexão. Ainda dá para marcar essa pessoa; ela será avisada quando voltar.",
   "team_a_session": "Uma sessão",
   "team_typing": "digitando",
   "team_looking": "olhando",

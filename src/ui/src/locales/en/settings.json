@@ -52,7 +52,7 @@
   "general_owlroom_terminal": "Show the Owlroom terminal",
   "general_owlroom_terminal_desc": "A read-only tab with the output of setup scripts and the environment. Hiding it stops nothing.",
   "general_system_tray": "System tray",
-  "general_system_tray_desc": "Show Owlroom in the tray. Closing the window keeps it running there while Claude works or this machine is shared.",
+  "general_system_tray_desc": "Show Owlroom in the tray. Closing the window keeps it running there while Claude works, this machine is shared or you are connected to another one.",
   "general_tray_icon_style": "Tray icon style",
   "general_tray_icon_style_desc": "Auto fits your system. Pick Light for dark panels, Dark for light panels, or Color for orange.",
   "general_tray_auto": "Auto",

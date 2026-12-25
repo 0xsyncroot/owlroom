@@ -167,6 +167,7 @@ pub async fn start_with(
     // Wrap config in shared state so all connections see session mutations.
     let pairing_token = config.auth.pairing_token.clone();
     let server_name = config.server.name.clone();
+    let expected = config.expected();
     let config = Arc::new(tokio::sync::Mutex::new(config));
     let (saving, saved) = Saving::start(Arc::clone(&config), config_path);
 
@@ -205,6 +206,8 @@ pub async fn start_with(
     let events = outgoing::channel();
     let sources = [Some(host.subscribe()), host.team_events()];
     let passing = sources.into_iter().flatten();
+    host.expect_people(expected);
+    let room = Arc::clone(&host);
     let passing: Vec<_> = passing
         .map(|source| tokio::spawn(outgoing::pass_on(source, events.clone())))
         .collect();
@@ -260,6 +263,7 @@ pub async fn start_with(
         }
         drop(listener);
         while connections.join_next().await.is_some() {}
+        room.room_closed();
         // The last one that can ask for it.
         drop(ctx);
         let _ = saved.await;

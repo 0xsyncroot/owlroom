@@ -66,9 +66,9 @@ export function bySession(team: readonly TeamMember[], sessionId: string | null)
   return { here, elsewhere };
 }
 
-/** The host first, then by name; this person last. */
+/** The host first, then by name; then this person, and last who is away. */
 export function inTeamOrder(team: readonly TeamMember[]): TeamMember[] {
-  const rank = (m: TeamMember) => (m.is_you ? 2 : m.is_host ? 0 : 1);
+  const rank = (m: TeamMember) => (m.is_away ? 3 : m.is_you ? 2 : m.is_host ? 0 : 1);
   return [...team].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 

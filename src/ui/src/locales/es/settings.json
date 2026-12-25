@@ -52,7 +52,7 @@
   "general_owlroom_terminal": "Mostrar el terminal de Owlroom",
   "general_owlroom_terminal_desc": "Una pestaña de solo lectura con la salida de los scripts de configuración y del entorno. Ocultarla no detiene nada.",
   "general_system_tray": "Bandeja del sistema",
-  "general_system_tray_desc": "Muestra Owlroom en la bandeja. Al cerrar la ventana, sigue activo ahí mientras Claude trabaje o este equipo esté compartido.",
+  "general_system_tray_desc": "Muestra Owlroom en la bandeja. Al cerrar la ventana, sigue activo ahí mientras Claude trabaje, este equipo esté compartido o tengas conexión con otro.",
   "general_tray_icon_style": "Estilo del icono de la bandeja",
   "general_tray_icon_style_desc": "Auto se adapta a tu sistema. Elige Claro para paneles oscuros, Oscuro para paneles claros o Color para naranja.",
   "general_tray_auto": "Auto",

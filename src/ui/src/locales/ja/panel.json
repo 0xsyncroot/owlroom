@@ -65,6 +65,8 @@
   "team_you": "あなた",
   "team_host": "このコンピューターの所有者",
   "team_no_session": "接続中、セッションには不参加",
+  "team_away": "不在",
+  "team_away_hint": "接続していません。それでもタグ付けでき、戻ったときに通知されます。",
   "team_a_session": "セッション",
   "team_typing": "入力中",
   "team_looking": "閲覧中",

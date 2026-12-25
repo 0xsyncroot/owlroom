@@ -24,5 +24,7 @@
   "notification_failed": "ターンがエラーで終了しました",
   "notification_tagged_by": "{{name}} さんがあなたをタグ付けしました",
   "notification_tagged_by_claude": "Claude があなたに質問しています",
+  "notification_background_title": "Owlroom は動作を続けています",
+  "notification_background": "だれかがあなたを必要とすると通知します。終了するには、時計の横のアイコンを使います。",
   "notification_unknown_workspace": "エージェント"
 }

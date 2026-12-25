@@ -24,3 +24,7 @@
   outline: 1px solid var(--person);
   outline-offset: 1px;
 }
+
+.dot[data-away] {
+  opacity: 0.45;
+}

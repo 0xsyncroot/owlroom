@@ -14,6 +14,9 @@ export interface TeamMember {
   color: number | null;
   is_host: boolean;
   is_you: boolean;
+  /** They joined and aren't connected now. Missing from older machines, which
+   *  tell only who is connected. */
+  is_away?: boolean;
   /** Empty: connected, but not in a session. */
   sessions: TeamPlace[];
 }

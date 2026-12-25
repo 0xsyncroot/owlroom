@@ -310,6 +310,53 @@ async fn two_people_share_the_real_cli() {
 }
 
 /// The session as a chat: a page, then changes, for as long as one watches.
+/// The app of somebody is closed when they are asked something.
+#[tokio::test(flavor = "multi_thread")]
+async fn whoever_was_away_learns_who_tagged_them() {
+    let machine = Machine::start().await;
+    let mai = machine.join("Mai").await;
+    let hieu = WebSocketTransport::connect("127.0.0.1", machine.port, None).await;
+    let hieu = hieu.unwrap().transport;
+    let paired = hieu.authenticate_pairing_as(&machine.token, "Hieu", "SA");
+    let token = paired.await.unwrap().session_token.unwrap();
+    let (_, session) = workspace(&mai, "tags").await;
+    for client in [&mai, &hieu] {
+        call(client, "open_claude_session", of(&session)).await;
+    }
+    hieu.close().await.unwrap();
+    let is_away = async || {
+        let team = call(&mai, "list_team", json!({})).await;
+        let mut team = team.as_array().unwrap().iter();
+        team.any(|one| one["name"] == "Hieu" && one["is_away"] == true)
+    };
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !is_away().await {
+        let team = call(&mai, "list_team", json!({})).await;
+        assert!(Instant::now() < deadline, "still here: {team}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+
+    let asks = prompt(&session, "@Hieu which database?");
+    call(&mai, "send_chat_message", asks).await;
+    let back = WebSocketTransport::connect("127.0.0.1", machine.port, None).await;
+    let back = back.unwrap().transport;
+    back.authenticate_session(&token).await.unwrap();
+    let tags = call(&back, "list_claude_tags", json!({})).await;
+    assert_eq!(tags.as_array().unwrap().len(), 1, "{tags}");
+    assert_eq!(tags[0]["chat_session_id"], json!(session));
+    assert_eq!(tags[0]["by"]["name"], "Mai");
+    assert!(
+        tags[0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("which database?")
+    );
+    assert!(!is_away().await);
+    call(&back, "open_claude_session", of(&session)).await;
+    let tags = call(&back, "list_claude_tags", json!({})).await;
+    assert_eq!(tags, json!([]), "once they looked");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn two_people_read_one_chat() {
     let machine = Machine::start().await;

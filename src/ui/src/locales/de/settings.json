@@ -52,7 +52,7 @@
   "general_owlroom_terminal": "Owlroom-Terminal anzeigen",
   "general_owlroom_terminal_desc": "Ein schreibgeschützter Tab mit der Ausgabe von Setup-Skripten und Umgebung. Ausblenden beendet nichts.",
   "general_system_tray": "System-Tray",
-  "general_system_tray_desc": "Owlroom im Tray anzeigen. Beim Schließen des Fensters läuft es dort weiter, solange Claude arbeitet oder dieser Rechner geteilt wird.",
+  "general_system_tray_desc": "Owlroom im Tray anzeigen. Beim Schließen des Fensters läuft es dort weiter, solange Claude arbeitet, dieser Rechner geteilt wird oder du mit einem anderen verbunden bist.",
   "general_tray_icon_style": "Tray-Icon-Stil",
   "general_tray_icon_style_desc": "Auto passt sich deinem System an. Wähle Hell für dunkle Leisten, Dunkel für helle Leisten oder Farbe für Orange.",
   "general_tray_auto": "Auto",

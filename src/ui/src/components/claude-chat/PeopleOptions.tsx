@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { TeamMember } from "../../types/claudeTeam";
 import pickerStyles from "../chat/FileMentionPicker.module.css";
 import { foldText } from "../claude-session/sentPrompts";
@@ -5,7 +6,7 @@ import { PersonDot } from "../human-team/PersonDot";
 import styles from "./People.module.css";
 
 /** Who can be tagged with what was typed after "@": first the names that begin
- *  with it, then those who see this session, oneself after the others. */
+ *  with it, then those who see this session, who is away after the others. */
 export function matchPeople(
   team: readonly TeamMember[],
   sessionId: string,
@@ -14,13 +15,13 @@ export function matchPeople(
   // Alone there is nobody to ask.
   if (query === null || team.every((member) => member.is_you)) return [];
   const wanted = foldText(query);
-  const rank = ({ name, role, is_host, is_you, sessions }: TeamMember): number | null => {
+  const rank = ({ name, role, is_host, is_you, is_away, sessions }: TeamMember): number | null => {
     const plain = foldText(name);
     const begins = plain.split(/\s+/).some((word) => word.startsWith(wanted)) || plain.startsWith(wanted);
     const byName = begins ? 0 : plain.includes(wanted) ? 1 : foldText(role).includes(wanted) ? 2 : null;
     if (byName === null) return null;
     const here = is_host || sessions.some((place) => place.chat_session_id === sessionId);
-    return byName * 4 + (here ? 0 : 2) + (is_you ? 1 : 0);
+    return byName * 8 + (is_away ? 4 : here ? 0 : 2) + (is_you ? 1 : 0);
   };
   return team
     .flatMap((member) => {
@@ -45,6 +46,7 @@ export function PeopleOptions({
   onSelect: (person: TeamMember) => void;
   onHover: (index: number) => void;
 }) {
+  const { t } = useTranslation("panel");
   return (
     <>
       {people.map((person, i) => (
@@ -56,9 +58,14 @@ export function PeopleOptions({
           onClick={() => onSelect(person)}
           onMouseEnter={() => onHover(i)}
         >
-          <PersonDot name={person.name} color={person.color} size={20} />
+          <PersonDot name={person.name} color={person.color} size={20} away={person.is_away} />
           <span className={styles.name}>{person.name}</span>
           <span className={styles.role}>{person.role}</span>
+          {person.is_away && (
+            <span className={styles.away} title={t("team_away_hint")}>
+              {t("team_away")}
+            </span>
+          )}
         </div>
       ))}
       {dividerAfter && <div className={styles.divider} role="presentation" />}

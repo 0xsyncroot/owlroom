@@ -91,23 +91,25 @@ const Person = memo(function Person({ member, hereIn }: PersonProps) {
   const types = member.sessions.some(
     (place) => place.chat_session_id === hereIn && place.state === "typing",
   );
-  const about = member.is_you
-    ? t("panel:team_you")
-    : types
-      ? t("panel:team_typing")
-      : member.is_host
-        ? t("panel:team_host")
-        : null;
+  const about = member.is_away
+    ? t("panel:team_away")
+    : member.is_you
+      ? t("panel:team_you")
+      : types
+        ? t("panel:team_typing")
+        : member.is_host
+          ? t("panel:team_host")
+          : null;
   return (
     <>
       <OverviewRow
-        icon={<PersonDot name={member.name} color={member.color} size={20} />}
-        title={name}
+        icon={<PersonDot name={member.name} color={member.color} size={20} away={member.is_away} />}
+        title={member.is_away ? `${name} · ${t("panel:team_away_hint")}` : name}
         value={about}
       >
-        <span className={styles.main}>{name}</span>
+        <span className={member.is_away ? `${styles.main} ${styles.dim}` : styles.main}>{name}</span>
       </OverviewRow>
-      {member.sessions.length === 0 && !member.is_you && (
+      {member.sessions.length === 0 && !member.is_you && !member.is_away && (
         <OverviewRow inset icon={null}>
           <span className={styles.dim}>{t("panel:team_no_session")}</span>
         </OverviewRow>
