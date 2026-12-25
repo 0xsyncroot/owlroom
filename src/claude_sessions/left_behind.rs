@@ -25,6 +25,9 @@ const MOST: usize = 8;
 pub(super) struct LeftBehind {
     messages: Vec<Arc<Message>>,
     keys: Option<Keys>,
+    /// Claude has it, and its box may still show it: on a busy computer it
+    /// draws the empty one much later.
+    entered: Option<Arc<Message>>,
 }
 
 /// The last keys of the app that nobody has seen an effect of.
@@ -40,6 +43,16 @@ impl LeftBehind {
             self.messages.truncate(MOST - 1);
             self.messages.insert(0, message.clone());
         }
+    }
+
+    /// Claude said that it has `message` before its box was empty.
+    pub(super) fn entered(&mut self, message: &Arc<Message>) {
+        self.entered = Some(message.clone());
+    }
+
+    /// Whether the box only shows what Claude has already.
+    pub(super) fn is_entered(&self, shown: &InputBox) -> bool {
+        self.entered.as_ref().is_some_and(|old| shown.is_from(old))
     }
 
     /// Keys went to Claude after it had drawn so much.

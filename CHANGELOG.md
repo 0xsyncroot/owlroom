@@ -8,6 +8,7 @@ Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. C
 
 - **Windows:** Owlroom brings Microsoft's Visual C++ files with it. 0.0.1 did not open on a computer without them.
 - **Chat:** a sentence that Claude writes before a long command is no longer shown twice while it works.
+- **Several people at once:** when several people wrote into one session on a busy computer, somebody could be told "Someone is typing in this session" though nobody was.
 
 ## 0.0.1 - 2026-12-25
 

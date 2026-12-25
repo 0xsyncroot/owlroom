@@ -658,6 +658,36 @@ async fn send_into(script: &str, text: &str) -> (Result<(), String>, String) {
     (sent, String::from_utf8(input).unwrap())
 }
 
+/// On a busy computer Claude has a message long before its box is empty again,
+/// and meanwhile it draws something else. Nobody is typing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_that_claude_has_does_not_block_the_next_one() {
+    let busy = r"for n in 1 2 3 4 5 6 7 8 9 10 11; do printf '\033[5;1Hbusy'; sleep 0.5; done; ";
+    let script = format!(
+        "take 21; {}take 1; {busy}{EMPTY}take 16; {}take 1; {EMPTY}exec cat >> input",
+        draw("do it now"),
+        draw("next")
+    );
+    let rig = Rig::new(&with_a_box(&script));
+    let sender = Viewer::new(LOCAL_VIEWER, "", "");
+    let sending = {
+        let (sessions, sender) = (rig.sessions.clone(), sender.clone());
+        tokio::spawn(async move { sessions.send_prompt(ID, "do it now", sender).await })
+    };
+    let input = || String::from_utf8(read(&rig.file("input"))).unwrap();
+    until("Enter", || input().ends_with('\r')).await;
+    let pty_id = rig.sessions.list()[0].pty_id;
+    let prompt = "do it now".to_string();
+    let _ = rig.sessions.hub.prompt(ID, pty_id, prompt, Moment::now());
+    sending.await.unwrap().unwrap();
+    rig.sessions.send_prompt(ID, "next", sender).await.unwrap();
+    assert_eq!(
+        input(),
+        "\x1b[200~do it now\x1b[201~\r\x1b[200~next\x1b[201~\r"
+    );
+    rig.sessions.stop_all().await;
+}
+
 /// `/rewind` puts an old message back there, and Esc a queued one.
 #[tokio::test(flavor = "multi_thread")]
 async fn text_in_the_box_is_left_alone() {

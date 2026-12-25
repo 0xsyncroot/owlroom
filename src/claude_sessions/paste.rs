@@ -32,6 +32,8 @@ const REDRAW_WAIT: Duration = Duration::from_millis(300);
 const SENT_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 });
 /// The same while Claude draws nothing at all.
 const SENT_STILL_WAIT: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 30 });
+/// How long the box may go on showing a message that Claude has already.
+const EMPTY_WAIT: Duration = Duration::from_secs(30);
 const ECHO_CHARS: usize = 16;
 const ECHO_BYTES: usize = 256 * 1024;
 /// Takes a paste out again: Ctrl+U, which erases one row, more often than a
@@ -113,7 +115,7 @@ impl ClaudeSessions {
             let is_hidden = input_box.is_none() && self.hub.had_box(id);
             let has_draft = self.hub.has_draft(id);
             let drawn = self.drawn(id)?;
-            let (is_settled, is_ours) = {
+            let (is_settled, is_ours, is_entered) = {
                 let mut left = lock(&running.left_behind);
                 let is_settled = left.is_settled(drawn);
                 if is_empty && !is_hidden && !has_draft && is_settled {
@@ -122,7 +124,8 @@ impl ClaudeSessions {
                 }
                 let shown = input_box.as_ref();
                 let is_ours = shown.is_some_and(|shown| left.is_all_of(shown, has_draft));
-                (is_settled, is_ours)
+                let is_entered = !has_draft && shown.is_some_and(|shown| left.is_entered(shown));
+                (is_settled, is_ours, is_entered)
             };
             if is_ours && is_settled {
                 // Claude drew it after we had given up.
@@ -132,13 +135,17 @@ impl ClaudeSessions {
             // Nobody typed, and Claude has drawn nothing since: what shows is
             // most likely the message before ours, which it has taken.
             let is_old = !is_empty && !has_draft && drawn == before;
-            let wait = if is_old { STILL_WAIT } else { DRAFT_WAIT };
+            let wait = match (is_entered, is_old) {
+                (true, _) => EMPTY_WAIT,
+                (_, true) => STILL_WAIT,
+                _ => DRAFT_WAIT,
+            };
             if asked_at.elapsed() >= wait.max(DRAFT_WAIT) {
                 // The keys looked like a draft, but the box knows better.
                 if was_empty && self.hub.forget_draft(id, DRAFT_WAIT) {
                     return Ok(input);
                 }
-                let why = match (is_hidden, is_ours) {
+                let why = match (is_hidden, is_ours || is_entered) {
                     (true, _) => Seen::NoBox,
                     (_, true) => Seen::Message,
                     _ => Seen::Other,
@@ -362,6 +369,9 @@ impl ClaudeSessions {
             self.take_out(id, running, message).await?;
             let is_late = self.hub.taken(id) > taken;
             return is_late.then_some(()).ok_or_else(|| NOT_TAKEN.to_string());
+        }
+        if matches!(self.look(id, message), Seen::Message | Seen::Part) {
+            lock(&running.left_behind).entered(message);
         }
         Ok(())
     }
