@@ -131,7 +131,7 @@ A reviewer's prompt is sent as written to a Claude Code agent. A Codex or Antigr
 - if the project has `.claude/commands/<name>.md`, or you have `~/.claude/commands/<name>.md`, the agent is sent the text of that file instead (without its front matter, and with `$ARGUMENTS` left empty);
 - otherwise it is sent the built-in reviewer brief (or the merge brief, for a merge run), opened with a line that names the command as its focus.
 
-A reviewer on Codex or Antigravity may read and search files, run the read-only `git` and `gh` commands, and submit its report, and nothing else, so it cannot change files (a read-only command such as `gh pr view` may still reach the network); Coclaude answers its approval requests itself, so it never waits for you.
+A reviewer on Codex or Antigravity may read and search files, run the read-only `git` and `gh` commands, and submit its report, and nothing else, so it cannot change files (a read-only command such as `gh pr view` may still reach the network); Owlroom answers its approval requests itself, so it never waits for you.
 
 A fallback agent gets the prompt of the reviewer it replaces, in the form its own harness can run. The recipe editor, the setup sheet and **Describe it** show the `command_prompt_not_native` warning (see [Warnings](#warnings)) when a `command` is given to a reviewer on such a harness, so you know it is not run as a command there.
 
@@ -150,7 +150,7 @@ In the review role of the recipe editor, **Describe it** takes a sentence in you
 - **Read as**: what it understood, such as the agents that review, a command or skill each runs, the number of rounds, whether to ask, and what happens after.
 - **Questions** about what the sentence left open, each with a default already chosen. Change an answer if you like.
 - Lines **added** for what the sentence did not say: a merge step when several agents review, who fixes, and the growth stops.
-- Problems. The sentence names an agent Coclaude does not know (`unknown_agent_name`), names a command or skill but no agent to run it (`command_without_agent`), or describes no review at all (`nothing_understood`). A sentence that describes nothing gives an error, never a default loop.
+- Problems. The sentence names an agent Owlroom does not know (`unknown_agent_name`), names a command or skill but no agent to run it (`command_without_agent`), or describes no review at all (`nothing_understood`). A sentence that describes nothing gives an error, never a default loop.
 
 It never sets models: pick them in the reviewer rows. **Apply** puts the result into the recipe you are editing, through the same function the structured controls use; **Save recipe** then keeps it. Your sentence is stored as `described_as` and shown above the controls.
 
@@ -212,7 +212,7 @@ The keys:
 - With no `factory.recipe` in the file, the shorthand is applied to the recipe a new factory starts from (your first recipe template, or the built-in default), in its first review role. A review role is added if there is none. Every other role stays as it was.
 - With a `factory.recipe` in the file, the shorthand is folded into that recipe's first review role the same way, and the shorthand wins for the parts it sets.
 
-A mistake never stops the rest of the file from loading. If the `review` section cannot be read, or has an error (an unknown loop value, `auto_rounds` out of range, an unknown built-in brief), the whole section is ignored and a warning is written to the Coclaude log. If the shorthand would leave the recipe invalid, it is ignored the same way when there is no `factory.recipe`; with one, the file's recipe is ignored with a warning, as for any invalid recipe (see [`factory`](/co-claude/features/per-repo-settings/#factory)).
+A mistake never stops the rest of the file from loading. If the `review` section cannot be read, or has an error (an unknown loop value, `auto_rounds` out of range, an unknown built-in brief), the whole section is ignored and a warning is written to the Owlroom log. If the shorthand would leave the recipe invalid, it is ignored the same way when there is no `factory.recipe`; with one, the file's recipe is ignored with a warning, as for any invalid recipe (see [`factory`](/co-claude/features/per-repo-settings/#factory)).
 
 ## Warnings
 

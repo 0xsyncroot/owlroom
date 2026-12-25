@@ -1,12 +1,12 @@
 # Changelog
 
-Coclaude is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. Changes before that are in [its changelog](https://github.com/utensils/Claudette/blob/main/CHANGELOG.md).
+Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. Changes before that are in [its changelog](https://github.com/utensils/Claudette/blob/main/CHANGELOG.md).
 
 ## Unreleased
 
 ### New
 
-- **Open a folder and work in it.** A project is a folder, like in an editor, with or without git. Sessions run Claude right there. Coclaude makes no copy and no branch, starts no git for it, and changes nothing in the folder. The right panel and the line under the message box show the folder and its branch.
+- **Open a folder and work in it.** A project is a folder, like in an editor, with or without git. Sessions run Claude right there. Owlroom makes no copy and no branch, starts no git for it, and changes nothing in the folder. The right panel and the line under the message box show the folder and its branch.
 - **Chat and terminal for the same Claude.** A Claude session opens as a chat. One click shows the same session in Claude Code's own terminal. Settings → Claude → "Open sessions as" chooses the first view.
 - **Cards for Claude's questions.** Questions, plans and permissions appear as cards in the chat. You can also answer them in the terminal.
 - **Write while Claude works.** Messages wait in Claude Code's own queue. "Send now" (Ctrl/Cmd + Enter) makes Claude read the message at once, and the stop button ends the current work.
@@ -23,14 +23,15 @@ Coclaude is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. 
 - **One dot for each session.** Grey works, blue finished, yellow needs you, purple waits for a tagged person, red is an error.
 - **Overview in the right panel.** The session's folder and branch, people, tasks, background tasks and the files Claude changed.
 - **Fork.** A message's menu opens a new, independent session with the conversation so far.
-- **One app.** Closing the window while Claude works, or while this machine is shared, keeps Coclaude in the tray. Starting it again brings the window back.
+- **One app.** Closing the window while Claude works, or while this machine is shared, keeps Owlroom in the tray. Starting it again brings the window back.
 - **Sleep idle sessions.** Frees the memory of all sessions that nobody uses now. You start it from the menu of a project or of the sidebar.
 
 ### Changed
 
+- The app is called **Owlroom**. Until now it was Coclaude. The `claudette` command, your data folder and your settings keep their names.
 - The app has a new icon, an owl whose eyes are a command prompt. The tray icon matches it. The same owl shows what your sessions do: only its face in small places, the whole owl in empty lists.
 - **+** starts a session in the project's folder. Before, it made a git worktree with a branch of its own. Sessions you already have keep theirs. Factories, pull request reviews, forks from a turn and the CLI still make worktrees. For a copy of your own, ask Claude to work in a worktree, or import one you made.
-- Coclaude starts git only when you ask for something of it, such as the tabs "Changes" and "Files". The number of changes shows when "Changes" is open.
+- Owlroom starts git only when you ask for something of it, such as the tabs "Changes" and "Files". The number of changes shows when "Changes" is open.
 - Archiving or deleting a session in the project's folder only takes it off the list. The folder, its files and its branches stay.
 - A project is called like its folder. A second one with the same name also shows the folder above it. "Create new" only makes an empty folder.
 - Setup and archive scripts run only for sessions with their own copy of the files.
@@ -54,12 +55,12 @@ Coclaude is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. 
 
 - "Import worktrees" and the cleanup of old worktrees no longer offer the repository itself, or a checkout that has a project or a session in it. When the project was a folder inside a repository, deleting that entry removed the whole repository.
 - A message to a Claude that stands still after Enter is no longer called "not taken", which made people send it twice.
-- Somebody who pairs just before Coclaude ends stays paired.
+- Somebody who pairs just before Owlroom ends stays paired.
 - People can join while many sessions start at once. That took up to a minute and could fail.
 - What Claude writes appears in the chat, here and for everybody else, as it comes and no longer in jumps of a second or more.
 - Sessions no longer clone Claude Code's official plugin list from GitHub when they start. Without a way to GitHub, thirty of them kept trying and took the whole computer. Set `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=0` to have it back.
 - A message to a Claude that stands still for a while on a busy computer is delivered instead of refused.
-- The window no longer stops for seconds when Windows is busy starting many sessions. Coclaude reads branches and remotes from git's files instead of starting git again and again.
+- The window no longer stops for seconds when Windows is busy starting many sessions. Owlroom reads branches and remotes from git's files instead of starting git again and again.
 - A message no longer stays in Claude's box without being sent when the machine is very busy.
 - Opening a terminal on another machine no longer fails with "FOREIGN KEY constraint failed".
 - Windows shows the notices of an app that was only copied, not installed. A click on one opens its session, also later in the notification center.

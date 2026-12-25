@@ -1,19 +1,19 @@
 ---
 title: Community registry trust model
-description: How Coclaude verifies the integrity of community themes, plugins, and grammars.
+description: How Owlroom verifies the integrity of community themes, plugins, and grammars.
 ---
 
-The community registry lets Coclaude discover and install third-party themes, plugins, and language grammars from [`utensils/claudette-community`](https://github.com/utensils/claudette-community). Because installed extensions run inside Coclaude — Lua plugins read your pull requests, grammars set how your code is highlighted — the bytes Coclaude downloads have to be authenticated before they hit your disk.
+The community registry lets Owlroom discover and install third-party themes, plugins, and language grammars from [`utensils/claudette-community`](https://github.com/utensils/claudette-community). Because installed extensions run inside Owlroom — Lua plugins read your pull requests, grammars set how your code is highlighted — the bytes Owlroom downloads have to be authenticated before they hit your disk.
 
 This page describes the trust chain that protects that path.
 
 :::note[Who runs the registry]
-The registry belongs to the original Claudette project (Utensils). They review contributions and hold the signing key. Coclaude uses their registry as it is: it has no registry of its own, cannot sign entries, and does not review them.
+The registry belongs to the original Claudette project (Utensils). They review contributions and hold the signing key. Owlroom uses their registry as it is: it has no registry of its own, cannot sign entries, and does not review them.
 :::
 
 ## The trust anchor: an embedded minisign public key
 
-Coclaude ships with a [minisign](https://jedisct1.github.io/minisign/) public key compiled directly into its binary. The matching secret key is held by the registry's maintainers. According to them, it is only in the GitHub Actions secrets of the `claudette-community` repository.
+Owlroom ships with a [minisign](https://jedisct1.github.io/minisign/) public key compiled directly into its binary. The matching secret key is held by the registry's maintainers. According to them, it is only in the GitHub Actions secrets of the `claudette-community` repository.
 
 The current key fingerprint is:
 
@@ -21,11 +21,11 @@ The current key fingerprint is:
 982022ABB1139C7B
 ```
 
-The same public key bytes are also published in plaintext at [`keys/community-registry.pub`](https://github.com/utensils/claudette-community/blob/main/keys/community-registry.pub) for transparency, so you can compare what's in `claudette-community` against what's embedded in your Coclaude build. The authoritative copy is the embedded one — the file in `claudette-community` is informational.
+The same public key bytes are also published in plaintext at [`keys/community-registry.pub`](https://github.com/utensils/claudette-community/blob/main/keys/community-registry.pub) for transparency, so you can compare what's in `claudette-community` against what's embedded in your Owlroom build. The authoritative copy is the embedded one — the file in `claudette-community` is informational.
 
 ## What gets verified, and when
 
-Every time you open the Community section of Settings or click Install, Coclaude:
+Every time you open the Community section of Settings or click Install, Owlroom:
 
 1. Fetches `registry.json` and `registry.json.sig` in parallel from `raw.githubusercontent.com/utensils/claudette-community/main/`.
 2. Verifies that `registry.json.sig` is a valid minisign signature over `registry.json` produced by the embedded public key.
@@ -33,7 +33,7 @@ Every time you open the Community section of Settings or click Install, Coclaude
 4. When you click Install, downloads the contribution tarball from `codeload.github.com/utensils/claudette-community/tar.gz/<commit-sha>` — pinned to the commit SHA the verified registry attests to, never to a mutable branch ref.
 5. Recomputes the per-contribution content `sha256` from the unpacked bytes and compares against the value in the verified registry.
 
-If any step fails — missing signature, signature signed by a key Coclaude doesn't trust, content hash mismatch — the install is refused with a user-visible error and nothing is written to disk.
+If any step fails — missing signature, signature signed by a key Owlroom doesn't trust, content hash mismatch — the install is refused with a user-visible error and nothing is written to disk.
 
 ## What this protects against
 
@@ -53,9 +53,9 @@ If any step fails — missing signature, signature signed by a key Coclaude does
 
 ## Key rotation
 
-Only the registry's maintainers can change the signing key. Coclaude accepts a signature from any key embedded in [`src/community/trust/`](https://github.com/0xsyncroot/co-claude/tree/main/src/community/trust). Today that is one key.
+Only the registry's maintainers can change the signing key. Owlroom accepts a signature from any key embedded in [`src/community/trust/`](https://github.com/0xsyncroot/co-claude/tree/main/src/community/trust). Today that is one key.
 
-If the maintainers switch to a new key, Coclaude refuses the registry until the new public key is added to that folder and you [build the app again](/co-claude/getting-started/installation/#update). Extensions you already installed keep working.
+If the maintainers switch to a new key, Owlroom refuses the registry until the new public key is added to that folder and you [build the app again](/co-claude/getting-started/installation/#update). Extensions you already installed keep working.
 
 ## Verifying a published registry yourself
 

@@ -1,9 +1,9 @@
 ---
 title: Internationalization
-description: Use Coclaude in your language — seven languages ship today, with runtime switching and English fallback.
+description: Use Owlroom in your language — seven languages ship today, with runtime switching and English fallback.
 ---
 
-Coclaude supports multiple languages out of the box, with runtime language switching and a graceful fallback to English for any keys a translation hasn't filled in yet.
+Owlroom supports multiple languages out of the box, with runtime language switching and a graceful fallback to English for any keys a translation hasn't filled in yet.
 
 ## Supported languages
 
@@ -25,18 +25,18 @@ Translations cover the full UI (buttons, tooltips, settings, modals, chat, sideb
 
 Open `Settings > General` and pick a language from the **Language** dropdown. The change applies **immediately** — you don't need to restart the app. Anything currently on screen re-renders into the new language as soon as you select it.
 
-Your selection is persisted, so the next time you launch Coclaude it'll come up in the language you picked.
+Your selection is persisted, so the next time you launch Owlroom it'll come up in the language you picked.
 
 ## Fallback behaviour
 
-If a translation hasn't been filled in for a particular key, Coclaude falls back to **English** for just that string — the rest of the UI stays in your selected language. This means:
+If a translation hasn't been filled in for a particular key, Owlroom falls back to **English** for just that string — the rest of the UI stays in your selected language. This means:
 
 - Partial translations are safe to ship — a brand-new language can land covering 80% of strings, and the remaining 20% fall back cleanly to English.
 - Updates to the English source can land before the other languages catch up — users on `ja` or `zh-CN` will see a few English strings until the next translation pass, but nothing breaks.
 
 ## No automatic OS-locale detection
 
-Coclaude currently defaults to **English** on first launch and asks you to pick a language manually in Settings. We don't auto-detect from the OS locale today — if you'd like that behaviour, please open an issue.
+Owlroom currently defaults to **English** on first launch and asks you to pick a language manually in Settings. We don't auto-detect from the OS locale today — if you'd like that behaviour, please open an issue.
 
 ## Languages by subsystem
 

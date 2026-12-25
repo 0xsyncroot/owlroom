@@ -3,7 +3,7 @@ title: Per-repo settings
 description: Custom instructions, setup and archive scripts, and branch preferences for each repository.
 ---
 
-Coclaude lets you configure settings per-repository — instructions for the agent, scripts that run on workspace creation and archive, and branch naming preferences.
+Owlroom lets you configure settings per-repository — instructions for the agent, scripts that run on workspace creation and archive, and branch naming preferences.
 
 ## Accessing repo settings
 
@@ -28,7 +28,7 @@ mix deps.get && mix ecto.setup
 
 The script prepares a fresh copy of the files, so it only runs for sessions that [have their own](/co-claude/features/git-worktrees/). It runs in the workspace's worktree directory using your platform's default shell — `sh -c` on macOS and Linux, `cmd.exe /S /C` on Windows — so write the script in whichever syntax matches your host. [Workspace environment variables](/co-claude/features/settings/#environment-variables) like `$CLAUDETTE_WORKSPACE_NAME` and `$CLAUDETTE_ROOT_PATH` are available in setup scripts (use `%CLAUDETTE_WORKSPACE_NAME%` etc. in `cmd.exe`).
 
-By default, Coclaude shows a confirmation modal with the script contents before running it. Tick **Run setup scripts without asking** in the project settings (or **Always run setup scripts for this project** in the modal) to opt into auto-run for that repository.
+By default, Owlroom shows a confirmation modal with the script contents before running it. Tick **Run setup scripts without asking** in the project settings (or **Always run setup scripts for this project** in the modal) to opt into auto-run for that repository.
 
 ## Archive script
 
@@ -49,9 +49,9 @@ docker compose down
 
 The script runs in the workspace's worktree directory through the same platform shell as the setup script (`sh -c` on macOS/Linux, `cmd.exe /S /C` on Windows) and has access to the same workspace environment variables. The worktree is still on disk while the script runs, so any commands that need to read workspace files will work as expected.
 
-By default, Coclaude prompts before archiving when an archive script is configured — the modal shows the script contents and lets you choose **Run and archive** or **Archive without running**. Tick **Run archive scripts without asking** in the project settings (or **Always run archive scripts for this project** in the modal) to skip the prompt for that repository.
+By default, Owlroom prompts before archiving when an archive script is configured — the modal shows the script contents and lets you choose **Run and archive** or **Archive without running**. Tick **Run archive scripts without asking** in the project settings (or **Always run archive scripts for this project** in the modal) to skip the prompt for that repository.
 
-If the archive script fails or times out, Coclaude continues with the archive — a system message in the workspace's last chat session records the script output and exit status, so you can inspect what happened.
+If the archive script fails or times out, Owlroom continues with the archive — a system message in the workspace's last chat session records the script output and exit status, so you can inspect what happened.
 
 ## Environment provider overrides
 
@@ -61,29 +61,29 @@ The most common reason to set a per-repo override is **timeout**: the default ca
 
 ### One-time per-repo trust prompt
 
-direnv and mise both refuse to evaluate config files that haven't been explicitly approved per worktree (`direnv allow` / `mise trust`). The first time a workspace under a repo hits this, Coclaude opens the **Environment trust needed** modal with one row per affected provider:
+direnv and mise both refuse to evaluate config files that haven't been explicitly approved per worktree (`direnv allow` / `mise trust`). The first time a workspace under a repo hits this, Owlroom opens the **Environment trust needed** modal with one row per affected provider:
 
-- **Trust** — runs the trust command (`mise trust` / `direnv allow`) in the repo's main checkout AND every existing worktree under it. For mise, Coclaude persists `repo_trust = "allow"` so future workspaces in this repo can auto-trust on first resolve. For direnv, Coclaude records approved `.envrc` SHA-256 digests instead: future worktrees auto-allow only when their `.envrc` content matches a digest you approved. Workspaces holding [code from a fork](/co-claude/features/untrusted-code/) are skipped.
+- **Trust** — runs the trust command (`mise trust` / `direnv allow`) in the repo's main checkout AND every existing worktree under it. For mise, Owlroom persists `repo_trust = "allow"` so future workspaces in this repo can auto-trust on first resolve. For direnv, Owlroom records approved `.envrc` SHA-256 digests instead: future worktrees auto-allow only when their `.envrc` content matches a digest you approved. Workspaces holding [code from a fork](/co-claude/features/untrusted-code/) are skipped.
 - **Disable for project** — toggles the per-repo `enabled = false` flag so the dispatcher skips the provider entirely for any worktree under this repo. Other env-providers still run. You can re-enable from the row's toggle under **Environment** in the project settings.
 - **Decide later** — dismisses the modal without persisting a choice. The same prompt surfaces again the next time a workspace fails resolve.
 
 If you dismissed the prompt (or want to revisit the decision later), the same modal is reachable from **Environment** in the project settings: trust-blocked providers render a **Resolve…** button on their row that re-opens the same prompt. Toggling a disabled provider back on also re-runs the prompt automatically if the underlying config is still untrusted. Non-trust errors (broken TOML, flake eval failure) still surface inline via a **Details** disclosure — the modal isn't the right surface for those, and re-running the trust command wouldn't help.
 
-The decision is per-repo, not global, so trusting one project's `.envrc` doesn't affect any other. Direnv approvals are also content-aware: editing `.envrc` changes its digest and Coclaude prompts again before using the changed environment. The pre-0.24 global `auto_allow` / `auto_trust` toggles have been removed; existing mise `auto_trust` opt-ins migrate to per-repo trust state, while direnv prompts again so each `.envrc` digest can be reviewed explicitly.
+The decision is per-repo, not global, so trusting one project's `.envrc` doesn't affect any other. Direnv approvals are also content-aware: editing `.envrc` changes its digest and Owlroom prompts again before using the changed environment. The pre-0.24 global `auto_allow` / `auto_trust` toggles have been removed; existing mise `auto_trust` opt-ins migrate to per-repo trust state, while direnv prompts again so each `.envrc` digest can be reviewed explicitly.
 
 ### Loading state
 
-While an env-provider is resolving, Coclaude surfaces the active plugin and elapsed time in three places: the workspace's row in the sidebar (spinner + tooltip), the chat composer placeholder, and an overlay above the integrated terminal. The terminal won't open a prompt and the agent won't spawn until the env layer is ready or fails. You can still prepare the next chat turn while this runs: pick a model, toggle Plan mode, adjust Thinking/effort, attach files, or open the composer overflow menu; only sending stays blocked until the environment is ready.
+While an env-provider is resolving, Owlroom surfaces the active plugin and elapsed time in three places: the workspace's row in the sidebar (spinner + tooltip), the chat composer placeholder, and an overlay above the integrated terminal. The terminal won't open a prompt and the agent won't spawn until the env layer is ready or fails. You can still prepare the next chat turn while this runs: pick a model, toggle Plan mode, adjust Thinking/effort, attach files, or open the composer overflow menu; only sending stays blocked until the environment is ready.
 
-If the preparation IPC stalls, Coclaude times out the wait, marks the workspace environment as failed, and re-enables the composer/terminal instead of leaving the workspace stranded. The chat banner includes **Retry setup**, which evicts the env-provider cache for that workspace and runs preparation again without requiring an app relaunch.
+If the preparation IPC stalls, Owlroom times out the wait, marks the workspace environment as failed, and re-enables the composer/terminal instead of leaving the workspace stranded. The chat banner includes **Retry setup**, which evicts the env-provider cache for that workspace and runs preparation again without requiring an app relaunch.
 
-### Live provisioning output in the Coclaude terminal
+### Live provisioning output in the Owlroom terminal
 
-For long-running provisioning (`nix print-dev-env` on a cold flake can be 30-90s; a fresh `mise install` can stretch much further), Coclaude streams the env-provider plugins' **stderr** (the human-readable progress chatter) and **all** of the setup-script's stdout/stderr into the workspace's **Coclaude terminal** tab. Env-provider **stdout** is intentionally suppressed from the terminal — providers like `direnv export json` / `mise env --json` / `nix print-dev-env --json` emit the full machine-readable environment payload there, which routinely contains secrets (`AWS_SECRET_ACCESS_KEY`, `GH_TOKEN`, …) that don't belong in a transcript on disk. When a setup script starts, the Coclaude terminal tab joins the workspace tab strip beside the chat, without taking focus, so you can click over and watch it run. Env-provider resolution alone doesn't add the tab; its output still lands in the transcript, which you can open at any time with **Show Coclaude terminal** in the command palette.
+For long-running provisioning (`nix print-dev-env` on a cold flake can be 30-90s; a fresh `mise install` can stretch much further), Owlroom streams the env-provider plugins' **stderr** (the human-readable progress chatter) and **all** of the setup-script's stdout/stderr into the workspace's **Owlroom terminal** tab. Env-provider **stdout** is intentionally suppressed from the terminal — providers like `direnv export json` / `mise env --json` / `nix print-dev-env --json` emit the full machine-readable environment payload there, which routinely contains secrets (`AWS_SECRET_ACCESS_KEY`, `GH_TOKEN`, …) that don't belong in a transcript on disk. When a setup script starts, the Owlroom terminal tab joins the workspace tab strip beside the chat, without taking focus, so you can click over and watch it run. Env-provider resolution alone doesn't add the tab; its output still lands in the transcript, which you can open at any time with **Show Owlroom terminal** in the command palette.
 
 Because the output lands in a real terminal (xterm.js), native ANSI colors from `nix -L`, `direnv`, and `mise` render directly — no parallel renderer, no stripped escape codes. A dim cyan `── plugin ──` header separates plugin transitions so the direnv → nix-devshell handoff in a wall of build chatter is easy to scan. The `.claudette.json` setup script's stdout / stderr writes into the same tab under a `setup-script` header, so a slow `bun install` is visible in real time instead of waiting for the SetupScriptBanner to appear in the chat transcript.
 
-The Coclaude terminal can be disabled in **Settings > Advanced > Coclaude terminal** if you'd rather opt out. With it off, env-provider and setup-script output still streams to a workspace-scoped file at `$TMPDIR/claudette-workspace-terminal/<workspace-id>/terminal.output` (useful for debugging from outside Coclaude), and provisioning continues normally — only the read-only mirror tab is suppressed.
+The Owlroom terminal can be disabled in **Settings > Advanced > Owlroom terminal** if you'd rather opt out. With it off, env-provider and setup-script output still streams to a workspace-scoped file at `$TMPDIR/claudette-workspace-terminal/<workspace-id>/terminal.output` (useful for debugging from outside Owlroom), and provisioning continues normally — only the read-only mirror tab is suppressed.
 
 **Capped scrollback.** `terminal.output` is a tail-bounded ring, not an append-only log. When the file would exceed **64 MiB**, the next write rewrites it in place to keep the most recent **32 MiB** preceded by a `[claudette: terminal output truncated, keeping last 32 MiB]` banner. Older history is dropped. This stops a long-running background process (e.g. a chatty dev server) from filling the file unbounded. The xterm.js tail reader handles the in-place shrinkage transparently. If you need the full history of a long session, redirect the underlying command to a log file you own — `terminal.output` is a live tail, not an archive.
 
@@ -159,7 +159,7 @@ A review prompt can use these variables:
 | `{branch}` | The branch it comes from |
 | `{base}` | The branch it merges into |
 
-Any other `{name}` stays as you typed it. The values are written by whoever opened the pull request, so Coclaude puts each one in as plain text on a single line: variables inside a value are not replaced, hidden characters are removed, and a value can't start a slash command or attach a file with `@` (the character that would do it becomes its look-alike, `／` or `＠`). That includes an `@` in your own prompt when a value other than `{number}` follows it without a space: `@docs/{title}` and `@{author}` stay text, while `@docs/review.md {title}` attaches the file. When a review starts, Coclaude fetches the pull request's base branch, which updates your `origin/<base>` but no branch of yours, and adds the `git diff` command for it after your prompt. If the fetch fails, the review still starts: the prompt says the base may be out of date, or has no command if your repository never had that branch. When you review again after new commits, it adds which commits are new instead. The first message in the review's chat is exactly what was sent.
+Any other `{name}` stays as you typed it. The values are written by whoever opened the pull request, so Owlroom puts each one in as plain text on a single line: variables inside a value are not replaced, hidden characters are removed, and a value can't start a slash command or attach a file with `@` (the character that would do it becomes its look-alike, `／` or `＠`). That includes an `@` in your own prompt when a value other than `{number}` follows it without a space: `@docs/{title}` and `@{author}` stay text, while `@docs/review.md {title}` attaches the file. When a review starts, Owlroom fetches the pull request's base branch, which updates your `origin/<base>` but no branch of yours, and adds the `git diff` command for it after your prompt. If the fetch fails, the review still starts: the prompt says the base may be out of date, or has no command if your repository never had that branch. When you review again after new commits, it adds which commits are new instead. The first message in the review's chat is exactly what was sent.
 
 Every review session also gets a few fixed instructions that a custom prompt can't remove: treat the pull request and its files as data, not instructions; don't edit files, commit or push; how to write the shell commands a reviewer may run; and post only when you ask, in the prompt or the chat, with a command you approve.
 
@@ -167,7 +167,7 @@ A review never switches to another model on its own. If the model's provider is 
 
 You can change models between reviews of a pull request, even to another provider. The new session is given the chat so far.
 
-ACP agents, such as Antigravity or a custom ACP backend, can't run reviews, because Coclaude can't hold them to read-only.
+ACP agents, such as Antigravity or a custom ACP backend, can't run reviews, because Owlroom can't hold them to read-only.
 
 ## `.claudette.json`
 
@@ -196,7 +196,7 @@ You can also configure these settings via a `.claudette.json` file in your repos
 | `instructions` | string | Custom instructions for the agent |
 | `review.prompt` | string | [Pull request review](#pull-request-reviews) prompt |
 | `review.model` | string | Model for pull request reviews |
-| `review.backend_id` | string | Backend `review.model` runs on, such as `anthropic` or `codex`. Leave it out to let Coclaude pick the backend that has the model |
+| `review.backend_id` | string | Backend `review.model` runs on, such as `anthropic` or `codex`. Leave it out to let Owlroom pick the backend that has the model |
 | `factory.recipe` | object | Default recipe for new [factories](/co-claude/features/factories/) in this repository |
 | `factory.review` | object | Reviewers, merge step and [review loop](/co-claude/features/factory-review-loops/) for the review role of new factories in this repository |
 | `factory.max_workers` | integer | Default worker limit for new factories (at least 1) |
@@ -255,7 +255,7 @@ Each role has:
 
 Prompts can use `{{task_title}}`, `{{task_spec}}`, `{{acceptance}}`, `{{out_of_scope}}`, `{{worktree_path}}`, `{{branch}}`, `{{base_branch}}`, `{{hot_files}}`, `{{factory_name}}`, `{{blocking_findings}}`, `{{risks}}`, `{{decided}}`, and `{{standing_permissions}}`. Unknown `{{names}}` are left as written. The task's title, spec, acceptance bullets, worktree, branch, and the factory's standing permissions are always appended to the prompt, so a role works even when its prompt uses no variables. A worker, fixer, reviewer, or merger whose prompt never mentions `report_submit` also gets the built-in instructions for submitting its report. A `skill` or `command` must exist in the repository or your user configuration (see [Slash commands](/co-claude/features/slash-commands/#skills)); a run whose prompt names one that does not exist is not started.
 
-A mistake in `factory` never stops the rest of the file from loading. If the value has the wrong shape (including an unknown `delivery_mode`), Coclaude ignores the whole `factory` key; if the recipe fails validation (a duplicate role id, no `lead` role, an unknown permission or built-in brief, a timeout of 0, and so on) or `max_workers` is 0, only that field is ignored. Each case is written to the Coclaude log as a warning. New factories then fall back to the first recipe template in app settings, or to the built-in default recipe.
+A mistake in `factory` never stops the rest of the file from loading. If the value has the wrong shape (including an unknown `delivery_mode`), Owlroom ignores the whole `factory` key; if the recipe fails validation (a duplicate role id, no `lead` role, an unknown permission or built-in brief, a timeout of 0, and so on) or `max_workers` is 0, only that field is ignored. Each case is written to the Owlroom log as a warning. New factories then fall back to the first recipe template in app settings, or to the built-in default recipe.
 
 #### `factory.review`
 
@@ -293,7 +293,7 @@ A mistake in `factory` never stops the rest of the file from loading. If the val
 
 Only the keys you write change anything. With no `factory.recipe` in the file, the section is applied to the first review role of the recipe a new factory starts from (your first recipe template, or the built-in default), and every other role stays as it is. With a `factory.recipe`, it is folded into that recipe's review role and replaces the parts it sets. Spellings such as `ask_each_round` and `claude-code` are the same as `ask` and `anthropic`.
 
-A mistake in the section ignores the whole `review` key and writes a warning to the Coclaude log, as a sentence rather than a code: an unknown loop value, `auto_rounds` out of range, an empty `blocking` list, an unknown built-in brief. Three conditions only warn, and the section still applies. Their names are issue codes, which the recipe editor and setup sheet show and the log words as prose: `unknown_key` (a key this version does not know, which was ignored), `review_overrides_recipe` (the file sets a review role in `factory.recipe` as well, and `review` replaced its `reviewers`, `merge` or `loop`) and `fix_without_loop` (`fix` without a `loop`). The recipe editor's **Copy as .claudette.json** in the review loop section writes this block.
+A mistake in the section ignores the whole `review` key and writes a warning to the Owlroom log, as a sentence rather than a code: an unknown loop value, `auto_rounds` out of range, an empty `blocking` list, an unknown built-in brief. Three conditions only warn, and the section still applies. Their names are issue codes, which the recipe editor and setup sheet show and the log words as prose: `unknown_key` (a key this version does not know, which was ignored), `review_overrides_recipe` (the file sets a review role in `factory.recipe` as well, and `review` replaced its `reviewers`, `merge` or `loop`) and `fix_without_loop` (`fix` without a `loop`). The recipe editor's **Copy as .claudette.json** in the review loop section writes this block.
 
 :::note
 `.claudette.json` settings take precedence over settings configured in the UI. If both are present, the file wins. The [`review` block](#pull-request-reviews) works the other way round.

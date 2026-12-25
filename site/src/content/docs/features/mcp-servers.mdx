@@ -3,11 +3,11 @@ title: MCP servers
 description: Detect, configure, and supervise Model Context Protocol servers per repository.
 ---
 
-Coclaude discovers Model Context Protocol (MCP) servers from every place Claude Code looks, lets you pick which ones each repository should activate, and supervises their connections so a misconfigured server doesn't hang the agent.
+Owlroom discovers Model Context Protocol (MCP) servers from every place Claude Code looks, lets you pick which ones each repository should activate, and supervises their connections so a misconfigured server doesn't hang the agent.
 
 ## How detection works
 
-When you open a repository, Coclaude scans four sources and merges the results by name (later sources override earlier ones):
+When you open a repository, Owlroom scans four sources and merges the results by name (later sources override earlier ones):
 
 1. **`~/.claude.json` → `mcpServers`** — your user-global MCP entries.
 2. **`~/.claude.json` → `projects[<repo path>].mcpServers`** — user-scoped project entries.
@@ -16,7 +16,7 @@ When you open a repository, Coclaude scans four sources and merges the results b
 
 Anything contributed by an enabled Claude Code plugin is added on top, without overriding an explicit config of the same name.
 
-This mirrors what Claude Code itself does — running an agent inside a worktree picks up the same set even if Coclaude never opened the UI.
+This mirrors what Claude Code itself does — running an agent inside a worktree picks up the same set even if Owlroom never opened the UI.
 
 ## The MCP settings panel
 
@@ -26,13 +26,13 @@ The panel shows three things per server:
 
 - **Name** — the key in the `mcpServers` object.
 - **Source** — which of the four scopes contributed it (`user_global_config`, `user_project_config`, `project_mcp_json`, `repo_local_config`, or `plugin`).
-- **Enabled** — whether Coclaude will pass this server to the spawned `claude` process via `--mcp-config`.
+- **Enabled** — whether Owlroom will pass this server to the spawned `claude` process via `--mcp-config`.
 
 The first enabled state follows `~/.claude.json`'s `disabledMcpServers` list, so a server you disabled in another tool stays disabled here.
 
 ## Supervision and status
 
-Coclaude doesn't speak MCP protocol directly — it passes `--mcp-config` to the Claude CLI subprocess. For agents other than Claude, it checks the servers before a turn and watches the agent for connection failures. A Claude session gets the enabled servers when it starts; use `/mcp` in the terminal to see their state. Restart the session after you change the list.
+Owlroom doesn't speak MCP protocol directly — it passes `--mcp-config` to the Claude CLI subprocess. For agents other than Claude, it checks the servers before a turn and watches the agent for connection failures. A Claude session gets the enabled servers when it starts; use `/mcp` in the terminal to see their state. Restart the session after you change the list.
 
 Each server moves through a small state machine:
 
@@ -43,7 +43,7 @@ Each server moves through a small state machine:
 | **Failed** | Validation failed or the agent reported a terminal error (`ECONNRESET`, `ETIMEDOUT`, `Connection closed`, ...). |
 | **Disabled** | Manually disabled in the settings panel. |
 
-Status changes broadcast to the UI via `tokio::sync::watch`, so the indicator updates the instant something flips. The terminal-error pattern list is the same one Claude Code uses internally; if Claude considers a connection terminally broken, Coclaude does too.
+Status changes broadcast to the UI via `tokio::sync::watch`, so the indicator updates the instant something flips. The terminal-error pattern list is the same one Claude Code uses internally; if Claude considers a connection terminally broken, Owlroom does too.
 
 The supervisor lives in the `claudette` library crate, so the same behavior applies whether you're running the desktop app or the standalone `claudette-server` for [remote machines](/co-claude/features/remote-workspaces/).
 
@@ -51,7 +51,7 @@ The supervisor lives in the `claudette` library crate, so the same behavior appl
 
 A server's transport is read from the explicit `type` field in its config: `"stdio"`, `"http"`, or `"sse"`.
 
-When detection runs, Coclaude **normalizes** every parsed config by inserting `"type": "stdio"` if no `type` is present — so a config with a `url` but no `type` is persisted and validated as stdio (the runtime fallback heuristic for URL-only configs is unreachable for saved servers). In practice this means:
+When detection runs, Owlroom **normalizes** every parsed config by inserting `"type": "stdio"` if no `type` is present — so a config with a `url` but no `type` is persisted and validated as stdio (the runtime fallback heuristic for URL-only configs is unreachable for saved servers). In practice this means:
 
 - For HTTP servers, you must set `"type": "http"` explicitly.
 - For SSE servers, you must set `"type": "sse"` explicitly.

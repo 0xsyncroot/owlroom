@@ -1,9 +1,9 @@
 ---
 title: Notifications and sounds
-description: When Coclaude calls you, a sound for each kind of event, and OpenPeon sound packs.
+description: When Owlroom calls you, a sound for each kind of event, and OpenPeon sound packs.
 ---
 
-Coclaude calls you when an agent needs an answer, when it finishes and when something goes wrong. It stays quiet about the session you are looking at. You can choose a sound for each kind of event, or use a sound pack from [OpenPeon](https://peonping.github.io/registry/packs/).
+Owlroom calls you when an agent needs an answer, when it finishes and when something goes wrong. It stays quiet about the session you are looking at. You can choose a sound for each kind of event, or use a sound pack from [OpenPeon](https://peonping.github.io/registry/packs/).
 
 ## Events
 
@@ -19,7 +19,7 @@ Five events can play a sound:
 
 ## Tags
 
-When somebody tags you with `@`, a notice such as "Mai tagged you in Checkout" appears at the top right of the Coclaude window for 12 seconds. A click opens the session. While the window is hidden, the notice comes from the system. The session also gets a purple dot. See [Tag people](/co-claude/features/working-together/#tag-people).
+When somebody tags you with `@`, a notice such as "Mai tagged you in Checkout" appears at the top right of the Owlroom window for 12 seconds. A click opens the session. While the window is hidden, the notice comes from the system. The session also gets a purple dot. See [Tag people](/co-claude/features/working-together/#tag-people).
 
 ## Settings
 
@@ -33,7 +33,7 @@ Open **Settings → Keyboard and notifications**:
 
 ## Which sound plays
 
-For each event Coclaude uses the first of these that is set:
+For each event Owlroom uses the first of these that is set:
 
 1. The **per-event** setting (e.g. `notification_sound_finished`)
 2. The **global** notification sound, if set
@@ -42,12 +42,12 @@ For each event Coclaude uses the first of these that is set:
 
 ## OpenPeon sound packs
 
-[OpenPeon](https://peonping.github.io/registry/packs/) is a community sound-pack registry. Each pack ships a set of category-tagged sound files that map onto Coclaude's notification events (`input.required`, `task.acknowledge`, `task.complete`, `task.error`, `session.start`).
+[OpenPeon](https://peonping.github.io/registry/packs/) is a community sound-pack registry. Each pack ships a set of category-tagged sound files that map onto Owlroom's notification events (`input.required`, `task.acknowledge`, `task.complete`, `task.error`, `session.start`).
 
 Switching the **sound source** in Settings to "OpenPeon" reveals a pack browser that lets you:
 
 - Search the public registry by name, language, or category
-- **Install** a pack (Coclaude downloads a tarball of the pack's source ref from GitHub and extracts it locally)
+- **Install** a pack (Owlroom downloads a tarball of the pack's source ref from GitHub and extracts it locally)
 - **Update** an installed pack by re-downloading its current source ref
 - **Delete** an installed pack
 - Switch the **active pack** from the list of installed ones
@@ -56,19 +56,19 @@ The relevant settings keys (for the curious) are `cesp_active_pack`, `cesp_volum
 
 ### Who owns the sounds
 
-Other people make the packs, and Coclaude does not check them. Some use voices or sounds from films and games. Before you use a pack at work or in a recording, check that you may.
+Other people make the packs, and Owlroom does not check them. Some use voices or sounds from films and games. Before you use a pack at work or in a recording, check that you may.
 
 A melodic one to start with is **[Elise](https://github.com/utensils/openpeon-elise-soundpack)** by Utensils, the authors of the original Claudette. It is built around Beethoven's *Für Elise* and is in the in-app browser.
 
 ## Tray and system notifications
 
-Notifications also work while Coclaude is minimised, hidden behind another app, or in the system tray.
+Notifications also work while Owlroom is minimised, hidden behind another app, or in the system tray.
 
 Native notifications are integrated with the system tray:
 
 - macOS uses `mac-notification-sys` for click-to-navigate banners
 - Linux uses `tauri-plugin-notification`
-- Windows shows them at the bottom right, under the name Coclaude. A click opens the session, also later in the notification center, where a missed notice stays. **Settings → System → Notifications** in Windows can turn them off
+- Windows shows them at the bottom right, under the name Owlroom. A click opens the session, also later in the notification center, where a missed notice stays. **Settings → System → Notifications** in Windows can turn them off
 
 The tray icon and the dots in the sidebar show which sessions need you, also with the sound off.
 

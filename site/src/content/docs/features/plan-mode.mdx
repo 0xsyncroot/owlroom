@@ -25,7 +25,7 @@ Per session by default:
 
 Per-session toggles (toolbar chip, `Shift + Tab`, `/plan`) are sticky: an explicit on/off persists for that chat session and survives app restart, session swap, and rejoining a remote session. The global default only applies the first time a session is opened with no prior choice.
 
-Codex sessions use Codex's `collaborationMode: plan` workflow. Codex may still run non-mutating exploration commands while planning, then Coclaude surfaces Codex's completed plan in the same approval card before implementation begins.
+Codex sessions use Codex's `collaborationMode: plan` workflow. Codex may still run non-mutating exploration commands while planning, then Owlroom surfaces Codex's completed plan in the same approval card before implementation begins.
 
 From the [CLI](/co-claude/features/cli-client/):
 
@@ -61,7 +61,7 @@ Denying without feedback is allowed but rarely useful — the agent has no signa
 
 ## Asking questions mid-turn
 
-Plan mode and the broader **AskUserQuestion** mechanism share the same approval surface. When an agent inside Coclaude asks a structured question (the `AskUserQuestion` tool), it pauses with the same attention/notification pathway and surfaces a question card with the available options.
+Plan mode and the broader **AskUserQuestion** mechanism share the same approval surface. When an agent inside Owlroom asks a structured question (the `AskUserQuestion` tool), it pauses with the same attention/notification pathway and surfaces a question card with the available options.
 
 Resolve it by clicking your answer, or via the CLI:
 
@@ -74,7 +74,7 @@ claudette chat answer <session-id> <tool-use-id> \
 
 ## Resolving from the CLI
 
-Both plan approvals and AskUserQuestion answers can be resolved without opening the GUI — useful for orchestration agents driving Coclaude over the IPC socket. This works for agents other than Claude. Answer a Claude session in its terminal.
+Both plan approvals and AskUserQuestion answers can be resolved without opening the GUI — useful for orchestration agents driving Owlroom over the IPC socket. This works for agents other than Claude. Answer a Claude session in its terminal.
 
 ```sh
 # Approve a plan

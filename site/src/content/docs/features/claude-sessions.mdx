@@ -3,11 +3,11 @@ title: Claude sessions
 description: Every session runs the real Claude Code. Use it as a chat or as a terminal, and see at a glance which session needs you.
 ---
 
-A Claude session in Coclaude is the real, installed `claude` CLI. Coclaude starts it, keeps it next to your other sessions, and shows it as a chat or as a terminal. It never uses `claude -p`.
+A Claude session in Owlroom is the real, installed `claude` CLI. Owlroom starts it, keeps it next to your other sessions, and shows it as a chat or as a terminal. It never uses `claude -p`.
 
-Opening a session is the same as typing `claude` in that folder. Your sign-in, model, MCP servers, plugins, hooks and `CLAUDE.md` apply. Coclaude changes one thing: the [permission mode](#permissions-are-bypassed-by-default).
+Opening a session is the same as typing `claude` in that folder. Your sign-in, model, MCP servers, plugins, hooks and `CLAUDE.md` apply. Owlroom changes one thing: the [permission mode](#permissions-are-bypassed-by-default).
 
-Coclaude adds only what it needs to manage the session: its id, and hooks that report what Claude is doing. It also passes what you set in Coclaude on purpose: a project's instructions and MCP servers, extra folders, and your [Claude CLI flags](/co-claude/features/agent-configuration/#claude-cli-flags).
+Owlroom adds only what it needs to manage the session: its id, and hooks that report what Claude is doing. It also passes what you set in Owlroom on purpose: a project's instructions and MCP servers, extra folders, and your [Claude CLI flags](/co-claude/features/agent-configuration/#claude-cli-flags).
 
 ## Start a session
 
@@ -15,13 +15,13 @@ Coclaude adds only what it needs to manage the session: its id, and hooks that r
 - Right-click a session and choose **New session** for another one. For a session with its own copy of the files, the entry is **New session on the same files**.
 - Right-click a project or a session and choose [**New lead session…**](/co-claude/features/lead-sessions/) to let one session open others.
 
-The first time in a folder, Claude Code asks whether you trust it. Coclaude shows this as a dialog, **Trust this folder?**, with the folder and the computer. **Trust folder** goes on and **Cancel** doesn't open the session. `Escape` puts the dialog away; **Show question** brings it back. Only the person at the computer that runs the session can answer.
+The first time in a folder, Claude Code asks whether you trust it. Owlroom shows this as a dialog, **Trust this folder?**, with the folder and the computer. **Trust folder** goes on and **Cancel** doesn't open the session. `Escape` puts the dialog away; **Show question** brings it back. Only the person at the computer that runs the session can answer.
 
-Other questions that Claude Code asks at its start, such as its warning about skipped permissions, appear in the same place with Claude Code's own words. When Coclaude can't show a question, it switches to the terminal and says "Claude Code asks something here".
+Other questions that Claude Code asks at its start, such as its warning about skipped permissions, appear in the same place with Claude Code's own words. When Owlroom can't show a question, it switches to the terminal and says "Claude Code asks something here".
 
 ## Permissions are bypassed by default
 
-Coclaude starts Claude with `--dangerously-skip-permissions`. Claude then runs commands and changes files **without asking you**.
+Owlroom starts Claude with `--dangerously-skip-permissions`. Claude then runs commands and changes files **without asking you**.
 
 To change this, open **Settings → Claude → Open Claude with**:
 
@@ -32,7 +32,7 @@ The change applies to the next session you open or restart. For a session that r
 
 Two exceptions:
 
-- **As root** on Linux or macOS, Claude refuses this mode. Coclaude opens it in `auto` mode and says so.
+- **As root** on Linux or macOS, Claude refuses this mode. Owlroom opens it in `auto` mode and says so.
 - **Code you have not trusted yet**, such as a pull request from a fork, never opens with permissions bypassed. See [Untrusted code](/co-claude/features/untrusted-code/).
 
 :::caution[Other people in your session]
@@ -48,7 +48,7 @@ A session has two views of the same Claude. Switch with **Chat** and **Terminal*
 
 New sessions open as a chat. To change that, set **Settings → Claude → Open sessions as** to **Terminal**. Claude is the same in both.
 
-Some commands of Claude Code, like `/config`, open a menu that only the terminal can show. Coclaude then switches to the terminal and says "Continue in the terminal". It goes back to the chat when you are done.
+Some commands of Claude Code, like `/config`, open a menu that only the terminal can show. Owlroom then switches to the terminal and says "Continue in the terminal". It goes back to the chat when you are done.
 
 ## Send messages
 
@@ -82,7 +82,7 @@ A long text that you paste is folded in the box. Claude gets all of it.
 
 While the mode isn't the one the session was started with, it stands beside the model under the message box. Click it there to change it back.
 
-The entries that run a command, and the permission mode, wait until Claude is done. When Claude Code doesn't offer a mode, Coclaude says "Claude doesn't offer this mode here."
+The entries that run a command, and the permission mode, wait until Claude is done. When Claude Code doesn't offer a mode, Owlroom says "Claude doesn't offer this mode here."
 
 ### Commands and names
 
@@ -90,7 +90,7 @@ The entries that run a command, and the permission mode, wait until Claude is do
 - `@` lists people first, then files and [documents](/co-claude/features/documents/). A file name tells Claude which file you mean. For a session on another machine only people are listed. A person's name [tags that person](/co-claude/features/working-together/#tag-people).
 - The microphone writes what you say. See [Voice input](/co-claude/features/voice-input/).
 
-Under the box you see the project, the branch, the model and the effort. Click the model to change it. Coclaude types `/model` or `/effort` into Claude for you.
+Under the box you see the project, the branch, the model and the effort. Click the model to change it. Owlroom types `/model` or `/effort` into Claude for you.
 
 ### More for a message
 
@@ -148,21 +148,21 @@ The right panel has three tabs: **Overview**, **Files** and **Changes**. It is o
 ## Leave, stop, close
 
 - **Leave**: go to another session and Claude goes on working.
-- **Close the window** while Claude works, or while **Share this machine** is on: Coclaude goes to the system tray, Claude goes on, and people on other machines stay connected. Start Coclaude again, or click its tray icon, to get the window back. Otherwise closing the window ends Coclaude. The conversations stay.
+- **Close the window** while Claude works, or while **Share this machine** is on: Owlroom goes to the system tray, Claude goes on, and people on other machines stay connected. Start Owlroom again, or click its tray icon, to get the window back. Otherwise closing the window ends Owlroom. The conversations stay.
 - **Stop Claude** in the session's menu ends Claude Code for everybody in the session. The conversation stays. **Restart Claude** continues it.
 - **Sleep** stops everything that runs for a session and keeps its files and conversation. See [Many sessions on small machines](/co-claude/features/many-sessions/#sleep).
 - **Archive** takes the session off the list and keeps its conversation, so you can restore it. The project's folder stays as it is. When the session has its own copy of the files, that goes and its branch stays, unless you turned on [**Delete branch on archive**](/co-claude/features/settings/#delete-branch-on-archive).
 
 ## The session names itself
 
-You don't have to name a session. Coclaude shows the first of these that it has:
+You don't have to name a session. Owlroom shows the first of these that it has:
 
 1. The name you typed. To rename a session, double-click its name at the top, or right-click it and choose **Rename**.
 2. The title that Claude Code gives the conversation. It appears after the first answer.
 3. The first words of the first message.
 4. "New session" with the time it was opened.
 
-When a session has its own copy of the files, the branch of the copy starts with a made-up name. Claude's first title renames it too, once, as long as nothing was pushed. Coclaude never renames the branch in the project's own folder.
+When a session has its own copy of the files, the branch of the copy starts with a made-up name. Claude's first title renames it too, once, as long as nothing was pushed. Owlroom never renames the branch in the project's own folder.
 
 A [lead](/co-claude/features/lead-sessions/) is called "Lead", and a session that it opened has the name the lead gave it. Claude's title doesn't replace these names, because the sessions use them to write to each other. You can still rename them.
 
@@ -172,23 +172,23 @@ A [lead](/co-claude/features/lead-sessions/) is called "Lead", and a session tha
 
 ## Messages from elsewhere
 
-Scheduled messages, the [`claudette` CLI](/co-claude/features/cli-client/), the mobile app and automatic CI fixes type into the same running session. If Claude is showing a question or a permission prompt, Coclaude does not press Enter for them, because that could approve something. The message fails with "Claude is waiting for an answer in its terminal".
+Scheduled messages, the [`claudette` CLI](/co-claude/features/cli-client/), the mobile app and automatic CI fixes type into the same running session. If Claude is showing a question or a permission prompt, Owlroom does not press Enter for them, because that could approve something. The message fails with "Claude is waiting for an answer in its terminal".
 
 ## Sign-in and gateways
 
-The CLI gets your environment unchanged, including `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_CUSTOM_HEADERS`, `CLAUDE_CODE_OAUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK` and `ANTHROPIC_FOUNDRY_API_KEY`. An internal gateway works the same way it does in your own terminal. See [Shell environment](/co-claude/features/shell-environment/) for how Coclaude reads your shell profile. On Windows there is no profile capture, so set these as user environment variables, not in `$PROFILE`.
+The CLI gets your environment unchanged, including `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_CUSTOM_HEADERS`, `CLAUDE_CODE_OAUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK` and `ANTHROPIC_FOUNDRY_API_KEY`. An internal gateway works the same way it does in your own terminal. See [Shell environment](/co-claude/features/shell-environment/) for how Owlroom reads your shell profile. On Windows there is no profile capture, so set these as user environment variables, not in `$PROFILE`.
 
-Coclaude adds one variable of its own: `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1`. Without it, Claude Code clones its official plugin list from GitHub when a session starts, and on a machine that can't reach GitHub every session keeps trying. Plugins and marketplaces you already have keep working. To let Claude Code fetch the list by itself, set the variable to `0` in your environment, or add it once with `/plugin marketplace add anthropics/claude-plugins-official`.
+Owlroom adds one variable of its own: `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1`. Without it, Claude Code clones its official plugin list from GitHub when a session starts, and on a machine that can't reach GitHub every session keeps trying. Plugins and marketplaces you already have keep working. To let Claude Code fetch the list by itself, set the variable to `0` in your environment, or add it once with `/plugin marketplace add anthropics/claude-plugins-official`.
 
 ## What Claude sessions do not use
 
 <a id="what-is-different-from-the-old-chat-view"></a>
 
-Coclaude also has a chat view of its own for agents such as Codex. Some of its features are not part of Claude sessions:
+Owlroom also has a chat view of its own for agents such as Codex. Some of its features are not part of Claude sessions:
 
 - [Checkpoints](/co-claude/features/checkpoints-and-forking/) and the cost and tokens of each message. Use Claude Code's own `/rewind` and `/usage`.
 - The settings under **Settings → Other agents**, and [pinned prompt](/co-claude/features/pinned-prompts/) buttons.
-- Coclaude's own agent tools (scheduling, documents, cards and file delivery). The [MCP servers](/co-claude/features/mcp-servers/) that you turned on for the project are connected.
+- Owlroom's own agent tools (scheduling, documents, cards and file delivery). The [MCP servers](/co-claude/features/mcp-servers/) that you turned on for the project are connected.
 - [Factories](/co-claude/features/factories/), because they need `claude -p`. They work with other agents.
 
 Conversations with Claude from older versions stay readable: right-click the session and choose **Earlier chat**. New messages go to Claude Code.

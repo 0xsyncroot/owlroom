@@ -3,7 +3,7 @@ title: Remote machines
 description: Pair two machines, run a server without a screen, and work on another machine's projects.
 ---
 
-Coclaude can connect to Coclaude on another machine over an encrypted connection. The projects, sessions and terminals of that machine then appear next to your own.
+Owlroom can connect to Owlroom on another machine over an encrypted connection. The projects, sessions and terminals of that machine then appear next to your own.
 
 To work with other people in one Claude session, start with [Working together](/co-claude/features/working-together/). This page is about the connection itself.
 
@@ -51,7 +51,7 @@ On startup it prints the connection string:
 claudette-server vX.Y.Z listening on wss://0.0.0.0:7683
 Name: Work Laptop
 
-Connection string (paste into Coclaude):
+Connection string (paste into Owlroom):
   claudette://work-laptop.local:7683/aBcDeFgH1234...
 ```
 
@@ -63,11 +63,11 @@ At startup the standalone server also captures the user's login-shell environmen
 
 ### On the same network
 
-The other machine appears in the sidebar under **Nearby**. Click **Connect** and enter the pairing token, which is the last part of its connection string. Check **Your name** and **Your role**, then click **Pair**. Before sending the token, Coclaude checks that the server's TLS certificate matches the fingerprint it advertised on the network. If it doesn't match, pairing is refused and the token is never sent.
+The other machine appears in the sidebar under **Nearby**. Click **Connect** and enter the pairing token, which is the last part of its connection string. Check **Your name** and **Your role**, then click **Pair**. Before sending the token, Owlroom checks that the server's TLS certificate matches the fingerprint it advertised on the network. If it doesn't match, pairing is refused and the token is never sent.
 
 ### With the connection string
 
-Click **Add remote machine** at the bottom of the sidebar and paste the whole connection string. Check **Your name**, which starts as your computer's name, and add **Your role** if you like. People in the same session see them. Then click **Connect**. Coclaude signs in and keeps a session token. The token stays on the Rust side and is never handed to the webview.
+Click **Add remote machine** at the bottom of the sidebar and paste the whole connection string. Check **Your name**, which starts as your computer's name, and add **Your role** if you like. People in the same session see them. Then click **Connect**. Owlroom signs in and keeps a session token. The token stays on the Rust side and is never handed to the webview.
 
 ### In the sidebar
 
@@ -75,11 +75,11 @@ Each machine is a group with its own header, and each group scrolls by itself. S
 
 ### Stay connected
 
-- **Auto-connect.** Paired machines connect again each time Coclaude starts. **Disconnect** turns this off for that machine, and **Connect** turns it on again. Both are on the machine's row and in its right-click menu.
-- **Reconnect.** If a connection drops (server restart, sleep, network change), Coclaude shows a toast and keeps retrying in the background. A connection that goes silent without closing is treated as dropped after about 45 seconds. If the connection drops, or a server stops answering a request for 10 minutes, the request fails with an error saying the server may still have completed it; Coclaude never resends it on its own. Retries start after 1 second and back off to every 30 seconds. The machine's header says "Reconnecting…" while a retry is pending; click **Stop reconnecting** on it to end that.
-- **Pair again.** Coclaude stops retrying and asks you to pair again when the server no longer accepts this device (its pairing was reset or this device's session was revoked) or when its certificate changes. A certificate can change because the server was reinstalled or its config was reset, but a mismatch can also mean someone is impersonating the server. Pairing again with the server's token updates the saved entry instead of adding a duplicate.
-- **Missed updates.** Plan approvals and agent questions raised while you were disconnected appear when you reconnect or open that chat. When you reconnect, or a busy connection falls behind and drops events, Coclaude reloads that server's sessions and each loaded chat, so a turn that finished in the meantime no longer shows as running.
-- **Forget machine** in the machine's right-click menu, or the **X** on a machine that isn't connected, revokes this device's session on that server, connecting briefly to do so. If the server can't be reached, the entry is still removed and Coclaude tells you the session is still valid; use **Reset pairing** on that machine to revoke it.
+- **Auto-connect.** Paired machines connect again each time Owlroom starts. **Disconnect** turns this off for that machine, and **Connect** turns it on again. Both are on the machine's row and in its right-click menu.
+- **Reconnect.** If a connection drops (server restart, sleep, network change), Owlroom shows a toast and keeps retrying in the background. A connection that goes silent without closing is treated as dropped after about 45 seconds. If the connection drops, or a server stops answering a request for 10 minutes, the request fails with an error saying the server may still have completed it; Owlroom never resends it on its own. Retries start after 1 second and back off to every 30 seconds. The machine's header says "Reconnecting…" while a retry is pending; click **Stop reconnecting** on it to end that.
+- **Pair again.** Owlroom stops retrying and asks you to pair again when the server no longer accepts this device (its pairing was reset or this device's session was revoked) or when its certificate changes. A certificate can change because the server was reinstalled or its config was reset, but a mismatch can also mean someone is impersonating the server. Pairing again with the server's token updates the saved entry instead of adding a duplicate.
+- **Missed updates.** Plan approvals and agent questions raised while you were disconnected appear when you reconnect or open that chat. When you reconnect, or a busy connection falls behind and drops events, Owlroom reloads that server's sessions and each loaded chat, so a turn that finished in the meantime no longer shows as running.
+- **Forget machine** in the machine's right-click menu, or the **X** on a machine that isn't connected, revokes this device's session on that server, connecting briefly to do so. If the server can't be reached, the entry is still removed and Owlroom tells you the session is still valid; use **Reset pairing** on that machine to revoke it.
 
 ## What works on another machine
 

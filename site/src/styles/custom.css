@@ -1,5 +1,5 @@
 /*
- * Site-wide theme: maps the Coclaude design tokens (tokens.generated.css,
+ * Site-wide theme: maps the Owlroom design tokens (tokens.generated.css,
  * generated from the app's theme.css) onto Starlight's variables, then styles
  * the header, sidebar, prose, tables, code, callouts and pagination to the
  * design system's surfaces and type. Loaded on every route.

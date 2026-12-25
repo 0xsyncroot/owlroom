@@ -6,7 +6,7 @@ authors = ["0xsyncroot"]
 license = "MIT"
 repository = "https://github.com/0xsyncroot/co-claude"
 homepage = "https://github.com/0xsyncroot/co-claude"
-description = "Command-line client for the Coclaude desktop app"
+description = "Command-line client for the Owlroom desktop app"
 
 [[bin]]
 # `cargo build` produces `target/release/claudette` — the user-facing

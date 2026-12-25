@@ -22,9 +22,9 @@ In the chat view, select a model from the dropdown in the header. For Claude, th
 | **Haiku 5.5** | `haiku` | Fastest, most affordable. Native 1M context window |
 | **Fable 5.2** | `claude-fable-5-2` | Latest Fable; Anthropic's most capable widely released model. Native 1M context window (no extra usage), full effort support incl. XHigh, fast mode |
 
-On the Anthropic API, Coclaude pins Claude Code's `opus`, `sonnet`, `haiku` and `fable` nicknames to the versions listed here by setting `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL` and `ANTHROPIC_DEFAULT_FABLE_MODEL`. It does this only when it starts Claude with a model that a task or command named; a session you open yourself is left alone. The version shown is then the version that runs, whichever Claude Code you have installed, and the same applies to subagents the agent starts with one of those nicknames. Claude Code older than v2.1.354 still runs Opus 5.6 and Sonnet 5.6 this way, but logs that it doesn't recognize them and turns off its advisor tool; update Claude Code to avoid that.
+On the Anthropic API, Owlroom pins Claude Code's `opus`, `sonnet`, `haiku` and `fable` nicknames to the versions listed here by setting `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL` and `ANTHROPIC_DEFAULT_FABLE_MODEL`. It does this only when it starts Claude with a model that a task or command named; a session you open yourself is left alone. The version shown is then the version that runs, whichever Claude Code you have installed, and the same applies to subagents the agent starts with one of those nicknames. Claude Code older than v2.1.354 still runs Opus 5.6 and Sonnet 5.6 this way, but logs that it doesn't recognize them and turns off its advisor tool; update Claude Code to avoid that.
 
-To use a different version, set the variable yourself, in your shell, a workspace env provider, or the `env` block of a Claude Code settings file, and Coclaude leaves it alone. Coclaude doesn't pin anything for alternative backends, or when `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY` or `ANTHROPIC_BASE_URL` is set in the environment or in a settings file's `env` block (managed, project or user). In those cases, and with server-managed or MDM-deployed settings it can't read, the nicknames resolve however your provider, organization settings and installed Claude Code decide, so the version can differ from the label. See [Claude Code model configuration](https://code.claude.com/docs/en/model-config#model-aliases).
+To use a different version, set the variable yourself, in your shell, a workspace env provider, or the `env` block of a Claude Code settings file, and Owlroom leaves it alone. Owlroom doesn't pin anything for alternative backends, or when `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY` or `ANTHROPIC_BASE_URL` is set in the environment or in a settings file's `env` block (managed, project or user). In those cases, and with server-managed or MDM-deployed settings it can't read, the nicknames resolve however your provider, organization settings and installed Claude Code decide, so the version can differ from the label. See [Claude Code model configuration](https://code.claude.com/docs/en/model-config#model-aliases).
 
 Earlier-generation models (Opus 5.5, Opus 5, Fable 5.1, Fable 5, Fable 5 1M, Opus 4.8, Opus 4.8 1M, Opus 4.7, Opus 4.7 1M, Opus 4.6, Opus 4.6 1M, Opus 4.5, Sonnet 5.5, Sonnet 5, Sonnet 4.6, Sonnet 4.6 1M, Sonnet 4.5, Haiku 3.5) remain selectable in the picker as legacy entries.
 
@@ -36,12 +36,12 @@ Set the default model for new sessions in `Settings > Agents and providers > Def
 
 You can change the model on an active chat at any time — from the toolbar dropdown or with the `/model` slash command. Whether the conversation continues depends on whether the swap stays inside the same runtime:
 
-- **Same runtime (no context loss)** — Switching between models that resolve to the same harness keeps the full transcript. The very next turn streams from the new model with every prior message available. For example, two Codex models. Coclaude restarts the agent process with the new model and resumes the same conversation.
-- **Different runtime (context migrated as a prelude)** — Switching to a model whose backend uses a different runtime — e.g., Antigravity to Codex — preserves the conversation by injecting the prior history into the new harness's very first turn. Coclaude reads every persisted message on the session, wraps it in a `<conversation-history>` block, and prepends that block to the user's next message before sending it to the new harness. The persisted chat history in the UI is unchanged; the prelude is only visible to the model on the next turn. Tool calls in the history are rendered as text — the new harness reads them for context but does not re-execute them. The first turn after a cross-runtime switch will be slower and use more input tokens than usual because the whole prior conversation is part of its input.
+- **Same runtime (no context loss)** — Switching between models that resolve to the same harness keeps the full transcript. The very next turn streams from the new model with every prior message available. For example, two Codex models. Owlroom restarts the agent process with the new model and resumes the same conversation.
+- **Different runtime (context migrated as a prelude)** — Switching to a model whose backend uses a different runtime — e.g., Antigravity to Codex — preserves the conversation by injecting the prior history into the new harness's very first turn. Owlroom reads every persisted message on the session, wraps it in a `<conversation-history>` block, and prepends that block to the user's next message before sending it to the new harness. The persisted chat history in the UI is unchanged; the prelude is only visible to the model on the next turn. Tool calls in the history are rendered as text — the new harness reads them for context but does not re-execute them. The first turn after a cross-runtime switch will be slower and use more input tokens than usual because the whole prior conversation is part of its input.
 
 ### When the model's context window is too small
 
-If you switch to a model whose context window can't hold the current conversation, the agent's send fails with a "context length" / "input is too long" error. Coclaude detects that error class and inlines a **"Choose a larger-context model →"** link directly into the chat error banner. Clicking it opens the toolbar's model picker so you can pick a model with a larger window. The conversation is not lost — it stays in the chat panel, and your next send under the new model will resume it via the same in-place or cross-runtime path described above.
+If you switch to a model whose context window can't hold the current conversation, the agent's send fails with a "context length" / "input is too long" error. Owlroom detects that error class and inlines a **"Choose a larger-context model →"** link directly into the chat error banner. Clicking it opens the toolbar's model picker so you can pick a model with a larger window. The conversation is not lost — it stays in the chat panel, and your next send under the new model will resume it via the same in-place or cross-runtime path described above.
 
 ## Reasoning effort
 
@@ -91,12 +91,12 @@ Each sub-agent row is titled with the task description the parent gave it. The s
 - **Parallel agents** — when the agent launches several sub-agents back to back, they roll up under a single **N agents** header with up to 8 per-agent status glyphs (plus a `+N` overflow badge for larger fan-outs), live per-state counts (`2 running · 1 done`), the combined token total and elapsed time. Each sub-agent inside stays individually collapsible.
 - **Long transcripts** — only the latest 8 nested tool calls are shown at first; **Show all N calls** reveals the rest. Long results are clamped behind **Show full result**. An active chat search matches titles, model names, sub-agent types, prompts, nested calls, and results, revealing matches so nothing is hidden.
 
-Coclaude does not show a per-sub-agent cost: the CLI reports only a sub-agent's total tokens, not the input and output split a cost needs.
+Owlroom does not show a per-sub-agent cost: the CLI reports only a sub-agent's total tokens, not the input and output split a cost needs.
 - **Background sub-agents** — a sub-agent started with `run_in_background` keeps updating after the turn that launched it ends: its nested calls, final result, and status land on the completed turn and are saved, so they survive a reload. If the session's CLI process exits while a sub-agent is still marked running, it is marked **stopped**.
 
 ## Data blocks in chat
 
-An agent can show numbers, decisions, plans, screenshots and code as drawn blocks instead of prose: it writes a fenced code block tagged `metrics`, `chart`, `table`, `status`, `callout`, `choice`, `decision`, `plan`, `compare`, `annotate` or `code`, holding JSON, and the transcript draws it. Coclaude tells agents other than Claude about them. Claude sessions do not use data blocks. Every block, with an example of each, the limits, the **Choose** reply and the source line is on the [Rich blocks](/co-claude/features/rich-blocks/) page.
+An agent can show numbers, decisions, plans, screenshots and code as drawn blocks instead of prose: it writes a fenced code block tagged `metrics`, `chart`, `table`, `status`, `callout`, `choice`, `decision`, `plan`, `compare`, `annotate` or `code`, holding JSON, and the transcript draws it. Owlroom tells agents other than Claude about them. Claude sessions do not use data blocks. Every block, with an example of each, the limits, the **Choose** reply and the source line is on the [Rich blocks](/co-claude/features/rich-blocks/) page.
 
 To turn them off, switch off `Settings > Other agents > Draw data blocks`. The transcript then shows the blocks as raw JSON, and new agent sessions are no longer told about them or offered the `claudette://rich-blocks` resource. A session that is already running keeps its system prompt until it restarts.
 
@@ -116,7 +116,7 @@ In plan mode, the agent runs read-only until it produces a plan you explicitly a
 - **Default**: Set in `Settings > Other agents > Default to plan mode`
 - **Slash command**: `/plan` enables plan mode for the next turn
 
-In a Claude session, choose **+**, **Permission mode**, **Plan**, or press `Shift + Tab` in the terminal view. The plan then appears [as a card](/co-claude/features/claude-sessions/#answer-claude) in the chat. Codex sessions use Codex's `collaborationMode: plan` workflow. Codex plan mode allows non-mutating repo inspection while planning; Coclaude shows the completed Codex plan in the normal approval card before sending the implementation turn.
+In a Claude session, choose **+**, **Permission mode**, **Plan**, or press `Shift + Tab` in the terminal view. The plan then appears [as a card](/co-claude/features/claude-sessions/#answer-claude) in the chat. Codex sessions use Codex's `collaborationMode: plan` workflow. Codex plan mode allows non-mutating repo inspection while planning; Owlroom shows the completed Codex plan in the normal approval card before sending the implementation turn.
 
 ## Chrome browser mode
 
@@ -124,7 +124,7 @@ Claude can use your Chrome browser for web tasks. In a Claude session, use `/chr
 
 ## Claude artifacts
 
-A Claude session is the interactive CLI, so it can publish artifacts to claude.ai when your account allows it. Coclaude does not turn this on or off. To turn it off, set `CLAUDE_CODE_ARTIFACT=0` in your shell environment.
+A Claude session is the interactive CLI, so it can publish artifacts to claude.ai when your account allows it. Owlroom does not turn this on or off. To turn it off, set `CLAUDE_CODE_ARTIFACT=0` in your shell environment.
 
 ## Mid-turn steering
 
@@ -142,7 +142,7 @@ claudette chat steer <session-id> "Also update the integration tests"
 
 ## Claude CLI flags
 
-The **Settings > Claude > Claude CLI flags** panel lets you choose which flags Coclaude passes when it starts a Claude session. A running session keeps the flags it started with until you restart it. Flags are discovered at startup by parsing `claude --help`; flags that Coclaude already controls internally (model, session ID, etc.) are filtered out so you can't set them twice. Flags that only work in print mode, such as `--output-format` or `--max-turns`, are never passed.
+The **Settings > Claude > Claude CLI flags** panel lets you choose which flags Owlroom passes when it starts a Claude session. A running session keeps the flags it started with until you restart it. Flags are discovered at startup by parsing `claude --help`; flags that Owlroom already controls internally (model, session ID, etc.) are filtered out so you can't set them twice. Flags that only work in print mode, such as `--output-format` or `--max-turns`, are never passed.
 
 The same page has **Open Claude with**, which decides whether Claude starts with [permissions bypassed](/co-claude/features/claude-sessions/#permissions-are-bypassed-by-default). A `--permission-mode` flag you add here wins over it.
 
@@ -154,7 +154,7 @@ Find a flag under **Browse all flags** and click **Add**. It moves up to **Confi
 - **A value field** (value-taking flags only) for the argument, e.g. a mode for `--permission-mode`.
 - **Clear**, which removes the flag from the list.
 
-Only enabled flags are appended to the `claude` invocation. Disabled flags are omitted entirely — Coclaude never synthesizes a `--no-*` form on your behalf. If you need to pass an explicit negation (e.g., `--no-foo`), enable that negation flag directly from the list if the Claude CLI exposes it as a distinct flag.
+Only enabled flags are appended to the `claude` invocation. Disabled flags are omitted entirely — Owlroom never synthesizes a `--no-*` form on your behalf. If you need to pass an explicit negation (e.g., `--no-foo`), enable that negation flag directly from the list if the Claude CLI exposes it as a distinct flag.
 
 ### Per-repo overrides
 
@@ -170,7 +170,7 @@ An override only takes effect when explicitly set — unset repo fields fall thr
 
 ## Agent providers
 
-Coclaude can use other providers. [Codex](/co-claude/features/providers/openai-codex/#codex) and [Antigravity](/co-claude/features/providers/antigravity/) are their own agents other than Claude. [Ollama](/co-claude/features/providers/ollama/) and the [OpenAI API](/co-claude/features/providers/openai-codex/#openai-api) are models that the `claude` CLI uses, so they open as Claude sessions. These providers are configured in **Settings > Agents and providers**; Codex and Ollama are auto-detected and their model lists refreshed on startup when available, unless you manually turn them off.
+Owlroom can use other providers. [Codex](/co-claude/features/providers/openai-codex/#codex) and [Antigravity](/co-claude/features/providers/antigravity/) are their own agents other than Claude. [Ollama](/co-claude/features/providers/ollama/) and the [OpenAI API](/co-claude/features/providers/openai-codex/#openai-api) are models that the `claude` CLI uses, so they open as Claude sessions. These providers are configured in **Settings > Agents and providers**; Codex and Ollama are auto-detected and their model lists refreshed on startup when available, unless you manually turn them off.
 
 The chat header shows only the controls the current agent supports.
 

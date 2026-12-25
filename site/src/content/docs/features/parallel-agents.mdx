@@ -3,11 +3,11 @@ title: Sessions side by side
 description: Run several agents at the same time in the same project.
 ---
 
-Coclaude can run several agents at the same time, in one project or in many.
+Owlroom can run several agents at the same time, in one project or in many.
 
 ## How it works
 
-**+** next to a project starts a session with your default agent in the project's folder. For Claude that is the real `claude` CLI, as a [Claude session](/co-claude/features/claude-sessions/). Coclaude makes no copy and no branch, and starts no git for it. It is like opening several terminals in the same folder.
+**+** next to a project starts a session with your default agent in the project's folder. For Claude that is the real `claude` CLI, as a [Claude session](/co-claude/features/claude-sessions/). Owlroom makes no copy and no branch, and starts no git for it. It is like opening several terminals in the same folder.
 
 So one agent can build a feature while another writes tests and a third answers questions, all in the same project.
 
@@ -30,7 +30,7 @@ When nothing is open, the Dashboard suggests the project you used last and offer
 
 ### The mascot
 
-The Dashboard header shows the face of the Coclaude owl, and its eyes sum up your agents at a glance. With nothing running they are a command prompt, `>_`. While any agent runs, the cursor blinks. The eyes smile when sessions have finished with work for you to review, and open wide when an agent waits for an answer. An empty chat shows the whole owl at rest. With reduced motion turned on in your system settings, every pose holds still.
+The Dashboard header shows the face of the Owlroom owl, and its eyes sum up your agents at a glance. With nothing running they are a command prompt, `>_`. While any agent runs, the cursor blinks. The eyes smile when sessions have finished with work for you to review, and open wide when an agent waits for an answer. An empty chat shows the whole owl at rest. With reduced motion turned on in your system settings, every pose holds still.
 
 ### Project page
 
@@ -88,7 +88,7 @@ The filter button beside the sidebar's **Sessions** heading opens the view menu.
 - **Group by**: **Project** (the default) puts workspaces under their project. **PR** groups them by pull request state: merged, in review, draft, in progress, closed and archived. **Agent** groups them by what their agent is doing, needs you, running, to review, failed and idle, with archived workspaces last. **None** shows one flat list.
 - **Sort by**: the order inside each group. **Manual** (the default) is the order you drag workspaces into; a project you've never reordered keeps the automatic order, which puts open pull requests first and merged or closed ones last. **Agent activity** puts the ones that need you first, then running, to review, failed and idle, most recent first within each. **Recent** puts the most recently active workspace first. **Name** sorts by name, with numbers in natural order.
 - **Row display**: choose what each workspace row shows: its **Turn count**, **Running commands** (the same option as **Settings → Appearance and editor → Show running commands in sidebar**), its **PR tag**, and its **Branch**.
-- **Filters**: **Show archived** brings archived workspaces back, **Hide sleeping** drops sleeping ones, and **Hide base branch** drops any workspace checked out on its project's base branch: the default branch Coclaude detected for the project, or the base branch set in its repository settings (a remote prefix such as `origin/` is ignored, so `origin/main` hides a workspace on `main`). If Coclaude doesn't know a project's base branch yet, nothing in it is hidden. When the filters leave the sidebar empty, it offers **Show base branch** to turn this off.
+- **Filters**: **Show archived** brings archived workspaces back, **Hide sleeping** drops sleeping ones, and **Hide base branch** drops any workspace checked out on its project's base branch: the default branch Owlroom detected for the project, or the base branch set in its repository settings (a remote prefix such as `origin/` is ignored, so `origin/main` hides a workspace on `main`). If Owlroom doesn't know a project's base branch yet, nothing in it is hidden. When the filters leave the sidebar empty, it offers **Show base branch** to turn this off.
 
 When any filter is on, or the project list is narrowed, the filter button shows how many. Drag workspaces to reorder them while the sidebar is grouped by project and sorted by **Manual**. Under any other sort, rows can't be dragged, so your saved manual order is never overwritten; switch back to **Manual** to reorder.
 
@@ -104,7 +104,7 @@ Agents other than Claude, such as Codex, have three states:
 
 Press **Escape** to stop a running agent at any time. For Claude sessions, see [what the status means](/co-claude/features/claude-sessions/#what-the-status-means).
 
-When an agent mentions a workspace file such as `README.md` or `src/main.rs` in the chat transcript, click it to open that file in Coclaude's editor tab. Absolute paths in inline code, such as `/tmp/report.csv`, can also be clicked; Coclaude opens them with your system's default app when they are outside the current workspace. Web links in the transcript still open in your default browser.
+When an agent mentions a workspace file such as `README.md` or `src/main.rs` in the chat transcript, click it to open that file in Owlroom's editor tab. Absolute paths in inline code, such as `/tmp/report.csv`, can also be clicked; Owlroom opens them with your system's default app when they are outside the current workspace. Web links in the transcript still open in your default browser.
 
 ## Open in another app
 
@@ -120,23 +120,23 @@ Right-click a session in the sidebar for its actions: rename, sleep, archive, co
 
 For a session in the project's folder, both only take it off the list. The folder, its files and its branches stay as they are.
 
-A session with its own copy of the files is different. **Delete…** also deletes the copy and its branch, and first lists what would be lost, such as commits that aren't on the base branch and files with uncommitted changes. **Archive** removes the copy from disk and keeps the branch. If the copy still has uncommitted or untracked files, Coclaude keeps the directory so that work isn't lost, deletes only the files git ignores (build output such as `target/` or `node_modules`, and ignored files like `.env`), and reuses the directory when you restore the workspace.
+A session with its own copy of the files is different. **Delete…** also deletes the copy and its branch, and first lists what would be lost, such as commits that aren't on the base branch and files with uncommitted changes. **Archive** removes the copy from disk and keeps the branch. If the copy still has uncommitted or untracked files, Owlroom keeps the directory so that work isn't lost, deletes only the files git ignores (build output such as `target/` or `node_modules`, and ignored files like `.env`), and reuses the directory when you restore the workspace.
 
 ## Sleeping workspaces
 
-Put a workspace you aren't using right now to sleep to stop everything Coclaude runs for it in the background, without archiving it. Right-click its session in the sidebar and choose **Sleep**. Its name dims in the sidebar, and the [Dashboard](/co-claude/features/dashboard/#not-running) lists it under **Not running**.
+Put a workspace you aren't using right now to sleep to stop everything Owlroom runs for it in the background, without archiving it. Right-click its session in the sidebar and choose **Sleep**. Its name dims in the sidebar, and the [Dashboard](/co-claude/features/dashboard/#not-running) lists it under **Not running**.
 
 While a workspace sleeps:
 
 - Its agent processes are stopped, including an agent that is mid-turn. The conversation is kept, and the next message resumes it.
 - Its integrated terminals are closed. The terminal tabs stay, and fresh shells start when the workspace wakes.
-- Coclaude stops polling its pull request and CI status, so CI auto-fix and archive-on-merge don't act on it.
-- Coclaude stops checking its branch for external renames.
+- Owlroom stops polling its pull request and CI status, so CI auto-fix and archive-on-merge don't act on it.
+- Owlroom stops checking its branch for external renames.
 - Its scheduled tasks are held, not disabled. A task that came due while the workspace slept fires once when it wakes.
 
 The worktree, branch, chat history, and terminal tabs are kept, and the workspace stays asleep across app restarts.
 
-Every running Claude Code process keeps memory. To free it for everything you don't need right now, choose **Sleep idle sessions** in a project's menu, or in the menu of the session list for all projects. The number behind it says how many sessions that is, and the entry isn't there when there is none. Coclaude leaves a workspace awake when one of its sessions:
+Every running Claude Code process keeps memory. To free it for everything you don't need right now, choose **Sleep idle sessions** in a project's menu, or in the menu of the session list for all projects. The number behind it says how many sessions that is, and the entry isn't there when there is none. Owlroom leaves a workspace awake when one of its sessions:
 
 - works, or has a dot in the sidebar, because you haven't seen its news yet
 - waits for a decision or for a person

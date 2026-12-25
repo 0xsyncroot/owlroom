@@ -1,6 +1,6 @@
 # Third-party notices
 
-Coclaude is under the [MIT License](LICENSE). It is based on Claudette by Utensils and ships work from other people. This page lists that work, first of all the parts whose license is not a plain MIT, Apache-2.0, BSD, ISC, Zlib or Unicode license.
+Owlroom is under the [MIT License](LICENSE). It is based on Claudette by Utensils and ships work from other people. This page lists that work, first of all the parts whose license is not a plain MIT, Apache-2.0, BSD, ISC, Zlib or Unicode license.
 
 The full list, with the version, the authors and the license text of every package, is long and changes with every update. This command writes it:
 
@@ -30,7 +30,7 @@ About 610 crates are linked into the app and its command line on Windows, Linux 
 | `notify` | CC0-1.0 | |
 | `aws-lc-sys`, `ring` | ISC, Apache-2.0, MIT and BSD-3-Clause parts | Cryptography that comes from BoringSSL and OpenSSL. |
 
-MPL-2.0 is a copyleft license for single files: whoever changes one of those files must publish the changed file. Coclaude changes none of them. The rest of the app stays MIT.
+MPL-2.0 is a copyleft license for single files: whoever changes one of those files must publish the changed file. Owlroom changes none of them. The rest of the app stays MIT.
 
 Some crates bring code in other languages:
 
@@ -96,11 +96,11 @@ All three are under the SIL Open Font License 1.1 and are shipped unchanged. The
 | Work | License |
 |---|---|
 | [Distil-Whisper large-v3](https://huggingface.co/distil-whisper/distil-large-v3), the voice model | MIT |
-| Sound packs from the [OpenPeon registry](https://github.com/PeonPing/registry) | Each pack has its own. Coclaude does not check them. |
+| Sound packs from the [OpenPeon registry](https://github.com/PeonPing/registry) | Each pack has its own. Owlroom does not check them. |
 | Themes, plugins and languages from [claudette-community](https://github.com/utensils/claudette-community) | Each one has its own; the app shows it. |
 
 Programs that the app starts, such as `claude`, `codex`, `git` and `gh`, are not part of it. They have their own terms.
 
 ## Names
 
-"Claude", "Claude Code" and "Anthropic" are trademarks of Anthropic, PBC. Coclaude is not made, endorsed or supported by Anthropic. Other product names belong to their owners.
+"Claude", "Claude Code" and "Anthropic" are trademarks of Anthropic, PBC. Owlroom is not made, endorsed or supported by Anthropic. Other product names belong to their owners.

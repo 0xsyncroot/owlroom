@@ -7,7 +7,7 @@ description: Roll a session back to an earlier state, or fork a workspace from a
 Checkpoints are recorded for agents that chat inside the app, such as Codex, and stay available for earlier Claude conversations. [Claude sessions](/co-claude/features/claude-sessions/) run in the CLI and do not record new ones; use `/rewind` there. To go on from a Claude conversation in a second session, use [**Fork**](/co-claude/features/claude-sessions/#fork) in a message's menu.
 :::
 
-Long agent sessions accumulate decisions you might want to revisit. Coclaude captures **checkpoints** automatically as the agent works, lets you roll a session back to any of them, and lets you **fork** a workspace at a checkpoint when you want to keep the original alive while exploring an alternate path.
+Long agent sessions accumulate decisions you might want to revisit. Owlroom captures **checkpoints** automatically as the agent works, lets you roll a session back to any of them, and lets you **fork** a workspace at a checkpoint when you want to keep the original alive while exploring an alternate path.
 
 ## What gets checkpointed
 
@@ -17,7 +17,7 @@ A conversation checkpoint is recorded at meaningful boundaries during a turn —
 - A snapshot of the worktree's files, scoped to what git tracks (or would track — `.gitignore` is respected).
 - Files larger than 10 MB are skipped to keep the snapshot inexpensive.
 
-Checkpoints are stored in Coclaude's database alongside the chat session. They don't pollute the git history of the workspace.
+Checkpoints are stored in Owlroom's database alongside the chat session. They don't pollute the git history of the workspace.
 
 ## Checkpoint storage
 
@@ -29,20 +29,20 @@ A per-workspace retention cap bounds how many recent checkpoints retain their fi
 
 The first time you launch a build with this behavior, a one-time background sweep (run after boot is acknowledged, alongside the legacy blob backfill) purges the `checkpoint_files` of workspaces that were **already** archived, then a single post-boot `VACUUM` returns the freed pages to the OS. This is what shrinks a database that grew large before archive-time reclamation shipped; it's gated by a completion marker so it runs only once.
 
-For databases that grew before content-addressed storage shipped, a one-time background backfill runs after the app has acknowledged a healthy boot. It batches through legacy rows (no schema downtime — the read path falls back to the row's own `content` column for un-migrated rows), deduplicates them into the blob store, and marks completion in `app_settings.checkpoint_blob_backfill_done` so future boots can skip the scan when no legacy rows remain. After the backfill, Coclaude runs a post-boot SQLite `VACUUM` so the duplicate bytes reported in GitHub issue #940 are returned to the OS without doing that long-running rewrite during the updater's startup guard window. Progress is logged on the `claudette::db` target.
+For databases that grew before content-addressed storage shipped, a one-time background backfill runs after the app has acknowledged a healthy boot. It batches through legacy rows (no schema downtime — the read path falls back to the row's own `content` column for un-migrated rows), deduplicates them into the blob store, and marks completion in `app_settings.checkpoint_blob_backfill_done` so future boots can skip the scan when no legacy rows remain. After the backfill, Owlroom runs a post-boot SQLite `VACUUM` so the duplicate bytes reported in GitHub issue #940 are returned to the OS without doing that long-running rewrite during the updater's startup guard window. Progress is logged on the `claudette::db` target.
 
 ## Rolling back
 
 Each turn in the chat has a **Roll back to before this turn** button below it. It opens a dialog:
 
 - **Roll back** — truncate the chat session to this point and discard later messages.
-- **Also restore files to this checkpoint** — tick it to also restore the worktree's tracked files to the snapshot taken at that checkpoint. Only for a session with its own copy of the files: in the project's folder, Coclaude would overwrite what you or other sessions changed.
+- **Also restore files to this checkpoint** — tick it to also restore the worktree's tracked files to the snapshot taken at that checkpoint. Only for a session with its own copy of the files: in the project's folder, Owlroom would overwrite what you or other sessions changed.
 
 Rollbacks are scoped to a single chat session, so a rollback in one tab can't prune messages in another. If the agent is currently running a turn, rollback is blocked — stop the agent first.
 
 The post-rollback state is the same as if the agent had finished at the chosen turn and you'd just opened the workspace fresh: the chat resumes from there, file state matches, and the next message you send continues the conversation naturally.
 
-The agent's memory of the surviving turns is preserved across the rollback. Internally, Coclaude can't reuse the runtime's prior transcript (it still contains the discarded turns), so it mints a fresh session id and injects the remaining conversation as a synthetic prelude on the next user message. The mechanics mirror the cross-runtime model-switch path described in [Agent configuration → Switching models mid-conversation](/co-claude/features/agent-configuration/#switching-models-mid-conversation). The first turn after a rollback is therefore slightly slower and uses more input tokens than usual, because the surviving conversation rides along as turn-1 input.
+The agent's memory of the surviving turns is preserved across the rollback. Internally, Owlroom can't reuse the runtime's prior transcript (it still contains the discarded turns), so it mints a fresh session id and injects the remaining conversation as a synthetic prelude on the next user message. The mechanics mirror the cross-runtime model-switch path described in [Agent configuration → Switching models mid-conversation](/co-claude/features/agent-configuration/#switching-models-mid-conversation). The first turn after a rollback is therefore slightly slower and uses more input tokens than usual, because the surviving conversation rides along as turn-1 input.
 
 ## Forking a workspace
 
@@ -52,7 +52,7 @@ Forking creates a **new** workspace that branches from a checkpoint without dist
 - Hand off a partially-completed task while keeping the parent session as a reference.
 - Experiment with a riskier plan and discard the fork if it doesn't pan out.
 
-Click **Fork workspace at this turn** below a turn in the chat. Coclaude:
+Click **Fork workspace at this turn** below a turn in the chat. Owlroom:
 
 1. Picks a non-colliding name (`<source>-fork`, `<source>-fork-2`, ...) that doesn't clash with an existing workspace, branch, or worktree directory.
 2. Branches the new worktree from the commit that the chosen checkpoint points to — so the file state matches the chosen turn.
@@ -64,7 +64,7 @@ The original workspace is untouched. The fork shows up in the sidebar as a new e
 
 ## Snapshots vs. checkpoints
 
-Coclaude tracks two related concepts that are easy to conflate:
+Owlroom tracks two related concepts that are easy to conflate:
 
 - **Conversation checkpoint** — a row tied to a chat session that lets you roll the session back. Created automatically.
 - **Workspace snapshot** — a frozen capture of the worktree's tracked files used by the fork machinery (and exposed for diff comparisons). Snapshots are written to the database when a checkpoint is created, but you don't manage them directly.
@@ -89,6 +89,6 @@ If you've enabled **Settings > Git and worktrees > Delete branch on archive**, a
 
 ## See also
 
-- [Git worktrees](/co-claude/features/git-worktrees/) — how Coclaude structures the underlying branches and worktrees
+- [Git worktrees](/co-claude/features/git-worktrees/) — how Owlroom structures the underlying branches and worktrees
 - [Sessions side by side](/co-claude/features/parallel-agents/) — running the original and the fork side by side
 - [Plan mode](/co-claude/features/plan-mode/) — combine plan-mode review with forking before approving a risky plan

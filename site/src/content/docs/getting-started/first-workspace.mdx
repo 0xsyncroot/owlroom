@@ -3,23 +3,23 @@ title: Your first session
 description: Add a project, answer Claude's first question, and send your first message.
 ---
 
-This page takes you from an empty app to a first change made by Claude. You need [Coclaude and Claude Code](/co-claude/getting-started/installation/) first.
+This page takes you from an empty app to a first change made by Claude. You need [Owlroom and Claude Code](/co-claude/getting-started/installation/) first.
 
 ## 1. Add a project
 
-Click **Add project** in the sidebar and choose a folder. Any folder will do, with or without git, like in an editor. Coclaude only looks at it: it makes no copy and changes nothing in it.
+Click **Add project** in the sidebar and choose a folder. Any folder will do, with or without git, like in an editor. Owlroom only looks at it: it makes no copy and changes nothing in it.
 
 The project is called like the folder. When you have two with the same name, the second one also shows the folder above it, for example `work/app`.
 
 ## 2. Start a session
 
-Click **+** next to the project's name in the sidebar. Coclaude starts Claude Code in the project's folder, the same as typing `claude` there in a terminal.
+Click **+** next to the project's name in the sidebar. Owlroom starts Claude Code in the project's folder, the same as typing `claude` there in a terminal.
 
 Under the message box you see the folder and the branch that is checked out. The right panel also shows the path. A project whose folder is in WSL has a terminal mark next to its name.
 
 ## 3. Answer the first question
 
-Claude Code asks before it works in a folder it doesn't know. Coclaude shows the question as a dialog: **Trust this folder?**
+Claude Code asks before it works in a folder it doesn't know. Owlroom shows the question as a dialog: **Trust this folder?**
 
 Claude Code can read, change and run files in the folder, and files in it can run code without asking. Go on only if you trust what is in it.
 
@@ -32,7 +32,7 @@ The first time, Claude Code can also show its warning about skipped permissions.
 ## 4. Know what Claude may do
 
 :::caution[Claude does not ask by default]
-Coclaude starts Claude with `--dangerously-skip-permissions`. Claude then runs commands and changes files without asking you first.
+Owlroom starts Claude with `--dangerously-skip-permissions`. Claude then runs commands and changes files without asking you first.
 :::
 
 To let your own Claude Code settings decide, open **Settings → Claude** and set **Open Claude with** to **My CLI settings**. This applies to the next session you open. See [Permissions](/co-claude/features/claude-sessions/#permissions-are-bypassed-by-default).

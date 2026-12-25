@@ -3,9 +3,9 @@ title: Rich blocks
 description: Agents show numbers, decisions, plans, screenshots and code as drawn blocks in chat, and the same blocks work inside documents.
 ---
 
-A rich block is a piece of an agent's answer that Coclaude draws as interface instead of text: a row of metrics, a chart, a table, a status list, or one of the seven blocks that help an agent hand you a decision. The agent writes a fenced code block whose tag is the block name, holding JSON, and the transcript draws it. The same eleven blocks work inside [documents](/co-claude/features/documents/#rich-blocks-in-a-document), where they are written as `cd-*` tags.
+A rich block is a piece of an agent's answer that Owlroom draws as interface instead of text: a row of metrics, a chart, a table, a status list, or one of the seven blocks that help an agent hand you a decision. The agent writes a fenced code block whose tag is the block name, holding JSON, and the transcript draws it. The same eleven blocks work inside [documents](/co-claude/features/documents/#rich-blocks-in-a-document), where they are written as `cd-*` tags.
 
-The agent still answers in prose and puts a sentence before each block saying what it shows. Coclaude tells agents other than Claude about the blocks in the system prompt. [Claude sessions](/co-claude/features/claude-sessions/#what-claude-sessions-do-not-use) do not use them. The prompt gives one-line shapes for `callout`, `choice`, `code` and `plan`. The full shapes of all eleven blocks, with limits and an example of each, are in the resource `claudette://rich-blocks` on Coclaude's MCP server, for harnesses that read MCP resources.
+The agent still answers in prose and puts a sentence before each block saying what it shows. Owlroom tells agents other than Claude about the blocks in the system prompt. [Claude sessions](/co-claude/features/claude-sessions/#what-claude-sessions-do-not-use) do not use them. The prompt gives one-line shapes for `callout`, `choice`, `code` and `plan`. The full shapes of all eleven blocks, with limits and an example of each, are in the resource `claudette://rich-blocks` on Owlroom's MCP server, for harnesses that read MCP resources.
 
 To turn rich blocks off, switch off **Settings → Other agents → Draw data blocks**. The transcript then shows the blocks as raw JSON, and new agent sessions are no longer told about them or offered the `claudette://rich-blocks` resource. A session that is already running keeps its system prompt until it restarts.
 
@@ -82,7 +82,7 @@ Each option has a **Choose** button. Choosing writes a reply and never stops the
 
 ### decision
 
-A settled decision, kept as a record. `rejected` holds at most 6 entries. Coclaude indexes the decisions in [documents](/co-claude/features/documents/#decisions) so agents and you can find them later. In chat, the optional `supersedes` is shown only; a document replaces another through its metadata, not through this field.
+A settled decision, kept as a record. `rejected` holds at most 6 entries. Owlroom indexes the decisions in [documents](/co-claude/features/documents/#decisions) so agents and you can find them later. In chat, the optional `supersedes` is shown only; a document replaces another through its metadata, not through this field.
 
 ````md
 ```decision
@@ -97,7 +97,7 @@ A settled decision, kept as a record. `rejected` holds at most 6 entries. Coclau
 
 ### plan
 
-Steps laid out against days or weeks, with a line for today. With `unit` set to `day`, each step has `days` (1 to 14) and a `start` that is either a number of days from today or a weekday name (`Mon` to `Sun`). With `unit` set to `week`, each step has `weeks` (1 to 12) and a number for `start`. At most one step has `visible: true`: the step you will see happen. Coclaude's coral marks that step and nothing else in the plan.
+Steps laid out against days or weeks, with a line for today. With `unit` set to `day`, each step has `days` (1 to 14) and a `start` that is either a number of days from today or a weekday name (`Mon` to `Sun`). With `unit` set to `week`, each step has `weeks` (1 to 12) and a number for `start`. At most one step has `visible: true`: the step you will see happen. Owlroom's coral marks that step and nothing else in the plan.
 
 ````md
 ```plan
@@ -248,4 +248,4 @@ Transcripts written before sources existed now show **No source given** under th
 
 ## In documents
 
-A document draws the same blocks as custom elements (`<cd-callout>`, `<cd-choice>` and so on) from a script Coclaude serves. The tags, how a block takes its JSON, and the checks that run when a document is saved are on the [Documents](/co-claude/features/documents/#rich-blocks-in-a-document) page.
+A document draws the same blocks as custom elements (`<cd-callout>`, `<cd-choice>` and so on) from a script Owlroom serves. The tags, how a block takes its JSON, and the checks that run when a document is saved are on the [Documents](/co-claude/features/documents/#rich-blocks-in-a-document) page.

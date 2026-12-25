@@ -14,7 +14,7 @@ export default defineConfig({
   },
   integrations: [
     starlight({
-      title: 'Coclaude',
+      title: 'Owlroom',
       description:
         'Manage and share Claude Code sessions across projects and machines.',
       favicon: '/favicon.png',

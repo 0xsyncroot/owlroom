@@ -1,18 +1,18 @@
 ---
 title: OpenAI & Codex
-description: Run Coclaude agents through the OpenAI API gateway or through the Codex CLI app-server.
+description: Run Owlroom agents through the OpenAI API gateway or through the Codex CLI app-server.
 ---
 
 OpenAI API and Codex now use different execution paths:
 
-- **OpenAI API** — Coclaude keeps the gateway path. It starts a local HTTP listener that translates Claude's wire format into the OpenAI Responses API (`/v1/responses`) so the official `claude` CLI can talk to OpenAI-shaped endpoints.
-- **Codex** — Coclaude uses the `codex` CLI app-server (`codex app-server --listen stdio://`) and talks JSON-RPC to that process. This path supersedes the old `codex-subscription` gateway row when **Codex** is enabled.
+- **OpenAI API** — Owlroom keeps the gateway path. It starts a local HTTP listener that translates Claude's wire format into the OpenAI Responses API (`/v1/responses`) so the official `claude` CLI can talk to OpenAI-shaped endpoints.
+- **Codex** — Owlroom uses the `codex` CLI app-server (`codex app-server --listen stdio://`) and talks JSON-RPC to that process. This path supersedes the old `codex-subscription` gateway row when **Codex** is enabled.
 
 ## Prerequisites
 
 For the OpenAI API backend, make sure **Settings > Agents and providers > Agent providers** is on. OpenAI API remains manual because it needs an API key.
 
-For Codex, make sure **Settings > Agents and providers > Codex** is on. Coclaude auto-enables Codex at startup when it detects the `codex` CLI, unless you have manually turned Codex off. When Codex is on, **Settings > Agents and providers** shows Codex and the chat model picker includes the seeded Codex models immediately.
+For Codex, make sure **Settings > Agents and providers > Codex** is on. Owlroom auto-enables Codex at startup when it detects the `codex` CLI, unless you have manually turned Codex off. When Codex is on, **Settings > Agents and providers** shows Codex and the chat model picker includes the seeded Codex models immediately.
 
 ## OpenAI API
 
@@ -21,8 +21,8 @@ For users who specifically want `gpt-*` or OpenAI reasoning models, who have pre
 1. Get an API key from [platform.openai.com](https://platform.openai.com/).
 2. In **Settings > Agents and providers**, find the **API endpoints** card and its "OpenAI API" tab.
 3. Paste the key into the **API key** field and save.
-4. Click **Test** — Coclaude validates the key against `/v1/models`.
-5. Click **Refresh models** — Coclaude queries the OpenAI `/v1/models` endpoint and populates the model list.
+4. Click **Test** — Owlroom validates the key against `/v1/models`.
+5. Click **Refresh models** — Owlroom queries the OpenAI `/v1/models` endpoint and populates the model list.
 6. Set a default model if desired.
 7. Toggle **Enabled** on.
 
@@ -39,13 +39,13 @@ What **Refresh models** keeps depends on the host:
 | `api.openai.com` (the default) | OpenAI's text models only: ids starting with `gpt-`, `o1`, `o3`, `o4`, or `codex`. |
 | Anything else | Every model the endpoint reports, from any vendor (Claude, DeepSeek, Kimi, Grok, ...), minus ids that name a non-chat modality (`embed`, `whisper`, `tts`, `image`, `audio`, `rerank`, `moderation`, and similar). |
 
-When the endpoint reports a context window with a model (`context_length`, `context_window`, or `max_model_len`), Coclaude uses it for the context meter instead of the card's default.
+When the endpoint reports a context window with a model (`context_length`, `context_window`, or `max_model_len`), Owlroom uses it for the context meter instead of the card's default.
 
 ### Several endpoints
 
 You are not limited to one endpoint, and they all live in the one **API endpoints** card. Each endpoint is a tab across the top of the card; the selected tab's settings fill the card below. A dot on each tab shows whether that endpoint is switched on: filled when it is, hollow when it is not. When there are more tabs than fit, the row scrolls: the cut-off side fades and gets an arrow button, the mouse wheel scrolls it, and the tab you select is always brought into view. The **+** stays at the end of the row.
 
-To add one, click the **+** at the end of the tabs. The card turns into a short form: enter the endpoint's Base URL and its API key and click **Add**. A bare host such as `example.com/v1` is taken as `https://example.com/v1`. Coclaude stores the endpoint, tests it, and opens its new tab with its protocol detected and its models listed. If the test fails, for instance because the key is refused, the form stays open with the reason; correct the entry and click **Add** again to update the same endpoint. Leaving the key empty adds the endpoint untested, to be finished from its tab.
+To add one, click the **+** at the end of the tabs. The card turns into a short form: enter the endpoint's Base URL and its API key and click **Add**. A bare host such as `example.com/v1` is taken as `https://example.com/v1`. Owlroom stores the endpoint, tests it, and opens its new tab with its protocol detected and its models listed. If the test fails, for instance because the key is refused, the form stays open with the reason; correct the entry and click **Add** again to update the same endpoint. Leaving the key empty adds the endpoint untested, to be finished from its tab.
 
 Each endpoint is independent: its own API key, protocol, default model, model checklist and custom model ids, and its own group in the chat model picker. Two endpoints with the same name are numbered, `example.com` and `example.com (2)`, on their tabs and in the picker alike.
 
@@ -58,9 +58,9 @@ Each endpoint is independent: its own API key, protocol, default model, model ch
 | Protocol | How a turn reaches the endpoint |
 |---|---|
 | **Anthropic Messages** | Claude Code talks to the endpoint's `/v1/messages` route directly. Nothing is translated, so tool calls and streaming behave as they do against Anthropic. Many aggregators expose this route for every model they serve, not just Claude models. |
-| **OpenAI Responses** | Coclaude's local gateway translates Claude Code's requests to the endpoint's `/v1/responses` route. |
+| **OpenAI Responses** | Owlroom's local gateway translates Claude Code's requests to the endpoint's `/v1/responses` route. |
 
-**Auto-detect** is the default for those endpoints. On **Test** and **Refresh models** (and on the first message, for a card set up before this field existed) Coclaude sends one empty request to the endpoint's `/v1/messages` route. If the reply is in Anthropic's format, it uses Anthropic Messages; otherwise it uses OpenAI Responses. The request has no model and no messages, so it cannot start a generation. The field then shows what was found, for example **Auto-detect (Anthropic Messages)**. Changing the Base URL discards the result until the next Test or Refresh.
+**Auto-detect** is the default for those endpoints. On **Test** and **Refresh models** (and on the first message, for a card set up before this field existed) Owlroom sends one empty request to the endpoint's `/v1/messages` route. If the reply is in Anthropic's format, it uses Anthropic Messages; otherwise it uses OpenAI Responses. The request has no model and no messages, so it cannot start a generation. The field then shows what was found, for example **Auto-detect (Anthropic Messages)**. Changing the Base URL discards the result until the next Test or Refresh.
 
 An empty Base URL means OpenAI's own API (the field shows `https://api.openai.com` as its placeholder), so a protocol picked before the URL is typed takes effect once a different endpoint is entered.
 
@@ -100,7 +100,7 @@ Custom ids can be set as the card's default model and are kept when you refresh.
 
 ## Codex
 
-Codex reuses the `codex` CLI's ChatGPT subscription auth instead of an API key. It is useful if you have a ChatGPT Plus / Pro / Team subscription that includes Codex access and want Coclaude to drive Codex natively.
+Codex reuses the `codex` CLI's ChatGPT subscription auth instead of an API key. It is useful if you have a ChatGPT Plus / Pro / Team subscription that includes Codex access and want Owlroom to drive Codex natively.
 
 ### Install the codex CLI
 
@@ -112,11 +112,11 @@ bun install -g @openai/codex
 
 Confirm it is on `PATH`: `codex --version` should print a version.
 
-Coclaude resolves `codex` from the app's enriched PATH plus common user install locations on macOS, Linux, and Windows, including npm shims and native `codex.exe` installs.
+Owlroom resolves `codex` from the app's enriched PATH plus common user install locations on macOS, Linux, and Windows, including npm shims and native `codex.exe` installs.
 
 ### Sign in
 
-In **Settings > Agents and providers**, find **Codex** and click **Run codex login**. Coclaude runs `codex login` for you, which:
+In **Settings > Agents and providers**, find **Codex** and click **Run codex login**. Owlroom runs `codex login` for you, which:
 
 1. Opens your browser to OpenAI's OAuth page.
 2. Has you sign in with your ChatGPT account.
@@ -129,37 +129,37 @@ You can also select a Codex model and run `/login` in chat, or run `codex login`
 1. In **Settings > Agents and providers**, make sure **Codex** is on.
 2. Find the **Codex** backend card.
 3. If you have not signed in yet, click **Run codex login**.
-4. Coclaude refreshes Codex models once in the background at startup when Codex is enabled, so authenticated users usually see account models appear automatically. Click **Refresh models** for an immediate manual refresh.
+4. Owlroom refreshes Codex models once in the background at startup when Codex is enabled, so authenticated users usually see account models appear automatically. Click **Refresh models** for an immediate manual refresh.
 5. Set a default model if desired.
 6. Toggle **Enabled** on.
 
-Before the first model refresh, Coclaude offers GPT-6.2 Sol (the built-in default), GPT-6.3 Astra, GPT-6.2 Astra, and GPT-6 Luna. Once the refresh succeeds, the picker uses the models reported by your Codex CLI. GPT-6.3 Astra starts with a 272,000-token context window in Codex. OpenAI documents Codex CLI 0.177.1 or later for ChatGPT sign-in with this model, and availability depends on your account and workspace. See [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex).
+Before the first model refresh, Owlroom offers GPT-6.2 Sol (the built-in default), GPT-6.3 Astra, GPT-6.2 Astra, and GPT-6 Luna. Once the refresh succeeds, the picker uses the models reported by your Codex CLI. GPT-6.3 Astra starts with a 272,000-token context window in Codex. OpenAI documents Codex CLI 0.177.1 or later for ChatGPT sign-in with this model, and availability depends on your account and workspace. See [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex).
 
 ### Runtime behavior
 
 Codex does not start the Claude Code CLI or the OpenAI gateway. Instead:
 
-1. Coclaude spawns `codex app-server --listen stdio://` in the workspace.
-2. Coclaude initializes the app-server over JSON-RPC.
+1. Owlroom spawns `codex app-server --listen stdio://` in the workspace.
+2. Owlroom initializes the app-server over JSON-RPC.
 3. New turns use `thread/start` and `turn/start`; mid-turn steering uses `turn/steer`; stop requests use `turn/interrupt`.
 4. Fast mode maps to Codex's priority service tier through app-server `serviceTier`.
-5. Codex intelligence uses the same user-facing shape as Codex: `Low`, `Medium`, `High`, and `Extra High`. Coclaude maps those levels to app-server `turn/start.effort` values (`low`, `medium`, `high`, `xhigh`) and seeds new threads with `config.model_reasoning_effort`. Empty or stale Codex effort values normalize to `High`. Codex does not expose a model reasoning on/off toggle in the picker metadata, so Coclaude only offers the intelligence levels plus a display-only **Show Codex reasoning** toggle for reasoning summaries.
-6. Codex notifications are adapted into Coclaude chat events for assistant text, reasoning summaries, command execution, MCP tool calls, file changes, token usage, turn completion, failures, and process exit.
+5. Codex intelligence uses the same user-facing shape as Codex: `Low`, `Medium`, `High`, and `Extra High`. Owlroom maps those levels to app-server `turn/start.effort` values (`low`, `medium`, `high`, `xhigh`) and seeds new threads with `config.model_reasoning_effort`. Empty or stale Codex effort values normalize to `High`. Codex does not expose a model reasoning on/off toggle in the picker metadata, so Owlroom only offers the intelligence levels plus a display-only **Show Codex reasoning** toggle for reasoning summaries.
+6. Codex notifications are adapted into Owlroom chat events for assistant text, reasoning summaries, command execution, MCP tool calls, file changes, token usage, turn completion, failures, and process exit.
 7. Codex app-server approval requests for command execution, file changes, permission escalation, `request_user_input`, and MCP elicitations are answered over JSON-RPC. Denying one of these Codex approvals sends only a decline decision to Codex; freeform denial feedback is reserved for approval flows that can forward it.
 
 Permission levels map to Codex approval and sandbox settings:
 
-| Coclaude permission | Codex approval | Codex sandbox |
+| Owlroom permission | Codex approval | Codex sandbox |
 |---|---|---|
 | Read-only | `untrusted` | `read-only` |
 | Standard | `on-request` | `workspace-write` |
 | Full access | `never` | `danger-full-access` |
 
-Native Codex currently does not support Claude's MCP configuration or image and file attachments through Coclaude.
+Native Codex currently does not support Claude's MCP configuration or image and file attachments through Owlroom.
 
 ## Legacy Codex gateway
 
-The old `codex-subscription` backend routed ChatGPT subscription auth through Coclaude's OpenAI Responses gateway. It is no longer user-facing in Settings; Codex CLI app-server is the Codex path.
+The old `codex-subscription` backend routed ChatGPT subscription auth through Owlroom's OpenAI Responses gateway. It is no longer user-facing in Settings; Codex CLI app-server is the Codex path.
 
 ## Custom OpenAI-shaped endpoints
 
@@ -171,7 +171,7 @@ Use the **API endpoints** card: see [OpenAI-compatible endpoints](#openai-compat
 
 **Codex fails to start** — confirm `codex --version` works from the same shell environment and run `codex login` again.
 
-**Every model on a compatible endpoint fails with "There's an issue with the selected model"** — the endpoint returned 404 for the route Coclaude used. Click **Test** so the card re-detects the protocol, or set **Protocol** by hand. If the endpoint only implements `/v1/chat/completions`, it cannot be used.
+**Every model on a compatible endpoint fails with "There's an issue with the selected model"** — the endpoint returned 404 for the route Owlroom used. Click **Test** so the card re-detects the protocol, or set **Protocol** by hand. If the endpoint only implements `/v1/chat/completions`, it cannot be used.
 
 **A compatible endpoint's model is missing after Refresh models** — its id contains one of the non-chat markers listed under [OpenAI-compatible endpoints](#openai-compatible-endpoints), or the endpoint does not report it. Add it with **Add model ID** under the model list.
 

@@ -3,15 +3,15 @@ title: Multiple Claude accounts
 description: Sign in to more than one Claude account and choose which accounts each repository's workspaces may use.
 ---
 
-Coclaude can run Claude Code as more than one account, for example a work subscription and a personal one. Each repository lists the accounts its workspaces may use and which one they use by default, and new Claude sessions start as that account.
+Owlroom can run Claude Code as more than one account, for example a work subscription and a personal one. Each repository lists the accounts its workspaces may use and which one they use by default, and new Claude sessions start as that account.
 
-If you never add an account, nothing changes: every workspace uses the account `claude` is signed in to on your machine, which Coclaude calls the **system login**.
+If you never add an account, nothing changes: every workspace uses the account `claude` is signed in to on your machine, which Owlroom calls the **system login**.
 
 ## Add an account
 
 1. Open **Settings › Claude**. Under **Claude Code** is a **Claude accounts** card.
 2. Click **Add account**, name it (for example "Work") and click **Add**.
-3. Click **Sign in** on the new row. Coclaude runs `claude auth login` for that account only; finish the browser flow, pasting the code back if Claude Code asks for one.
+3. Click **Sign in** on the new row. Owlroom runs `claude auth login` for that account only; finish the browser flow, pasting the code back if Claude Code asks for one.
 
 The row then shows the signed-in email. **Rename** changes the name, the refresh button re-checks the login with a real request, and **Remove** (click twice to confirm) signs the account out and deletes it.
 
@@ -40,7 +40,7 @@ If a workspace's account is later unticked for the repository or removed, the wo
 
 ## How it works
 
-Claude Code keeps its login with its config directory (`CLAUDE_CONFIG_DIR`). Coclaude gives each account its own directory under `~/.claudette/claude-accounts/<id>/` and starts Claude with `CLAUDE_CONFIG_DIR` pointing there, so each account has its own login: a separate keychain entry on macOS, a separate `.credentials.json` on Linux and Windows.
+Claude Code keeps its login with its config directory (`CLAUDE_CONFIG_DIR`). Owlroom gives each account its own directory under `~/.claudette/claude-accounts/<id>/` and starts Claude with `CLAUDE_CONFIG_DIR` pointing there, so each account has its own login: a separate keychain entry on macOS, a separate `.credentials.json` on Linux and Windows.
 
 So that conversations, settings and plugins stay the same whichever account runs, each account directory links these back to your normal Claude config directory (`~/.claude`, or `$CLAUDE_CONFIG_DIR` if you set one):
 

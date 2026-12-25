@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Coclaude" width="96" />
+  <img src="assets/logo.png" alt="Owlroom" width="96" />
 </p>
 
-<h1 align="center">Coclaude</h1>
+<h1 align="center">Owlroom</h1>
 
 <p align="center">Many Claude Code sessions in one place, shared with your team.</p>
 
-Coclaude is a desktop app for Windows, macOS and Linux. It runs many [Claude Code](https://code.claude.com/docs/en/overview) sessions side by side. Each session is the real `claude` command that you installed, shown as a chat or as a terminal. People on other computers can join a session, read along, type, and answer Claude's questions.
+Owlroom is a desktop app for Windows, macOS and Linux. It runs many [Claude Code](https://code.claude.com/docs/en/overview) sessions side by side. Each session is the real `claude` command that you installed, shown as a chat or as a terminal. People on other computers can join a session, read along, type, and answer Claude's questions.
 
 It is not an official Anthropic product. It is based on [Claudette](https://github.com/utensils/Claudette) by Utensils.
 
@@ -14,7 +14,7 @@ It is not an official Anthropic product. It is based on [Claudette](https://gith
 
 - **Real Claude Code.** Opening a session is the same as typing `claude` in that folder. Your sign-in, model, MCP servers, plugins, hooks and `CLAUDE.md` apply. An internal gateway set through `ANTHROPIC_BASE_URL` works too.
 - **Many sessions.** A dot on each session and a dashboard show which ones work, are done, or need you. Put the idle ones to sleep together to free memory.
-- **Right in your folder.** A project is a folder, with or without git, like in an editor. Sessions run Claude there. Coclaude makes no copy and no branch.
+- **Right in your folder.** A project is a folder, with or without git, like in an editor. Sessions run Claude there. Owlroom makes no copy and no branch.
 - **Fork.** Go on from a conversation in a second session and keep the first.
 - **Work together.** Turn on Remote for a session, tag people with `@`, and see who asked and decided what.
 - **Lead sessions.** One Claude session splits a list of work and opens the sessions it needs.
@@ -99,8 +99,8 @@ Some technical names still say `claudette`: the CLI, the server, the data folder
 
 ## Author and license
 
-Coclaude is made by [0xsyncroot](https://github.com/0xsyncroot). It is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0 by [Utensils](https://github.com/utensils), and much of the code is theirs.
+Owlroom is made by [0xsyncroot](https://github.com/0xsyncroot). It is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0 by [Utensils](https://github.com/utensils), and much of the code is theirs.
 
 Both are under the [MIT License](LICENSE). Libraries, fonts and icons from others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Coclaude is an independent project. It is not made, endorsed or supported by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, PBC. The app starts the unmodified `claude` command, which signs in by itself.
+Owlroom is an independent project. It is not made, endorsed or supported by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, PBC. The app starts the unmodified `claude` command, which signs in by itself.

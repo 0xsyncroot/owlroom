@@ -1,6 +1,6 @@
 ---
 title: Settings
-description: Every setting in Coclaude, what it does and its default.
+description: Every setting in Owlroom, what it does and its default.
 ---
 
 Open settings with `⌘/Ctrl + ,` or from the sidebar. The nav lists ten pages, then your projects. **Back to app** is at the top of the nav. A muted count next to a page shows how many of its settings differ from their defaults.
@@ -25,11 +25,11 @@ The sections below follow the nav order.
 |---------|-------------|---------|
 | Language | UI language: English, Spanish, Brazilian Portuguese, Japanese, Simplified Chinese, German, or French. See [Internationalization](/co-claude/features/internationalization/). | English |
 | Folder for copies | Directory for sessions that have their own copy of the files | `~/.claudette/workspaces` |
-| System tray | Show Coclaude in the tray. Closing the window keeps it running there while Claude works or this machine is shared. When off, closing the window always ends Coclaude. | Enabled |
+| System tray | Show Owlroom in the tray. Closing the window keeps it running there while Claude works or this machine is shared. When off, closing the window always ends Owlroom. | Enabled |
 
 ### Apps
 
-Controls for a session's **Open in** menu (it opens the session's folder in an editor, file manager, terminal, or IDE). Coclaude auto-detects installed apps; these settings tune how they're surfaced.
+Controls for a session's **Open in** menu (it opens the session's folder in an editor, file manager, terminal, or IDE). Owlroom auto-detects installed apps; these settings tune how they're surfaced.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -48,10 +48,10 @@ See [CLI client](/co-claude/features/cli-client/) for what the `claudette` comma
 
 | Setting | Description |
 |---------|-------------|
-| Version | Shows the installed Coclaude version with a **What's new** link to the changelog. |
+| Version | Shows the installed Owlroom version with a **What's new** link to the changelog. |
 | Keyboard shortcuts | Opens the keyboard shortcuts reference modal. |
-| Documentation | Opens the README of the Coclaude repository in your browser. |
-| Report an issue | Opens a new issue in the Coclaude repository on GitHub. |
+| Documentation | Opens the README of the Owlroom repository in your browser. |
+| Report an issue | Opens a new issue in the Owlroom repository on GitHub. |
 
 ## Claude
 
@@ -59,7 +59,7 @@ Settings for the Claude Code sessions you open. Model, effort, thinking and plan
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Claude Code | Checks local Claude Code sign-in state with the official CLI. The refresh button performs an authenticated CLI validation request; sign-in runs `claude auth login`, streams progress back into Coclaude, and accepts the pasted browser code when Claude Code asks for one. Sign-in problems in a session or the Usage panel lead here. | — |
+| Claude Code | Checks local Claude Code sign-in state with the official CLI. The refresh button performs an authenticated CLI validation request; sign-in runs `claude auth login`, streams progress back into Owlroom, and accepts the pasted browser code when Claude Code asks for one. Sign-in problems in a session or the Usage panel lead here. | — |
 | Claude accounts | Add, sign in, rename and remove extra Claude accounts. Each project then chooses which ones its sessions may use in **Claude accounts** in the project's settings. See [Multiple Claude accounts](/co-claude/features/claude-accounts/). | None (system login only) |
 | Open sessions as | **Chat** or **Terminal**: how a Claude session looks when you open it. You can switch in each session; Claude is the same in both. | Chat |
 | Open Claude with | **Permissions bypassed** starts Claude with `--dangerously-skip-permissions`, so it runs commands without asking. **My CLI settings** uses the mode from your own Claude settings. Applies to the next session you open. See [Permissions](/co-claude/features/claude-sessions/#permissions-are-bypassed-by-default). | Permissions bypassed |
@@ -71,7 +71,7 @@ Settings for the Claude Code sessions you open. Model, effort, thinking and plan
 | Browse all flags | Find a `claude` CLI flag and click **Add** to pass it to every Claude session | None |
 | Configured: checkbox and value | Turns an added flag on or off, and sets the argument passed to value-taking flags (e.g. `--permission-mode`) | — |
 
-Flags are discovered at startup from `claude --help`. Coclaude's own reserved flags (model, session ID, etc.) are excluded from the list. Enabled flags are passed when a Claude session starts, so restart a running session to apply a change. Flags that only work in print mode, such as `--max-turns`, are left out.
+Flags are discovered at startup from `claude --help`. Owlroom's own reserved flags (model, session ID, etc.) are excluded from the list. Enabled flags are passed when a Claude session starts, so restart a running session to apply a change. Flags that only work in print mode, such as `--max-turns`, are left out.
 
 Overrides for one project are set under **Claude CLI flags** in the project's settings and documented in [Per-repo settings → Claude CLI flag overrides](/co-claude/features/per-repo-settings/#claude-cli-flag-overrides).
 
@@ -129,7 +129,7 @@ For Codex, Antigravity and other agents. Claude sessions use Claude Code's own s
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Coclaude MCP | Let agents other than Claude interact with you through Coclaude's own UI: ask questions, request approval or feedback on a plan or decision, and present a conclusion of completed work, each shown as an interactive card in chat. Not used in Claude sessions. | Off |
+| Owlroom MCP | Let agents other than Claude interact with you through Owlroom's own UI: ask questions, request approval or feedback on a plan or decision, and present a conclusion of completed work, each shown as an interactive card in chat. Not used in Claude sessions. | Off |
 | Attachments from agents | Lets agents put images, PDFs and files into the chat. | On |
 | Let agents publish documents | Adds the document tools and a short note to agents other than Claude. Claude sessions do not get them. Turning it off removes both from new sessions, and running agents get a `documents_disabled` error from the tools; documents you already have stay as they are and stay searchable and restorable in the library. | On |
 
@@ -186,7 +186,7 @@ When enabled, archiving a session that has its own copy of the files deletes its
 
 ### Auto-fix CI failures
 
-When enabled, Coclaude watches the SCM polling results for active sessions. A new auto-fix session is created only after an observed transition to failed CI, not for a failure that was already present when polling first saw the session.
+When enabled, Owlroom watches the SCM polling results for active sessions. A new auto-fix session is created only after an observed transition to failed CI, not for a failure that was already present when polling first saw the session.
 
 The GitHub provider attempts to include failed log output in the prompt. Providers that do not implement log fetching still create the session with failed check names and links.
 
@@ -233,7 +233,7 @@ The same modal is reachable from the project page's **Archived sessions** tab an
 | Interface font | Sans-serif font for the UI. Pick a detected system font or **Custom…** to enter a font family name. | System default |
 | Monospace font | Monospace font for code, diffs, and the editor. Pick a detected system font or **Custom…**. | System default |
 
-When the theme is light or dark (including a custom theme's `color-scheme`), Coclaude also sets the native window theme to match, so window chrome, native dialogs and sandboxed documents follow the app theme rather than the OS. With **Follow system** on, the override is cleared and the OS setting applies.
+When the theme is light or dark (including a custom theme's `color-scheme`), Owlroom also sets the native window theme to match, so window chrome, native dialogs and sandboxed documents follow the app theme rather than the OS. With **Follow system** on, the override is cleared and the OS setting applies.
 
 See [Theming](/co-claude/features/theming/) for details on built-in themes and creating custom themes.
 
@@ -283,7 +283,7 @@ Run a custom shell command when a notification fires. The standard [environment 
 
 ```bash
 curl -X POST "$SLACK_WEBHOOK_URL" \
-  -d "{\"text\": \"Coclaude: $CLAUDETTE_WORKSPACE_NAME needs attention\"}"
+  -d "{\"text\": \"Owlroom: $CLAUDETTE_WORKSPACE_NAME needs attention\"}"
 ```
 
 ### Keyboard
@@ -307,7 +307,7 @@ For special cases. Each part is closed until you open it.
 
 #### Environment variables
 
-Coclaude sets the following `CLAUDETTE_*` environment variables in every subprocess it spawns — terminals, setup and archive scripts, the agent CLI, and notification commands.
+Owlroom sets the following `CLAUDETTE_*` environment variables in every subprocess it spawns — terminals, setup and archive scripts, the agent CLI, and notification commands.
 
 | Variable | Description | Example |
 |----------|-------------|---------|
@@ -318,14 +318,14 @@ Coclaude sets the following `CLAUDETTE_*` environment variables in every subproc
 | `CLAUDETTE_DEFAULT_BRANCH` | Default branch name | `main` |
 | `CLAUDETTE_BRANCH_NAME` | Branch of the workspace | `sean/fix-auth-bug` |
 
-Agent processes (Claude Code, Codex and Antigravity chats) also get two chat-scoped variables. Shell commands run by Claude Code and Antigravity (`agy acp`) inherit them, and Codex receives them as described below. When Antigravity's terminal sandbox is active, shell commands still inherit the variables, but the sandbox blocks access to Coclaude's data directory and IPC socket, so `claudette agent run` degrades to running untracked unless the command runs unsandboxed.
+Agent processes (Claude Code, Codex and Antigravity chats) also get two chat-scoped variables. Shell commands run by Claude Code and Antigravity (`agy acp`) inherit them, and Codex receives them as described below. When Antigravity's terminal sandbox is active, shell commands still inherit the variables, but the sandbox blocks access to Owlroom's data directory and IPC socket, so `claudette agent run` degrades to running untracked unless the command runs unsandboxed.
 
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `CLAUDETTE_CHAT_SESSION_ID` | ID of the chat the agent belongs to | `5f0c9e2a-...` |
-| `CLAUDETTE_CHILD_AUTH` | Credential that lets commands in this chat register runs with Coclaude. Valid only for this chat and only until Coclaude quits; never stored. | 64 hex characters |
+| `CLAUDETTE_CHILD_AUTH` | Credential that lets commands in this chat register runs with Owlroom. Valid only for this chat and only until Owlroom quits; never stored. | 64 hex characters |
 
-For Codex chats, Coclaude passes the workspace variables and these two through Codex's `shell_environment_policy.set`, so they reach Codex shell commands even when your Codex config limits which variables it inherits. The workspace variables are set when the Codex app server starts. The two chat variables are set on each Codex thread instead, so the credential never appears on the app server's command line, where other users of the machine could read it. Your own `shell_environment_policy` settings still apply.
+For Codex chats, Owlroom passes the workspace variables and these two through Codex's `shell_environment_policy.set`, so they reach Codex shell commands even when your Codex config limits which variables it inherits. The workspace variables are set when the Codex app server starts. The two chat variables are set on each Codex thread instead, so the credential never appears on the app server's command line, where other users of the machine could read it. Your own `shell_environment_policy` settings still apply.
 
 Agent sessions in the desktop app also get these:
 
@@ -342,7 +342,7 @@ These are useful in [setup scripts](/co-claude/features/per-repo-settings/#setup
 
 #### Shell environment
 
-The **Shell environment** card shows env vars Coclaude captured from your interactive shell init (`.zshrc`, `.bashrc`, `.zprofile`, etc.). See [Shell environment](/co-claude/features/shell-environment/) for the full feature page.
+The **Shell environment** card shows env vars Owlroom captured from your interactive shell init (`.zshrc`, `.bashrc`, `.zprofile`, etc.). See [Shell environment](/co-claude/features/shell-environment/) for the full feature page.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -363,7 +363,7 @@ The **Shell environment** card shows env vars Coclaude captured from your intera
 
 ### Community plugins
 
-From the Claudette community, not made by Coclaude. Browse, install and remove themes, plugins and language grammars from the community registry, and approve new permissions an update asks for. See [Community registry and trust](/co-claude/features/community-registry-trust/).
+From the Claudette community, not made by Owlroom. Browse, install and remove themes, plugins and language grammars from the community registry, and approve new permissions an update asks for. See [Community registry and trust](/co-claude/features/community-registry-trust/).
 
 ### Factories
 
@@ -392,17 +392,17 @@ A change applies the next time a document is opened.
 |---------|-------------|---------|
 | Tray icon style | Tray icon rendering: `Auto`, `Light`, `Dark`, or `Color`. Disabled when the system tray is off. | Auto |
 
-### Coclaude terminal
+### Owlroom terminal
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Show the Coclaude terminal | Show a read-only terminal tab with the setup output of a session: environment providers and the setup script. The tab appears in the session when a setup script starts. Hiding it stops nothing. | On |
+| Show the Owlroom terminal | Show a read-only terminal tab with the setup output of a session: environment providers and the setup script. The tab appears in the session when a setup script starts. Hiding it stops nothing. | On |
 
 ### Diagnostics
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Log level | File-log filter applied when `RUST_LOG` is unset. Bare levels are scoped to Coclaude's crates so dependencies stay below debug/trace, with `mdns_sd` capped at `warn`. Restart required for changes to take effect. | `default` (`info,claudette=debug,claudette_tauri=debug,claudette_server=debug,mdns_sd=warn`) |
+| Log level | File-log filter applied when `RUST_LOG` is unset. Bare levels are scoped to Owlroom's crates so dependencies stay below debug/trace, with `mdns_sd` capped at `warn`. Restart required for changes to take effect. | `default` (`info,claudette=debug,claudette_tauri=debug,claudette_server=debug,mdns_sd=warn`) |
 | Interface log level | How much of the React side's `console.*` output is mirrored into the daily log. Live — no restart needed. | Errors only |
 | Log folder | **Reveal in file manager** opens `~/.claudette/logs/`. **Copy path** copies its path. | — |
 

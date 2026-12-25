@@ -16,4 +16,4 @@ You also need [Claude Code](https://code.claude.com/docs/en/setup), installed an
 
 `SHA256SUMS` has the checksums. To update, install the new version over the old one; the app does not update itself.
 
-Coclaude is based on [Claudette](https://github.com/utensils/Claudette) by Utensils. It is not an official Anthropic product. The licenses of other people's work are in `THIRD-PARTY-LICENSES.txt`.
+Owlroom is based on [Claudette](https://github.com/utensils/Claudette) by Utensils. It is not an official Anthropic product. The licenses of other people's work are in `THIRD-PARTY-LICENSES.txt`.

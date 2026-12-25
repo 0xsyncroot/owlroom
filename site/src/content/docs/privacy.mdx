@@ -1,25 +1,25 @@
 ---
 title: Privacy
-description: How Coclaude handles your data — everything stays local.
+description: How Owlroom handles your data — everything stays local.
 ---
 
-Coclaude is designed with a simple privacy principle: **your data stays on your machine**.
+Owlroom is designed with a simple privacy principle: **your data stays on your machine**.
 
 ## No accounts
 
-Coclaude has no user registration, no login, and no accounts. You build the app and start using it. There is nothing to sign up for.
+Owlroom has no user registration, no login, and no accounts. You build the app and start using it. There is nothing to sign up for.
 
 ## Relationship to Anthropic
 
-Coclaude is an independent, community-built tool. It is **not affiliated with, endorsed by, or sponsored by Anthropic, PBC.** "Claude" and "Claude Code" are trademarks of Anthropic, PBC; their use here is descriptive — Coclaude orchestrates the official Claude Code CLI — and does not imply any partnership.
+Owlroom is an independent, community-built tool. It is **not affiliated with, endorsed by, or sponsored by Anthropic, PBC.** "Claude" and "Claude Code" are trademarks of Anthropic, PBC; their use here is descriptive — Owlroom orchestrates the official Claude Code CLI — and does not imply any partnership.
 
-Coclaude does not authenticate to Anthropic on your behalf. It spawns the official `claude` CLI you have installed locally as a subprocess; the CLI authenticates itself with whatever credentials you have configured. For agent runs, Coclaude never reads, copies or forwards your Claude OAuth tokens. The Usage panel does read your login, to ask Anthropic for your limits; see [Authentication](/co-claude/features/authentication/).
+Owlroom does not authenticate to Anthropic on your behalf. It spawns the official `claude` CLI you have installed locally as a subprocess; the CLI authenticates itself with whatever credentials you have configured. For agent runs, Owlroom never reads, copies or forwards your Claude OAuth tokens. The Usage panel does read your login, to ask Anthropic for your limits; see [Authentication](/co-claude/features/authentication/).
 
 Per the [Claude Code legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance), "advertised usage limits for Pro and Max plans assume ordinary, individual usage of Claude Code and the Agent SDK." We recommend keeping default parallelism low (1–3 simultaneous agents) and treating heavier use as something you explicitly opt into. Responsibility for staying within your plan's terms is yours.
 
 ## No remote servers
 
-Coclaude does not operate any remote servers. Nothing you do in Coclaude is transmitted to any servers managed by the people who make Coclaude. There is:
+Owlroom does not operate any remote servers. Nothing you do in Owlroom is transmitted to any servers managed by the people who make Owlroom. There is:
 
 - No telemetry
 - No analytics
@@ -29,19 +29,19 @@ Coclaude does not operate any remote servers. Nothing you do in Coclaude is tran
 
 ## Data flow
 
-With Claude, all AI communication flows directly between **your machine** and **Anthropic**. Coclaude runs Claude Code as a local subprocess — your prompts and code go straight to Anthropic's API, governed by [Anthropic's privacy policy](https://www.anthropic.com/privacy) and your own API agreement.
+With Claude, all AI communication flows directly between **your machine** and **Anthropic**. Owlroom runs Claude Code as a local subprocess — your prompts and code go straight to Anthropic's API, governed by [Anthropic's privacy policy](https://www.anthropic.com/privacy) and your own API agreement.
 
 ```
 Your Machine ←→ Anthropic API
      ↑
-  Coclaude (local app)
+  Owlroom (local app)
 ```
 
-If you use another provider, the traffic goes to that provider instead. Coclaude never sends your traffic through a server of its own.
+If you use another provider, the traffic goes to that provider instead. Owlroom never sends your traffic through a server of its own.
 
 ## Network activity
 
-Beyond the Claude API traffic that flows through your locally-installed `claude` CLI, Coclaude itself reaches a small number of external endpoints. None of these handle your prompts, code, or Claude credentials.
+Beyond the Claude API traffic that flows through your locally-installed `claude` CLI, Owlroom itself reaches a small number of external endpoints. None of these handle your prompts, code, or Claude credentials.
 
 | Destination | What it's for | When |
 |---|---|---|
@@ -53,25 +53,25 @@ Beyond the Claude API traffic that flows through your locally-installed `claude`
 | `openrouter.ai/api/v1/credits` | OpenRouter credit balance for the usage meter | While an OpenRouter-backed session is active |
 | `api.anthropic.com/api/oauth/usage` | Claude subscription limits for the Usage panel and composer meter, using your Claude Code login | When you open the Usage panel or the dashboard, or a usage meter in the app refreshes; cached 5 min |
 
-Coclaude's fonts (Inter, JetBrains Mono and Silkscreen) ship inside the app, so the interface loads no fonts over the network.
+Owlroom's fonts (Inter, JetBrains Mono and Silkscreen) ship inside the app, so the interface loads no fonts over the network.
 
-Coclaude does not check for updates. When it starts, it looks for other Coclaude machines on your local network (mDNS), to fill the **Nearby** list.
+Owlroom does not check for updates. When it starts, it looks for other Owlroom machines on your local network (mDNS), to fill the **Nearby** list.
 
 There is no telemetry endpoint, no analytics endpoint, and no crash-reporting endpoint. The destinations above exist to make features work, not to track you.
 
 ## Local storage
 
-Coclaude stores workspace metadata and chat history in a local **SQLite database** on your machine:
+Owlroom stores workspace metadata and chat history in a local **SQLite database** on your machine:
 
 - **macOS**: `~/Library/Application Support/claudette/claudette.db`
 - **Linux**: `~/.local/share/claudette/claudette.db`
 - **Windows**: `%APPDATA%\claudette\claudette.db`
 
-This database contains workspace names, chat messages and settings. The conversations of Claude sessions are stored by the `claude` CLI itself, under `~/.claude/`. For the session's [History](/co-claude/features/working-together/#history), Coclaude also keeps the messages sent to Claude and what people decided and did in the session, with the person's name, role and the time. For a session with Remote on they stay on the host. You can back it up, delete it, or move it at any time.
+This database contains workspace names, chat messages and settings. The conversations of Claude sessions are stored by the `claude` CLI itself, under `~/.claude/`. For the session's [History](/co-claude/features/working-together/#history), Owlroom also keeps the messages sent to Claude and what people decided and did in the session, with the person's name, role and the time. For a session with Remote on they stay on the host. You can back it up, delete it, or move it at any time.
 
 ## Plugin secrets
 
-Claude Code plugins may require their own secrets — API keys, tokens, etc. Coclaude stores these in the same secure-storage object Claude Code itself uses (the macOS Keychain entry `Claude Code-credentials`, or `~/.claude/.credentials.json` on Linux), but only under its own `pluginSecrets` namespace. Your Claude OAuth tokens (`claudeAiOauth.*`) are never read or written by Coclaude's plugin code.
+Claude Code plugins may require their own secrets — API keys, tokens, etc. Owlroom stores these in the same secure-storage object Claude Code itself uses (the macOS Keychain entry `Claude Code-credentials`, or `~/.claude/.credentials.json` on Linux), but only under its own `pluginSecrets` namespace. Your Claude OAuth tokens (`claudeAiOauth.*`) are never read or written by Owlroom's plugin code.
 
 ## Remote machines
 
@@ -81,8 +81,8 @@ The optional [connection to other machines](/co-claude/features/remote-workspace
 - **Authenticated** with trust-on-first-use certificate pinning
 - **Your machines only** — a desktop app with **Share this machine** on, or `claudette-server` that you run yourself
 
-When you turn on [Remote](/co-claude/features/working-together/) for a session, paired machines can read its whole conversation, and see the name and role that each person typed. Names and roles go only to connected machines. Coclaude does not tell Claude who wrote a message. A name that somebody types, such as `+Mai` in a tag, is part of the message and does go to Claude.
+When you turn on [Remote](/co-claude/features/working-together/) for a session, paired machines can read its whole conversation, and see the name and role that each person typed. Names and roles go only to connected machines. Owlroom does not tell Claude who wrote a message. A name that somebody types, such as `+Mai` in a tag, is part of the message and does go to Claude.
 
 ## Open source
 
-Coclaude is fully open source under the [MIT License](https://github.com/0xsyncroot/co-claude/blob/main/LICENSE). The code is at [github.com/0xsyncroot/co-claude](https://github.com/0xsyncroot/co-claude). It is a fork of [Claudette](https://github.com/utensils/Claudette) by Utensils.
+Owlroom is fully open source under the [MIT License](https://github.com/0xsyncroot/co-claude/blob/main/LICENSE). The code is at [github.com/0xsyncroot/co-claude](https://github.com/0xsyncroot/co-claude). It is a fork of [Claudette](https://github.com/utensils/Claudette) by Utensils.

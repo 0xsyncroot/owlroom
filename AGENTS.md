@@ -1,6 +1,10 @@
-# Coclaude
+# Owlroom
 
 Cross-platform desktop orchestrator for parallel Claude Code agents: Rust (Tauri 2) backend, React/TypeScript webview, SQLite, git worktrees, PTYs, a Lua plugin runtime, a local CLI over IPC, and a WSS remote server. Ships to macOS, Linux, and Windows; users upgrade in place with their existing data.
+
+## Name
+
+People see **Owlroom**. Before that the app was called Coclaude, and it is based on Claudette. Crates, binaries, the app identifier, data folders, settings keys, environment variables and the `coclaude` MCP server keep their older names, because installed copies and running sessions depend on them. Do not rename them. The GitHub repository is still `co-claude`.
 
 ## About these instruction files
 

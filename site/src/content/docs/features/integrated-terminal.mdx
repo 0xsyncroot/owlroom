@@ -3,7 +3,7 @@ title: Integrated terminal
 description: Multi-tab terminal with xterm.js, running in the folder each session works in.
 ---
 
-Coclaude includes a full-featured terminal emulator built with **xterm.js** and **portable-pty**, running natively alongside your agent sessions.
+Owlroom includes a full-featured terminal emulator built with **xterm.js** and **portable-pty**, running natively alongside your agent sessions.
 
 ## Opening the terminal
 
@@ -11,7 +11,7 @@ Terminals are tabs in the workspace tab strip, beside your chats, diffs and open
 
 `` ⌘/Ctrl + ` `` switches the main pane between the chat and the workspace's terminal tabs. If the workspace has no terminal yet, it opens one.
 
-A workspace starts with no terminal tab. The exception is a workspace with a [setup script](/co-claude/features/per-repo-settings/): when the script starts, its **Coclaude terminal** tab joins the strip so you can watch the output live. The chat stays selected.
+A workspace starts with no terminal tab. The exception is a workspace with a [setup script](/co-claude/features/per-repo-settings/): when the script starts, its **Owlroom terminal** tab joins the strip so you can watch the output live. The chat stays selected.
 
 Terminal tabs you open stay in the strip across restarts. Terminal tabs from earlier versions, which opened a **Terminal 1** in every workspace, stay hidden. Open a new terminal from **+** when you want one.
 
@@ -19,7 +19,7 @@ Terminal tabs you open stay in the strip across restarts. Terminal tabs from ear
 
 You can open as many terminal tabs as you like in each workspace. Each tab runs its own shell session in that folder. Terminal tabs behave like the strip's other tabs: click to select, drag to reorder, close with the tab's close button or its right-click menu, and move between tabs with the arrow keys or `⌘⇧[` / `⌘⇧]`.
 
-Closing a shell tab ends its shell. Closing the read-only Coclaude terminal tab only hides it; its transcript is kept, and it returns the next time a setup script runs, you open a background process from the Agents panel, or you run **Show Coclaude terminal** from the command palette.
+Closing a shell tab ends its shell. Closing the read-only Owlroom terminal tab only hides it; its transcript is kept, and it returns the next time a setup script runs, you open a background process from the Agents panel, or you run **Show Owlroom terminal** from the command palette.
 
 Bulk closes from a tab's right-click menu stay within their kind, so a shell is never closed by accident: **Close others** and **Close all** on a chat, diff or file tab leave terminals open, and on a terminal tab they close only terminals. `⌘W` closes the selected terminal tab when focus is outside the shell; inside a shell it closes the focused pane, as before.
 
@@ -50,7 +50,7 @@ Each PTY launches your platform's interactive shell, with that shell's normal pr
 
 ### Windows
 
-`pwsh.exe` (PowerShell 7+) and `powershell.exe` (Windows PowerShell 5.1) read profiles from totally different paths — `Documents\PowerShell\…` vs `Documents\WindowsPowerShell\…` — so blindly preferring PS7 leaves PS5.1 users staring at an unconfigured banner. Coclaude's resolution is **profile-aware**: it picks the PowerShell flavour whose profile you've actually written.
+`pwsh.exe` (PowerShell 7+) and `powershell.exe` (Windows PowerShell 5.1) read profiles from totally different paths — `Documents\PowerShell\…` vs `Documents\WindowsPowerShell\…` — so blindly preferring PS7 leaves PS5.1 users staring at an unconfigured banner. Owlroom's resolution is **profile-aware**: it picks the PowerShell flavour whose profile you've actually written.
 
 1. `pwsh.exe` on `PATH` **and** a PS7 profile exists
 2. `powershell.exe` on `PATH` **and** a PS5.1 profile exists (and there's no PS7 profile)
@@ -65,13 +65,13 @@ No extra arguments are passed, so the shell behaves the same as it would in a st
 
 ### Nix devshell
 
-If the workspace has a `flake.nix` (or a legacy `shell.nix`) and the bundled **env-nix-devshell** environment provider is enabled, the terminal launches *inside* that workspace's devshell — Coclaude spawns it as plain `nix develop`. The toolchain pinned by the flake is on `PATH` from the first prompt, so the integrated terminal matches what `nix develop` gives you outside Coclaude, regardless of which devshell Coclaude itself was started in.
+If the workspace has a `flake.nix` (or a legacy `shell.nix`) and the bundled **env-nix-devshell** environment provider is enabled, the terminal launches *inside* that workspace's devshell — Owlroom spawns it as plain `nix develop`. The toolchain pinned by the flake is on `PATH` from the first prompt, so the integrated terminal matches what `nix develop` gives you outside Owlroom, regardless of which devshell Owlroom itself was started in.
 
 Because the terminal runs `nix develop` with no `--command`, a devshell workspace's terminal is the devshell's *own* shell — the flake's `shellHook` runs on entry. It deliberately does **not** launch your personal interactive shell (`zsh`/`bash` with your dotfiles) inside the devshell: re-running a full shell profile inside `nix develop` re-applies login-level environment setup (oh-my-zsh, `nix-daemon.sh`, and on nix-darwin the `/etc/zshenv` reset) that overwrites `PATH` and strips the devshell back out. Non-devshell workspaces still open your normal shell as before.
 
 It falls back to a plain shell only when there is genuinely nothing to enter — the provider is disabled, `nix` is not installed, or the workspace has no flake. A flake that *fails to evaluate* is not hidden: `nix develop` reports the error directly in the terminal, so a broken devshell is visible rather than silently swapped for a plain shell with the wrong toolchain. This is independent of **env-direnv** — the terminal enters the devshell through `nix develop` directly, never through direnv. Toggle it per repo or globally from the **env-nix-devshell** entry in `Settings > Advanced > Plugins and voice`.
 
-Agent subprocesses use the same separation. In a Nix devshell workspace, Coclaude starts the harness as `nix develop --command <agent> ...`, so agents see the clean devshell environment rather than direnv's user-shell/profile environment.
+Agent subprocesses use the same separation. In a Nix devshell workspace, Owlroom starts the harness as `nix develop --command <agent> ...`, so agents see the clean devshell environment rather than direnv's user-shell/profile environment.
 
 ## Terminal font size
 
@@ -89,6 +89,6 @@ Every terminal session has [workspace environment variables](/co-claude/features
 
 ## Command indicator
 
-The sidebar shows the foreground command running in each workspace's terminal. Detection is automatic — Coclaude polls the PTY's foreground process group, so any shell works (zsh, bash, fish, anything else) with no configuration required and no changes to your shell rc files.
+The sidebar shows the foreground command running in each workspace's terminal. Detection is automatic — Owlroom polls the PTY's foreground process group, so any shell works (zsh, bash, fish, anything else) with no configuration required and no changes to your shell rc files.
 
 The indicator is **macOS and Linux only** — Windows has no equivalent of process-group ownership on PTYs, so the sidebar simply omits the indicator there. The polling path also only observes start/stop transitions, not exit codes, so there's no separate "succeeded vs. failed" colorization.

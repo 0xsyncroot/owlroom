@@ -1,9 +1,9 @@
 ---
 title: Theming
-description: 14 built-in themes plus custom theme support for Coclaude.
+description: 14 built-in themes plus custom theme support for Owlroom.
 ---
 
-Coclaude ships with 14 built-in themes — built on the Claude Design token system — and supports custom themes you can create and share.
+Owlroom ships with 14 built-in themes — built on the Claude Design token system — and supports custom themes you can create and share.
 
 ## Switching themes
 
@@ -11,7 +11,7 @@ Open `Settings > Appearance and editor` (or press `⌘/Ctrl + ,`) and select a t
 
 ### Follow system
 
-Enable **Follow system** to let Coclaude automatically switch themes based on your OS light/dark preference. When active, two independent theme selectors appear — one for dark mode and one for light mode — so you can pair any built-in or custom theme with either OS state.
+Enable **Follow system** to let Owlroom automatically switch themes based on your OS light/dark preference. When active, two independent theme selectors appear — one for dark mode and one for light mode — so you can pair any built-in or custom theme with either OS state.
 
 The switch takes effect immediately whenever your OS preference changes, with no restart required.
 
@@ -19,7 +19,7 @@ The switch takes effect immediately whenever your OS preference changes, with no
 
 | Theme | Style |
 |-------|-------|
-| **Default Dark** | Coclaude's signature theme — coral on warm charcoal (default) |
+| **Default Dark** | Owlroom's signature theme — coral on warm charcoal (default) |
 | **Default Light** | Cream paper with a deep coral accent (`#b4502d`, which keeps AA contrast on cream) |
 | **Jellybeans** | Dark Vim-inspired palette with cool slate accent |
 | **High Contrast** | Maximum legibility with cyan accent |
@@ -87,7 +87,7 @@ Any property you omit inherits the value from the **Default Dark** theme. You on
 
 ## Importing Base16 themes
 
-Coclaude auto-detects and imports themes from the [Base16](https://github.com/tinted-theming/schemes) family — a community palette format that defines a theme with just 16 colors (`base00`–`base0F`). Drop a canonical Base16 JSON file into `~/.claudette/themes/`, restart, and it shows up in the theme picker alongside any native Coclaude themes.
+Owlroom auto-detects and imports themes from the [Base16](https://github.com/tinted-theming/schemes) family — a community palette format that defines a theme with just 16 colors (`base00`–`base0F`). Drop a canonical Base16 JSON file into `~/.claudette/themes/`, restart, and it shows up in the theme picker alongside any native Owlroom themes.
 
 Two on-disk shapes are recognized:
 
@@ -111,11 +111,11 @@ Two on-disk shapes are recognized:
 
    YAML schemes from `tinted-theming/schemes` use this shape; running them through any YAML→JSON converter and dropping the result into `~/.claudette/themes/` works directly.
 
-Detection is automatic: a file is treated as Base16 if it provides all 16 `base00`–`base0F` slots (either shape, hex values 3- or 6-char with or without a leading `#`) and does **not** also declare any native Coclaude tokens like `accent-primary` or `app-bg`. A file with both is treated as a Coclaude theme — its author already chose what to map.
+Detection is automatic: a file is treated as Base16 if it provides all 16 `base00`–`base0F` slots (either shape, hex values 3- or 6-char with or without a leading `#`) and does **not** also declare any native Owlroom tokens like `accent-primary` or `app-bg`. A file with both is treated as an Owlroom theme — its author already chose what to map.
 
-The 16 base colors map onto Coclaude's token vocabulary as follows:
+The 16 base colors map onto Owlroom's token vocabulary as follows:
 
-| Base16 | Role | → Coclaude tokens |
+| Base16 | Role | → Owlroom tokens |
 |---|---|---|
 | `base00` | default background | `app-bg`, `terminal-bg` |
 | `base01` | lighter background | `sidebar-bg`, `chat-header-bg`, `terminal-tab-bg` |
@@ -137,10 +137,10 @@ The 16 base colors map onto Coclaude's token vocabulary as follows:
 "family" above means the base color plus its derived `-bg` / `-border` / `-hover` / `-fg` companions. The base16 converter sets only the base; the companions derive in `:root` via `color-mix()`, so the whole family adapts together.
 
 :::note
-**Text ramp mapping** — Coclaude's `text-primary` → `text-muted` → `text-dim` → `text-faint` is a hierarchy of decreasing contrast against the background. In Base16's "ramp" (`base03`–`base06`), `base06` is actually *brighter* than `base05` (it's an emphasis tone, not a muted one), so it doesn't fit the "muted" role and is left unmapped. The muted/dim steps use `base04` and `base03` instead.
+**Text ramp mapping** — Owlroom's `text-primary` → `text-muted` → `text-dim` → `text-faint` is a hierarchy of decreasing contrast against the background. In Base16's "ramp" (`base03`–`base06`), `base06` is actually *brighter* than `base05` (it's an emphasis tone, not a muted one), so it doesn't fit the "muted" role and is left unmapped. The muted/dim steps use `base04` and `base03` instead.
 :::
 
-The light/dark `color-scheme` is read from an optional `variant: "light"` or `variant: "dark"` field if present, otherwise inferred from `base00`'s relative luminance. Base key names are case-insensitive (`base0A` and `base0a` both work). The conversion happens in-memory at load time — no Coclaude-format file is written back to disk.
+The light/dark `color-scheme` is read from an optional `variant: "light"` or `variant: "dark"` field if present, otherwise inferred from `base00`'s relative luminance. Base key names are case-insensitive (`base0A` and `base0a` both work). The conversion happens in-memory at load time — no Owlroom-format file is written back to disk.
 
 ## Color properties reference
 
@@ -189,7 +189,7 @@ You can customize any of the following CSS custom properties.
 
 ### Surfaces, focus and data
 
-Coclaude stacks its surfaces in four levels: the app background, the sidebar, raised cards, and overlays such as menus and modals. Charts use one neutral color for most marks and a single highlight. These tokens are optional in a theme file. A user theme that leaves one out gets a value derived from its own palette, so a theme that only sets `accent-primary` and the base surfaces still looks consistent.
+Owlroom stacks its surfaces in four levels: the app background, the sidebar, raised cards, and overlays such as menus and modals. Charts use one neutral color for most marks and a single highlight. These tokens are optional in a theme file. A user theme that leaves one out gets a value derived from its own palette, so a theme that only sets `accent-primary` and the base surfaces still looks consistent.
 
 | Property | Description | Derived from (if you omit it) |
 |----------|-------------|-------------------------------|
@@ -348,7 +348,7 @@ Typography tokens are themeable but most themes leave them at the Default Dark s
 | `font-mono` | Monospace font stack used by code blocks and terminal tabs |
 | `font-display` | Display font stack for headings and brand surfaces |
 
-Coclaude bundles Inter, JetBrains Mono and Silkscreen, so the default fonts render offline and never trigger a network request. A theme or user font that names a font you have installed still works; other families fall through the rest of the stack.
+Owlroom bundles Inter, JetBrains Mono and Silkscreen, so the default fonts render offline and never trigger a network request. A theme or user font that names a font you have installed still works; other families fall through the rest of the stack.
 
 ## Example: Creating a theme
 
@@ -358,7 +358,7 @@ Here's a complete example based on the built-in Warm Ember theme:
 {
   "id": "warm-ember",
   "name": "Warm Ember",
-  "author": "Coclaude",
+  "author": "Owlroom",
   "description": "A warm amber-toned dark theme",
   "colors": {
     "color-scheme": "dark",

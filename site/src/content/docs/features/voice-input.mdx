@@ -7,7 +7,7 @@ description: Speak prompts directly into the chat composer using Apple Speech, t
 The microphone is in the message box of every chat, also in the chat view of a [Claude session](/co-claude/features/claude-sessions/#send-messages). The terminal view has none.
 :::
 
-Coclaude lets you dictate prompts to the composer using your microphone. Four providers are available — the app picks the best one automatically, or you can pin a specific provider in Settings.
+Owlroom lets you dictate prompts to the composer using your microphone. Four providers are available — the app picks the best one automatically, or you can pin a specific provider in Settings.
 
 ## Providers
 
@@ -18,7 +18,7 @@ Coclaude lets you dictate prompts to the composer using your microphone. Four pr
 | **Distil-Whisper** | macOS, Linux, Windows | Fully on-device | Uses the [`distil-whisper/distil-large-v3`](https://huggingface.co/distil-whisper/distil-large-v3) model (~1.5 GB), downloaded once from Hugging Face on first use and cached locally. All subsequent transcription is offline. Metal GPU acceleration on macOS keeps latency low; on CPU (Linux + Windows, including ARM64) inference is materially slower — for short dictation prefer Windows SAPI / Apple Speech, and the timeout ceiling is set to 5 min on CPU vs 90 s on macOS to give long clips room. |
 | **Web Speech API** | Linux (fallback) | Browser-managed | Used when native capture is unavailable. Quality and language support depend on the OS browser engine. (Not used on Windows — WebView2 does not expose the Web Speech API; Windows uses SAPI instead.) |
 
-Coclaude's automatic selection order: a **pinned** provider (if set and enabled) → any **ready local model** → the platform provider (**Apple Speech** on macOS, **Windows SAPI** on Windows) → a provider that still needs setup. The mic button in the composer reflects whichever provider is active.
+Owlroom's automatic selection order: a **pinned** provider (if set and enabled) → any **ready local model** → the platform provider (**Apple Speech** on macOS, **Windows SAPI** on Windows) → a provider that still needs setup. The mic button in the composer reflects whichever provider is active.
 
 ## How to use
 
@@ -47,12 +47,12 @@ Apple Speech uses the system's active language and locale settings.
 
 macOS requires two permissions — **Microphone** and **Speech Recognition**. The first time you start recording, macOS will prompt for both. You can also grant them in advance:
 
-- **System Settings → Privacy & Security → Microphone → Coclaude**
-- **System Settings → Privacy & Security → Speech Recognition → Coclaude**
+- **System Settings → Privacy & Security → Microphone → Owlroom**
+- **System Settings → Privacy & Security → Speech Recognition → Owlroom**
 
 ### Windows Speech API (SAPI)
 
-No download is needed — SAPI 5.4 ships in every Windows install since 7. Ensure microphone access is enabled for Coclaude via **Settings → Privacy & security → Microphone**.
+No download is needed — SAPI 5.4 ships in every Windows install since 7. Ensure microphone access is enabled for Owlroom via **Settings → Privacy & security → Microphone**.
 
 If transcription returns no text or surfaces a "Windows speech recognizer is not installed" error, install a recognizer language pack: **Settings → Time & language → Speech → Add a voice → English (United States)** (or your preferred locale's recognizer). Without an installed recognizer the engine has nothing to match against.
 

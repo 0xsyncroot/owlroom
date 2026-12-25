@@ -3,17 +3,17 @@ title: Agent scheduling
 description: Native wakeups, recurring routines, and monitored background tasks.
 ---
 
-Coclaude can persist agent wakeups and recurring routines in its app database. Scheduled prompts are owned by a chat session and fire through the same send pipeline as a normal user message, so tray state, notifications, transcript persistence, and provider selection stay consistent.
+Owlroom can persist agent wakeups and recurring routines in its app database. Scheduled prompts are owned by a chat session and fire through the same send pipeline as a normal user message, so tray state, notifications, transcript persistence, and provider selection stay consistent.
 
 In a [Claude session](/co-claude/features/claude-sessions/) the prompt is typed into the running CLI. If Claude is showing a question or a permission prompt at that moment, the prompt is not sent, because it could be taken as the answer.
 
 ## Agent tools
 
 :::note
-These tools are for agents other than Claude, such as Codex and Antigravity. Claude sessions do not have them. For a Claude session, create the task in the [Scheduled view](#scheduled-view) or with the [CLI](#cli). Schedules that Claude makes with its own tools stay inside the running CLI: Coclaude does not show them, and they stop when it stops.
+These tools are for agents other than Claude, such as Codex and Antigravity. Claude sessions do not have them. For a Claude session, create the task in the [Scheduled view](#scheduled-view) or with the [CLI](#cli). Schedules that Claude makes with its own tools stay inside the running CLI: Owlroom does not show them, and they stop when it stops.
 :::
 
-Agents can schedule wakeups, monitor background tasks, and report progress through the built-in Coclaude MCP server.
+Agents can schedule wakeups, monitor background tasks, and report progress through the built-in Owlroom MCP server.
 
 | Tool | Purpose |
 |---|---|
@@ -24,9 +24,9 @@ Agents can schedule wakeups, monitor background tasks, and report progress throu
 | `Monitor` | Subscribe to future output lines from a background task (Bash `run_in_background`, a backgrounded Agent/subagent, or a Workflow) instead of polling. |
 | `report_agent_progress` | Add a milestone, blocker, or result to an existing child run in the Tasks panel. |
 
-Codex and Antigravity can use these tools when connected to the desktop’s built-in MCP bridge. Scheduling and progress reporting stay available regardless of the **Agent Attachments** plugin toggle or the experimental Coclaude MCP interaction tools.
+Codex and Antigravity can use these tools when connected to the desktop’s built-in MCP bridge. Scheduling and progress reporting stay available regardless of the **Agent Attachments** plugin toggle or the experimental Owlroom MCP interaction tools.
 
-Wakeups and routines survive app restarts. If a fire time passes while Coclaude is closed, the scheduler fires the overdue task when the app starts again.
+Wakeups and routines survive app restarts. If a fire time passes while Owlroom is closed, the scheduler fires the overdue task when the app starts again.
 
 ## Reporting delegated work
 
@@ -38,9 +38,9 @@ The run ID comes from the delegation. Use the Codex child thread ID or Antigravi
 
 In a Claude session, the CLI handles its own background tasks. This section is about agents other than Claude.
 
-When an agent starts work in the background — a Bash command with `run_in_background`, a backgrounded Agent/subagent, or a Workflow — Coclaude watches the task and automatically re-invokes the agent when it finishes, so the agent reports the result back to you without needing a manual nudge. This works for every background task type the agent can launch, not just Bash, and long-running tasks are waited on until they complete rather than being abandoned.
+When an agent starts work in the background — a Bash command with `run_in_background`, a backgrounded Agent/subagent, or a Workflow — Owlroom watches the task and automatically re-invokes the agent when it finishes, so the agent reports the result back to you without needing a manual nudge. This works for every background task type the agent can launch, not just Bash, and long-running tasks are waited on until they complete rather than being abandoned.
 
-If the owning workspace is archived, deleted, or otherwise has no worktree when a task comes due, Coclaude pauses the task instead of retrying it forever. The Automation settings row and `routine list` payload include the disabled reason and last error so you can delete or recreate the routine deliberately.
+If the owning workspace is archived, deleted, or otherwise has no worktree when a task comes due, Owlroom pauses the task instead of retrying it forever. The Automation settings row and `routine list` payload include the disabled reason and last error so you can delete or recreate the routine deliberately.
 
 ## CLI
 
@@ -81,7 +81,7 @@ Switch between three views with **Week**, **Day**, and **List**. The page opens 
 A calendar of seven days starting today, so the next week is always ahead of you. Use the arrows to move a week at a time and **Today** to come back. Under 1100px wide it shows three days.
 
 - Each fire is a chip at its time of day. Upcoming fires are projected from the task's schedule, starting at its next fire, so the calendar always agrees with the countdown. Filled chips are loops; outlined chips are one-shots.
-- Past fires come from the run history and show their result: a check for a run that started, a red cross for one that failed. Coclaude keeps the last 50 runs of each task, so older history of a busy loop may be missing.
+- Past fires come from the run history and show their result: a check for a run that started, a red cross for one that failed. Owlroom keeps the last 50 runs of each task, so older history of a busy loop may be missing.
 - Paused tasks show as dashed chips where they would fire. Tasks switched off by an error aren't projected; they appear under **Needs attention**.
 - A loop that fires more often than every two hours (every 15 minutes, hourly in working hours) is drawn as one band per day in the **Repeating** row above the grid, with its cadence and how many times it fires a day. A loop that's running right now shows the running glyph.
 - A line marks the current time.

@@ -3,7 +3,7 @@ title: Git worktrees
 description: Sessions that have their own copy of the project's files.
 ---
 
-A session you start with **+** works right in the project's folder. Coclaude makes no copy of it. Some sessions need files of their own, because agents work at the same time without you. They get a **git worktree**.
+A session you start with **+** works right in the project's folder. Owlroom makes no copy of it. Some sessions need files of their own, because agents work at the same time without you. They get a **git worktree**.
 
 ## What are Git worktrees?
 
@@ -21,16 +21,16 @@ When you archive such a workspace, its worktree is cleaned up automatically. The
 
 ## Discovering existing worktrees
 
-Worktrees created outside Coclaude — `git worktree add` from a terminal, teammate tooling, or other agent runners like Conductor — aren't tracked as workspaces until you import them. Run discovery to scan the repository for those worktrees:
+Worktrees created outside Owlroom — `git worktree add` from a terminal, teammate tooling, or other agent runners like Conductor — aren't tracked as workspaces until you import them. Run discovery to scan the repository for those worktrees:
 
 - **Workspaces sidebar** → right-click a repository row and choose **Discover worktrees…**.
 - **Project settings** → the **Worktree discovery** field has a **Discover worktrees** button.
 
-Both open the **Existing worktrees found** dialog, which lists each untracked worktree with its branch name, path, and on-disk size. Name each one, select the ones to import, and confirm — Coclaude registers them as workspaces. The per-row trash icon deletes a stray worktree from disk instead. When the scan finds nothing, the dialog tells you so.
+Both open the **Existing worktrees found** dialog, which lists each untracked worktree with its branch name, path, and on-disk size. Name each one, select the ones to import, and confirm — Owlroom registers them as workspaces. The per-row trash icon deletes a stray worktree from disk instead. When the scan finds nothing, the dialog tells you so.
 
 ## Branch naming
 
-The branch of a worktree starts with a random name. After your first prompt, the agent automatically renames it to something descriptive based on the work being done. Coclaude never renames or deletes the branch in the project's own folder.
+The branch of a worktree starts with a random name. After your first prompt, the agent automatically renames it to something descriptive based on the work being done. Owlroom never renames or deletes the branch in the project's own folder.
 
 You can configure branch naming behavior in [Settings > Git and worktrees](/co-claude/features/settings/):
 
@@ -40,7 +40,7 @@ You can configure branch naming behavior in [Settings > Git and worktrees](/co-c
 
 ## Branch cleanup
 
-When archiving a workspace with its own worktree, Coclaude can also delete its local branch (**Settings › Git and worktrees › Delete branch on archive**). With this on, archiving can't be undone: the branch is deleted even if it has commits that aren't merged anywhere, and the workspace is removed rather than kept as archived, so there is nothing to restore. The sidebar menu says so: **Archive** becomes **Archive and delete branch**, shown in red.
+When archiving a workspace with its own worktree, Owlroom can also delete its local branch (**Settings › Git and worktrees › Delete branch on archive**). With this on, archiving can't be undone: the branch is deleted even if it has commits that aren't merged anywhere, and the workspace is removed rather than kept as archived, so there is nothing to restore. The sidebar menu says so: **Archive** becomes **Archive and delete branch**, shown in red.
 
 ## Bulk cleanup of archived workspaces
 
@@ -82,4 +82,4 @@ By default, worktrees are created under `~/.claudette/workspaces`. You can chang
 
 ## Checkpoints and forking
 
-Coclaude captures conversation checkpoints automatically as the agent works, and lets you **fork** a workspace from any checkpoint into a new branch — original session preserved. See [Checkpoints and forking](/co-claude/features/checkpoints-and-forking/) for the full workflow.
+Owlroom captures conversation checkpoints automatically as the agent works, and lets you **fork** a workspace from any checkpoint into a new branch — original session preserved. See [Checkpoints and forking](/co-claude/features/checkpoints-and-forking/) for the full workflow.

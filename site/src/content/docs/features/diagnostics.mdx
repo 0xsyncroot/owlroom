@@ -1,11 +1,11 @@
 ---
 title: Diagnostics and logging
-description: Where Coclaude writes its logs, how to change verbosity, and how to capture frontend errors for bug reports.
+description: Where Owlroom writes its logs, how to change verbosity, and how to capture frontend errors for bug reports.
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Coclaude writes structured, daily-rotated logs to disk so user-reported bugs can be reconstructed from the file alone — without needing the user to reproduce while the app is attached to a debugger. The pipeline is on by default in every build.
+Owlroom writes structured, daily-rotated logs to disk so user-reported bugs can be reconstructed from the file alone — without needing the user to reproduce while the app is attached to a debugger. The pipeline is on by default in every build.
 
 ## Where logs live
 
@@ -13,7 +13,7 @@ The default log directory is `~/.claudette/logs/` (sibling to `~/.claudette/work
 
 You can override the location with the `CLAUDETTE_LOG_DIR` environment variable — handy when running multiple dev instances side-by-side and you want each one's logs in its own folder.
 
-Every log line carries the process PID, so even when two Coclaude instances share the same daily file you can demux by `grep pid=NNN`.
+Every log line carries the process PID, so even when two Owlroom instances share the same daily file you can demux by `grep pid=NNN`.
 
 ## Diagnostics in the settings
 
@@ -25,13 +25,13 @@ Restart-required filter applied to the file log when `RUST_LOG` is unset. Choose
 
 | Level | Captures |
 |-------|----------|
-| `default` | `info` overall plus `debug` for Coclaude's own crates, with `mdns_sd` capped at `warn` — the shipping default |
+| `default` | `info` overall plus `debug` for Owlroom's own crates, with `mdns_sd` capped at `warn` — the shipping default |
 | `warn` | warnings and errors only |
 | `info` | startup, shutdown, every Tauri command lifecycle event |
-| `debug` | the above plus Coclaude debug events and span timings for slow ops (DB migrations, git fetches, diff parsing, agent spawns) |
-| `trace` | maximum Coclaude detail; not recommended for normal use |
+| `debug` | the above plus Owlroom debug events and span timings for slow ops (DB migrations, git fetches, diff parsing, agent spawns) |
+| `trace` | maximum Owlroom detail; not recommended for normal use |
 
-The in-app selector scopes coarse levels to Coclaude's own crates and keeps dependencies below debug/trace. It also caps `mdns_sd` at `warn` so mDNS packet chatter does not flood the daily log.
+The in-app selector scopes coarse levels to Owlroom's own crates and keeps dependencies below debug/trace. It also caps `mdns_sd` at `warn` so mDNS packet chatter does not flood the daily log.
 
 If `RUST_LOG` is set in the process's environment, this select is locked and a banner explains why — `RUST_LOG` always wins so the env var workflow is preserved.
 
@@ -53,7 +53,7 @@ Two buttons. The first reveals the log directory in your file manager (Finder on
 
 ## Filtering verbosity by domain
 
-When investigating a specific subsystem, use a per-domain `RUST_LOG` filter rather than turning every domain up to `trace`. `RUST_LOG` is honored verbatim, so it can still enable dependency targets when you deliberately need them. Every event in Coclaude is emitted under a `claudette::<domain>` target:
+When investigating a specific subsystem, use a per-domain `RUST_LOG` filter rather than turning every domain up to `trace`. `RUST_LOG` is honored verbatim, so it can still enable dependency targets when you deliberately need them. Every event in Owlroom is emitted under a `claudette::<domain>` target:
 
 ```bash
 # Only chat lifecycle events
@@ -103,7 +103,7 @@ Every mic click logs a structured event on the `claudette::voice` target so the 
 
 To watch in real time, tail the daily log file (path under **Settings → Advanced → Diagnostics → Reveal in file manager**) or run with `RUST_LOG=claudette::voice=info cargo tauri dev`. Useful when filing a bug report about voice startup feeling slow — copy the matching line into the report and the relevant timings are right there.
 
-There is no cold/warm dimension on the event because Coclaude intentionally does not prewarm voice subsystems at launch (this keeps macOS from showing an unprompted microphone permission dialog on boot). Treat every click as a cold start.
+There is no cold/warm dimension on the event because Owlroom intentionally does not prewarm voice subsystems at launch (this keeps macOS from showing an unprompted microphone permission dialog on boot). Treat every click as a cold start.
 
 ## File format
 
@@ -124,7 +124,7 @@ jq 'select(.target=="claudette::chat" and .level=="ERROR")' \
 
 ## Database compaction on upgrade
 
-Coclaude stores app state in `claudette.db` under the OS data directory (`~/Library/Application Support/claudette/` on macOS, `$XDG_DATA_HOME/claudette/` on Linux, and `%APPDATA%/claudette/` on Windows unless `CLAUDETTE_DATA_DIR` overrides it).
+Owlroom stores app state in `claudette.db` under the OS data directory (`~/Library/Application Support/claudette/` on macOS, `$XDG_DATA_HOME/claudette/` on Linux, and `%APPDATA%/claudette/` on Windows unless `CLAUDETTE_DATA_DIR` overrides it).
 
 Older builds left SQLite auto-vacuum disabled, so deleting checkpoint snapshots could free pages inside SQLite without shrinking the database file on disk. The first launch of a build with database compaction may run a one-time SQLite `VACUUM` to apply incremental auto-vacuum and reclaim those stranded pages. For very large databases, startup can pause while that rewrite finishes. Other database connections wait up to 30 seconds for the maintenance lock before retrying on a later open.
 
@@ -132,23 +132,23 @@ After conversion, routine database opens only check that the compaction mode is 
 
 ## Multiple dev instances
 
-Coclaude has no single-instance lock — running `./scripts/dev.sh` twice gives you two independent processes against the same SQLite database. Logs from both instances **interleave into the same daily file** by default, demuxable via the `pid=NNN` field on every line.
+Owlroom has no single-instance lock — running `./scripts/dev.sh` twice gives you two independent processes against the same SQLite database. Logs from both instances **interleave into the same daily file** by default, demuxable via the `pid=NNN` field on every line.
 
 If you'd rather isolate them, set `CLAUDETTE_LOG_DIR` to a per-instance path before launching. The dev launcher leaves this up to you so you can choose interleaved-in-one-file or separate-files based on what you're investigating.
 
-On startup, Coclaude also scans `${TMPDIR}/claudette-dev/*.json` (the discovery files `scripts/dev.sh` writes) and emits a `WARN` if another live PID is already running against the same DB path. The warning fires once at boot and explains exactly why it can corrupt persisted state — useful when an old instance lingers and you didn't notice.
+On startup, Owlroom also scans `${TMPDIR}/claudette-dev/*.json` (the discovery files `scripts/dev.sh` writes) and emits a `WARN` if another live PID is already running against the same DB path. The warning fires once at boot and explains exactly why it can corrupt persisted state — useful when an old instance lingers and you didn't notice.
 
 Each discovery file records the effective `CLAUDETTE_DATA_DIR` for its launch, so an instance started with `--new` or `--clone` is recognised as isolated and neither warns nor blocks database maintenance the way a genuine co-tenant does. The launcher shell that wrote the file is excluded from the scan as well — it outlives the app it starts, and its PID is the one in the filename.
 
 ## Update boot-health rollback
 
 :::note
-In-app updates are off, because Coclaude has no releases yet, so none of this runs today. The code is in place for later.
+In-app updates are off, because Owlroom has no releases yet, so none of this runs today. The code is in place for later.
 :::
 
-After an in-app update, Coclaude starts the new build on a short probation window (20 s by default). During that window Coclaude records boot-stage breadcrumbs in the probation sentinel: process start, webview creation, React mount, initial workspace-data loading, and any initial-data load error. The React app sends the final boot heartbeat after the first commit past the loader (`viewStateHydrated` is true and `loadInitialData` resolved). If that heartbeat never arrives, Coclaude treats the update as failed to start and tries to restore the previous self-contained install.
+After an in-app update, Owlroom starts the new build on a short probation window (20 s by default). During that window Owlroom records boot-stage breadcrumbs in the probation sentinel: process start, webview creation, React mount, initial workspace-data loading, and any initial-data load error. The React app sends the final boot heartbeat after the first commit past the loader (`viewStateHydrated` is true and `loadInitialData` resolved). If that heartbeat never arrives, Owlroom treats the update as failed to start and tries to restore the previous self-contained install.
 
-When rollback succeeds, the next launch shows a native dialog saying which version failed, which version was restored, and the last boot stage reached. Startup failures, initial workspace-load failures, and slow starts get different wording so the report starts from the right symptom. When rollback cannot be applied (for example, there was no usable previous-install backup or the install location could not be replaced), Coclaude writes a no-loop failure report and shows a dialog with the failed version, the captured boot stage, and a release URL.
+When rollback succeeds, the next launch shows a native dialog saying which version failed, which version was restored, and the last boot stage reached. Startup failures, initial workspace-load failures, and slow starts get different wording so the report starts from the right symptom. When rollback cannot be applied (for example, there was no usable previous-install backup or the install location could not be replaced), Owlroom writes a no-loop failure report and shows a dialog with the failed version, the captured boot stage, and a release URL.
 
 A force-quit during the probation window leaves the sentinel on disk; the next launch increments the attempt counter and treats `attempts >= 2` as "this build runs" (the user already booted past the timer once), clears the sentinel, and skips arming the timer. This avoids spurious rollbacks on an otherwise healthy build whose user happens to quit during every probation window.
 
@@ -171,7 +171,7 @@ The OS data dir is `~/Library/Application Support/claudette/` on macOS, `$XDG_DA
 
 ## Sandboxed (fresh-user) sessions
 
-For testing first-run UX (the welcome card, onboarding, plugin seeding) you can launch Coclaude with a completely empty data tree:
+For testing first-run UX (the welcome card, onboarding, plugin seeding) you can launch Owlroom with a completely empty data tree:
 
 <Tabs>
   <TabItem label="macOS / Linux">
@@ -190,7 +190,7 @@ The flag points three env vars at a per-PID directory under `${TMPDIR}/claudette
 
 - **`CLAUDETTE_HOME`** overrides the `~/.claudette/` tree (workspaces, plugins, themes, logs, models, packs).
 - **`CLAUDETTE_DATA_DIR`** overrides the OS data directory holding `claudette.db`.
-- **`CLAUDE_CONFIG_DIR`** overrides the **Claude CLI's** `~/.claude/` tree, which Coclaude reads and writes for `settings.json`, `.credentials.json`, installed plugins, and marketplace registrations. Without this override, a `--new` run that touches plugins or auth would write into the real `~/.claude/` and survive the sandbox tear-down — defeating the "simulate a new user" purpose of the flag.
+- **`CLAUDE_CONFIG_DIR`** overrides the **Claude CLI's** `~/.claude/` tree, which Owlroom reads and writes for `settings.json`, `.credentials.json`, installed plugins, and marketplace registrations. Without this override, a `--new` run that touches plugins or auth would write into the real `~/.claude/` and survive the sandbox tear-down — defeating the "simulate a new user" purpose of the flag.
 
 ### Cloned (real-state) sessions
 
@@ -245,7 +245,7 @@ You can also set any of these env vars manually for a longer-lived sandbox:
 1. Reproduce the issue.
 2. **Settings → Advanced → Diagnostics → Copy path** to grab the log directory.
 3. Open the most recent `claudette.<DATE>.log` — that's your timeline.
-4. If you want fuller detail, switch the **Log level** to `debug`, restart Coclaude, reproduce, and the file log will include span timings + every command's entry/exit fields.
+4. If you want fuller detail, switch the **Log level** to `debug`, restart Owlroom, reproduce, and the file log will include span timings + every command's entry/exit fields.
 5. Attach the relevant log file to the GitHub issue along with the reproduction steps.
 
 The frontend-bridge default catches React render crashes and uncaught browser errors automatically, so the file log usually has enough context to triage even if you can't reproduce on demand.

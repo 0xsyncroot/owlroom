@@ -167,7 +167,7 @@ jobs:
           case "$draft" in
             none)
               gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
-                --title "Coclaude $VERSION" --notes-file notes.md files/*
+                --title "Owlroom $VERSION" --notes-file notes.md files/*
               ;;
             true)
               gh release edit "$GITHUB_REF_NAME" --notes-file notes.md

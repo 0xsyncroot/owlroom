@@ -1,23 +1,23 @@
 ---
 title: Agent providers
-description: Run Coclaude agents against Ollama, OpenAI, native Codex, or Google Antigravity instead of the default Claude Code path — architecture and capability differences, with deeper setup pages for each.
+description: Run Owlroom agents against Ollama, OpenAI, native Codex, or Google Antigravity instead of the default Claude Code path — architecture and capability differences, with deeper setup pages for each.
 ---
 
-By default Coclaude opens the official `claude` CLI with your own sign-in. In **Settings > Agents and providers**, you can also point agents at:
+By default Owlroom opens the official `claude` CLI with your own sign-in. In **Settings > Agents and providers**, you can also point agents at:
 
 - **[Ollama](/co-claude/features/providers/ollama/)** — local LLMs running on your own machine, talking Claude's wire format directly.
 - **[OpenAI](/co-claude/features/providers/openai-codex/#openai-api)** — `gpt-*` models via the OpenAI API gateway, or any vendor's models through an [OpenAI-compatible endpoint](/co-claude/features/providers/openai-codex/#openai-compatible-endpoints).
 - **[Codex](/co-claude/features/providers/openai-codex/#codex)** — ChatGPT subscription-backed Codex through the native `codex app-server` harness.
 - **[Antigravity](/co-claude/features/providers/antigravity/)** — Google Antigravity models (Gemini and partner models) through the native `agy acp` (Agent Client Protocol) harness.
 
-On startup Coclaude quietly checks for local providers. If it finds the Codex CLI, the Antigravity CLI (`agy`), or an Ollama daemon on `localhost:11434`, that provider is auto-enabled and its model list is refreshed. Turning a local provider off in Settings records an opt-out, so Coclaude will not re-enable it on the next launch. OpenAI API stays manual because it requires an API key and a remote account.
+On startup Owlroom quietly checks for local providers. If it finds the Codex CLI, the Antigravity CLI (`agy`), or an Ollama daemon on `localhost:11434`, that provider is auto-enabled and its model list is refreshed. Turning a local provider off in Settings records an opt-out, so Owlroom will not re-enable it on the next launch. OpenAI API stays manual because it requires an API key and a remote account.
 
 Self-hosted and proxied endpoints are covered by the **API endpoints** card: the built-in endpoint accepts any base URL, and you can [add more](/co-claude/features/providers/openai-codex/#several-endpoints) as tabs in the same card, each with its own key and models. The data model also defines `CustomAnthropic` and `CustomOpenAi` kinds, which Settings does not expose.
 
-Some Claude-specific features only have clean equivalents on particular backends. Coclaude hides or disables unsupported controls instead of sending ignored settings.
+Some Claude-specific features only have clean equivalents on particular backends. Owlroom hides or disables unsupported controls instead of sending ignored settings.
 
 :::note[Claude Code or another agent]
-Claude Code, Ollama and the OpenAI API all run through the `claude` CLI, so they open as a [Claude session](/co-claude/features/claude-sessions/). Codex and Antigravity use Coclaude's own chat, with its controls in the chat header.
+Claude Code, Ollama and the OpenAI API all run through the `claude` CLI, so they open as a [Claude session](/co-claude/features/claude-sessions/). Codex and Antigravity use Owlroom's own chat, with its controls in the chat header.
 :::
 
 ## Enabling providers
@@ -43,13 +43,13 @@ When every provider gate is off, the built-in `Anthropic` harness remains expose
 
 ## Two execution paths: direct vs gateway
 
-Coclaude splits providers into two architectural categories:
+Owlroom splits providers into two architectural categories:
 
 **Direct Claude wire format** (`Anthropic`, `Ollama`, `CustomAnthropic`) — speak Claude's wire format natively *and* return errors with HTTP status codes the Anthropic SDK already classifies correctly. The spawned `claude` CLI just gets a different base URL and auth token; there is no in-process translation layer.
 
-**Gateway** (`OpenAiApi`, `CustomOpenAi`, plus the legacy internal CodexSubscription path) — Coclaude spawns a tiny in-process HTTP listener that the spawned `claude` process is pointed at instead of `api.anthropic.com`. The gateway does full Anthropic ↔ OpenAI `/v1/responses` translation in both directions, since these backends don't speak Anthropic.
+**Gateway** (`OpenAiApi`, `CustomOpenAi`, plus the legacy internal CodexSubscription path) — Owlroom spawns a tiny in-process HTTP listener that the spawned `claude` process is pointed at instead of `api.anthropic.com`. The gateway does full Anthropic ↔ OpenAI `/v1/responses` translation in both directions, since these backends don't speak Anthropic.
 
-**Native harnesses** (`CodexNative`, `Antigravity`) — Coclaude speaks to a purpose-built subprocess instead of spawning `claude`. Codex uses `codex app-server --listen stdio://`, and Antigravity uses `agy acp` (Agent Client Protocol JSON-RPC 2.0 over stdio).
+**Native harnesses** (`CodexNative`, `Antigravity`) — Owlroom speaks to a purpose-built subprocess instead of spawning `claude`. Codex uses `codex app-server --listen stdio://`, and Antigravity uses `agy acp` (Agent Client Protocol JSON-RPC 2.0 over stdio).
 
 > **Heads up if you configure a custom OpenAI endpoint**: the gateway posts to `/v1/responses`, not `/v1/chat/completions`. An endpoint that exposes Anthropic's `/v1/messages` instead skips the gateway entirely: the OpenAI API card [detects it](/co-claude/features/providers/openai-codex/#protocol) and lets Claude Code talk to it directly. Providers that only implement Chat Completions won't work.
 
@@ -70,7 +70,7 @@ Codex exposes fast mode and Codex intelligence through Codex app-server settings
 
 ## How the gateway runtime works
 
-For gateway providers, Coclaude spins up an HTTP listener on `127.0.0.1:0` (random port) per provider and per model. It mints a random auth token for that listener, then exports three env vars into the spawned `claude` subprocess:
+For gateway providers, Owlroom spins up an HTTP listener on `127.0.0.1:0` (random port) per provider and per model. It mints a random auth token for that listener, then exports three env vars into the spawned `claude` subprocess:
 
 - `ANTHROPIC_BASE_URL` — the local gateway URL.
 - `ANTHROPIC_AUTH_TOKEN` — the auth token. Cached for the gateway server's lifetime (keyed by backend id + runtime hash) and reused across turns; rotates only when the gateway restarts (e.g., after config or model changes).
@@ -98,7 +98,7 @@ Per-session model selection is persisted in `app_settings` as `model:<session_id
 
 - The Anthropic-compatible providers should accept the full Claude Code request shape; not all proxies and self-hosted gateways implement everything (especially the `system` prompt format and tool-use protocol). If a provider silently drops fields, agents may behave oddly.
 - Gateway providers translate tool calls and vision payloads, but lossy edge cases exist around streaming partial messages. Test on a small turn before running long agent sessions on a new provider.
-- The [Usage panel](/co-claude/features/usage-and-metrics/#usage-panel) reads subscription limits for Claude, Codex, and Antigravity. The billing of other providers is not visible inside Coclaude.
+- The [Usage panel](/co-claude/features/usage-and-metrics/#usage-panel) reads subscription limits for Claude, Codex, and Antigravity. The billing of other providers is not visible inside Owlroom.
 
 ## See also
 
