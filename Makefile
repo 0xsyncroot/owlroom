@@ -101,13 +101,22 @@ typecheck: $(UI)/node_modules ## TypeScript project build check; vitest does not
 test: test-rust test-ui ## Rust core tests + frontend tests
 
 test-rust: ## Tests for owlroom, -server, -cli (CI: Test; T=<filter>)
+ifeq ($(T),)
+	$(RUN) $(IN_MEMORY) scripts/test-split.sh $(CORE_CRATES) --all-features
+	$(RUN) cargo test $(CORE_CRATES) --all-features --doc
+else
 	$(RUN) $(IN_MEMORY) cargo test $(CORE_CRATES) --all-features $(T)
+endif
 
 test-ui: $(UI)/node_modules ## Frontend tests with vitest (CI: Frontend; T=<path or pattern>)
 	cd $(UI) && $(RUN) bun run test $(T)
 
 test-tauri: sidecar ## Tests for owlroom-tauri (CI only compiles them; T=<filter>)
+ifeq ($(T),)
+	$(RUN) $(IN_MEMORY) scripts/test-split.sh -p owlroom-tauri
+else
 	$(RUN) $(IN_MEMORY) cargo test -p owlroom-tauri $(T)
+endif
 
 test-mobile: ## Tests for owlroom-mobile, macOS only (CI: Mobile)
 	$(RUN) cargo test -p owlroom-mobile --locked $(T)

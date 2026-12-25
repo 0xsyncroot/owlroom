@@ -674,12 +674,16 @@ mod tests {
             after.len()
         );
         let after_str = String::from_utf8_lossy(&after);
+        // The first line stands right after the seed.
+        let lines: std::collections::HashSet<&str> = (after_str.lines())
+            .map(|line| line.trim_start_matches('A'))
+            .collect();
         for w in 0..WRITERS {
             for i in 0..LINES_PER_WRITER {
-                let needle = format!("LINE w{w} i{i}");
+                let line = format!("LINE w{w} i{i}");
                 assert!(
-                    after_str.contains(&needle),
-                    "missing line {needle:?} — must not be lost during rotation"
+                    lines.contains(line.as_str()),
+                    "missing line {line:?} — must not be lost during rotation"
                 );
             }
         }

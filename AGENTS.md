@@ -40,7 +40,7 @@ make check-tauri            # clippy + tests for owlroom-tauri, not part of make
 make build                  # release build
 ```
 
-One integration test file: `cargo test -p owlroom --test grants_enforcement`. The make targets pass `-D warnings` to clippy instead of setting `RUSTFLAGS`, so local builds keep their cache.
+Without `T`, the Rust tests run split over several processes (`scripts/test-split.sh`), which takes about a minute where one process takes five. One integration test file: `cargo test -p owlroom --test grants_enforcement`. The make targets pass `-D warnings` to clippy instead of setting `RUSTFLAGS`, so local builds keep their cache.
 
 ## Before you commit
 
