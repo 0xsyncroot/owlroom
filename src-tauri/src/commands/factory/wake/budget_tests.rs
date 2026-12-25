@@ -488,9 +488,19 @@ async fn two_processes_delivering_at_once_send_one_final_wake() {
         f.spend(5.0);
         f.owner_task("One");
         let other = FakeHost::new(&f.path);
-        // Hold both sends open so neither finishes before the other claims.
-        *f.fake.send_delay.lock().unwrap() = std::time::Duration::from_millis(30);
-        *other.send_delay.lock().unwrap() = std::time::Duration::from_millis(30);
+        // The lead's liveness is read between the pending wake and the claim.
+        // Both wait there for each other, so both go for the claim, however
+        // busy the machine is.
+        let both = Arc::new(tokio::sync::Barrier::new(2));
+        for host in [&f.fake, &other] {
+            let both = both.clone();
+            *host.on_live_sessions.lock().unwrap() = Some(Arc::new(move |_: Host| {
+                let both = both.clone();
+                Box::pin(async move {
+                    both.wait().await;
+                })
+            }));
+        }
         let (a, b) = tokio::join!(
             tokio::spawn({
                 let (host, id) = (f.host.clone(), f.factory.id.clone());
