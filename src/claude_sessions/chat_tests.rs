@@ -255,6 +255,42 @@ async fn what_claude_writes_arrives_once_and_with_its_sender() {
     assert!(!later.page.current.started);
 }
 
+/// Claude shows the last line of a text when the command behind it is written,
+/// too. The transcript has the text after that, but with the time when the
+/// text was finished.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_text_before_a_long_command_is_not_shown_twice() {
+    let (rig, id) = rig(|_| {});
+    let (_mai, _terminal) = super::history_tests::enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    let transcript = claude.transcript("c1.jsonl");
+    claude.starts(&transcript).await;
+    write_line(&transcript, line("user", 1, json!("What is new?")));
+    let mut binh = watch(&rig, &id, "Binh").await.unwrap();
+    let writes_a_command = || tokio::time::sleep(Duration::from_millis(1300));
+    let text = |n, text: &str| line("assistant", n, json!([{"type": "text", "text": text}]));
+
+    let row = text(2, "I look at git.");
+    writes_a_command().await;
+    claude.shows("a", "I look at git.");
+    binh.until("live text", |w| w.now["live"]["text"] == "I look at git.")
+        .await;
+    write_line(&transcript, row);
+    binh.until("the text", |w| w.entries.len() == 2).await;
+    assert_eq!(binh.now["live"], Value::Null, "not twice");
+
+    // Nobody reads along, and then somebody comes.
+    rig.sessions.leave_chat(&id, "Binh", None).unwrap();
+    until("nobody watches", || !rig.sessions.chats.is_watched(&id)).await;
+    let row = text(3, "Now the tests.");
+    writes_a_command().await;
+    claude.shows("b", "Now the tests.");
+    write_line(&transcript, row);
+    let an = watch(&rig, &id, "An").await.unwrap();
+    assert_eq!(an.entries.len(), 3);
+    assert_eq!(an.now["live"], Value::Null, "not twice");
+}
+
 /// A client that opens the chat again is quicker than its own goodbye.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_late_leave_ends_only_what_it_belongs_to() {

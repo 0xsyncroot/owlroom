@@ -312,14 +312,15 @@ impl Chats {
             })
             .unzip();
         env.extend(no_list);
+        let since_ms = Moment::now().ms as i64;
         lock(&chat.state).run = Some(Run {
             pty_id,
-            since_ms: Moment::now().ms as i64,
+            since_ms,
             config_dir: place::config_dir_of(command),
             path: None,
             fork,
             started: false,
-            live: Live::default(),
+            live: Live::since(since_ms),
             asks: Asks::default(),
             model: None,
             effort: None,

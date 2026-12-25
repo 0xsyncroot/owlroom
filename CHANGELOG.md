@@ -7,6 +7,7 @@ Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. C
 ## 0.0.2 - 2026-12-25
 
 - **Windows:** Owlroom brings Microsoft's Visual C++ files with it. 0.0.1 did not open on a computer without them.
+- **Chat:** a sentence that Claude writes before a long command is no longer shown twice while it works.
 
 ## 0.0.1 - 2026-12-25
 

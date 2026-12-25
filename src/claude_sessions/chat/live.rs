@@ -38,7 +38,11 @@ pub(super) struct Live {
     text: String,
     /// In the transcript already, but the hook has not said it yet.
     early: Vec<String>,
-    began_ms: i64,
+    /// When this message last said something, and when the one before it did.
+    /// The transcript stamps a text when it is finished. The hook may be many
+    /// seconds behind: it waits for the command after the text, too.
+    said_ms: i64,
+    after_ms: i64,
     /// The turn is over; the text goes away then.
     until: Option<Instant>,
 }
@@ -47,14 +51,24 @@ pub(super) struct Live {
 const MAX_EARLY: usize = 4;
 
 impl Live {
+    /// Of a process that began then.
+    pub(super) fn since(since_ms: i64) -> Self {
+        Self {
+            said_ms: since_ms,
+            after_ms: since_ms,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn add(&mut self, note: &Value, now_ms: i64) {
         let text = |key: &str| note[key].as_str().unwrap_or_default();
         let message_id = cap(text("message_id"), MAX_ID).0;
         if message_id != self.message_id {
             self.message_id = message_id;
             self.text.clear();
-            self.began_ms = now_ms;
+            self.after_ms = self.said_ms;
         }
+        self.said_ms = now_ms;
         self.until = None;
         if self.text.len() < MAX_LIVE {
             self.text.push_str(text("delta"));
@@ -68,7 +82,7 @@ impl Live {
         for entry in entries {
             if let Body::Text { text } = &entry.body
                 // The clock is the same, but not every line is stamped alike.
-                && entry.at_ms >= self.began_ms - 1000
+                && entry.at_ms >= self.after_ms - 1000
                 && let Some(early) = self.match_up(text.trim().to_string())
             {
                 self.early.push(early);
@@ -110,7 +124,7 @@ impl Live {
     }
 
     pub(super) fn clear(&mut self) {
-        *self = Self::default();
+        *self = Self::since(self.said_ms);
     }
 
     pub(super) fn shown(&mut self) -> Option<LiveText> {
@@ -177,7 +191,7 @@ mod tests {
 
     #[test]
     fn text_grows_until_the_transcript_has_it() {
-        let mut live = Live::default();
+        let mut live = Live::since(4000);
         assert_eq!(said(&mut live, "m1", "One.\n").as_deref(), Some("One.\n"));
         assert_eq!(
             said(&mut live, "m1", "\nTwo.").as_deref(),
@@ -206,6 +220,26 @@ mod tests {
             said(&mut live, "m1", "Third").as_deref().map(str::trim),
             Some("Third")
         );
+    }
+
+    /// As with a text before a long command, which the hook waits for.
+    #[test]
+    fn text_goes_away_however_late_the_hook_was() {
+        let mut live = Live::since(1000);
+        let say = |live: &mut Live, id: &str, now_ms| {
+            live.add(&json!({ "message_id": id, "delta": "I look." }), now_ms);
+            live.shown().map(|live| live.text)
+        };
+        assert_eq!(say(&mut live, "m1", 60_000).as_deref(), Some("I look."));
+        live.written(&[entry("I look.", 5000)]);
+        assert_eq!(live.shown(), None);
+        // The next one sounds the same. Somebody opens the chat, so the first
+        // one comes once more.
+        say(&mut live, "m2", 90_000);
+        live.written(&[entry("I look.", 5000)]);
+        assert!(live.shown().is_some(), "that was another one");
+        live.written(&[entry("I look.", 62_000)]);
+        assert_eq!(live.shown(), None);
     }
 
     /// Most answers are one line, and it is finished at once.
