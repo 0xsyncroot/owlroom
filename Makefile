@@ -17,6 +17,10 @@ else
 RUN ?= $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 endif
 
+# Most tests make a database of their own. With their files in memory they are
+# several times faster (Linux only; elsewhere this stays empty).
+IN_MEMORY := $(if $(shell [ -w /dev/shm ] && echo yes),env TMPDIR=/dev/shm)
+
 CORE_CRATES := -p owlroom -p owlroom-server -p owlroom-cli
 UI := src/ui
 T ?=
@@ -97,13 +101,13 @@ typecheck: $(UI)/node_modules ## TypeScript project build check; vitest does not
 test: test-rust test-ui ## Rust core tests + frontend tests
 
 test-rust: ## Tests for owlroom, -server, -cli (CI: Test; T=<filter>)
-	$(RUN) cargo test $(CORE_CRATES) --all-features $(T)
+	$(RUN) $(IN_MEMORY) cargo test $(CORE_CRATES) --all-features $(T)
 
 test-ui: $(UI)/node_modules ## Frontend tests with vitest (CI: Frontend; T=<path or pattern>)
 	cd $(UI) && $(RUN) bun run test $(T)
 
 test-tauri: sidecar ## Tests for owlroom-tauri (CI only compiles them; T=<filter>)
-	$(RUN) cargo test -p owlroom-tauri $(T)
+	$(RUN) $(IN_MEMORY) cargo test -p owlroom-tauri $(T)
 
 test-mobile: ## Tests for owlroom-mobile, macOS only (CI: Mobile)
 	$(RUN) cargo test -p owlroom-mobile --locked $(T)
