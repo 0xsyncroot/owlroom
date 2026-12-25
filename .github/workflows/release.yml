@@ -118,6 +118,9 @@ jobs:
       # There is no certificate. "-" gives the macOS app a signature without a
       # name; without any, macOS calls a downloaded app damaged.
       APPLE_SIGNING_IDENTITY: "-"
+      # Puts Microsoft's C++ runtime into the programs. A fresh Windows does not
+      # have it, and there is no installer that could bring it.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
       TAURI_CLI: "@tauri-apps/cli@2.13.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -166,6 +169,10 @@ jobs:
           cp "$root/src-tauri/binaries/owlroom-$TARGET.exe" Owlroom/cli/owlroom.exe
           cp "$root/LICENSE" Owlroom/LICENSE.txt
           Owlroom/cli/owlroom.exe --version
+          if grep -qaiE 'vcruntime140|msvcp140' Owlroom/Owlroom.exe Owlroom/cli/owlroom.exe; then
+            echo "::error::The app needs the Visual C++ runtime, which a fresh Windows does not have."
+            exit 1
+          fi
           7z a -tzip -mx=9 "Owlroom_${VERSION}_x64.zip" Owlroom
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
