@@ -23,7 +23,7 @@ fn main() {
 const KIT_PATH: &str = "../src/ui/dist-kit/blocks.js";
 
 /// Release-profile opt-out from embedding the kit; see [`embed_block_kit`].
-const SKIP_KIT_ENV: &str = "CLAUDETTE_SKIP_BLOCK_KIT";
+const SKIP_KIT_ENV: &str = "OWLROOM_SKIP_BLOCK_KIT";
 
 /// The eleven custom elements the kit must define (rich blocks spec).
 const KIT_TAGS: [&str; 11] = [
@@ -41,7 +41,7 @@ const KIT_TAGS: [&str; 11] = [
 ];
 
 /// Release builds (no `debug_assertions`) embed the block kit that documents
-/// load from `claudette-doc://kit/blocks.js`, and emit `cfg(kit_embedded)`,
+/// load from `owlroom-doc://kit/blocks.js`, and emit `cfg(kit_embedded)`,
 /// the one signal `doc_kit.rs` keys off. A release build without a built kit
 /// fails here rather than shipping documents whose blocks never draw; the
 /// packaging builds run `bun run build:kit` in `beforeBuildCommand`.
@@ -227,7 +227,9 @@ fn write_icns(src: &image::DynamicImage, out: &Path) {
 fn write_ico(src: &image::DynamicImage, out: &Path) {
     use ico::{IconDir, IconDirEntry, IconImage, ResourceType};
 
-    let sides: &[u32] = &[16, 24, 32, 48, 64, 128, 256];
+    // 48 pixels first: Tauri takes the first picture for the window and the
+    // taskbar, and Windows would stretch a smaller one.
+    let sides: &[u32] = &[48, 16, 24, 32, 64, 128, 256];
 
     let mut icon_dir = IconDir::new(ResourceType::Icon);
     for side in sides {
@@ -268,7 +270,7 @@ fn compile_platform_speech_swift() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("manifest dir"));
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("out dir"));
     let source = manifest_dir.join("macos").join("PlatformSpeech.swift");
-    let library = out_dir.join("libclaudette_platform_speech.a");
+    let library = out_dir.join("libowlroom_platform_speech.a");
     let sdk_path = command_stdout("xcrun", &["--sdk", "macosx", "--show-sdk-path"]);
     let target = swift_target();
 
@@ -299,7 +301,7 @@ fn compile_platform_speech_swift() {
         "cargo:rustc-link-search=framework={}/System/Library/Frameworks",
         sdk_path.trim()
     );
-    println!("cargo:rustc-link-lib=static=claudette_platform_speech");
+    println!("cargo:rustc-link-lib=static=owlroom_platform_speech");
     println!("cargo:rustc-link-lib=framework=Speech");
     println!("cargo:rustc-link-lib=framework=AVFoundation");
     println!("cargo:rustc-link-lib=framework=Foundation");
