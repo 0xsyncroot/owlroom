@@ -4,7 +4,7 @@
 //! One home for the name and payload: the agent tools (#1089) emit it today;
 //! the CLI/IPC handler (#1092) and the UI (#1094) reuse it.
 
-use claudette::agent_mcp::documents::{DocumentChange, DocumentChangeKind};
+use owlroom::agent_mcp::documents::{DocumentChange, DocumentChangeKind};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
@@ -54,7 +54,7 @@ impl DocumentChangedPayload {
         }
     }
 
-    /// A change made by `claudette doc publish`, in `workspace_id` when the
+    /// A change made by `owlroom doc publish`, in `workspace_id` when the
     /// CLI ran inside one. The CLI has no chat session.
     pub fn from_cli(change: DocumentChange, workspace_id: Option<String>) -> Self {
         Self {
@@ -71,7 +71,7 @@ impl DocumentChangedPayload {
 pub fn emit_document_changed(app: &AppHandle, payload: &DocumentChangedPayload) {
     if let Err(e) = app.emit(DOCUMENT_CHANGED, payload) {
         tracing::warn!(
-            target: "claudette::documents",
+            target: "owlroom::documents",
             document_id = %payload.document_id,
             error = %e,
             "could not emit document-changed"

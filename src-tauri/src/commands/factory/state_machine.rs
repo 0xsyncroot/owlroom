@@ -1,15 +1,15 @@
 //! Deterministic factory state-machine executor: runs the transitions planned
-//! by `claudette::factory::state_machine` without waking the lead LLM.
+//! by `owlroom::factory::state_machine` without waking the lead LLM.
 //!
 //! Invoked right after `review::resolve_groups_with` in `wake::enqueue_with`
 //! and on every `supervisor::tick`. Serialized per factory with an async lock
 //! so concurrent run settles never race.
 
-use claudette::factory::review_evidence::{self, ReviewGap};
-use claudette::factory::state as fstate;
-use claudette::factory::state_machine::{self as sm, ConvergenceOutcome, NextAction};
-use claudette::factory::{FactoryError, approval, journal};
-use claudette::model::{FactoryStatus, TaskStage};
+use owlroom::factory::review_evidence::{self, ReviewGap};
+use owlroom::factory::state as fstate;
+use owlroom::factory::state_machine::{self as sm, ConvergenceOutcome, NextAction};
+use owlroom::factory::{FactoryError, approval, journal};
+use owlroom::model::{FactoryStatus, TaskStage};
 
 use super::host::Host;
 use super::orchestrator::{
@@ -32,7 +32,7 @@ pub(crate) async fn advance_all(host: &Host) {
         Ok(all) => all,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 error = %e,
                 "could not list factories to advance state machine"
             );
@@ -72,7 +72,7 @@ pub(crate) async fn advance_with(host: &Host, factory_id: &str) -> bool {
             Ok(p) => p,
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::factory",
+                    target: "owlroom::factory",
                     factory_id = %factory_id,
                     error = %e,
                     "factory state machine planning failed"
@@ -95,7 +95,7 @@ pub(crate) async fn advance_with(host: &Host, factory_id: &str) -> bool {
                 Ok(()) => any_progressed = true,
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::factory",
+                        target: "owlroom::factory",
                         factory_id = %factory_id,
                         task_id = %deferred.task_id,
                         error = %e,
@@ -119,7 +119,7 @@ pub(crate) async fn advance_with(host: &Host, factory_id: &str) -> bool {
                 Ok(false) => {}
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::factory",
+                        target: "owlroom::factory",
                         factory_id = %factory_id,
                         error = %e,
                         "factory state machine action failed; leaving for lead"

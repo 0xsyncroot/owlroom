@@ -192,7 +192,7 @@ impl HeadFetcher {
             git::fetch_refspec(&repo.path, repo.default_remote.as_deref(), &remote_ref).await;
         if let Err(e) = &fetched {
             tracing::debug!(
-                target: "claudette::scm",
+                target: "owlroom::scm",
                 repo_id = %repo.id, number, error = %e,
                 "could not fetch a pull request to count its new commits"
             );

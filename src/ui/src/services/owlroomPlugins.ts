@@ -1,34 +1,34 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ClaudettePluginInfo } from "../types/claudettePlugins";
+import type { OwlroomPluginInfo } from "../types/owlroomPlugins";
 
 /**
- * Snapshot of every discovered Claudette Lua plugin, ordered by kind
+ * Snapshot of every discovered Owlroom Lua plugin, ordered by kind
  * (SCM first, then env-provider) and then by name. Cheap — reads
  * in-memory registry state plus an app_settings scan. No plugin VMs
  * are spun up.
  */
-export function listClaudettePlugins(): Promise<ClaudettePluginInfo[]> {
-  return invoke("list_claudette_plugins");
+export function listOwlroomPlugins(): Promise<OwlroomPluginInfo[]> {
+  return invoke("list_owlroom_plugins");
 }
 
 /** Globally enable/disable a plugin. Takes effect immediately. */
-export function setClaudettePluginEnabled(
+export function setOwlroomPluginEnabled(
   pluginName: string,
   enabled: boolean,
 ): Promise<void> {
-  return invoke("set_claudette_plugin_enabled", { pluginName, enabled });
+  return invoke("set_owlroom_plugin_enabled", { pluginName, enabled });
 }
 
 /**
  * Persist a user override for a manifest-declared setting. Pass
  * `null` to clear the override (reverts to the manifest default).
  */
-export function setClaudettePluginSetting(
+export function setOwlroomPluginSetting(
   pluginName: string,
   key: string,
   value: unknown,
 ): Promise<void> {
-  return invoke("set_claudette_plugin_setting", {
+  return invoke("set_owlroom_plugin_setting", {
     pluginName,
     key,
     value,
@@ -56,13 +56,13 @@ export function setClaudettePluginSetting(
  * Callers are responsible for not exposing internal keys as
  * editable UI; the runtime applies whatever's stored.
  */
-export function setClaudettePluginRepoSetting(
+export function setOwlroomPluginRepoSetting(
   repoId: string,
   pluginName: string,
   key: string,
   value: unknown,
 ): Promise<void> {
-  return invoke("set_claudette_plugin_repo_setting", {
+  return invoke("set_owlroom_plugin_repo_setting", {
     repoId,
     pluginName,
     key,
@@ -77,11 +77,11 @@ export function setClaudettePluginRepoSetting(
  * for those). Used by the Repo Settings → Environment subsection to
  * pre-fill the form.
  */
-export function getClaudettePluginRepoSettings(
+export function getOwlroomPluginRepoSettings(
   repoId: string,
   pluginName: string,
 ): Promise<Record<string, unknown>> {
-  return invoke("get_claudette_plugin_repo_settings", {
+  return invoke("get_owlroom_plugin_repo_settings", {
     repoId,
     pluginName,
   });
@@ -96,7 +96,7 @@ export function reseedBundledPlugins(): Promise<string[]> {
   return invoke("reseed_bundled_plugins");
 }
 
-/** A built-in (Rust-implemented) Claudette plugin — currently just the
+/** A built-in (Rust-implemented) Owlroom plugin — currently just the
  *  `send_to_user` MCP tool that lets the agent deliver files inline. */
 export interface BuiltinPluginInfo {
   name: string;
@@ -106,16 +106,16 @@ export interface BuiltinPluginInfo {
 }
 
 /** Snapshot of every shipped built-in plugin and its enabled state. */
-export function listBuiltinClaudettePlugins(): Promise<BuiltinPluginInfo[]> {
-  return invoke("list_builtin_claudette_plugins");
+export function listBuiltinOwlroomPlugins(): Promise<BuiltinPluginInfo[]> {
+  return invoke("list_builtin_owlroom_plugins");
 }
 
 /** Toggle a built-in plugin on/off. Takes effect on the next agent spawn. */
-export function setBuiltinClaudettePluginEnabled(
+export function setBuiltinOwlroomPluginEnabled(
   pluginName: string,
   enabled: boolean,
 ): Promise<void> {
-  return invoke("set_builtin_claudette_plugin_enabled", {
+  return invoke("set_builtin_owlroom_plugin_enabled", {
     pluginName,
     enabled,
   });

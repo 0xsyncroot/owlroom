@@ -13,7 +13,7 @@ import shared from "../modals/shared.module.css";
 import { Button } from "../ui";
 
 /**
- * Asks before a request from the local socket (`claudette workspace
+ * Asks before a request from the local socket (`owlroom workspace
  * allow-code`) may allow a fork's code: an agent could have sent it. Kept out
  * of `activeModal`, so it never replaces a dialog the user is filling in.
  */

@@ -1,5 +1,5 @@
 //! Stall detection's app side (T22). The causes and actions are decided in
-//! `claudette::factory::stall`; this module only records and flushes:
+//! `owlroom::factory::stall`; this module only records and flushes:
 //!
 //! - [`StallMemory::note_activity`]: the chat stream's `TurnObserver`
 //!   records each factory session's newest event in memory, with no
@@ -28,10 +28,10 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use claudette::db::Database;
-use claudette::factory::stall::{self, StallContext, StallInputs};
-use claudette::factory::{FactoryError, runs};
-use claudette::model::{FactoryRun, FactoryStatus, RoleKind, RunStatus};
+use owlroom::db::Database;
+use owlroom::factory::stall::{self, StallContext, StallInputs};
+use owlroom::factory::{FactoryError, runs};
+use owlroom::model::{FactoryRun, FactoryStatus, RoleKind, RunStatus};
 
 use super::host::{Host, SessionLiveness, TauriHost};
 use super::manage::{CmdResult, CommandError};

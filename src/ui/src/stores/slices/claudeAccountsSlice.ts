@@ -6,7 +6,7 @@ import {
 import type { AppState } from "../useAppStore";
 
 export interface ClaudeAccountsSlice {
-  /** Claudette's extra Claude accounts (the system login is not listed). */
+  /** Owlroom's extra Claude accounts (the system login is not listed). */
   claudeAccounts: ClaudeAccount[];
   /** Bumped whenever accounts or their repository / workspace assignments
    *  change, so views that read assignments know to refetch. */

@@ -6,10 +6,10 @@ mod common;
 use std::sync::Arc;
 use std::time::Duration;
 
-use claudette::transport::Transport;
-use claudette_server::StandaloneHost;
-use claudette_server::ws::ServerState;
 use common::{Server, call, event, request, see};
+use owlroom::transport::Transport;
+use owlroom_server::StandaloneHost;
+use owlroom_server::ws::ServerState;
 use serde_json::{Value, json};
 
 struct Rig {
@@ -20,7 +20,7 @@ struct Rig {
 async fn rig() -> Rig {
     let dir = tempfile::tempdir().unwrap();
     let db_path = dir.path().join("test.db");
-    claudette::db::Database::open(&db_path).unwrap();
+    owlroom::db::Database::open(&db_path).unwrap();
     let state = Arc::new(ServerState::new(db_path, dir.path().join("workspaces")));
     let server = Server::start(Arc::new(StandaloneHost { state })).await;
     Rig { server, dir }

@@ -174,8 +174,8 @@ describe("the model", () => {
     expect(folderAbove("C:\\Users\\Me\\work\\shop", "shop")).toBe("~\\work");
     expect(folderAbove("/srv/shop", "shop")).toBe("/srv");
     // A copy of its own has another name, and a renamed project too.
-    expect(folderAbove("/home/me/.claudette/workspaces/shop/calm-ivy", "shop")).toBe(
-      "~/.claudette/workspaces/shop/calm-ivy",
+    expect(folderAbove("/home/me/.owlroom/workspaces/shop/calm-ivy", "shop")).toBe(
+      "~/.owlroom/workspaces/shop/calm-ivy",
     );
     expect(folderAbove("/homes/me/shop", undefined)).toBe("/homes/me/shop");
   });

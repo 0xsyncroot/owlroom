@@ -196,7 +196,7 @@ impl EnvWatcher {
                 // raw backend report; the matched key is what the
                 // callback evicts.
                 tracing::debug!(
-                    target: "claudette::env-watcher",
+                    target: "owlroom::env-watcher",
                     worktree = %worktree.display(),
                     plugin = %plugin,
                     paths = ?event.paths,
@@ -316,7 +316,7 @@ impl EnvWatcher {
                     // (permission denied, inotify limit) still print.
                     if !is_path_not_found(&err) {
                         tracing::warn!(
-                            target: "claudette::env-watcher",
+                            target: "owlroom::env-watcher",
                             path = %path.display(),
                             error = %err,
                             "failed to watch path"

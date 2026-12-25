@@ -99,7 +99,7 @@ describe("file path store updates", () => {
 
   it("does not reveal tree directories for non-worktree file paths", () => {
     useAppStore.getState().openFileTab(WS, "~/.claude/plans/plan.md");
-    useAppStore.getState().openFileTab(WS, "/tmp/claudette-memory.md");
+    useAppStore.getState().openFileTab(WS, "/tmp/owlroom-memory.md");
 
     expect(useAppStore.getState().allFilesExpandedDirsByWorkspace[WS]).toBeUndefined();
   });

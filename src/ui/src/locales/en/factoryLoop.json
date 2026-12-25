@@ -68,7 +68,7 @@
     "error": "Couldn't read it: {{message}}"
   },
   "copy": {
-    "label": "Copy as .claudette.json",
+    "label": "Copy as .owlroom.json",
     "hint": "Commit it and every factory on the project starts with this review setup.",
     "done": "Copied the review block.",
     "failed": "Couldn't copy: {{message}}"

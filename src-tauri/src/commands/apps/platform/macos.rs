@@ -44,7 +44,7 @@ pub(super) fn find_mac_app(app_name: &str) -> Option<PathBuf> {
 
 fn mac_icon_from_app_bundle(app_path: &Path) -> Option<String> {
     let info_plist = app_path.join("Contents/Info.plist");
-    let output = claudette::process::std_command("/usr/libexec/PlistBuddy")
+    let output = owlroom::process::std_command("/usr/libexec/PlistBuddy")
         .args(["-c", "Print :CFBundleIconFile"])
         .arg(&info_plist)
         .output()
@@ -70,14 +70,14 @@ fn mac_icon_from_app_bundle(app_path: &Path) -> Option<String> {
     }
 
     let out_dir = std::env::temp_dir().join(format!(
-        "claudette-app-icon-{}-{}",
+        "owlroom-app-icon-{}-{}",
         std::process::id(),
         uuid::Uuid::new_v4()
     ));
     std::fs::create_dir_all(&out_dir).ok()?;
     let out_file = out_dir.join("icon.png");
 
-    let output = claudette::process::std_command("sips")
+    let output = owlroom::process::std_command("sips")
         .args(["-s", "format", "png"])
         .arg(&icon_path)
         .arg("--out")

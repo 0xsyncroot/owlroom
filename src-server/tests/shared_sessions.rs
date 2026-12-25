@@ -6,13 +6,13 @@ mod common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use claudette::claude_sessions::{OutSink, PtyOut, Viewer};
-use claudette::rpc::RpcError;
-use claudette::transport::Transport;
-use claudette::transport::ws::WebSocketTransport;
-use claudette_server::host::RpcHost;
 use common::{Server, call, event, output_bytes, request};
 use futures_util::{SinkExt, StreamExt};
+use owlroom::claude_sessions::{OutSink, PtyOut, Viewer};
+use owlroom::rpc::RpcError;
+use owlroom::transport::Transport;
+use owlroom::transport::ws::WebSocketTransport;
+use owlroom_server::host::RpcHost;
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 

@@ -1278,7 +1278,7 @@ impl Database {
     /// Resolve `Workflow` activities left mid-run by a previous app session.
     ///
     /// A workflow's background task lives inside the Claude CLI process, so
-    /// none of them survive a Claudette restart. Any row still claiming to
+    /// none of them survive an Owlroom restart. Any row still claiming to
     /// be in flight when we boot is therefore describing a run that can
     /// never report again: its terminal `task_notification` was lost when
     /// the process went away (app quit, crash, kill), and `agent_status`
@@ -1344,7 +1344,7 @@ impl Database {
             match self.finish_workflow_activity_row(&activity_id, REAPED_TASK_STATUS, None) {
                 Ok(resolution) => resolved += resolution.rows_updated,
                 Err(err) => tracing::warn!(
-                    target: "claudette::chat",
+                    target: "owlroom::chat",
                     activity_id,
                     error = %err,
                     "failed to resolve orphaned workflow activity; continuing sweep"
@@ -1410,7 +1410,7 @@ impl Database {
             match self.finish_workflow_activity_row(&activity_id, REAPED_TASK_STATUS, None) {
                 Ok(resolution) => resolved += resolution.rows_updated,
                 Err(err) => tracing::warn!(
-                    target: "claudette::chat",
+                    target: "owlroom::chat",
                     activity_id,
                     chat_session_id,
                     error = %err,
@@ -1885,7 +1885,7 @@ mod tests {
     fn test_delete_checkpoint_reclaims_checkpoint_blob_pages() {
         fn setup_checkpoint_file_db() -> (tempfile::TempDir, Database) {
             let dir = tempfile::tempdir().unwrap();
-            let db = Database::open(&dir.path().join("claudette.db")).unwrap();
+            let db = Database::open(&dir.path().join("owlroom.db")).unwrap();
             db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))
                 .unwrap();
             db.insert_workspace(&make_workspace("w1", "r1", "fix-bug"))

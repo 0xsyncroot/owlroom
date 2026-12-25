@@ -2,8 +2,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::model::diff::{FileStatus, GitFileLayer};
+use owlroom::db::Database;
+use owlroom::model::diff::{FileStatus, GitFileLayer};
 
 use crate::state::AppState;
 
@@ -107,10 +107,10 @@ pub(super) async fn collect_workspace_file_entries(
     worktree_path: &str,
 ) -> Result<Vec<FileEntry>, String> {
     let folder = std::path::PathBuf::from(worktree_path);
-    if claudette::git::is_outside(&folder) {
+    if owlroom::git::is_outside(&folder) {
         return list_plain(folder).await;
     }
-    let file_tree_status = claudette::diff::file_tree_git_status_with_suppressed(worktree_path)
+    let file_tree_status = owlroom::diff::file_tree_git_status_with_suppressed(worktree_path)
         .await
         .map_err(|e| format!("Failed to load git status: {e}"))?;
     let git_status = file_tree_status.statuses;
@@ -238,7 +238,7 @@ async fn stream_ls_files(
 ) -> Result<(), String> {
     use tokio::io::{AsyncBufReadExt, BufReader};
 
-    let mut child = claudette::code_trust::git_guard::command_in(worktree_path)
+    let mut child = owlroom::code_trust::git_guard::command_in(worktree_path)
         .await
         .map_err(|e| format!("Failed to prepare git ls-files: {e}"))?
         .args(args)

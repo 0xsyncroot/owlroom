@@ -1,7 +1,7 @@
 //! Which wire protocol the OpenAI API card speaks to its endpoint.
 //!
 //! The card accepts any base URL, and "OpenAI-compatible" endpoints differ
-//! in what they actually implement. Claudette's gateway translates Claude
+//! in what they actually implement. Owlroom's gateway translates Claude
 //! Code's requests to OpenAI's Responses API (`/v1/responses`), which many
 //! compatible endpoints do not offer. A good number of them do expose
 //! Anthropic's Messages API (`/v1/messages`) for every model they serve —
@@ -12,10 +12,10 @@
 
 use std::time::Duration;
 
-use claudette::agent_backend::{
+use owlroom::agent_backend::{
     AgentBackendApiProtocol, AgentBackendConfig, AgentBackendKind, AgentBackendRuntime,
 };
-use claudette::plugin::load_secure_secret;
+use owlroom::plugin::load_secure_secret;
 use serde_json::Value;
 
 use super::config::SECRET_BUCKET;
@@ -209,7 +209,7 @@ pub(super) fn build_anthropic_messages_runtime(
 mod tests {
     use super::super::config::runtime_hash;
     use super::*;
-    use claudette::agent_backend::AgentBackendRuntimeHarness;
+    use owlroom::agent_backend::AgentBackendRuntimeHarness;
 
     fn endpoint(base_url: &str) -> AgentBackendConfig {
         let mut backend = AgentBackendConfig::builtin_openai_api();

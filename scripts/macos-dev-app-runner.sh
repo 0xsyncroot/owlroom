@@ -19,7 +19,7 @@ strip_inherited_claude_auth_env() {
   # Keep Launch Services-spawned dev apps from inheriting ephemeral Claude Code
   # auth from Codex/Claude-hosted shells. The app should see only durable user
   # auth from the configured Claude config/keychain.
-  if [[ "${CLAUDETTE_DEV_KEEP_CLAUDE_AUTH_ENV:-}" == "1" ]]; then
+  if [[ "${OWLROOM_DEV_KEEP_CLAUDE_AUTH_ENV:-}" == "1" ]]; then
     return
   fi
 
@@ -114,9 +114,9 @@ else
   fi
 
   if [ -n "$target_triple" ]; then
-    binary="$target_dir/$target_triple/$profile/claudette-app"
+    binary="$target_dir/$target_triple/$profile/owlroom-app"
   else
-    binary="$target_dir/$profile/claudette-app"
+    binary="$target_dir/$profile/owlroom-app"
   fi
 fi
 
@@ -126,11 +126,11 @@ if [ ! -f "$binary" ]; then
 fi
 
 binary_dir="$(cd "$(dirname "$binary")" && pwd)"
-bundle_dir="${CLAUDETTE_DEV_APP_BUNDLE:-$binary_dir/Claudette Dev.app}"
+bundle_dir="${OWLROOM_DEV_APP_BUNDLE:-$binary_dir/Owlroom Dev.app}"
 contents_dir="$bundle_dir/Contents"
 macos_dir="$contents_dir/MacOS"
 resources_dir="$contents_dir/Resources"
-bundle_executable="$macos_dir/claudette-app"
+bundle_executable="$macos_dir/owlroom-app"
 managed_app_pids=()
 
 launched_app_pids() {
@@ -247,9 +247,9 @@ cat >"$contents_dir/Info.plist" <<'PLIST'
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleExecutable</key>
-  <string>claudette-app</string>
+  <string>owlroom-app</string>
   <key>CFBundleIdentifier</key>
-  <string>com.claudette.app.dev</string>
+  <string>com.owlroom.app.dev</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
@@ -308,17 +308,17 @@ cat "$stderr_fifo" >&2 &
 cat_stderr_pid=$!
 
 env_args=()
-# CLAUDETTE_HOME / CLAUDETTE_DATA_DIR / CLAUDE_CONFIG_DIR carry the
+# OWLROOM_HOME / OWLROOM_DATA_DIR / CLAUDE_CONFIG_DIR carry the
 # per-instance sandbox path layout that `dev.sh --new` / `--clone`
 # write before invoking this runner. Without forwarding them through
 # `open --env`, the launched .app reads the OS default paths and
-# mutates the user's real ~/.claudette/ + ~/.claude/ even though the
+# mutates the user's real ~/.owlroom/ + ~/.claude/ even though the
 # user explicitly asked for isolation. The rest of the list is the
 # normal dev-time wiring (Vite + debug-eval ports, dev-override flag,
 # tracing knobs).
 for var in \
-  VITE_PORT CLAUDETTE_DEBUG_PORT CLAUDETTE_DEV_OVERRIDE \
-  CLAUDETTE_HOME CLAUDETTE_DATA_DIR CLAUDE_CONFIG_DIR \
+  VITE_PORT OWLROOM_DEBUG_PORT OWLROOM_DEV_OVERRIDE \
+  OWLROOM_HOME OWLROOM_DATA_DIR CLAUDE_CONFIG_DIR \
   RUST_LOG RUST_BACKTRACE; do
   if [ -n "${!var:-}" ]; then
     env_args+=(--env "$var=${!var}")

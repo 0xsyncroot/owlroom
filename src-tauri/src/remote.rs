@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{RwLock, broadcast};
 
-use claudette::transport::Transport;
-use claudette::transport::ws::WebSocketTransport;
+use owlroom::transport::Transport;
+use owlroom::transport::ws::WebSocketTransport;
 
 use crate::pty_frame::OutputChannel;
 use crate::remote_pty::{OPEN_CLAUDE, PtyAliases, opens_terminal};
@@ -23,7 +23,7 @@ pub struct RemoteConnectionInfo {
     pub created_at: String,
 }
 
-/// An active connection to a remote claudette-server.
+/// An active connection to a remote owlroom-server.
 pub struct RemoteConnection {
     pub info: RemoteConnectionInfo,
     pub transport: Arc<WebSocketTransport>,
@@ -264,13 +264,13 @@ async fn forward_remote_events(
     app: AppHandle,
     connection_id: String,
     transport: Arc<WebSocketTransport>,
-    mut event_rx: broadcast::Receiver<claudette::transport::ServerEvent>,
+    mut event_rx: broadcast::Receiver<owlroom::transport::ServerEvent>,
     mut closed_rx: tokio::sync::watch::Receiver<bool>,
 ) {
     loop {
         tokio::select! {
             received = event_rx.recv() => match received {
-                Ok(event) if event.event == claudette::transport::EVENTS_DROPPED_EVENT => {
+                Ok(event) if event.event == owlroom::transport::EVENTS_DROPPED_EVENT => {
                     notify_events_lost(&app, &connection_id);
                 }
                 Ok(event) if !relayed_from_remotes(&event.event) => {}
@@ -287,7 +287,7 @@ async fn forward_remote_events(
                 }
                 Err(broadcast::error::RecvError::Lagged(skipped)) => {
                     tracing::warn!(
-                        target: "claudette::remote",
+                        target: "owlroom::remote",
                         connection_id = %connection_id,
                         skipped,
                         "remote event forwarder lagged; events dropped"
@@ -303,7 +303,7 @@ async fn forward_remote_events(
             }
         }
     }
-    tracing::info!(target: "claudette::remote", connection_id = %connection_id, "event stream ended");
+    tracing::info!(target: "owlroom::remote", connection_id = %connection_id, "event stream ended");
 
     // An explicit disconnect / replacement removes the entry before
     // closing the socket, so only an unexpected drop finds it still here.

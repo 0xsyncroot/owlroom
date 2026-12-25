@@ -9,7 +9,7 @@ use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tokio::sync::Notify;
 
-use claudette::process::std_command;
+use owlroom::process::std_command;
 
 const SENTINEL_FILE: &str = "boot-probation.json";
 const REPORT_FILE: &str = "boot-rollback-report.json";
@@ -30,7 +30,7 @@ static PROBATION_FILE_LOCK: Mutex<()> = Mutex::new(());
 const MAX_PROBATION_ATTEMPTS: u32 = 2;
 
 fn probation_timeout() -> Duration {
-    let raw = std::env::var("CLAUDETTE_BOOT_PROBATION_SECS")
+    let raw = std::env::var("OWLROOM_BOOT_PROBATION_SECS")
         .ok()
         .and_then(|s| s.trim().parse::<u64>().ok())
         .unwrap_or(DEFAULT_PROBATION_SECS);
@@ -152,7 +152,7 @@ pub fn report_path(data_dir: &Path) -> PathBuf {
 }
 
 pub fn updates_previous_dir(version: &str) -> PathBuf {
-    claudette::path::claudette_home()
+    owlroom::path::owlroom_home()
         .join("updates")
         .join("previous")
         .join(sanitize_path_segment(version))
@@ -169,7 +169,7 @@ pub fn prepare_for_update(
 
     let target = detect_install_target().unwrap_or_else(|e| {
         tracing::warn!(
-            target: "claudette::updater",
+            target: "owlroom::updater",
             error = %e,
             "boot probation could not detect self-contained install target"
         );
@@ -186,7 +186,7 @@ pub fn prepare_for_update(
         Ok(None) => (None, None),
         Err(e) => {
             tracing::warn!(
-                target: "claudette::updater",
+                target: "owlroom::updater",
                 error = %e,
                 "boot probation backup failed; rollback will degrade to a diagnostic report"
             );
@@ -299,7 +299,7 @@ pub fn start_monitor(app: AppHandle, state: Arc<BootProbationState>, data_dir: P
     // that actually works for them.
     if probation.attempts >= MAX_PROBATION_ATTEMPTS {
         tracing::info!(
-            target: "claudette::updater",
+            target: "owlroom::updater",
             attempts = probation.attempts,
             failed_version = %probation.failed_version,
             "boot probation cleared after reaching attempt threshold without a rollback"
@@ -309,7 +309,7 @@ pub fn start_monitor(app: AppHandle, state: Arc<BootProbationState>, data_dir: P
     }
 
     if let Err(e) = write_probation(&data_dir, &probation) {
-        tracing::warn!(target: "claudette::updater", error = %e, "failed to update boot probation attempt count");
+        tracing::warn!(target: "owlroom::updater", error = %e, "failed to update boot probation attempt count");
     }
 
     let timeout = probation_timeout();
@@ -373,7 +373,7 @@ async fn handle_probation_timeout(app: &AppHandle, data_dir: &Path) {
         let mut probation = match read_probation_path(&path) {
             Ok(p) => p,
             Err(e) => {
-                tracing::warn!(target: "claudette::updater", error = %e, "boot probation timed out but sentinel could not be read");
+                tracing::warn!(target: "owlroom::updater", error = %e, "boot probation timed out but sentinel could not be read");
                 return;
             }
         };
@@ -394,7 +394,7 @@ async fn handle_probation_timeout(app: &AppHandle, data_dir: &Path) {
         } else {
             probation.status = ProbationStatus::RollbackInProgress;
             if let Err(e) = write_probation(data_dir, &probation) {
-                tracing::warn!(target: "claudette::updater", error = %e, "failed to mark boot rollback in progress");
+                tracing::warn!(target: "owlroom::updater", error = %e, "failed to mark boot rollback in progress");
             }
             TimeoutAction::SpawnHelper(probation)
         }
@@ -408,7 +408,7 @@ async fn handle_probation_timeout(app: &AppHandle, data_dir: &Path) {
     match spawn_rollback_helper(&path) {
         Ok(()) => app.exit(1),
         Err(e) => {
-            tracing::error!(target: "claudette::updater", error = %e, "failed to spawn boot rollback helper");
+            tracing::error!(target: "owlroom::updater", error = %e, "failed to spawn boot rollback helper");
             let mut failed = probation;
             failed.status = ProbationStatus::RollbackFailed;
             let _ = write_probation(data_dir, &failed);
@@ -520,7 +520,7 @@ fn is_pid_alive(pid: u32) -> bool {
 /// Windows liveness probe for the rollback helper's parent-exit wait.
 ///
 /// `wait_for_parent_exit` blocks the helper until the original
-/// `claudette-app.exe` has released its file locks on the install dir;
+/// `owlroom-app.exe` has released its file locks on the install dir;
 /// without this, our `remove_path(&target_path)` would race the still-
 /// running parent and fail with `ERROR_ACCESS_DENIED`. The previous
 /// implementation was a stub that always returned `false`, so on
@@ -661,13 +661,13 @@ fn create_backup(target: &InstallTarget, current_version: &str) -> Result<Option
     // just-written one — at this point the new install hasn't been
     // staged yet, so this is the *only* backup we'll need to fall
     // back on. A 200-300 MB `.app` bundle accumulating once per
-    // update would otherwise turn `~/.claudette/updates/previous/`
+    // update would otherwise turn `~/.owlroom/updates/previous/`
     // into a slow disk leak.
     let _ = prune_stale_backups(&backup_root);
     Ok(Some(backup_path))
 }
 
-/// Best-effort sweep of `~/.claudette/updates/previous/`. Deletes every
+/// Best-effort sweep of `~/.owlroom/updates/previous/`. Deletes every
 /// versioned subdirectory except `keep`. Failures are logged and
 /// swallowed — a residual backup is never worse than aborting the
 /// update mid-flight.
@@ -686,7 +686,7 @@ fn prune_stale_backups(keep: &Path) {
         let path = entry.path();
         if let Err(e) = remove_path(&path) {
             tracing::warn!(
-                target: "claudette::updater",
+                target: "owlroom::updater",
                 path = %path.display(),
                 error = %e,
                 "failed to GC stale boot rollback backup"
@@ -929,7 +929,7 @@ fn boot_stage_rank(stage: &BootStage) -> u8 {
 }
 
 fn collect_log_tail() -> Option<String> {
-    let log_dir = claudette::logging::log_dir()?;
+    let log_dir = owlroom::logging::log_dir()?;
     let latest = latest_log_file(log_dir)?;
     read_file_tail(&latest, LOG_TAIL_BYTES).ok()
 }
@@ -941,7 +941,7 @@ fn latest_log_file(log_dir: &Path) -> Option<PathBuf> {
         .filter_map(|entry| {
             let path = entry.path();
             let name = path.file_name()?.to_str()?;
-            if !name.starts_with("claudette.") || !name.ends_with(".log") {
+            if !name.starts_with("owlroom.") || !name.ends_with(".log") {
                 return None;
             }
             let modified = entry.metadata().ok()?.modified().ok()?;
@@ -1036,8 +1036,8 @@ mod tests {
             previous_version: "0.24.0".to_string(),
             download_url: "https://example.invalid/download".to_string(),
             install_kind: InstallKind::LinuxAppImage,
-            target_path: data_dir.join("Claudette.AppImage"),
-            executable_path: data_dir.join("Claudette.AppImage"),
+            target_path: data_dir.join("Owlroom.AppImage"),
+            executable_path: data_dir.join("Owlroom.AppImage"),
             backup_path,
             backup_error: None,
             attempts: 0,
@@ -1110,21 +1110,21 @@ mod tests {
         let _guard = env_lock().lock().unwrap_or_else(|p| p.into_inner());
         let tmp = tempdir().unwrap();
         let home = tmp.path().join("home");
-        unsafe { std::env::set_var("CLAUDETTE_HOME", &home) };
+        unsafe { std::env::set_var("OWLROOM_HOME", &home) };
         let source_dir = tmp.path().join("Source.app");
         std::fs::create_dir_all(source_dir.join("Contents/MacOS")).unwrap();
-        std::fs::write(source_dir.join("Contents/MacOS/claudette-app"), "app").unwrap();
+        std::fs::write(source_dir.join("Contents/MacOS/owlroom-app"), "app").unwrap();
         let target = InstallTarget {
             kind: InstallKind::MacApp,
             target_path: source_dir,
-            executable_path: tmp.path().join("Source.app/Contents/MacOS/claudette-app"),
+            executable_path: tmp.path().join("Source.app/Contents/MacOS/owlroom-app"),
             is_dir: true,
         };
 
         let backup = create_backup(&target, "test-version").unwrap().unwrap();
 
-        assert!(backup.join("Contents/MacOS/claudette-app").exists());
-        unsafe { std::env::remove_var("CLAUDETTE_HOME") };
+        assert!(backup.join("Contents/MacOS/owlroom-app").exists());
+        unsafe { std::env::remove_var("OWLROOM_HOME") };
     }
 
     #[test]
@@ -1313,11 +1313,11 @@ mod tests {
     }
 
     #[test]
-    fn latest_log_file_filters_claudette_daily_logs() {
+    fn latest_log_file_filters_owlroom_daily_logs() {
         let tmp = tempdir().unwrap();
-        std::fs::write(tmp.path().join("claudette.2026-05-20.txt"), "wrong suffix").unwrap();
+        std::fs::write(tmp.path().join("owlroom.2026-05-20.txt"), "wrong suffix").unwrap();
         std::fs::write(tmp.path().join("other.2026-05-20.log"), "wrong prefix").unwrap();
-        let expected = tmp.path().join("claudette.2026-05-20.log");
+        let expected = tmp.path().join("owlroom.2026-05-20.log");
         std::fs::write(&expected, "daily log").unwrap();
 
         assert_eq!(
@@ -1329,7 +1329,7 @@ mod tests {
     #[test]
     fn read_file_tail_returns_bounded_suffix() {
         let tmp = tempdir().unwrap();
-        let path = tmp.path().join("claudette.2026-05-20.log");
+        let path = tmp.path().join("owlroom.2026-05-20.log");
         std::fs::write(&path, "0123456789").unwrap();
 
         assert_eq!(read_file_tail(&path, 4).unwrap(), "6789");
@@ -1393,7 +1393,7 @@ mod tests {
         let _guard = env_lock().lock().unwrap_or_else(|p| p.into_inner());
         let tmp = tempdir().unwrap();
         let home = tmp.path().join("home");
-        unsafe { std::env::set_var("CLAUDETTE_HOME", &home) };
+        unsafe { std::env::set_var("OWLROOM_HOME", &home) };
 
         // Pre-existing stale generation we expect to be cleaned up.
         let stale = updates_previous_dir("0.10.0");
@@ -1413,14 +1413,14 @@ mod tests {
         assert!(backup.exists(), "fresh backup should exist");
         assert!(!stale.exists(), "stale {} should be GC'd", stale.display());
 
-        unsafe { std::env::remove_var("CLAUDETTE_HOME") };
+        unsafe { std::env::remove_var("OWLROOM_HOME") };
     }
 
     #[test]
     fn start_monitor_clears_sentinel_at_attempt_threshold() {
         // Guard against any lingering env probation override that another
         // test might have set in this process. start_monitor uses
-        // probation_timeout() which honors $CLAUDETTE_BOOT_PROBATION_SECS.
+        // probation_timeout() which honors $OWLROOM_BOOT_PROBATION_SECS.
         let tmp = tempdir().unwrap();
         let mut probation = sample_probation(tmp.path(), None);
         probation.attempts = MAX_PROBATION_ATTEMPTS - 1;
@@ -1451,16 +1451,16 @@ mod tests {
         // Re-use env_lock to keep this from racing other env-mutating
         // tests in this module.
         let _guard = env_lock().lock().unwrap_or_else(|p| p.into_inner());
-        unsafe { std::env::set_var("CLAUDETTE_BOOT_PROBATION_SECS", "0") };
+        unsafe { std::env::set_var("OWLROOM_BOOT_PROBATION_SECS", "0") };
         assert!(probation_timeout() >= Duration::from_secs(MIN_PROBATION_SECS));
-        unsafe { std::env::set_var("CLAUDETTE_BOOT_PROBATION_SECS", "9999") };
+        unsafe { std::env::set_var("OWLROOM_BOOT_PROBATION_SECS", "9999") };
         assert!(probation_timeout() <= Duration::from_secs(MAX_PROBATION_SECS));
-        unsafe { std::env::set_var("CLAUDETTE_BOOT_PROBATION_SECS", "garbage") };
+        unsafe { std::env::set_var("OWLROOM_BOOT_PROBATION_SECS", "garbage") };
         assert_eq!(
             probation_timeout(),
             Duration::from_secs(DEFAULT_PROBATION_SECS)
         );
-        unsafe { std::env::remove_var("CLAUDETTE_BOOT_PROBATION_SECS") };
+        unsafe { std::env::remove_var("OWLROOM_BOOT_PROBATION_SECS") };
     }
 
     /// Smoke for the parent-exit liveness probe. We always expect our
@@ -1484,7 +1484,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn is_pid_alive_reports_reaped_child_dead() {
-        let mut child = claudette::process::std_command("true")
+        let mut child = owlroom::process::std_command("true")
             .spawn()
             .expect("spawn no-op child");
         let pid = child.id();

@@ -21,7 +21,7 @@ const frameWindow = { name: "frame" };
 function msg(fields: Record<string, unknown>, source: unknown = frameWindow) {
   return {
     source,
-    data: { claudetteDoc: 1, documentId: ID, version: 3, ...fields },
+    data: { owlroomDoc: 1, documentId: ID, version: 3, ...fields },
   };
 }
 
@@ -33,13 +33,13 @@ describe("DOCUMENT_FRAME_SANDBOX", () => {
 
 describe("documentFrameSrc", () => {
   it("uses the custom scheme on macOS and Linux and the localhost form on Windows", () => {
-    expect(documentFrameSrc(ID, 3, "mac")).toBe(`claudette-doc://${ID}/v3`);
-    expect(documentFrameSrc(ID, 3, "linux")).toBe(`claudette-doc://${ID}/v3`);
-    expect(documentFrameSrc(ID, 3, "windows")).toBe(`http://claudette-doc.localhost/${ID}/v3`);
+    expect(documentFrameSrc(ID, 3, "mac")).toBe(`owlroom-doc://${ID}/v3`);
+    expect(documentFrameSrc(ID, 3, "linux")).toBe(`owlroom-doc://${ID}/v3`);
+    expect(documentFrameSrc(ID, 3, "windows")).toBe(`http://owlroom-doc.localhost/${ID}/v3`);
   });
 
   it("cannot be steered by a hostile id", () => {
-    expect(documentFrameSrc("../x?y#z", 1, "mac")).toBe("claudette-doc://..%2Fx%3Fy%23z/v1");
+    expect(documentFrameSrc("../x?y#z", 1, "mac")).toBe("owlroom-doc://..%2Fx%3Fy%23z/v1");
   });
 });
 
@@ -69,16 +69,16 @@ describe("parseDocumentFrameMessage", () => {
 
   it("ignores unknown kinds and malformed envelopes", () => {
     for (const data of [
-      { claudetteDoc: 1, documentId: ID, version: 3, kind: "html", html: "<p>" },
-      { claudetteDoc: 1, documentId: ID, version: 3, kind: "invoke", cmd: "open_url" },
-      { claudetteDoc: 1, documentId: ID, version: 3 },
+      { owlroomDoc: 1, documentId: ID, version: 3, kind: "html", html: "<p>" },
+      { owlroomDoc: 1, documentId: ID, version: 3, kind: "invoke", cmd: "open_url" },
+      { owlroomDoc: 1, documentId: ID, version: 3 },
       { documentId: ID, version: 3, kind: "height", height: 1 },
-      { claudetteDoc: "1", documentId: ID, version: 3, kind: "height", height: 1 },
+      { owlroomDoc: "1", documentId: ID, version: 3, kind: "height", height: 1 },
       [1, 2],
       "height",
       null,
       undefined,
-      Object.assign(Object.create({ kind: "height" }), { claudetteDoc: 1, documentId: ID, version: 3, height: 1 }),
+      Object.assign(Object.create({ kind: "height" }), { owlroomDoc: 1, documentId: ID, version: 3, height: 1 }),
     ]) {
       expect(parseDocumentFrameMessage({ source: frameWindow, data }, frameWindow, mounted)).toBeNull();
     }
@@ -113,7 +113,7 @@ describe("parseDocumentFrameMessage", () => {
       "javascript:alert(1)",
       "file:///etc/passwd",
       "tauri://localhost/index.html",
-      `claudette-doc://${ID}/v1`,
+      `owlroom-doc://${ID}/v1`,
       "mailto:a@example.com",
       "data:text/html,<p>",
       "blob:https://example.com/x",
@@ -138,7 +138,7 @@ describe("toOpenableUrl", () => {
       "JAVASCRIPT:alert(1)",
       "file:///etc/passwd",
       "tauri://localhost/",
-      "claudette-doc://x/v1",
+      "owlroom-doc://x/v1",
       "ftp://example.com/",
       "https://user:pass@example.com/",
       "https://user@example.com/",

@@ -4,7 +4,7 @@
 //! - [`default_recipe`] is the recipe a factory gets when neither the
 //!   repository nor the app supplies one; it works on any install.
 //! - [`validate_recipe`] lists everything wrong with a recipe, for the editor
-//!   and for `.claudette.json`.
+//!   and for `.owlroom.json`.
 //! - [`resolve_role`] applies a role kind's defaults (permission, timeout,
 //!   prompt) and [`render_prompt`] turns the result into the first message a
 //!   run is sent.
@@ -17,7 +17,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::ClaudetteConfig;
+use crate::config::OwlroomConfig;
 use crate::db::Database;
 use crate::factory::briefs::{self, builtin_brief};
 use crate::model::factory_review_loop::{MAX_AUTO_ROUNDS, ReviewLoop};
@@ -158,7 +158,7 @@ pub enum RecipeIssue {
     /// Warning: a key in a review section this version does not know. It
     /// was ignored, which may leave a reviewer on a default.
     UnknownKey { path: String, key: String },
-    /// Warning: `.claudette.json` sets both `factory.recipe`'s review role
+    /// Warning: `.owlroom.json` sets both `factory.recipe`'s review role
     /// and `factory.review`; `review` won for these fields.
     ReviewOverridesRecipe { role: String, fields: Vec<String> },
     /// Warning: a review section sets `fix` but has no `loop`, so `fix`
@@ -1263,13 +1263,13 @@ fn context_block(kind: RoleKind, vars: &PromptVars, include_findings: bool) -> S
 }
 
 /// The recipe a new factory starts from: the repository's default from
-/// `.claudette.json`, else the first app template, else [`default_recipe`].
+/// `.owlroom.json`, else the first app template, else [`default_recipe`].
 /// A repository recipe that failed validation was already dropped (with a
 /// warning) when the config loaded, so it is never picked here. A
 /// repository `factory.review` with no `factory.recipe` changes the review
 /// role of the template or default picked; every other role is the base's.
 pub fn recipe_for_new_factory(
-    repo_config: Option<&ClaudetteConfig>,
+    repo_config: Option<&OwlroomConfig>,
     app_templates: &[RecipeTemplate],
 ) -> Recipe {
     if let Some(recipe) = repo_config
@@ -2140,14 +2140,14 @@ mod tests {
 
     // --- new-factory recipe choice and templates ---
 
-    fn config_with(recipe: Option<Recipe>) -> ClaudetteConfig {
-        ClaudetteConfig {
+    fn config_with(recipe: Option<Recipe>) -> OwlroomConfig {
+        OwlroomConfig {
             factory: Some(crate::config::FactoryConfig {
                 recipe,
                 max_workers: None,
                 delivery_mode: None,
             }),
-            ..ClaudetteConfig::default()
+            ..OwlroomConfig::default()
         }
     }
 
@@ -2180,7 +2180,7 @@ mod tests {
 
         assert_eq!(recipe_for_new_factory(None, &[]), default_recipe());
         assert_eq!(
-            recipe_for_new_factory(Some(&ClaudetteConfig::default()), &[]),
+            recipe_for_new_factory(Some(&OwlroomConfig::default()), &[]),
             default_recipe()
         );
     }

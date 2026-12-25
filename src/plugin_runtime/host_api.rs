@@ -30,12 +30,12 @@ impl OutputStream {
 /// call. The Tauri-side implementation is [`WorkspaceTerminalFileSink`]
 /// (in `src-tauri/src/commands/env.rs`), which appends each line to the
 /// workspace-scoped output file at
-/// `$TMPDIR/claudette-workspace-terminal/<workspace_id>/terminal.output`.
-/// The Claudette Terminal tab tails that file, so xterm.js renders
+/// `$TMPDIR/owlroom-workspace-terminal/<workspace_id>/terminal.output`.
+/// The Owlroom Terminal tab tails that file, so xterm.js renders
 /// the live nix/direnv/mise output directly. The previous
 /// per-line `workspace_env_output` Tauri event and the
 /// `EnvProvisioningConsole` React component are gone — see the
-/// "promote Claudette Terminal" change.
+/// "promote Owlroom Terminal" change.
 ///
 /// Implementations should be cheap and non-blocking — the line is
 /// produced from the spawn task's reader loop, which is on the hot path
@@ -294,18 +294,18 @@ fn register_host_api(lua: &Lua, ctx: HostContext) -> LuaResult<()> {
     // host.log(level, msg) — plugins can emit at any level; we map the
     // level string to the matching `tracing` macro and stamp the
     // plugin name into structured fields so a single
-    // `RUST_LOG=claudette::plugin=trace` filter captures every plugin.
+    // `RUST_LOG=owlroom::plugin=trace` filter captures every plugin.
     let plugin_name = ctx.plugin_name.clone();
     host.set(
         "log",
         lua.create_function(move |_, (level, msg): (String, String)| {
             let lvl = level.to_ascii_lowercase();
             match lvl.as_str() {
-                "error" => tracing::error!(target: "claudette::plugin", plugin = %plugin_name, "{}", msg),
-                "warn" | "warning" => tracing::warn!(target: "claudette::plugin", plugin = %plugin_name, "{}", msg),
-                "debug" => tracing::debug!(target: "claudette::plugin", plugin = %plugin_name, "{}", msg),
-                "trace" => tracing::trace!(target: "claudette::plugin", plugin = %plugin_name, "{}", msg),
-                _ => tracing::info!(target: "claudette::plugin", plugin = %plugin_name, level = %lvl, "{}", msg),
+                "error" => tracing::error!(target: "owlroom::plugin", plugin = %plugin_name, "{}", msg),
+                "warn" | "warning" => tracing::warn!(target: "owlroom::plugin", plugin = %plugin_name, "{}", msg),
+                "debug" => tracing::debug!(target: "owlroom::plugin", plugin = %plugin_name, "{}", msg),
+                "trace" => tracing::trace!(target: "owlroom::plugin", plugin = %plugin_name, "{}", msg),
+                _ => tracing::info!(target: "owlroom::plugin", plugin = %plugin_name, level = %lvl, "{}", msg),
             }
             Ok(())
         })?,
@@ -613,7 +613,7 @@ async fn host_exec_streaming(
     // secrets (AWS_SECRET_ACCESS_KEY, GH_TOKEN, ANTHROPIC_API_KEY, …).
     // Streaming that into the workspace terminal file leaks tokens to
     // disk in temp_dir AND renders them on-screen in the read-only
-    // Claudette Terminal tab. The progress information users actually
+    // Owlroom Terminal tab. The progress information users actually
     // want lives on stderr (`direnv: loading .envrc`, nix's `-L`
     // per-derivation build log, mise's tool-install chatter), which
     // the sink continues to receive.
@@ -1014,7 +1014,7 @@ mod tests {
             let run = format!(
                 r#"return host.{call}("git", {{"config", "--get", "submodule.recurse"}}).stdout"#
             );
-            std::fs::remove_file(dir.path().join(".git/claudette-untrusted")).ok();
+            std::fs::remove_file(dir.path().join(".git/owlroom-untrusted")).ok();
             let trusted: String = lua.load(&run).eval_async().await.unwrap();
             assert_ne!(trusted.trim(), "false", "{call}");
             crate::code_trust::write_marker(dir.path()).unwrap();
@@ -1621,7 +1621,7 @@ mod tests {
         // machine-readable environment payload — every variable
         // including secrets. The runtime must drop env-provider stdout
         // from the streaming sink so it never lands in the workspace
-        // terminal file or the Claudette Terminal tab. The captured
+        // terminal file or the Owlroom Terminal tab. The captured
         // `result.stdout` returned to Lua is unaffected (the plugin
         // still needs it for json_decode); only the live sink view
         // is filtered.

@@ -483,7 +483,7 @@ pub async fn create_turn_checkpoint(args: CheckpointArgs<'_>) -> Option<Conversa
         Ok(flag) => flag,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::chat",
+                target: "owlroom::chat",
                 workspace_id = %workspace_id,
                 error = %e,
                 "snapshot failed — checkpoint recorded without file restore capability"

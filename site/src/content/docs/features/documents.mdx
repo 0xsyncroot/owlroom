@@ -4,7 +4,7 @@ description: Agents publish self-contained HTML pages you can read beside the ch
 ---
 
 :::note
-[Claude sessions](/owlroom/features/claude-sessions/#what-claude-sessions-do-not-use) do not have the document tools and are not told about documents. A Claude session can still save one with [`claudette doc publish`](#from-the-command-line) if you ask it to.
+[Claude sessions](/owlroom/features/claude-sessions/#what-claude-sessions-do-not-use) do not have the document tools and are not told about documents. A Claude session can still save one with [`owlroom doc publish`](#from-the-command-line) if you ask it to.
 :::
 
 A document is one self-contained HTML page that an agent saves in Owlroom. It appears as a card in the chat, opens in a pane beside the conversation, and stays in a searchable library after the chat is over. Every change is saved as a new version, so you can compare versions and restore an old one.
@@ -37,7 +37,7 @@ Turn the feature off with **Settings → Other agents → Let agents publish doc
 
 ## The eight tools
 
-Agents see these as `mcp__claudette__doc_*`.
+Agents see these as `mcp__owlroom__doc_*`.
 
 | Tool | What it does | Arguments |
 |---|---|---|
@@ -50,7 +50,7 @@ Agents see these as `mcp__claudette__doc_*`.
 | `doc_versions` | Lists a document's versions, newest first: number, author, how it was made, summary and time. | `id` |
 | `doc_update_meta` | Changes the title, description, tags, status or metadata without making a version. Lists replace the whole list; an empty string clears `author`, `for` or `supersedes`. See [Status and metadata](#status-and-metadata). | `id`, optional `title`, `description`, `tags`, `status`, `author`, `for`, `reviewers`, `links`, `supersedes` |
 
-Every write returns the document id, the new version, its `claudette-doc://<id>/v<n>` address and a `warnings` list (see [Warnings](#warnings)).
+Every write returns the document id, the new version, its `owlroom-doc://<id>/v<n>` address and a `warnings` list (see [Warnings](#warnings)).
 
 `doc_get` and `doc_search` results also carry each document's status and metadata.
 
@@ -60,7 +60,7 @@ Every document has a status: `draft`, `in-review`, `accepted` or `superseded`. D
 
 | Who | What they can do |
 |---|---|
-| An agent (`doc_update_meta`) or anyone with the CLI (`claudette doc meta`) | Move between `draft` and `in-review`. Asking for `accepted` records it as proposed (`proposed_status: accepted`) and leaves the status alone. `superseded` is never settable, and an `accepted` or `superseded` document's status cannot be changed. |
+| An agent (`doc_update_meta`) or anyone with the CLI (`owlroom doc meta`) | Move between `draft` and `in-review`. Asking for `accepted` records it as proposed (`proposed_status: accepted`) and leaves the status alone. `superseded` is never settable, and an `accepted` or `superseded` document's status cannot be changed. |
 | You, in the app | Accept a `draft` or `in-review` document. |
 
 - You accept the version you are looking at: if a newer version was saved in the meantime, the accept is refused and nothing changes. Accepting records when and which version you accepted. If the document names an older one in `supersedes`, that one becomes `superseded` in the same step and points back at the new one. The accept is refused if the older document was already superseded by a different one.
@@ -69,7 +69,7 @@ Every document has a status: `draft`, `in-review`, `accepted` or `superseded`. D
 
 ### Decisions
 
-Owlroom keeps an index of the valid `cd-decision` blocks in the current version of every document, so agents can check whether something is already decided before proposing it. `doc_search` with `kind: "decisions"` (and [`claudette doc search --decisions`](#from-the-command-line)) returns one result per decision, newest first:
+Owlroom keeps an index of the valid `cd-decision` blocks in the current version of every document, so agents can check whether something is already decided before proposing it. `doc_search` with `kind: "decisions"` (and [`owlroom doc search --decisions`](#from-the-command-line)) returns one result per decision, newest first:
 
 - the decision (`decided`), `because`, `rejected`, `revisit_if` and the block's `supersedes`;
 - the document's id, title, `url` and status (a decision has no status of its own);
@@ -202,7 +202,7 @@ A document can draw the same [rich blocks](/owlroom/features/rich-blocks/) as th
 The JSON inside a tag is the one described for that block on the [Rich blocks](/owlroom/features/rich-blocks/) page. The page loads Owlroom's block kit from the app, never from a CDN, with a classic script tag:
 
 ```html
-<script src="claudette-doc://kit/blocks.js"></script>
+<script src="owlroom-doc://kit/blocks.js"></script>
 
 <cd-callout kind="ask" by="Friday">Should a routine that missed its time run when the laptop wakes?</cd-callout>
 
@@ -271,7 +271,7 @@ When a version is saved, Owlroom scans it and returns a list of warnings to the 
 
 A blocked-host warning means the document tried to load from a host that is not on the list, so that part of the page will be missing or unstyled. The card names the host. Choose **Allow host** to add it to the allowlist for every document (a dialog confirms first), then reopen the document. The agent also sees the warning and normally fixes the page.
 
-Owlroom's own block kit (`claudette-doc://kit/blocks.js`) is served by the app and never raises a blocked-host warning.
+Owlroom's own block kit (`owlroom-doc://kit/blocks.js`) is served by the app and never raises a blocked-host warning.
 
 Every code a write can return is in this table. The first group is the host warnings above, the rest check how the document is written; none of the second group stops a part of the page from loading, they point at something the agent should fix.
 
@@ -286,7 +286,7 @@ Every code a write can return is in this table. The first group is the host warn
 | `missing_alt` | An `<img>` with no `alt` attribute, or a `cd-annotate` block, or a `cd-compare` block of two images, with no `alt`. A `cd-compare` of two text files shows no image and needs none. `alt=""` counts as alt text for a decorative image. |
 | `missing_theme` | The page's CSS reads a `--cd-*` token with `var(--cd-…)`, without a fallback value, and never defines that token, so the value is empty and the page's text can be unreadable in dark mode. The warning names the first such token. The fix is to paste the theme stylesheet from `doc_guide` at the top of the `<style>`. Blocks draw with the theme's colours either way. |
 | `resource_unavailable` | A file a block reads (`cd-code`, `cd-compare`, `cd-annotate`, or `cd-table` with a file `source`) that could not be stored with the version: the write has no workspace, the file is missing, it is refused (outside the workspace, a `.env*` file, inside `.git`, not a regular file, an image whose contents are not its type), a `cd-code` commit is unknown, or a [limit](#limits) is reached. The warning names the block, its line and the path. The block shows "not available in this document". |
-| `supersedes_mismatch` | A `cd-decision` block whose `supersedes` names a document the document's own `supersedes` metadata does not (or the metadata is empty). When the block names another existing document, the warning says to set the metadata (`doc_update_meta` or `claudette doc meta --supersedes`). When it names no other existing document, it only says the two disagree; once the document has been accepted, or is superseded, and the metadata can no longer change, it says to correct the block. |
+| `supersedes_mismatch` | A `cd-decision` block whose `supersedes` names a document the document's own `supersedes` metadata does not (or the metadata is empty). When the block names another existing document, the warning says to set the metadata (`doc_update_meta` or `owlroom doc meta --supersedes`). When it names no other existing document, it only says the two disagree; once the document has been accepted, or is superseded, and the metadata can no longer change, it says to correct the block. |
 
 A search for decisions can also carry a `decisions_incomplete` warning; see [Decisions](#decisions).
 
@@ -307,16 +307,16 @@ The error code is `secret_detected`. The error names the kind of secret and its 
 
 ## From the command line
 
-`claudette doc` publishes and searches documents, and sets their status and metadata, from any script or terminal. It needs the Owlroom app running.
+`owlroom doc` publishes and searches documents, and sets their status and metadata, from any script or terminal. It needs the Owlroom app running.
 
 ```sh
-claudette doc publish report.html --title "Nightly flake report" --tag ci
-claudette doc publish report.html --id <id> --summary "Tuesday run"
-claudette doc publish report.html --id <id> --base-version 3
-claudette doc search flake --tag ci
-claudette doc search --json
-claudette doc search --decisions sqlite --status accepted
-claudette doc meta <id> --status in-review --reviewer Sam
+owlroom doc publish report.html --title "Nightly flake report" --tag ci
+owlroom doc publish report.html --id <id> --summary "Tuesday run"
+owlroom doc publish report.html --id <id> --base-version 3
+owlroom doc search flake --tag ci
+owlroom doc search --json
+owlroom doc search --decisions sqlite --status accepted
+owlroom doc meta <id> --status in-review --reviewer Sam
 ```
 
 **`doc publish <file>`** reads a UTF-8 HTML file of at most 5,000,000 bytes.
@@ -328,7 +328,7 @@ claudette doc meta <id> --status in-review --reviewer Sam
 | `--summary` | The change summary for this version. |
 | `--base-version <N>` | With `--id`, save only if `N` is still the current version. Otherwise nothing is saved, the versions written since are listed, and the command exits with an error. |
 
-It prints `published <id> v<n> · claudette-doc://<id>/v<n>` followed by one `warning:` line per warning. If the HTML holds what looks like a secret, nothing is saved: the command prints the kind of secret and its line, and exits with an error. Documents published from a terminal record the workspace whose worktree contains the current directory, when there is one.
+It prints `published <id> v<n> · owlroom-doc://<id>/v<n>` followed by one `warning:` line per warning. If the HTML holds what looks like a secret, nothing is saved: the command prints the kind of secret and its line, and exits with an error. Documents published from a terminal record the workspace whose worktree contains the current directory, when there is one.
 
 **`doc search [query]`** searches across every repository and workspace and prints one line per document: id, current version, title and tags. `--tag` keeps only documents with every tag given. It works while publishing is switched off.
 
@@ -353,7 +353,7 @@ Claude can publish artifacts to claude.ai with its own tools. In a Claude sessio
 
 ## Where documents are stored
 
-Each version's HTML is a file at `documents/<document-id>/<number>.html` inside Owlroom's data folder (`~/Library/Application Support/claudette/` on macOS and `$XDG_DATA_HOME/claudette/` on Linux, or the folder named by `CLAUDETTE_DATA_DIR`). Titles, descriptions, tags, versions, who made each one and the search index are in `claudette.db`. See [Diagnostics](/owlroom/features/diagnostics/) for the data folder. A version whose blocks read workspace files also has `documents/<document-id>/<number>.resources.json` beside its HTML, holding what was read; it is never changed after the version is saved.
+Each version's HTML is a file at `documents/<document-id>/<number>.html` inside Owlroom's data folder (`~/Library/Application Support/owlroom/` on macOS and `$XDG_DATA_HOME/owlroom/` on Linux, or the folder named by `OWLROOM_DATA_DIR`). Titles, descriptions, tags, versions, who made each one and the search index are in `owlroom.db`. See [Diagnostics](/owlroom/features/diagnostics/) for the data folder. A version whose blocks read workspace files also has `documents/<document-id>/<number>.resources.json` beside its HTML, holding what was read; it is never changed after the version is saved.
 
 Documents belong to Owlroom, not to a workspace. Deleting a workspace, a repository or a chat session does not delete its documents. Each version keeps the names it was made under. There is no way to delete a document in this version: archive it to hide it.
 
@@ -379,7 +379,7 @@ Documents belong to Owlroom, not to a workspace. Deleting a workspace, a reposit
 
 ## Other clients
 
-The pills exist only in the desktop app. A message that carries a document reference is stored as ordinary text, so message text from `claudette chat show` and paired remote or mobile clients show the reference as a readable block of text (a sentence and one line holding the document id, version, title and any quote) instead of a pill. Documents themselves cannot be opened from those clients.
+The pills exist only in the desktop app. A message that carries a document reference is stored as ordinary text, so message text from `owlroom chat show` and paired remote or mobile clients show the reference as a readable block of text (a sentence and one line holding the document id, version, title and any quote) instead of a pill. Documents themselves cannot be opened from those clients.
 
 ## Not available yet
 

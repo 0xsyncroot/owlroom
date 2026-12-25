@@ -53,7 +53,7 @@ fn pause_after(error: &std::io::Error) -> Option<Duration> {
     (!is_over).then_some(ACCEPT_PAUSE)
 }
 
-/// Default WebSocket port for claudette-server.
+/// Default WebSocket port for owlroom-server.
 pub const DEFAULT_PORT: u16 = 7683;
 
 /// Options for running the embedded server.
@@ -81,9 +81,8 @@ impl Default for ServerOptions {
 }
 
 pub fn config_dir() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("claudette-server")
+    let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
+    owlroom::old_names::server_config_dir_in(&base)
 }
 
 pub fn default_config_path() -> PathBuf {
@@ -91,12 +90,12 @@ pub fn default_config_path() -> PathBuf {
 }
 
 pub fn db_path() -> PathBuf {
-    claudette::path::data_dir().join("claudette.db")
+    owlroom::path::db_path()
 }
 
 /// A running server's public details plus the means to stop it.
 pub struct ServerHandle {
-    /// `claudette://host:port/pairing-token` for pairing new clients.
+    /// `owlroom://host:port/pairing-token` for pairing new clients.
     pub connection_string: String,
     /// SHA-256 hex of the TLS certificate (what clients pin).
     pub cert_fingerprint: String,
@@ -193,14 +192,14 @@ pub async fn start_with(
             Ok(daemon) => Some(daemon),
             Err(e) => {
                 // Pairing by connection string still works without mDNS.
-                tracing::warn!(target: "claudette::ws", error = %e, "mDNS advertisement failed");
+                tracing::warn!(target: "owlroom::ws", error = %e, "mDNS advertisement failed");
                 None
             }
         }
     };
 
     let hostname = gethostname::gethostname().to_string_lossy().to_string();
-    let connection_string = format!("claudette://{}:{}/{}", hostname, port, pairing_token);
+    let connection_string = format!("owlroom://{}:{}/{}", hostname, port, pairing_token);
 
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let events = outgoing::channel();
@@ -235,7 +234,7 @@ pub async fn start_with(
             let (stream, peer_addr) = match accepted {
                 Ok(pair) => pair,
                 Err(e) => {
-                    tracing::warn!(target: "claudette::ws", error = %e, "accept failed");
+                    tracing::warn!(target: "owlroom::ws", error = %e, "accept failed");
                     if let Some(pause) = pause_after(&e) {
                         tokio::time::sleep(pause).await;
                     }
@@ -268,7 +267,7 @@ pub async fn start_with(
         if let Some(daemon) = mdns {
             let _ = daemon.shutdown();
         }
-        tracing::info!(target: "claudette::ws", "server stopped");
+        tracing::info!(target: "owlroom::ws", "server stopped");
     });
 
     Ok(ServerHandle {
@@ -286,12 +285,12 @@ pub async fn start_with(
 /// registry, and shell-env capture.
 pub fn standalone_host() -> Arc<StandaloneHost> {
     let db_path = db_path();
-    let _ = claudette::db::Database::open(&db_path);
+    let _ = owlroom::db::Database::open(&db_path);
 
     // Capture the user's interactive shell env so agents and terminals see
     // the same PATH/toolchains they'd get from a terminal. The desktop app
     // does this at launch; a headless server has to do it itself.
-    let shell_env_denylist: Vec<String> = claudette::db::Database::open(&db_path)
+    let shell_env_denylist: Vec<String> = owlroom::db::Database::open(&db_path)
         .ok()
         .and_then(|db| db.get_app_setting("shell_env:denylist").ok().flatten())
         .map(|s| {
@@ -301,11 +300,11 @@ pub fn standalone_host() -> Arc<StandaloneHost> {
                 .collect()
         })
         .unwrap_or_default();
-    claudette::env::prewarm_shell_env(shell_env_denylist);
+    owlroom::env::prewarm_shell_env(shell_env_denylist);
 
     let worktree_base_dir = {
-        let default = claudette::path::claudette_home().join("workspaces");
-        if let Ok(db) = claudette::db::Database::open(&db_path) {
+        let default = owlroom::path::owlroom_home().join("workspaces");
+        if let Ok(db) = owlroom::db::Database::open(&db_path) {
             db.get_app_setting("worktree_base_dir")
                 .ok()
                 .flatten()
@@ -322,14 +321,14 @@ pub fn standalone_host() -> Arc<StandaloneHost> {
     // this is a no-op; if the user is running headless, it makes the
     // standard providers (direnv / mise / dotenv / nix-devshell)
     // available without any manual setup.
-    let plugin_dir = claudette::path::claudette_home().join("plugins");
+    let plugin_dir = owlroom::path::owlroom_home().join("plugins");
     let _ = std::fs::create_dir_all(&plugin_dir);
-    for warning in claudette::plugin_runtime::seed::seed_bundled_plugins(&plugin_dir) {
-        tracing::warn!(target: "claudette::plugin", "{}", warning);
+    for warning in owlroom::plugin_runtime::seed::seed_bundled_plugins(&plugin_dir) {
+        tracing::warn!(target: "owlroom::plugin", "{}", warning);
     }
-    let plugins = claudette::plugin_runtime::PluginRegistry::discover(&plugin_dir);
+    let plugins = owlroom::plugin_runtime::PluginRegistry::discover(&plugin_dir);
     tracing::info!(
-        target: "claudette::plugin",
+        target: "owlroom::plugin",
         count = plugins.plugins.len(),
         plugins = %plugins
             .plugins
@@ -343,7 +342,7 @@ pub fn standalone_host() -> Arc<StandaloneHost> {
     // Hydrate enable/disable + setting overrides from app_settings,
     // matching the Tauri binary's startup behavior. Failures are
     // non-fatal: the registry just runs with manifest defaults.
-    if let Ok(db) = claudette::db::Database::open(&db_path) {
+    if let Ok(db) = owlroom::db::Database::open(&db_path) {
         hydrate_plugin_registry_from_db(&plugins, &db);
     }
 
@@ -359,24 +358,21 @@ pub fn standalone_host() -> Arc<StandaloneHost> {
 /// How long stopping waits for connections to close.
 const CLOSE_WAIT: Duration = Duration::from_secs(5);
 
-/// Run the standalone claudette-server until it is told to stop. The Claude
+/// Run the standalone owlroom-server until it is told to stop. The Claude
 /// sessions end with it.
 ///
 /// Prints the connection string to stdout once the listener is bound.
 pub async fn run(options: ServerOptions) -> Result<(), Box<dyn std::error::Error>> {
     let no_mdns = options.no_mdns;
-    let _kept_open = claudette::db::Database::keep_open(&db_path());
+    let _kept_open = owlroom::db::Database::keep_open(&db_path());
     let host = standalone_host();
     let mut handle = start(options, host.clone()).await?;
 
     if !no_mdns {
-        println!(
-            "mDNS: advertising as _claudette._tcp on port {}",
-            handle.port
-        );
+        println!("mDNS: advertising as _owlroom._tcp on port {}", handle.port);
     }
     println!(
-        "claudette-server v{} listening on wss://{}:{}",
+        "owlroom-server v{} listening on wss://{}:{}",
         env!("CARGO_PKG_VERSION"),
         handle.bind,
         handle.port,
@@ -416,8 +412,8 @@ async fn stop_requested() {
 }
 
 fn hydrate_plugin_registry_from_db(
-    plugins: &claudette::plugin_runtime::PluginRegistry,
-    db: &claudette::db::Database,
+    plugins: &owlroom::plugin_runtime::PluginRegistry,
+    db: &owlroom::db::Database,
 ) {
     if let Ok(entries) = db.list_app_settings_with_prefix("plugin:") {
         for (key, value) in entries {
@@ -499,10 +495,10 @@ mod tests {
     fn hydrate_plugin_registry_loads_global_and_per_repo_settings() {
         let plugin_root = tempfile::tempdir().unwrap();
         write_settings_plugin(plugin_root.path());
-        let plugins = claudette::plugin_runtime::PluginRegistry::discover(plugin_root.path());
+        let plugins = owlroom::plugin_runtime::PluginRegistry::discover(plugin_root.path());
 
         let db_root = tempfile::tempdir().unwrap();
-        let db = claudette::db::Database::open(&db_root.path().join("test.db")).unwrap();
+        let db = owlroom::db::Database::open(&db_root.path().join("test.db")).unwrap();
         db.set_app_setting("plugin:env-settings:enabled", "false")
             .unwrap();
         db.set_app_setting("plugin:env-settings:setting:mode", "\"global\"")
@@ -526,7 +522,7 @@ mod tests {
             Some("global")
         );
 
-        let mut ws_info = claudette::plugin_runtime::host_api::WorkspaceInfo {
+        let mut ws_info = owlroom::plugin_runtime::host_api::WorkspaceInfo {
             repo_id: Some("repo-a".to_string()),
             ..Default::default()
         };
@@ -555,10 +551,10 @@ mod tests {
     fn hydrate_plugin_registry_ignores_malformed_repo_settings() {
         let plugin_root = tempfile::tempdir().unwrap();
         write_settings_plugin(plugin_root.path());
-        let plugins = claudette::plugin_runtime::PluginRegistry::discover(plugin_root.path());
+        let plugins = owlroom::plugin_runtime::PluginRegistry::discover(plugin_root.path());
 
         let db_root = tempfile::tempdir().unwrap();
-        let db = claudette::db::Database::open(&db_root.path().join("test.db")).unwrap();
+        let db = owlroom::db::Database::open(&db_root.path().join("test.db")).unwrap();
         db.set_app_setting("repo:repo-a:plugin:env-settings:setting:mode", "not-json")
             .unwrap();
         db.set_app_setting("repo:repo-a:plugin:missing:setting:mode", "\"ignored\"")
@@ -566,7 +562,7 @@ mod tests {
 
         hydrate_plugin_registry_from_db(&plugins, &db);
 
-        let ws_info = claudette::plugin_runtime::host_api::WorkspaceInfo {
+        let ws_info = owlroom::plugin_runtime::host_api::WorkspaceInfo {
             repo_id: Some("repo-a".to_string()),
             ..Default::default()
         };

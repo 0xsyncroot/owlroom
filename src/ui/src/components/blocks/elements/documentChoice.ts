@@ -13,7 +13,7 @@
 import type { ChooseRequest } from "../host";
 
 /** The DOM event the bridge listens for. Keep in sync with `bridge.js`. */
-export const CHOICE_EVENT = "claudette-doc-choice";
+export const CHOICE_EVENT = "owlroom-doc-choice";
 
 /** Longest fields the app accepts, in UTF-16 code units. The composer's own
  *  caps (`composerRefs.ts`) are the same; a test keeps them equal. */

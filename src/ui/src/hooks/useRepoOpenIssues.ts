@@ -6,7 +6,7 @@ import type { IssueScope, RepoIssuesPayload } from "../types/plugin";
 
 /// Polling cadence for the repo-wide lists. Deliberately slower than the
 /// per-workspace SCM cache (10s) — a project-view list view doesn't need
-/// real-time freshness and the longer interval keeps Claudette a polite
+/// real-time freshness and the longer interval keeps Owlroom a polite
 /// GitHub-rate-limit citizen.
 const POLL_INTERVAL_MS = 60_000;
 

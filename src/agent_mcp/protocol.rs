@@ -98,8 +98,8 @@ impl JsonRpcResponse {
 
 /// Envelope sent from the MCP grandchild to the Tauri parent over the local
 /// socket. Every request carries a bearer credential issued at spawn time:
-/// the full token (env var `CLAUDETTE_MCP_TOKEN`, MCP grandchild only) or the
-/// hook credential (env var `CLAUDETTE_HOOK_TOKEN`, accepted only for
+/// the full token (env var `OWLROOM_MCP_TOKEN`, MCP grandchild only) or the
+/// hook credential (env var `OWLROOM_HOOK_TOKEN`, accepted only for
 /// [`BridgePayload::HookEvent`]). Neither is a security boundary against a
 /// local attacker running as the same user; they keep stray connections and
 /// the agent's own tool processes from driving non-hook payloads.
@@ -121,7 +121,7 @@ pub enum BridgePayload {
         /// Optional caption the agent attached.
         caption: Option<String>,
     },
-    /// Schedule a one-shot native Claudette wakeup for the current chat
+    /// Schedule a one-shot native Owlroom wakeup for the current chat
     /// session. The parent persists it and re-enters the chat pipeline when
     /// due, including after app restart.
     ScheduleWakeup {
@@ -303,7 +303,7 @@ mod tests {
             jsonrpc: JSONRPC_VERSION.into(),
             id: Some(json!(1)),
             method: "tools/call".into(),
-            params: Some(json!({"name": "claudette__send_to_user"})),
+            params: Some(json!({"name": "owlroom__send_to_user"})),
         };
         let s = serde_json::to_string(&req).unwrap();
         let back: JsonRpcRequest = serde_json::from_str(&s).unwrap();

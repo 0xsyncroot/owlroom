@@ -7,7 +7,7 @@ import {
   detectFileReferences,
   detectFilePaths,
   encodeFilePathHref,
-  extractClaudetteWorktreeRelativePath,
+  extractOwlroomWorktreeRelativePath,
   FILE_PATH_SCHEME,
   formatFilePathDisplayLabel,
   isExplicitFilePathTarget,
@@ -109,8 +109,8 @@ describe("relative file references", () => {
     expect(detectFileReferences("Edit README.md next")).toEqual([
       { start: 5, end: 14, path: "README.md" },
     ]);
-    expect(detectFileReferences("Create CLAUDETTE_TEST.md")).toEqual([
-      { start: 7, end: 24, path: "CLAUDETTE_TEST.md" },
+    expect(detectFileReferences("Create OWLROOM_TEST.md")).toEqual([
+      { start: 7, end: 22, path: "OWLROOM_TEST.md" },
     ]);
   });
 
@@ -173,33 +173,33 @@ describe("localhost file URL decoding", () => {
   it("decodes Codex-style localhost URLs to file paths and strips line suffixes", () => {
     expect(
       decodeLocalhostFileUrl(
-        "http://localhost:14254/Users/jamesbrink/project/CLAUDETTE_TEST.md:1",
+        "http://localhost:14254/Users/jamesbrink/project/OWLROOM_TEST.md:1",
       ),
-    ).toBe("/Users/jamesbrink/project/CLAUDETTE_TEST.md");
+    ).toBe("/Users/jamesbrink/project/OWLROOM_TEST.md");
     expect(
       decodeLocalhostFileUrlTarget(
-        "http://localhost:14254/Users/jamesbrink/project/CLAUDETTE_TEST.md:1",
+        "http://localhost:14254/Users/jamesbrink/project/OWLROOM_TEST.md:1",
       ),
-    ).toBe("/Users/jamesbrink/project/CLAUDETTE_TEST.md:1");
+    ).toBe("/Users/jamesbrink/project/OWLROOM_TEST.md:1");
   });
 
   it("decodes localhost SVG file URLs with line suffixes", () => {
     expect(
       decodeLocalhostFileUrlTarget(
-        "http://localhost:14254/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/simple-wave.svg:1",
+        "http://localhost:14254/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/simple-wave.svg:1",
       ),
     ).toBe(
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/simple-wave.svg:1",
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/simple-wave.svg:1",
     );
   });
 
   it("decodes explicit localhost file URLs without needing a known extension", () => {
     expect(
       decodeLocalhostFileUrlTarget(
-        "http://localhost:14254/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/generated.assetbundle:12",
+        "http://localhost:14254/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/generated.assetbundle:12",
       ),
     ).toBe(
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/generated.assetbundle:12",
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/generated.assetbundle:12",
     );
     expect(isExplicitFilePathTarget("/Users/me/project/generated.assetbundle:12")).toBe(
       true,
@@ -248,12 +248,12 @@ describe("localhost file URL decoding", () => {
   it("formats decoded file targets as compact inline file labels", () => {
     expect(
       formatFilePathDisplayLabel(
-        "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/README.md:8",
+        "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/README.md:8",
       ),
     ).toBe("README.md:8");
     expect(
       formatFilePathDisplayLabel(
-        "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6",
+        "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6",
       ),
     ).toBe("website/guide/quickstart.md:6");
     expect(formatFilePathDisplayLabel("/tmp/report.md:2:4-5:8")).toBe(
@@ -262,38 +262,44 @@ describe("localhost file URL decoding", () => {
   });
 });
 
-describe("extractClaudetteWorktreeRelativePath", () => {
+describe("extractOwlroomWorktreeRelativePath", () => {
   it("returns the workspace-relative tail of an Owlroom worktree path", () => {
     expect(
-      extractClaudetteWorktreeRelativePath(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/main.rs",
+      extractOwlroomWorktreeRelativePath(
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/src/main.rs",
       ),
     ).toBe("src/main.rs");
     expect(
-      extractClaudetteWorktreeRelativePath(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/ui/src/components/chat/composer/OverflowMenu.tsx",
+      extractOwlroomWorktreeRelativePath(
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/src/ui/src/components/chat/composer/OverflowMenu.tsx",
       ),
     ).toBe("src/ui/src/components/chat/composer/OverflowMenu.tsx");
   });
 
+  it("knows the folder an earlier copy of the app put its worktrees in", () => {
+    expect(
+      extractOwlroomWorktreeRelativePath("/home/me/.claudette/workspaces/shop/calm-ivy/src/a.ts"),
+    ).toBe("src/a.ts");
+  });
+
   it("normalizes Windows-style separators before matching", () => {
     expect(
-      extractClaudetteWorktreeRelativePath(
-        "C:\\Users\\me\\.claudette\\workspaces\\claudette\\cosmic-birch\\src\\main.rs",
+      extractOwlroomWorktreeRelativePath(
+        "C:\\Users\\me\\.owlroom\\workspaces\\owlroom\\cosmic-birch\\src\\main.rs",
       ),
     ).toBe("src/main.rs");
   });
 
   it("returns null for paths outside any Owlroom worktree", () => {
     expect(
-      extractClaudetteWorktreeRelativePath("/Users/me/Documents/notes.md"),
+      extractOwlroomWorktreeRelativePath("/Users/me/Documents/notes.md"),
     ).toBeNull();
     expect(
-      extractClaudetteWorktreeRelativePath(
-        "/Users/me/.claudette/workspaces/Claudette",
+      extractOwlroomWorktreeRelativePath(
+        "/Users/me/.owlroom/workspaces/Owlroom",
       ),
     ).toBeNull();
-    expect(extractClaudetteWorktreeRelativePath("src/main.rs")).toBeNull();
+    expect(extractOwlroomWorktreeRelativePath("src/main.rs")).toBeNull();
   });
 
   it("rejects captures containing parent-traversal segments", () => {
@@ -302,18 +308,18 @@ describe("extractClaudetteWorktreeRelativePath", () => {
     // path and escape the worktree. Reject traversal at the helper level
     // so every consumer is protected by default.
     expect(
-      extractClaudetteWorktreeRelativePath(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/../other.rs",
+      extractOwlroomWorktreeRelativePath(
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/../other.rs",
       ),
     ).toBeNull();
     expect(
-      extractClaudetteWorktreeRelativePath(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/../../etc/passwd",
+      extractOwlroomWorktreeRelativePath(
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/src/../../etc/passwd",
       ),
     ).toBeNull();
     expect(
-      extractClaudetteWorktreeRelativePath(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/..",
+      extractOwlroomWorktreeRelativePath(
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/src/..",
       ),
     ).toBeNull();
   });

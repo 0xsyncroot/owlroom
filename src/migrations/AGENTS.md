@@ -9,7 +9,7 @@ Migrations are `.sql` files in this directory, each registered as a `Migration` 
 3. Keep it forward-only and additive. Use `IF NOT EXISTS` on new `CREATE TABLE` / `CREATE INDEX`. Give new columns a default, or backfill them, so existing rows still load.
 4. Run `make test-rust T=migrations`. The tests check that ids are unique, the timestamp prefix format, and a fresh-DB apply.
 
-On a branch that adds a migration, run the dev app with `make dev ARGS=--new` or `ARGS=--clone`. A plain run migrates your real `claudette.db`.
+On a branch that adds a migration, run the dev app with `make dev ARGS=--new` or `ARGS=--clone`. A plain run migrates your real `owlroom.db`.
 
 ## Rules
 

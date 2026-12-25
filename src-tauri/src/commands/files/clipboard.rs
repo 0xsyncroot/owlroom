@@ -18,7 +18,7 @@ pub(super) fn copy_image_bytes_to_clipboard(
 
 #[cfg(target_os = "macos")]
 fn copy_file_path(path: &Path) -> Result<(), String> {
-    let output = claudette::process::std_command("osascript")
+    let output = owlroom::process::std_command("osascript")
         .args([
             "-e",
             "on run argv",
@@ -89,7 +89,7 @@ fn pipe_to_command(program: &str, args: &[&str], input: &[u8]) -> Result<(), Str
     use std::io::Write as _;
     use std::process::Stdio;
 
-    let mut child = claudette::process::std_command(program)
+    let mut child = owlroom::process::std_command(program)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -226,7 +226,7 @@ fn copy_image_bytes(
     // general pasteboard as image data (not a Finder file reference).
     // Error on nil NSImage (unsupported format) and on writeObjects: returning
     // false — both would otherwise produce a silent success (exit 0).
-    let output = claudette::process::std_command("osascript")
+    let output = owlroom::process::std_command("osascript")
         .args([
             "-e",
             "use framework \"AppKit\"",
@@ -305,7 +305,7 @@ fn copy_image_bytes(
          $frame.Freeze(); \
          [System.Windows.Clipboard]::SetImage($frame)"
     );
-    let output = claudette::process::std_command("powershell")
+    let output = owlroom::process::std_command("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .output()
         .map_err(|e| format!("failed to run powershell: {e}"))?;

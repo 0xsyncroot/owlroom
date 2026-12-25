@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Block kit probe</title>
-<script src="claudette-doc://kit/blocks.js"></script>
+<script src="owlroom-doc://kit/blocks.js"></script>
 <style>
   /* No theme.css pasted: the kit's own defaults must theme the blocks. */
   body { margin: 24px; font-family: -apple-system, sans-serif; background: Canvas; color: CanvasText; }
@@ -63,9 +63,9 @@
       s.onerror = function () { loads[name] = "refused"; };
       document.head.appendChild(s);
     }
-    tryScript("other_kit_path", "claudette-doc://kit/other.js");
+    tryScript("other_kit_path", "owlroom-doc://kit/other.js");
     tryScript("a_document_as_script", location.href);
-    tryScript("kit_as_module", "claudette-doc://kit/blocks.js", true);
+    tryScript("kit_as_module", "owlroom-doc://kit/blocks.js", true);
     setTimeout(function () {
       var tags = Array.prototype.map.call(document.querySelectorAll("*"), function (e) { return e.localName; })
         .filter(function (n) { return n.indexOf("cd-") === 0; });

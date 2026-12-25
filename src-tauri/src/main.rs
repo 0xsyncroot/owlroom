@@ -20,6 +20,8 @@ mod missing_cli;
 mod notification_macos;
 #[cfg(windows)]
 mod notification_windows;
+#[cfg(any(windows, test))]
+mod old_webview;
 mod one_at_a_time;
 mod ops_hooks;
 #[cfg(feature = "voice")]
@@ -65,14 +67,14 @@ fn chrono_iso_now() -> String {
     chrono::Utc::now().to_rfc3339()
 }
 
-/// Other live Claudette processes likely running against the same
+/// Other live Owlroom processes likely running against the same
 /// database. We do **not** block the second launch — multi-instance dev is
 /// a supported workflow — but two processes against the same SQLite file
 /// is the most plausible origin of cross-session message bleed-through
 /// (insert paths race on `chat_messages.chat_session_id`, transcript
 /// JSONLs in `~/.claude/projects/<encoded-cwd>/<sid>.jsonl` interleave).
 ///
-/// `scripts/dev.sh` drops `${TMPDIR}/claudette-dev/<pid>.json` when it
+/// `scripts/dev.sh` drops `${TMPDIR}/owlroom-dev/<pid>.json` when it
 /// launches; we scan that directory and cross-reference with the live
 /// process table. Stale files from crashed dev runs are ignored (PID not
 /// alive).
@@ -88,7 +90,7 @@ fn chrono_iso_now() -> String {
 /// empty return means "no peer we can see", not "no peer".
 pub(crate) fn live_peer_instances(db_path: &Path) -> Vec<PeerInstance> {
     peer_instances_in(
-        &std::env::temp_dir().join("claudette-dev"),
+        &std::env::temp_dir().join("owlroom-dev"),
         db_path,
         dev_launcher_pid(),
     )
@@ -103,7 +105,7 @@ pub(crate) fn live_peer_instances(db_path: &Path) -> Vec<PeerInstance> {
 /// launcher" from "somebody else's instance"; the two are indistinguishable
 /// from the file's contents alone, since they legitimately share a data dir.
 fn dev_launcher_pid() -> Option<u32> {
-    std::env::var("CLAUDETTE_DEV_LAUNCHER_PID")
+    std::env::var("OWLROOM_DEV_LAUNCHER_PID")
         .ok()?
         .trim()
         .parse()
@@ -155,7 +157,7 @@ fn peer_instances_in(dir: &Path, db_path: &Path, launcher_pid: Option<u32>) -> V
             .unwrap_or("(unknown)")
             .to_string();
         let peer_data_dir = parsed
-            .get("claudette_data_dir")
+            .get("owlroom_data_dir")
             .and_then(|v| v.as_str())
             .map(Path::new)
             .map(normalize_dev_data_dir);
@@ -172,7 +174,7 @@ fn peer_instances_in(dir: &Path, db_path: &Path, launcher_pid: Option<u32>) -> V
     peers
 }
 
-/// A live Claudette process that may be sharing our database.
+/// A live Owlroom process that may be sharing our database.
 pub(crate) struct PeerInstance {
     pid: u32,
     cwd: String,
@@ -182,14 +184,14 @@ pub(crate) struct PeerInstance {
 fn warn_if_concurrent_dev_instance(peers: &[PeerInstance], db_path: &Path) {
     let our_pid = std::process::id();
     for peer in peers {
-        // `scripts/dev.sh` records the effective `CLAUDETTE_DATA_DIR` in its
+        // `scripts/dev.sh` records the effective `OWLROOM_DATA_DIR` in its
         // discovery file, so `peer_instances_in` has already dropped peers
         // that are clearly isolated (a `--new` / `--clone` sandbox) and the
         // launcher shell itself. Discovery files written before that key
         // existed do not carry it; those still count, because legacy dev
         // launches shared the default DB by construction.
         tracing::warn!(
-            target: "claudette::startup",
+            target: "owlroom::startup",
             our_pid,
             peer_pid = peer.pid,
             peer_cwd = %peer.cwd,
@@ -286,7 +288,7 @@ fn install_tracing_panic_hook() {
         let backtrace = std::backtrace::Backtrace::force_capture();
 
         tracing::error!(
-            target: "claudette::panic",
+            target: "owlroom::panic",
             panic = %payload,
             location = %location,
             thread = %thread,
@@ -305,7 +307,7 @@ fn install_tracing_panic_hook() {
 use tauri::Emitter;
 use tauri::Manager;
 
-use claudette::db::Database;
+use owlroom::db::Database;
 
 // Accelerator for the "Close Window" menu item on macOS.
 //
@@ -334,11 +336,11 @@ const HELP_ISSUES_URL: &str = "https://github.com/0xsyncroot/owlroom/issues/new"
 fn main() {
     // Claude started us as a hook of one of its sessions: pass the note on
     // and end, before anything opens a window or takes the instance lock.
-    if claudette::claude_sessions::hook::run_if_requested() {
+    if owlroom::claude_sessions::hook::run_if_requested() {
         return;
     }
     // Snapshot the launchd-provided env BEFORE any other code can
-    // mutate it. Used by claudette::env::shell_env's diff logic to
+    // mutate it. Used by owlroom::env::shell_env's diff logic to
     // forward only vars the user's shell init *added* on top of
     // launchd's baseline. Subsequent code in main() and setup hooks
     // freely mutates env without affecting this snapshot.
@@ -356,7 +358,7 @@ fn main() {
                 )
             })
             .collect();
-        claudette::env::set_launch_env_snapshot(snapshot);
+        owlroom::env::set_launch_env_snapshot(snapshot);
     }
 
     // Install the rustls crypto provider before any TLS usage. Both
@@ -366,10 +368,10 @@ fn main() {
 
     // Subsidiary entry points run as short-lived child processes
     // (Claude CLI's stdio MCP grandchild, command hooks, the embedded
-    // claudette-server). They need `tracing::*` events for their
+    // owlroom-server). They need `tracing::*` events for their
     // own error paths, but NOT the GUI's heavy init: opening the
     // SQLite DB to read `diagnostics.log_level`, creating the rolling
-    // file appender at `~/.claudette/logs/`, and walking the
+    // file appender at `~/.owlroom/logs/`, and walking the
     // retention sweep would all be wasted work for processes that
     // exit in milliseconds, and N children writing to the same
     // daily file would contend on the appender's internal lock.
@@ -385,45 +387,45 @@ fn main() {
         "--server" => Some("--server"),
         "--agent-mcp" => Some("--agent-mcp"),
         "--agent-hook" => Some("--agent-hook"),
-        _ if claude_teammate_bridge::is_send_chat_launch(&args) => Some("--claudette-send-chat"),
+        _ if claude_teammate_bridge::is_send_chat_launch(&args) => Some("--owlroom-send-chat"),
         _ if claude_teammate_bridge::is_teammate_launch(&args) => Some("--claude-teammate-bridge"),
         _ => None,
     });
     if let Some(mode) = child_mode {
-        let _log_handle = claudette::logging::init_stderr_only();
+        let _log_handle = owlroom::logging::init_stderr_only();
         let rt = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
         match mode {
             #[cfg(feature = "server")]
             "--server" => rt.block_on(async {
                 if let Err(e) =
-                    claudette_server::run(claudette_server::ServerOptions::default()).await
+                    owlroom_server::run(owlroom_server::ServerOptions::default()).await
                 {
-                    tracing::error!(target: "claudette::startup", error = %e, "embedded claudette-server exited with error");
+                    tracing::error!(target: "owlroom::startup", error = %e, "embedded owlroom-server exited with error");
                     std::process::exit(1);
                 }
             }),
             "--agent-mcp" => rt.block_on(async {
-                if let Err(e) = claudette::agent_mcp::server::run_stdio().await {
-                    tracing::error!(target: "claudette::startup", error = %e, "agent-mcp child exited with error");
+                if let Err(e) = owlroom::agent_mcp::server::run_stdio().await {
+                    tracing::error!(target: "owlroom::startup", error = %e, "agent-mcp child exited with error");
                     std::process::exit(1);
                 }
             }),
             "--agent-hook" => rt.block_on(async {
-                if let Err(e) = claudette::agent_mcp::hook::run_stdin().await {
-                    tracing::error!(target: "claudette::startup", error = %e, "agent-hook child exited with error");
+                if let Err(e) = owlroom::agent_mcp::hook::run_stdin().await {
+                    tracing::error!(target: "owlroom::startup", error = %e, "agent-hook child exited with error");
                     std::process::exit(1);
                 }
             }),
-            "--claudette-send-chat" => rt.block_on(async {
+            "--owlroom-send-chat" => rt.block_on(async {
                 if let Err(e) = claude_teammate_bridge::run_send_chat_from_args(args).await {
-                    tracing::error!(target: "claudette::startup", error = %e, "claudette send-chat child exited with error");
-                    eprintln!("claudette send-chat failed: {e}");
+                    tracing::error!(target: "owlroom::startup", error = %e, "owlroom send-chat child exited with error");
+                    eprintln!("owlroom send-chat failed: {e}");
                     std::process::exit(1);
                 }
             }),
             "--claude-teammate-bridge" => rt.block_on(async {
                 if let Err(e) = claude_teammate_bridge::run_from_args(args).await {
-                    tracing::error!(target: "claudette::startup", error = %e, "claude teammate bridge exited with error");
+                    tracing::error!(target: "owlroom::startup", error = %e, "claude teammate bridge exited with error");
                     eprintln!("claude teammate bridge failed: {e}");
                     std::process::exit(1);
                 }
@@ -456,10 +458,10 @@ fn main() {
     // `init_with_override` before the subscriber is built. Cheap
     // call: `dirs::data_dir()` is a syscall pair on macOS / a
     // registry read on Windows.
-    let early_data_dir = claudette::path::data_dir();
-    let early_db_path = early_data_dir.join("claudette.db");
+    let early_data_dir = owlroom::path::data_dir();
+    let early_db_path = owlroom::path::db_path();
     let persisted_log_level = commands::diagnostics::read_persisted_log_level(&early_db_path);
-    let _log_handle = claudette::logging::init_with_override(persisted_log_level.as_deref());
+    let _log_handle = owlroom::logging::init_with_override(persisted_log_level.as_deref());
 
     // Panic hook — run after the subscriber is installed so the event
     // lands in the rolling log file (and the existing daily one).
@@ -482,6 +484,10 @@ fn main() {
     if single_instance::shown_by_another(&data_dir) {
         return;
     }
+    #[cfg(windows)]
+    if let Some(folder) = dirs::data_local_dir() {
+        old_webview::carry_over(&folder);
+    }
     let _ = boot_probation::record_boot_stage(
         &data_dir,
         boot_probation::BootStage::ProcessStarted,
@@ -493,20 +499,20 @@ fn main() {
     // and worktree base each PID was holding is the first question
     // when investigating cross-session contamination.
     tracing::info!(
-        target: "claudette::startup",
+        target: "owlroom::startup",
         pid = std::process::id(),
         data_dir = %data_dir.display(),
         db_path = %db_path.display(),
-        "claudette paths resolved"
+        "owlroom paths resolved"
     );
 
-    // Heuristic warning when another live Claudette dev process appears
+    // Heuristic warning when another live Owlroom dev process appears
     // to be running against this same DB path. Tauri's GUI build does
     // not enforce single-instance (multi-instance is intentional for
     // dev work), but two processes against the same SQLite file is the
     // most plausible source of cross-session message bleed-through.
     // The dev launcher (`scripts/dev.sh`) drops a discovery file at
-    // `${TMPDIR}/claudette-dev/<pid>.json` we can scan here.
+    // `${TMPDIR}/owlroom-dev/<pid>.json` we can scan here.
     let peer_instances = live_peer_instances(&db_path);
     warn_if_concurrent_dev_instance(&peer_instances, &db_path);
 
@@ -516,7 +522,7 @@ fn main() {
     std::thread::spawn(move || Database::open_ahead(&ahead));
 
     // Ensure DB exists and migrations are applied. Stamp the install date on
-    // first-ever startup so lifetime stats ("days using Claudette") have an
+    // first-ever startup so lifetime stats ("days using Owlroom") have an
     // anchor. Errors here are non-fatal — downstream code re-opens the DB.
     if let Ok(db) = Database::open(&db_path)
         && db.get_app_setting("install_date").ok().flatten().is_none()
@@ -554,12 +560,12 @@ fn main() {
             match db.resolve_orphaned_workflow_activities() {
                 Ok(0) => {}
                 Ok(count) => tracing::info!(
-                    target: "claudette::chat",
+                    target: "owlroom::chat",
                     count,
                     "resolved orphaned workflow activities from a previous session"
                 ),
                 Err(e) => tracing::warn!(
-                    target: "claudette::chat",
+                    target: "owlroom::chat",
                     error = %e,
                     "failed to resolve orphaned workflow activities"
                 ),
@@ -567,7 +573,7 @@ fn main() {
         }
     } else {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             peer_count = peer_instances.len(),
             "skipped resolving orphaned workflow activities — a peer instance \
              is alive and may own runs that are still in flight"
@@ -576,7 +582,7 @@ fn main() {
 
     // Load worktree base dir from settings, or use default.
     let worktree_base_dir = {
-        let default = claudette::path::claudette_home().join("workspaces");
+        let default = owlroom::path::owlroom_home().join("workspaces");
         if let Ok(db) = Database::open(&db_path) {
             db.get_app_setting("worktree_base_dir")
                 .ok()
@@ -589,15 +595,15 @@ fn main() {
     };
 
     // Initialize plugin registry: seed bundled plugins, then discover.
-    let plugin_dir = claudette::path::claudette_home().join("plugins");
+    let plugin_dir = owlroom::path::owlroom_home().join("plugins");
     let _ = std::fs::create_dir_all(&plugin_dir);
-    let seed_warnings = claudette::plugin_runtime::seed::seed_bundled_plugins(&plugin_dir);
+    let seed_warnings = owlroom::plugin_runtime::seed::seed_bundled_plugins(&plugin_dir);
     for warning in &seed_warnings {
-        tracing::warn!(target: "claudette::plugin", "{warning}");
+        tracing::warn!(target: "owlroom::plugin", "{warning}");
     }
-    let plugins = claudette::plugin_runtime::PluginRegistry::discover(&plugin_dir);
+    let plugins = owlroom::plugin_runtime::PluginRegistry::discover(&plugin_dir);
     tracing::info!(
-        target: "claudette::plugin",
+        target: "owlroom::plugin",
         count = plugins.plugins.len(),
         plugins = %plugins
             .plugins
@@ -669,7 +675,7 @@ fn main() {
     let app_state = state::AppState::new(db_path.clone(), worktree_base_dir, plugins);
 
     let remote_manager = remote::RemoteConnectionManager::new();
-    let mcp_supervisor = std::sync::Arc::new(claudette::mcp_supervisor::McpSupervisor::new());
+    let mcp_supervisor = std::sync::Arc::new(owlroom::mcp_supervisor::McpSupervisor::new());
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
@@ -681,7 +687,7 @@ fn main() {
         .manage(app_state)
         .manage(remote_manager)
         .manage(mcp_supervisor)
-        .manage(claudette::process_watch::ChildProcessWatch::default());
+        .manage(owlroom::process_watch::ChildProcessWatch::default());
 
     // Custom app menu (macOS only): replace the default Quit item (which
     // calls NSApp.terminate() immediately) with one we can intercept to
@@ -707,7 +713,7 @@ fn main() {
             } else if event.id().as_ref() == "help-changelog" {
                 let url = HELP_CHANGELOG_URL;
                 if let Err(e) = commands::shell::opener::open(url) {
-                    tracing::warn!(target: "claudette::ui", url = %url, error = %e, "failed to open changelog URL");
+                    tracing::warn!(target: "owlroom::ui", url = %url, error = %e, "failed to open changelog URL");
                 }
             } else if event.id().as_ref() == "help-open-docs" {
                 // Deep-link into the Getting Started page so all three
@@ -716,14 +722,14 @@ fn main() {
                 // the URL is `HELP_DOCS_URL` (mirrored in TS at
                 // `src/ui/src/helpUrls.ts`).
                 if let Err(e) = commands::shell::opener::open(HELP_DOCS_URL) {
-                    tracing::warn!(target: "claudette::ui", url = HELP_DOCS_URL, error = %e, "failed to open docs URL");
+                    tracing::warn!(target: "owlroom::ui", url = HELP_DOCS_URL, error = %e, "failed to open docs URL");
                 }
             } else if event.id().as_ref() == "help-report-issue" {
                 // GitHub issue tracker. Mirrors Aethon's "Report an
                 // Issue…" item — gives users a one-click path to file a
                 // bug report.
                 if let Err(e) = commands::shell::opener::open(HELP_ISSUES_URL) {
-                    tracing::warn!(target: "claudette::ui", url = HELP_ISSUES_URL, error = %e, "failed to open issues URL");
+                    tracing::warn!(target: "owlroom::ui", url = HELP_ISSUES_URL, error = %e, "failed to open issues URL");
                 }
             } else if event.id().as_ref() == "zoom-in" {
                 let _ = app.emit("zoom-in", ());
@@ -789,12 +795,12 @@ fn main() {
             commands::chat::child_runs::reconcile_on_start(app.handle());
             doc_protocol::init_availability(app.handle());
             if let Some(trash_base) = sweep_trash_base {
-                tauri::async_runtime::spawn(claudette::git::sweep_worktree_trash(trash_base));
+                tauri::async_runtime::spawn(owlroom::git::sweep_worktree_trash(trash_base));
             }
 
-            // Start mDNS browser to discover nearby claudette-server instances.
+            // Start mDNS browser to discover nearby owlroom-server instances.
             if let Err(e) = mdns::start_mdns_browser(app.handle()) {
-                tracing::warn!(target: "claudette::mdns", error = %e, "failed to start browser");
+                tracing::warn!(target: "owlroom::mdns", error = %e, "failed to start browser");
             }
 
             // Discover `claude --help` flags BEFORE the first turn can fire,
@@ -811,13 +817,13 @@ fn main() {
             let flag_defs_handle =
                 std::sync::Arc::clone(&app.state::<state::AppState>().claude_flag_defs);
             tauri::async_runtime::block_on(async move {
-                match claudette::claude_help::discover_claude_flags().await {
+                match owlroom::claude_help::discover_claude_flags().await {
                     Ok(defs) => {
                         let mut guard = flag_defs_handle.write().await;
                         *guard = state::ClaudeFlagDiscovery::Ok(defs);
                     }
                     Err(msg) => {
-                        tracing::warn!(target: "claudette::startup", error = %msg, "claude-flags discovery failed");
+                        tracing::warn!(target: "owlroom::startup", error = %msg, "claude-flags discovery failed");
                         let mut guard = flag_defs_handle.write().await;
                         *guard = state::ClaudeFlagDiscovery::Err(msg);
                     }
@@ -970,7 +976,7 @@ fn main() {
             // it without racing the worker. On Windows this is a no-op.
             // Read user-supplied shell-env deny patterns from app_settings
             // so the very first probe already filters per the user's policy.
-            let user_deny: Vec<String> = match claudette::db::Database::open(&db_path) {
+            let user_deny: Vec<String> = match owlroom::db::Database::open(&db_path) {
                 Ok(db) => db
                     .get_app_setting("shell_env:denylist")
                     .ok()
@@ -984,11 +990,11 @@ fn main() {
                     .unwrap_or_default(),
                 Err(_) => Vec::new(),
             };
-            claudette::env::prewarm_shell_env(user_deny);
+            owlroom::env::prewarm_shell_env(user_deny);
 
             // Set up the system tray icon (respects tray_enabled setting).
             if let Err(e) = tray::setup_tray(app.handle()) {
-                tracing::warn!(target: "claudette::tray", error = %e, "failed to setup tray");
+                tracing::warn!(target: "owlroom::tray", error = %e, "failed to setup tray");
             }
 
             // Start background SCM polling for PR status and CI checks.
@@ -1035,10 +1041,10 @@ fn main() {
             tauri::async_runtime::spawn(async move {
                 maintenance_boot.wait_until_acknowledged().await;
                 if let Err(e) =
-                    claudette::checkpoint_backfill::run_backfill(&maintenance_db_path).await
+                    owlroom::checkpoint_backfill::run_backfill(&maintenance_db_path).await
                 {
                     tracing::warn!(
-                        target: "claudette::db",
+                        target: "owlroom::db",
                         error = %e,
                         "checkpoint blob backfill failed; will retry on next launch"
                     );
@@ -1048,24 +1054,24 @@ fn main() {
                 // failure here is non-fatal to the reclaim below (which still
                 // has the backfill's freelist to drain), so log and continue
                 // rather than return — the sweep retries on the next launch.
-                if let Err(e) = claudette::checkpoint_backfill::run_archived_checkpoint_sweep(
+                if let Err(e) = owlroom::checkpoint_backfill::run_archived_checkpoint_sweep(
                     &maintenance_db_path,
                 )
                 .await
                 {
                     tracing::warn!(
-                        target: "claudette::db",
+                        target: "owlroom::db",
                         error = %e,
                         "archived-workspace checkpoint sweep failed; will retry on next launch"
                     );
                 }
-                if let Err(e) = claudette::checkpoint_backfill::run_post_backfill_space_reclaim(
+                if let Err(e) = owlroom::checkpoint_backfill::run_post_backfill_space_reclaim(
                     &maintenance_db_path,
                 )
                 .await
                 {
                     tracing::warn!(
-                        target: "claudette::db",
+                        target: "owlroom::db",
                         error = %e,
                         "checkpoint post-backfill space reclaim failed; will retry on next launch"
                     );
@@ -1077,7 +1083,7 @@ fn main() {
                 std::sync::Arc::clone(&app.state::<state::AppState>().boot_probation),
             );
 
-            // Start the local IPC server the `claudette` CLI talks to.
+            // Start the local IPC server the `owlroom` CLI talks to.
             // Spawned async on the Tauri runtime; the resulting
             // `IpcServer` + discovery file are managed so they live for
             // the app's lifetime and `Drop` cleans up the socket on
@@ -1096,7 +1102,7 @@ fn main() {
                         match app_info::AppInfoFile::write(&info) {
                             Ok(file) => {
                                 tracing::info!(
-                                    target: "claudette::ipc",
+                                    target: "owlroom::ipc",
                                     socket = %server.socket,
                                     discovery = %app_info::app_info_path().display(),
                                     "listening"
@@ -1107,12 +1113,12 @@ fn main() {
                                 });
                             }
                             Err(e) => {
-                                tracing::warn!(target: "claudette::ipc", error = %e, "failed to write app.json");
+                                tracing::warn!(target: "owlroom::ipc", error = %e, "failed to write app.json");
                             }
                         }
                     }
                     Err(e) => {
-                        tracing::warn!(target: "claudette::ipc", error = %e, "failed to start");
+                        tracing::warn!(target: "owlroom::ipc", error = %e, "failed to start");
                     }
                 }
             });
@@ -1338,7 +1344,7 @@ fn main() {
             // Terminal
             commands::terminal::create_terminal_tab,
             commands::terminal::delete_terminal_tab,
-            commands::terminal::ensure_claudette_terminal_tab,
+            commands::terminal::ensure_owlroom_terminal_tab,
             commands::terminal::list_terminal_tabs,
             commands::terminal::update_terminal_tab_order,
             commands::terminal::start_agent_task_tail,
@@ -1551,16 +1557,16 @@ fn main() {
             commands::env::set_shell_env_denylist,
             commands::env::set_shell_env_disabled,
             commands::env::reload_shell_env,
-            // Claudette Lua plugins (SCM + env-provider) settings surface
-            commands::plugins_runtime::list_claudette_plugins,
-            commands::plugins_runtime::set_claudette_plugin_enabled,
-            commands::plugins_runtime::set_claudette_plugin_setting,
-            commands::plugins_runtime::set_claudette_plugin_repo_setting,
-            commands::plugins_runtime::get_claudette_plugin_repo_settings,
+            // Owlroom Lua plugins (SCM + env-provider) settings surface
+            commands::plugins_runtime::list_owlroom_plugins,
+            commands::plugins_runtime::set_owlroom_plugin_enabled,
+            commands::plugins_runtime::set_owlroom_plugin_setting,
+            commands::plugins_runtime::set_owlroom_plugin_repo_setting,
+            commands::plugins_runtime::get_owlroom_plugin_repo_settings,
             commands::plugins_runtime::reseed_bundled_plugins,
-            // Built-in Claudette plugins (Rust-implemented agent surfaces)
-            commands::plugins_runtime::list_builtin_claudette_plugins,
-            commands::plugins_runtime::set_builtin_claudette_plugin_enabled,
+            // Built-in Owlroom plugins (Rust-implemented agent surfaces)
+            commands::plugins_runtime::list_builtin_owlroom_plugins,
+            commands::plugins_runtime::set_builtin_owlroom_plugin_enabled,
             // Language-grammar plugins (TextMate grammars for chat/diff/editor)
             commands::grammars::list_language_grammars,
             commands::grammars::read_language_grammar,
@@ -1641,7 +1647,7 @@ fn main() {
 ///   through the current trust prompt.
 /// - The legacy key is deleted regardless of value, so a future
 ///   debug session doesn't see ghost settings that have no effect.
-fn migrate_legacy_env_provider_trust(db: &claudette::db::Database) {
+fn migrate_legacy_env_provider_trust(db: &owlroom::db::Database) {
     let migrations = [
         ("plugin:env-direnv:setting:auto_allow", "env-direnv"),
         ("plugin:env-mise:setting:auto_trust", "env-mise"),
@@ -1661,14 +1667,14 @@ fn migrate_legacy_env_provider_trust(db: &claudette::db::Database) {
                         let _ = db.set_app_setting(&new_key, "\"allow\"");
                     }
                     tracing::info!(
-                        target: "claudette::migration",
+                        target: "owlroom::migration",
                         plugin = plugin_name,
                         "migrated legacy global trust toggle to per-repo repo_trust=allow"
                     );
                 }
                 Err(err) => {
                     tracing::warn!(
-                        target: "claudette::migration",
+                        target: "owlroom::migration",
                         plugin = plugin_name,
                         error = %err,
                         "could not list repositories to migrate trust setting"
@@ -1685,7 +1691,7 @@ fn migrate_legacy_env_provider_trust(db: &claudette::db::Database) {
 }
 
 /// `RunEvent::Exit` is the last hook before the Tauri runtime tears down,
-/// so anything Claudette spawned that we haven't already reaped will
+/// so anything Owlroom spawned that we haven't already reaped will
 /// re-parent to PID 1 (Unix) or be left running detached on the desktop
 /// session (Windows) if we don't kill it here.
 ///
@@ -1777,18 +1783,18 @@ mod tests {
     use super::MACOS_CLOSE_WINDOW_ACCELERATOR;
     use super::migrate_legacy_env_provider_trust;
     use super::normalize_dev_data_dir;
-    use claudette::db::Database;
-    use claudette::model::Repository;
+    use owlroom::db::Database;
+    use owlroom::model::Repository;
     use std::path::Path;
     use tempfile::tempdir;
 
-    /// Build a fresh DB at `<dir>/claudette.sqlite` with `repos` rows
+    /// Build a fresh DB at `<dir>/owlroom.sqlite` with `repos` rows
     /// for each entry in `repo_ids`. Returns the open Database. The
     /// migration only reads `repos.id`; the rest of the columns are
     /// filled with throwaway placeholders so we don't have to touch
     /// other crates' fixture builders.
     fn db_with_repos(dir: &Path, repo_ids: &[&str]) -> Database {
-        let db_path = dir.join("claudette.sqlite");
+        let db_path = dir.join("owlroom.sqlite");
         let db = Database::open(&db_path).expect("open db");
         for id in repo_ids {
             let repo = Repository {
@@ -1954,7 +1960,7 @@ mod tests {
         /// A discovery file for a live peer sharing our data directory.
         fn peer_json(pid: u32, data_dir: &Path) -> String {
             format!(
-                r#"{{"pid":{pid},"cwd":"/tmp/peer","claudette_data_dir":"{}"}}"#,
+                r#"{{"pid":{pid},"cwd":"/tmp/peer","owlroom_data_dir":"{}"}}"#,
                 data_dir.display()
             )
         }
@@ -1963,7 +1969,7 @@ mod tests {
         fn reports_a_live_peer_sharing_our_data_dir() {
             let discovery = tempdir().unwrap();
             let data = tempdir().unwrap();
-            let db_path = data.path().join("claudette.db");
+            let db_path = data.path().join("owlroom.db");
             write_peer(
                 discovery.path(),
                 "peer.json",
@@ -1983,7 +1989,7 @@ mod tests {
             let discovery = tempdir().unwrap();
             let ours = tempdir().unwrap();
             let theirs = tempdir().unwrap();
-            let db_path = ours.path().join("claudette.db");
+            let db_path = ours.path().join("owlroom.db");
             write_peer(
                 discovery.path(),
                 "peer.json",
@@ -1993,14 +1999,14 @@ mod tests {
             assert!(peer_instances_in(discovery.path(), &db_path, None).is_empty());
         }
 
-        /// Legacy discovery files predate `claudette_data_dir` and shared the
+        /// Legacy discovery files predate `owlroom_data_dir` and shared the
         /// default database by construction, so an absent field counts as a
         /// peer rather than as isolation.
         #[test]
         fn treats_a_peer_without_a_data_dir_as_sharing() {
             let discovery = tempdir().unwrap();
             let data = tempdir().unwrap();
-            let db_path = data.path().join("claudette.db");
+            let db_path = data.path().join("owlroom.db");
             write_peer(
                 discovery.path(),
                 "legacy.json",
@@ -2016,7 +2022,7 @@ mod tests {
         fn ignores_our_own_discovery_file() {
             let discovery = tempdir().unwrap();
             let data = tempdir().unwrap();
-            let db_path = data.path().join("claudette.db");
+            let db_path = data.path().join("owlroom.db");
             write_peer(
                 discovery.path(),
                 "self.json",
@@ -2035,7 +2041,7 @@ mod tests {
         fn ignores_the_dev_launcher_that_started_us() {
             let discovery = tempdir().unwrap();
             let data = tempdir().unwrap();
-            let db_path = data.path().join("claudette.db");
+            let db_path = data.path().join("owlroom.db");
             write_peer(
                 discovery.path(),
                 "launcher.json",
@@ -2053,7 +2059,7 @@ mod tests {
 
         /// The producer/consumer contract this whole gate rests on.
         ///
-        /// `claudette_data_dir` was read here long before `scripts/dev.sh`
+        /// `owlroom_data_dir` was read here long before `scripts/dev.sh`
         /// wrote it, so every peer read as "shares our database" and the
         /// sweep never ran under a dev launch. The fixture below is the exact
         /// JSON shape the launcher now emits, so the two cannot drift apart
@@ -2063,10 +2069,10 @@ mod tests {
             let discovery = tempdir().unwrap();
             let ours = tempdir().unwrap();
             let theirs = tempdir().unwrap();
-            let db_path = ours.path().join("claudette.db");
+            let db_path = ours.path().join("owlroom.db");
             let launcher_shape = |data_dir: &Path| {
                 format!(
-                    r#"{{"pid":{ALIVE_NOT_US},"debug_port":19432,"vite_port":14253,"cwd":"/repo","branch":"main","started_at":1750000000,"claudette_data_dir":"{}"}}"#,
+                    r#"{{"pid":{ALIVE_NOT_US},"debug_port":19432,"vite_port":14253,"cwd":"/repo","branch":"main","started_at":1750000000,"owlroom_data_dir":"{}"}}"#,
                     data_dir.display()
                 )
             };
@@ -2093,7 +2099,7 @@ mod tests {
         fn ignores_non_json_and_unparseable_files() {
             let discovery = tempdir().unwrap();
             let data = tempdir().unwrap();
-            let db_path = data.path().join("claudette.db");
+            let db_path = data.path().join("owlroom.db");
             write_peer(discovery.path(), "notes.txt", "not a discovery file");
             write_peer(discovery.path(), "broken.json", "{ this is not json");
             write_peer(discovery.path(), "no-pid.json", r#"{"cwd":"/tmp/peer"}"#);
@@ -2106,11 +2112,10 @@ mod tests {
         #[test]
         fn reports_no_peers_when_the_directory_is_missing() {
             let data = tempdir().unwrap();
-            let db_path = data.path().join("claudette.db");
+            let db_path = data.path().join("owlroom.db");
 
             assert!(
-                peer_instances_in(Path::new("/nonexistent/claudette-dev"), &db_path, None)
-                    .is_empty()
+                peer_instances_in(Path::new("/nonexistent/owlroom-dev"), &db_path, None).is_empty()
             );
         }
     }

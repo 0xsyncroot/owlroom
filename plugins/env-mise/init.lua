@@ -1,4 +1,4 @@
--- env-mise plugin for Claudette.
+-- env-mise plugin for Owlroom.
 --
 -- Detects any of `mise.toml`, `.mise.toml`, `.tool-versions` in the
 -- worktree root. On export, runs `mise env --json` which returns a flat
@@ -11,7 +11,7 @@ local function join(dir, name)
 end
 
 -- The env-provider dispatcher historically injects `args.worktree`
--- into every call. Other callers (e.g. `claudette plugin invoke`)
+-- into every call. Other callers (e.g. `owlroom plugin invoke`)
 -- don't, so prefer the always-populated `host.workspace()` and only
 -- fall back to `args.worktree` for backwards compat.
 local function worktree_of(args)

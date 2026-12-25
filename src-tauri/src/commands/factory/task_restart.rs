@@ -1,7 +1,7 @@
 //! Starting a task over, as the app runs it (D45): the lead's
-//! `task_restart` tool and `claudette factory task restart`.
+//! `task_restart` tool and `owlroom factory task restart`.
 //!
-//! The decision and every write are `claudette::factory::task_restart`
+//! The decision and every write are `owlroom::factory::task_restart`
 //! (one transaction). This module adds what needs the app:
 //! - the old workspace's restore lock, held from the look at the task's
 //!   workspace until the old workspace is archived, so a run that is
@@ -17,9 +17,9 @@
 
 use serde::Serialize;
 
-use claudette::db::Database;
-use claudette::factory::FactoryError;
-use claudette::factory::task_restart::{self as core, RestartBy, TaskRestart};
+use owlroom::db::Database;
+use owlroom::factory::FactoryError;
+use owlroom::factory::task_restart::{self as core, RestartBy, TaskRestart};
 
 use super::host::Host;
 use super::manage::{CmdResult, FactoryHost as ManageHost};
@@ -106,7 +106,7 @@ async fn archive_old<M: ManageHost>(
     let failed = match released {
         Ok(false) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 task_id = %restart.task.id,
                 workspace_id,
                 "task started over; its old workspace is in use again and was not archived"
@@ -120,7 +120,7 @@ async fn archive_old<M: ManageHost>(
         Err(e) => e,
     };
     tracing::warn!(
-        target: "claudette::factory",
+        target: "owlroom::factory",
         task_id = %restart.task.id,
         workspace_id,
         error = %failed,
@@ -139,7 +139,7 @@ async fn archive_old<M: ManageHost>(
         }
         Err(e) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 task_id = %restart.task.id,
                 error = %e,
                 "could not record the failed archive on the task"

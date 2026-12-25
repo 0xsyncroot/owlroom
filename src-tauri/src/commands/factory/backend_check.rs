@@ -9,7 +9,7 @@
 //! has a test that runs or reads that producer, so rewording one fails a
 //! test instead of silently turning a definite cause into a transient one.
 
-use claudette::agent_backend::{AgentBackendKind, AgentBackendRuntime};
+use owlroom::agent_backend::{AgentBackendKind, AgentBackendRuntime};
 
 use super::BackendCheck;
 
@@ -76,7 +76,7 @@ pub(crate) fn check_resolved(
 mod tests {
     use super::*;
     use crate::commands::agent_backends::resolve_backend_request_defaults;
-    use claudette::db::Database;
+    use owlroom::db::Database;
 
     fn fragment(f: &str) -> &'static str {
         DEFINITE_BACKEND_ERRORS
@@ -153,7 +153,7 @@ mod tests {
     fn the_apps_check_judges_the_resolved_runtime() {
         let host = include_str!("host.rs");
         let check = &host[host
-            .find("async fn check_backend(&self, agent: &claudette::model::RecipeAgent) -> BackendCheck {")
+            .find("async fn check_backend(&self, agent: &owlroom::model::RecipeAgent) -> BackendCheck {")
             .unwrap()..];
         let check = &check[..check.find("\n    }\n").unwrap()];
         assert!(check.contains("backend_kind_for_id(&db, id)"));

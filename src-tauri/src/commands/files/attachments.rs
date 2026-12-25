@@ -100,7 +100,7 @@ pub async fn open_attachment_in_browser(
     filename: String,
     media_type: String,
 ) -> Result<(), String> {
-    let dir = std::env::temp_dir().join("claudette-attachments");
+    let dir = std::env::temp_dir().join("owlroom-attachments");
     tokio::task::spawn_blocking(move || -> Result<PathBuf, String> {
         stage_image_html_for_browser(&dir, &filename, &media_type, &bytes)
     })
@@ -325,7 +325,7 @@ pub async fn open_attachment_with_default_app(
     filename: String,
     media_type: String,
 ) -> Result<(), String> {
-    let dir = std::env::temp_dir().join("claudette-attachments");
+    let dir = std::env::temp_dir().join("owlroom-attachments");
     tokio::task::spawn_blocking(move || -> Result<PathBuf, String> {
         create_staging_dir(&dir).map_err(|e| format!("mkdir temp dir: {e}"))?;
         // Reap files older than a day — keeps the directory bounded
@@ -353,7 +353,7 @@ pub async fn copy_attachment_file_to_clipboard(
     filename: String,
     media_type: String,
 ) -> Result<(), String> {
-    let dir = std::env::temp_dir().join("claudette-attachments");
+    let dir = std::env::temp_dir().join("owlroom-attachments");
     tokio::task::spawn_blocking(move || -> Result<(), String> {
         create_staging_dir(&dir).map_err(|e| format!("mkdir temp dir: {e}"))?;
         cleanup_stale_attachments(&dir, STALE_ATTACHMENT_MAX_AGE);
@@ -379,7 +379,7 @@ pub async fn copy_image_to_clipboard(
             "copy_image_to_clipboard: expected a raster image media type, got {media_type:?}"
         ));
     }
-    let dir = std::env::temp_dir().join("claudette-attachments");
+    let dir = std::env::temp_dir().join("owlroom-attachments");
     tokio::task::spawn_blocking(move || -> Result<(), String> {
         create_staging_dir(&dir).map_err(|e| format!("mkdir temp dir: {e}"))?;
         cleanup_stale_attachments(&dir, STALE_ATTACHMENT_MAX_AGE);

@@ -16,19 +16,19 @@ use std::sync::{Mutex, Once};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use claudette::agent::{AgentSettings, PersistentSession};
-use claudette::db::Database;
-use claudette::env_provider::{EnvCache, ResolvedEnv, resolve_with_registry};
-use claudette::model::{CodeTrust, Repository};
-use claudette::ops::NoopHooks;
-use claudette::ops::code_trust::{StopSessions, allow};
-use claudette::ops::review_workspace::{
+use owlroom::agent::{AgentSettings, PersistentSession};
+use owlroom::db::Database;
+use owlroom::env_provider::{EnvCache, ResolvedEnv, resolve_with_registry};
+use owlroom::model::{CodeTrust, Repository};
+use owlroom::ops::NoopHooks;
+use owlroom::ops::code_trust::{StopSessions, allow};
+use owlroom::ops::review_workspace::{
     ReviewHost, ReviewOutcome, ReviewWorkspaceOutput, ReviewWorkspaceParams,
     create_review_workspace,
 };
-use claudette::ops::workspace::resolve_and_run_setup;
-use claudette::plugin_runtime::PluginRegistry;
-use claudette::plugin_runtime::host_api::WorkspaceInfo;
+use owlroom::ops::workspace::resolve_and_run_setup;
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom::plugin_runtime::host_api::WorkspaceInfo;
 use serde_json::{Value, json};
 
 const CLAUDE: &str = r#"#!/bin/sh
@@ -45,7 +45,7 @@ fn executable(path: &Path, body: &str) {
 
 fn install_fake_clis() {
     static ONCE: Once = Once::new();
-    claudette::agent::headless::testing::allow_print_mode();
+    owlroom::agent::headless::testing::allow_print_mode();
     ONCE.call_once(|| {
         let bin = tempfile::tempdir().unwrap().keep();
         executable(&bin.join("claude"), CLAUDE);
@@ -61,7 +61,7 @@ fn install_fake_clis() {
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = claudette::process::std_command("git")
+    let out = owlroom::process::std_command("git")
         .args(["-c", "user.email=t@t.test", "-c", "user.name=T"])
         .args(["-c", "commit.gpgsign=false"])
         .args(args)
@@ -99,7 +99,7 @@ impl Fixture {
         git(&root.join("clone"), &["config", "core.hooksPath", ".hooks"]);
 
         let plugins = root.join("plugins");
-        claudette::plugin_runtime::seed::seed_bundled_plugins(&plugins);
+        owlroom::plugin_runtime::seed::seed_bundled_plugins(&plugins);
         let repo = Repository {
             id: "r1".into(),
             path: root.join("clone").to_string_lossy().into_owned(),
@@ -129,7 +129,7 @@ impl Fixture {
     }
 
     fn db(&self) -> Database {
-        Database::open(&self.dir.path().join("claudette.db")).unwrap()
+        Database::open(&self.dir.path().join("owlroom.db")).unwrap()
     }
 
     fn log(&self) -> PathBuf {
@@ -192,7 +192,7 @@ impl Fixture {
             worktree_path: out.worktree_path.clone(),
             repo_path: self.repo.path.clone(),
             repo_id: Some("r1".into()),
-            code_trust: Some(claudette::code_trust::for_workspace(&self.db(), &ws.id)),
+            code_trust: Some(owlroom::code_trust::for_workspace(&self.db(), &ws.id)),
         };
         resolve_with_registry(
             &self.registry,

@@ -9,7 +9,7 @@ import { loadTerminalFont } from "./terminalFont";
 import { trimSelectionTrailingWhitespace } from "./terminalSelection";
 import "@xterm/xterm/css/xterm.css";
 
-// Claudette scales the whole UI by setting `zoom` on <html> (theme.ts ::
+// Owlroom scales the whole UI by setting `zoom` on <html> (theme.ts ::
 // applyUserFonts). xterm.js measures cell height with `offsetHeight`
 // (layout pixels, unzoomed) but mouse events and getBoundingClientRect
 // return zoomed pixels — every click is then off by the zoom factor and

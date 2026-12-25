@@ -12,13 +12,13 @@
 //!     Frontend invokes this on first use of a language; the heavy
 //!     payload (often hundreds of KB) is paid lazily, not at startup.
 //!
-//! Path-traversal protection lives in [`claudette::grammar_provider`]
+//! Path-traversal protection lives in [`owlroom::grammar_provider`]
 //! — the manifest must declare the requested path AND the resolved
 //! file must descend from the plugin directory.
 
 use tauri::State;
 
-use claudette::grammar_provider::{self, GrammarRegistry};
+use owlroom::grammar_provider::{self, GrammarRegistry};
 
 use crate::state::AppState;
 

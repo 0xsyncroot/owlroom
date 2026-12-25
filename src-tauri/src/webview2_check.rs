@@ -1,6 +1,6 @@
 //! Pre-webview probe for the Microsoft Edge WebView2 Runtime.
 //!
-//! Claudette is a Tauri app that renders its UI in an embedded WebView2
+//! Owlroom is a Tauri app that renders its UI in an embedded WebView2
 //! surface. On Windows, if the runtime isn't installed, Tauri's internal
 //! initialization fails with a generic "Could not find the WebView2 Runtime"
 //! system dialog and the process exits — the user has no path forward.
@@ -98,7 +98,7 @@ mod imp {
             )
         };
         if result == IDOK as i32 {
-            let _ = claudette::process::std_command("cmd")
+            let _ = owlroom::process::std_command("cmd")
                 .args(["/C", "start", "", DOWNLOAD_URL])
                 .spawn();
         }

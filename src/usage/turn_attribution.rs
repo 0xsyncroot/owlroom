@@ -456,7 +456,7 @@ mod tests {
     #[test]
     fn record_event_writes_the_row_on_result_only_and_survives_a_missing_db() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         insert_message(&Database::open(&path).unwrap(), "m1", None);
         let mut c = ctx(Some(AgentBackendKind::Anthropic), None);
         c.harness = AgentBackendRuntimeHarness::ClaudeCode;
@@ -481,7 +481,7 @@ mod tests {
         insert_message(&Database::open(&path).unwrap(), "m2", None);
         let not_a_dir = dir.path().join("plain-file");
         std::fs::write(&not_a_dir, b"x").unwrap();
-        let bad = not_a_dir.join("claudette.db");
+        let bad = not_a_dir.join("owlroom.db");
         rec.record_event(&bad, &stderr, Some("m2")).unwrap();
         assert!(
             rec.record_event(&bad, &result(None, None), Some("m2"))

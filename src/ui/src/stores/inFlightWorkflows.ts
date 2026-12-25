@@ -3,7 +3,7 @@ import { isTerminalBackgroundTaskStatus } from "../types/backgroundTaskStatus";
 
 /** A `Workflow` activity whose background task has not reported an ending.
  *
- *  Note this is a claim about what Claudette has been *told*, not about
+ *  Note this is a claim about what Owlroom has been *told*, not about
  *  what is actually running: a run whose CLI process died without emitting
  *  a `task_notification` still looks in-flight here. Resolving that is the
  *  reaper's job (`useAgentStream`'s `ProcessExited` handler) and the

@@ -3,7 +3,7 @@
 //! A session is the unmodified interactive `claude` running in a
 //! pseudo-terminal on the host. The local window and paired machines watch
 //! the same terminal and type into it. All the logic lives here once; the
-//! desktop app and `claudette-server` only say how to start a session
+//! desktop app and `owlroom-server` only say how to start a session
 //! ([`ClaudeHost::prepare`]) and forward [`ClaudeHost::changed`].
 //!
 //! - `hub`: who watches what. Pure and synchronous, no IO.

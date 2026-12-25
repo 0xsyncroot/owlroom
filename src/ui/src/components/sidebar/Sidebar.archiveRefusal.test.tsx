@@ -32,8 +32,8 @@ import { makeWorkspace } from "./sidebarTreeFixtures";
 
 const repo = {
   id: "repo-1",
-  name: "claudette",
-  path: "/tmp/claudette",
+  name: "owlroom",
+  path: "/tmp/owlroom",
   path_valid: true,
   remote_connection_id: null,
   icon: null,

@@ -182,7 +182,7 @@ impl Database {
                     Ok(_) => None,
                     Err(e) => {
                         tracing::warn!(
-                            target: "claudette::db",
+                            target: "owlroom::db",
                             error = %e,
                             "failed to parse workspaces.input_values JSON; treating as empty"
                         );
@@ -311,7 +311,7 @@ impl Database {
                 Ok(_) => None,
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::db",
+                        target: "owlroom::db",
                         workspace_id,
                         error = %e,
                         "failed to parse workspaces.input_values JSON; treating as empty"
@@ -1084,11 +1084,11 @@ mod tests {
             .unwrap();
         db.insert_workspace(&make_workspace("w1", "r1", "old-name"))
             .unwrap();
-        db.rename_workspace("w1", "new-name", "claudette/new-name")
+        db.rename_workspace("w1", "new-name", "owlroom/new-name")
             .unwrap();
         let workspaces = db.list_workspaces().unwrap();
         assert_eq!(workspaces[0].name, "new-name");
-        assert_eq!(workspaces[0].branch_name, "claudette/new-name");
+        assert_eq!(workspaces[0].branch_name, "owlroom/new-name");
     }
 
     #[test]
@@ -1115,7 +1115,7 @@ mod tests {
         db.insert_workspace(&make_workspace("w2", "r1", "name-b"))
             .unwrap();
         // Renaming w1 to "name-b" should fail (unique constraint).
-        let result = db.rename_workspace("w1", "name-b", "claudette/name-b");
+        let result = db.rename_workspace("w1", "name-b", "owlroom/name-b");
         assert!(result.is_err());
     }
 
@@ -1125,7 +1125,7 @@ mod tests {
         db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))
             .unwrap();
         // Renaming a workspace that doesn't exist should fail.
-        let result = db.rename_workspace("no-such-id", "new-name", "claudette/new-name");
+        let result = db.rename_workspace("no-such-id", "new-name", "owlroom/new-name");
         assert!(result.is_err());
     }
 
@@ -1139,7 +1139,7 @@ mod tests {
         db.update_workspace_name("w1", "new-name").unwrap();
         let workspaces = db.list_workspaces().unwrap();
         assert_eq!(workspaces[0].name, "new-name");
-        assert_eq!(workspaces[0].branch_name, "claudette/old-name");
+        assert_eq!(workspaces[0].branch_name, "owlroom/old-name");
     }
 
     #[test]

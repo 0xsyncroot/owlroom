@@ -7,16 +7,16 @@ use std::{
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use claudette::agent::background::{
+use owlroom::agent::background::{
     AgentBackgroundTaskEvent, AgentBackgroundTaskEventKind, append_terminal_output_sync,
     parse_bash_start, parse_task_notification, workspace_terminal_output_path,
 };
-use claudette::agent::workflow_progress::WorkflowActivityStatusEvent;
-use claudette::agent::{
+use owlroom::agent::workflow_progress::WorkflowActivityStatusEvent;
+use owlroom::agent::{
     AgentEvent, InnerStreamEvent, StartContentBlock, StreamEvent, WorkflowProgressEntry,
 };
-use claudette::db::{CLAUDETTE_TERMINAL_TITLE, Database};
-use claudette::model::{TerminalTab, TerminalTabKind};
+use owlroom::db::{Database, OWLROOM_TERMINAL_TITLE};
+use owlroom::model::{TerminalTab, TerminalTabKind};
 
 use crate::commands::chat::now_iso;
 use crate::state::{AgentSessionState, AppState};
@@ -103,7 +103,7 @@ pub(super) fn mirror_background_task_output(
         let mut active = active_mirrors().lock().unwrap_or_else(|p| p.into_inner());
         if !active.insert(key.clone()) {
             tracing::debug!(
-                target: "claudette::chat",
+                target: "owlroom::chat",
                 source = %source.display(),
                 destination = %destination.display(),
                 "skipping duplicate background output mirror spawn"
@@ -137,7 +137,7 @@ pub(super) fn mirror_background_task_output(
             let Ok(mut file) = tokio::fs::File::open(&source).await else {
                 empty_reads = empty_reads.saturating_add(1);
                 if offset == 0 && started_at.elapsed() >= MAX_INITIAL_IDLE {
-                    tracing::debug!(target: "claudette::chat", source = %source.display(), "stopping idle background output mirror before source file appeared");
+                    tracing::debug!(target: "owlroom::chat", source = %source.display(), "stopping idle background output mirror before source file appeared");
                     break;
                 }
                 continue;
@@ -161,7 +161,7 @@ pub(super) fn mirror_background_task_output(
                             append_agent_bash_output(destination.clone(), rendered.into_bytes())
                                 .await
                         {
-                            tracing::warn!(target: "claudette::chat", error = %err, "failed to mirror background output");
+                            tracing::warn!(target: "owlroom::chat", error = %err, "failed to mirror background output");
                         }
                     }
                     Err(_) => break,
@@ -176,7 +176,7 @@ pub(super) fn mirror_background_task_output(
                     .get_or_insert_with(tokio::time::Instant::now)
                     .elapsed();
                 if offset == 0 && started_at.elapsed() >= MAX_INITIAL_IDLE {
-                    tracing::debug!(target: "claudette::chat", source = %source.display(), "stopping idle background output mirror with no output");
+                    tracing::debug!(target: "owlroom::chat", source = %source.display(), "stopping idle background output mirror with no output");
                     break;
                 }
                 if offset > 0
@@ -193,7 +193,7 @@ pub(super) fn mirror_background_task_output(
     });
 }
 
-/// The background task holding the workspace's shared Claudette terminal
+/// The background task holding the workspace's shared Owlroom terminal
 /// tab while it is still live; see
 /// [`crate::commands::terminal::live_agent_shell_task_id`].
 pub(super) async fn live_shell_task_id(
@@ -235,7 +235,7 @@ pub(super) fn get_or_create_agent_shell_terminal_tab(
     chat_session_id: &str,
 ) -> Option<TerminalTab> {
     // Workspace-scoped path: env-provider provisioning, setup-script,
-    // and agent shell all append to the same file so the Claudette
+    // and agent shell all append to the same file so the Owlroom
     // Terminal tab shows one unified transcript per workspace. The
     // chat-session id still drives `agent_chat_session_id` so
     // background-task lookups by session find this tab.
@@ -245,7 +245,7 @@ pub(super) fn get_or_create_agent_shell_terminal_tab(
         .into_owned();
     if let Ok(Some(mut tab)) = db.get_agent_shell_terminal_tab_by_workspace(workspace_id) {
         let _ = db.update_agent_shell_terminal_tab_session(tab.id, chat_session_id, &output_path);
-        tab.title = CLAUDETTE_TERMINAL_TITLE.to_string();
+        tab.title = OWLROOM_TERMINAL_TITLE.to_string();
         tab.agent_chat_session_id = Some(chat_session_id.to_string());
         tab.agent_tool_use_id = None;
         tab.agent_task_id = None;
@@ -258,7 +258,7 @@ pub(super) fn get_or_create_agent_shell_terminal_tab(
     let tab = TerminalTab {
         id: max_id + 1,
         workspace_id: workspace_id.to_string(),
-        title: CLAUDETTE_TERMINAL_TITLE.to_string(),
+        title: OWLROOM_TERMINAL_TITLE.to_string(),
         kind: TerminalTabKind::AgentTask,
         is_script_output: false,
         sort_order: -1,
@@ -276,12 +276,12 @@ pub(super) fn get_or_create_agent_shell_terminal_tab(
 
 /// Whether a background task's status means the task has ended.
 ///
-/// Delegates to the shared vocabulary in `claudette::agent::workflow_progress`.
+/// Delegates to the shared vocabulary in `owlroom::agent::workflow_progress`.
 /// This used to be a local `matches!` that omitted `"error"` while the two
 /// other copies of the set (the frontend's and a SQL literal) included it —
 /// so an `error` notification re-armed the wake instead of resolving the run.
 fn is_terminal_task_status(status: &str) -> bool {
-    claudette::agent::workflow_progress::is_terminal_task_status(status)
+    owlroom::agent::workflow_progress::is_terminal_task_status(status)
 }
 
 pub(super) fn is_final_terminal_task_status(status: &str) -> bool {
@@ -387,11 +387,11 @@ pub(super) async fn apply_stream_task_notification(
 
     if let AgentEvent::Stream(StreamEvent::User { message, .. }) = event {
         let texts: Vec<&str> = match &message.content {
-            claudette::agent::UserMessageContent::Text(body) => vec![body.as_str()],
-            claudette::agent::UserMessageContent::Blocks(blocks) => blocks
+            owlroom::agent::UserMessageContent::Text(body) => vec![body.as_str()],
+            owlroom::agent::UserMessageContent::Blocks(blocks) => blocks
                 .iter()
                 .filter_map(|block| match block {
-                    claudette::agent::UserContentBlock::Text { text } => Some(text.as_str()),
+                    owlroom::agent::UserContentBlock::Text { text } => Some(text.as_str()),
                     _ => None,
                 })
                 .collect(),
@@ -519,10 +519,10 @@ impl BackgroundTaskInputTracker {
             && let Some(input) = self.bash_inputs.get_mut(index)
         {
             match delta {
-                claudette::agent::Delta::ToolUse {
+                owlroom::agent::Delta::ToolUse {
                     partial_json: Some(part),
                 }
-                | claudette::agent::Delta::InputJson {
+                | owlroom::agent::Delta::InputJson {
                     partial_json: Some(part),
                 } => input.input_json.push_str(part),
                 _ => {}
@@ -602,13 +602,13 @@ impl BackgroundTaskInputTracker {
         // path used to do is intentionally gone — env-provider
         // provisioning + prior session history must survive into the
         // new command's view, otherwise the user loses the unified
-        // Claudette Terminal transcript the moment they hit Bash again.
+        // Owlroom Terminal transcript the moment they hit Bash again.
         let path = workspace_terminal_output_path(workspace_id);
         let echo = command
             .map(|cmd| format!("\r\n$ {}\r\n", terminal_text(cmd)))
             .unwrap_or_else(|| "\r\n$ Bash\r\n".to_string());
         if let Err(err) = append_agent_bash_output(path, echo.into_bytes()).await {
-            tracing::warn!(target: "claudette::chat", error = %err, "failed to write agent bash output");
+            tracing::warn!(target: "owlroom::chat", error = %err, "failed to write agent bash output");
         }
         // A new background command takes the tab over (it lists one task at
         // a time) and binds it by tool-use id until the tool result reports
@@ -654,7 +654,7 @@ impl BackgroundTaskInputTracker {
 /// used to be written only from the webview's `task_notification` handler, but
 /// for a backgrounded run that notification arrives *after* the launching turn
 /// has ended — and the per-turn `agent-stream` forwarder is torn down at the
-/// turn's `Result` (`claudette::agent::session`), so nothing carried it to the
+/// turn's `Result` (`owlroom::agent::session`), so nothing carried it to the
 /// webview. The write never happened, the row stayed `"running"`, and the pill
 /// came back on every reload, forever.
 ///
@@ -689,7 +689,7 @@ fn resolve_workflow_activity(
         Ok(resolution) => resolution,
         Err(err) => {
             tracing::warn!(
-                target: "claudette::chat",
+                target: "owlroom::chat",
                 task_id,
                 tool_use_id,
                 status,
@@ -710,7 +710,7 @@ fn resolve_workflow_activity(
     // of the shipped logs for "workflow" or "task_notification" returned
     // nothing, which is part of why the wedge went undiagnosed for so long.
     tracing::info!(
-        target: "claudette::chat",
+        target: "owlroom::chat",
         task_id,
         tool_use_id,
         status,
@@ -849,7 +849,7 @@ struct BackgroundTaskCompletion {
 }
 
 fn task_completion_from_notification(
-    notification: claudette::agent::background::TaskNotification,
+    notification: owlroom::agent::background::TaskNotification,
 ) -> Option<BackgroundTaskCompletion> {
     let status = notification.status.unwrap_or_else(|| "running".to_string());
     if !is_terminal_task_status(&status) {
@@ -968,7 +968,7 @@ async fn clone_trusted_background_output_path(
         return output_path;
     }
     tracing::warn!(
-        target: "claudette::chat",
+        target: "owlroom::chat",
         chat_session_id,
         task_id = %completion.task_id,
         "background task completed without a trusted output path; omitting task output from wake prompt"
@@ -1062,7 +1062,7 @@ pub(super) fn schedule_background_task_wake(
             }
             if let AgentEvent::Stream(StreamEvent::User { message, .. }) = &event {
                 match &message.content {
-                    claudette::agent::UserMessageContent::Text(body) => {
+                    owlroom::agent::UserMessageContent::Text(body) => {
                         if let Some(notification) = parse_task_notification(body)
                             && let Some(completion) =
                                 task_completion_from_notification(notification)
@@ -1070,10 +1070,10 @@ pub(super) fn schedule_background_task_wake(
                             break Some(completion);
                         }
                     }
-                    claudette::agent::UserMessageContent::Blocks(blocks) => {
+                    owlroom::agent::UserMessageContent::Blocks(blocks) => {
                         let mut found = None;
                         for block in blocks {
-                            if let claudette::agent::UserContentBlock::Text { text } = block
+                            if let owlroom::agent::UserContentBlock::Text { text } = block
                                 && let Some(notification) = parse_task_notification(text)
                                 && let Some(completion) =
                                     task_completion_from_notification(notification)
@@ -1134,7 +1134,7 @@ pub(super) fn schedule_background_task_wake(
         tokio::time::sleep(CLI_SELF_CONTINUE_GRACE).await;
         if ps.detached_turns_started() > detached_turns_before {
             tracing::debug!(
-                target: "claudette::chat",
+                target: "owlroom::chat",
                 chat_session_id = %chat_session_id,
                 task_id = %completion.task_id,
                 "CLI answered the background task itself; skipping wake prompt"
@@ -1173,7 +1173,7 @@ pub(super) fn schedule_background_task_wake(
             Ok(handle) => handle,
             Err(err) => {
                 tracing::warn!(
-                    target: "claudette::chat",
+                    target: "owlroom::chat",
                     chat_session_id = %chat_session_id,
                     error = %err,
                     "failed to deliver background task notification"
@@ -1217,7 +1217,7 @@ pub(super) fn schedule_background_task_wake(
                 Ok(None) => break,
                 Err(_elapsed) => {
                     tracing::warn!(
-                        target: "claudette::chat",
+                        target: "owlroom::chat",
                         chat_session_id = %chat_session_id,
                         "background wake turn produced no events for 600s; abandoning to avoid a stuck wake"
                     );
@@ -1257,7 +1257,7 @@ async fn finish_background_wake(
     db_path: PathBuf,
     workspace_id: String,
     chat_session_id: String,
-    ps: &std::sync::Arc<claudette::agent::AgentSession>,
+    ps: &std::sync::Arc<owlroom::agent::AgentSession>,
     wake_turn: Option<bool>,
     factory_turn: Option<crate::commands::factory::orchestrator::TurnObserver>,
 ) {
@@ -1297,7 +1297,7 @@ mod tests {
         notification_owns_shell_tab, shell_tab_task_id, should_arm_wake_for_status,
         should_defer_persistent_restart_for_state, terminal_text,
     };
-    use claudette::agent::{
+    use owlroom::agent::{
         AgentEvent, InnerStreamEvent, StartContentBlock, StreamEvent, UserContentBlock,
         UserEventMessage, UserMessageContent,
     };
@@ -1404,7 +1404,7 @@ mod tests {
     /// stayed in flight forever. All three now read one shared vocabulary.
     #[test]
     fn terminal_task_statuses_match_the_shared_vocabulary() {
-        for status in claudette::agent::workflow_progress::TERMINAL_TASK_STATUSES {
+        for status in owlroom::agent::workflow_progress::TERMINAL_TASK_STATUSES {
             assert!(
                 is_terminal_task_status(status),
                 "{status} must be terminal here too"
@@ -1542,7 +1542,7 @@ mod tests {
     #[tokio::test]
     async fn prompt_output_reader_reads_tail_of_trusted_file() {
         let trusted_path =
-            std::env::temp_dir().join(format!("claudette-trusted-{}.txt", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("owlroom-trusted-{}.txt", uuid::Uuid::new_v4()));
         let output = format!("{}tail output\n", "x".repeat(24_100));
         std::fs::write(&trusted_path, output).unwrap();
 
@@ -1566,9 +1566,9 @@ mod tests {
         use super::mirror_background_task_output;
 
         let source =
-            std::env::temp_dir().join(format!("claudette-mirror-src-{}.log", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("owlroom-mirror-src-{}.log", uuid::Uuid::new_v4()));
         let destination =
-            std::env::temp_dir().join(format!("claudette-mirror-dst-{}.log", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("owlroom-mirror-dst-{}.log", uuid::Uuid::new_v4()));
         // Seed a tiny source so the mirror has bytes to copy on its first
         // tick (~100 ms). We assert on the destination size, which a single
         // mirror would write once and a second concurrent mirror would

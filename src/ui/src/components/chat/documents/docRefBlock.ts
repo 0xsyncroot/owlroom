@@ -22,8 +22,8 @@ export const MAX_DOC_REF_TITLE_LENGTH = 200;
 /** Most references one message may carry. */
 export const MAX_DOC_REFS_PER_MESSAGE = 10;
 
-export const DOC_REF_OPEN = "<claudette-document-ref>";
-export const DOC_REF_CLOSE = "</claudette-document-ref>";
+export const DOC_REF_OPEN = "<owlroom-document-ref>";
+export const DOC_REF_CLOSE = "</owlroom-document-ref>";
 
 /** What a pill carries. `quote` is null for an `@`-mention. */
 export interface DocRef {
@@ -138,6 +138,17 @@ export function parsePayload(line: string): DocRef | null {
   };
 }
 
+/** A message from before the app was called Owlroom, with the tags and the
+ *  sentence of its blocks as this module writes them now. */
+export function withCurrentNames(content: string): string {
+  return content
+    .replace(/^<(\/?)claudette-(document-ref|choice)>$/gm, "<$1owlroom-$2>")
+    .replace(
+      /^(The user (?:referenced|chose one option of a choice block in)) (?:Coclaude|Claudette) (document [0-9a-f-]{36}, version )/gm,
+      "$1 Owlroom $2",
+    );
+}
+
 export const TRAILING_BLOCK = new RegExp(
   `${DOC_REF_OPEN}\\n[^\\n]*\\n([^\\n]*)\\n${DOC_REF_CLOSE}$`,
 );
@@ -155,8 +166,9 @@ export interface ParsedDocRefMessage {
  * references, so a block that was edited, forged loosely or cut short shows
  * as the text it is. Call this for user messages only.
  */
-export function parseMessageDocRefs(content: string): ParsedDocRefMessage {
-  const plain: ParsedDocRefMessage = { text: content, refs: [] };
+export function parseMessageDocRefs(message: string): ParsedDocRefMessage {
+  const plain: ParsedDocRefMessage = { text: message, refs: [] };
+  const content = withCurrentNames(message);
   if (!content.endsWith(DOC_REF_CLOSE)) return plain;
   const refs: DocRef[] = [];
   let rest = content;

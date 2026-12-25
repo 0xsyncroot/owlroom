@@ -1,4 +1,4 @@
-//! The factory methods of the local IPC socket (`claudette factory …`) and,
+//! The factory methods of the local IPC socket (`owlroom factory …`) and,
 //! through `remote_host.rs`'s fall-through, of paired remote clients.
 //!
 //! Two steps, so tests reach both without a Tauri runtime:
@@ -19,11 +19,11 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
-use claudette::db::Database;
-use claudette::factory::state::{self, FactorySettingsPatch, NewTask, TaskPatch};
-use claudette::factory::{FactoryError, runs::SettleResult};
-use claudette::model::TaskStage;
-use claudette::rpc::RpcResponse;
+use owlroom::db::Database;
+use owlroom::factory::state::{self, FactorySettingsPatch, NewTask, TaskPatch};
+use owlroom::factory::{FactoryError, runs::SettleResult};
+use owlroom::model::TaskStage;
+use owlroom::rpc::RpcResponse;
 
 use super::host::{Host, TauriHost as RunHost};
 use super::insights;
@@ -216,20 +216,20 @@ pub(crate) enum Call {
     /// Read a sentence into a review loop; saves nothing.
     DescribeReviewLoop {
         text: String,
-        catalog: Option<claudette::factory::review_loop::DescribeCatalog>,
+        catalog: Option<owlroom::factory::review_loop::DescribeCatalog>,
         repository_id: Option<String>,
     },
     /// The owner answers a review loop that stopped to ask (T24).
     ReviewLoopAnswer {
         factory_id: String,
         task_id: String,
-        answer: claudette::factory::review_rounds::LoopAnswer,
+        answer: owlroom::factory::review_rounds::LoopAnswer,
     },
     /// The owner sets (or with `null`, clears) a task's own review loop.
     ReviewLoopOverride {
         factory_id: String,
         task_id: String,
-        review_loop: Option<claudette::factory::review_loop::LoopInput>,
+        review_loop: Option<owlroom::factory::review_loop::LoopInput>,
     },
     /// A task's review rounds since its last restart.
     TaskReviewRounds {
@@ -349,7 +349,7 @@ fn whole<T: DeserializeOwned>(p: &Value, required: &[&str]) -> CmdResult<T> {
 }
 
 /// Set by the CLI when it runs inside an agent session
-/// (`CLAUDETTE_SESSION_ID`). A guardrail, not a security boundary (D34):
+/// (`OWLROOM_SESSION_ID`). A guardrail, not a security boundary (D34):
 /// any local process can leave it out.
 pub(crate) const CALLER_PARAM: &str = "caller_session_id";
 pub(crate) const OWNER_ONLY: &str = "owner_only";
@@ -654,7 +654,7 @@ pub(crate) async fn execute<M: ManageHost>(mh: &M, oh: &Host, call: Call) -> Cmd
             reason,
             from_agent,
         } => {
-            use claudette::factory::task_restart::RestartBy;
+            use owlroom::factory::task_restart::RestartBy;
             let by = if from_agent {
                 RestartBy::Agent
             } else {
@@ -844,7 +844,7 @@ pub(crate) async fn handle<M: ManageHost>(
 }
 
 /// The IPC response for a factory call: an error carries `{code, message}`
-/// in `error.data` and the message in `error.message`, so `claudette rpc`
+/// in `error.data` and the message in `error.message`, so `owlroom rpc`
 /// and older clients still print it.
 pub(crate) fn rpc_response(id: Value, result: CmdResult<Value>) -> RpcResponse {
     match result {
@@ -855,8 +855,8 @@ pub(crate) fn rpc_response(id: Value, result: CmdResult<Value>) -> RpcResponse {
 
 /// The same error for a paired remote client: `{code, message}` in `data`,
 /// the message in `message`.
-pub(crate) fn rpc_error(e: CommandError) -> claudette::rpc::RpcError {
-    claudette::rpc::RpcError {
+pub(crate) fn rpc_error(e: CommandError) -> owlroom::rpc::RpcError {
+    owlroom::rpc::RpcError {
         code: -1,
         message: e.message.clone(),
         data: Some(json!(e)),

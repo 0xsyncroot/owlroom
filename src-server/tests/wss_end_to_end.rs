@@ -6,13 +6,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use claudette::db::Database;
-use claudette::model::Repository;
-use claudette::plugin_runtime::PluginRegistry;
-use claudette::transport::Transport;
-use claudette::transport::ws::WebSocketTransport;
-use claudette_server::ws::ServerState;
-use claudette_server::{ServerHandle, ServerOptions, StandaloneHost};
+use owlroom::db::Database;
+use owlroom::model::Repository;
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom::transport::Transport;
+use owlroom::transport::ws::WebSocketTransport;
+use owlroom_server::ws::ServerState;
+use owlroom_server::{ServerHandle, ServerOptions, StandaloneHost};
 use serde_json::{Value, json};
 
 struct Fixture {
@@ -76,7 +76,7 @@ async fn setup() -> Fixture {
 
     let config_dir = tempfile::tempdir().unwrap();
     let config_path = config_dir.path().join("server.toml");
-    let handle = claudette_server::start(
+    let handle = owlroom_server::start(
         ServerOptions {
             port: 0,
             bind: "127.0.0.1".into(),
@@ -116,7 +116,7 @@ async fn setup() -> Fixture {
 }
 
 async fn git(cwd: &std::path::Path, args: &[&str]) {
-    let status = claudette::process::command("git")
+    let status = owlroom::process::command("git")
         .args(args)
         .current_dir(cwd)
         .status()
@@ -369,7 +369,7 @@ async fn a_connection_opened_before_reset_cannot_restore_the_old_pairing() {
     tokio::time::timeout(Duration::from_secs(5), f.handle.stop_and_wait())
         .await
         .expect("stop waited on an unauthenticated connection");
-    let mut config = claudette_server::auth::ServerConfig::load_or_create(&f.config_path).unwrap();
+    let mut config = owlroom_server::auth::ServerConfig::load_or_create(&f.config_path).unwrap();
     config.regenerate_token();
     config.save(&f.config_path).unwrap();
     let new_token = config.auth.pairing_token.clone();
@@ -381,7 +381,7 @@ async fn a_connection_opened_before_reset_cannot_restore_the_old_pairing() {
             .is_err(),
         "the old pairing token still authenticated after reset"
     );
-    let on_disk = claudette_server::auth::ServerConfig::load_or_create(&f.config_path).unwrap();
+    let on_disk = owlroom_server::auth::ServerConfig::load_or_create(&f.config_path).unwrap();
     assert_eq!(on_disk.auth.pairing_token, new_token);
     assert!(on_disk.sessions.is_empty());
 }

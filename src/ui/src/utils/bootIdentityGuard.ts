@@ -1,16 +1,16 @@
 // Defense against cross-Tauri-app dev-port hijack.
 //
-// In dev mode, Claudette's webview loads its bundle from a Vite server
+// In dev mode, Owlroom's webview loads its bundle from a Vite server
 // on a localhost port. If another Tauri app's launcher kills or rebinds
 // that port (some templates do exactly this with `lsof -ti:1420 | xargs
 // kill`), the next HMR reload will serve the FOREIGN bundle into
-// Claudette's existing webview window. Without a guard, the user sees
-// another app's UI inside Claudette's title bar — confusing and
+// Owlroom's existing webview window. Without a guard, the user sees
+// another app's UI inside Owlroom's title bar — confusing and
 // dangerous (the foreign app could read state via DOM access etc).
 //
 // This guard runs synchronously at boot, before React mounts, and
-// verifies the served `index.html` carries Claudette's identity marker
-// (the `<meta name="x-tauri-app-id" content="com.claudette.app">` in
+// verifies the served `index.html` carries Owlroom's identity marker
+// (the `<meta name="x-tauri-app-id" content="com.owlroom.app">` in
 // our index.html). If the marker is missing or the wrong value, we
 // abort the React mount and render a hard-coded HTML error so the user
 // can see exactly what happened.
@@ -20,7 +20,7 @@
 // check is a no-op there — but keeping it always-on is cheap and adds
 // defense-in-depth even against a hypothetical malicious replacement.
 
-const EXPECTED_APP_ID = "com.claudette.app";
+const EXPECTED_APP_ID = "com.owlroom.app";
 
 export function bootIdentityGuard(): boolean {
   const meta = document.querySelector<HTMLMetaElement>(

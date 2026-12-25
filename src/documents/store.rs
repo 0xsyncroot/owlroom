@@ -39,9 +39,9 @@ use super::rows::{self, load_document, load_version, now, resolve_provenance};
 use super::{blocks, diff, html, lifecycle, resources, rules, scan, settings};
 
 /// URL scheme the app serves documents on.
-pub const URL_SCHEME: &str = "claudette-doc";
+pub const URL_SCHEME: &str = "owlroom-doc";
 
-/// `claudette-doc://<id>/v<number>` (D3).
+/// `owlroom-doc://<id>/v<number>` (D3).
 pub fn document_url(id: &str, number: u32) -> String {
     format!("{URL_SCHEME}://{id}/v{number}")
 }
@@ -188,7 +188,7 @@ impl Drop for PlacedBlob {
                 continue;
             };
             tracing::warn!(
-                target: "claudette::documents",
+                target: "owlroom::documents",
                 path = %path.display(),
                 error = %e,
                 "could not remove document file after a failed write"
@@ -337,7 +337,7 @@ impl<'a> DocumentStore<'a> {
     }
 
     /// Replace the whole HTML on top of whatever version is current when the
-    /// write lock is taken. For `claudette doc publish --id` without
+    /// write lock is taken. For `owlroom doc publish --id` without
     /// `--base-version`; agents always pass a base.
     pub fn replace_current(
         &self,

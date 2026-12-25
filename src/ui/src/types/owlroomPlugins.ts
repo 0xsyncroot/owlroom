@@ -1,10 +1,10 @@
 /**
- * Types for Claudette's own Lua plugins (SCM providers + env
+ * Types for Owlroom's own Lua plugins (SCM providers + env
  * providers). Distinct from the Claude Code marketplace plugins in
  * `src/ui/src/types/plugins.ts`.
  */
 
-export type ClaudettePluginKind = "scm" | "env-provider" | "language-grammar";
+export type OwlroomPluginKind = "scm" | "env-provider" | "language-grammar";
 
 /**
  * Mirrors the Rust `PluginSettingField` enum. The `type` discriminant
@@ -50,12 +50,12 @@ export type PluginSettingField =
       unit?: string | null;
     };
 
-export interface ClaudettePluginInfo {
+export interface OwlroomPluginInfo {
   name: string;
   display_name: string;
   version: string;
   description: string;
-  kind: ClaudettePluginKind;
+  kind: OwlroomPluginKind;
   required_clis: string[];
   /** `false` when a required CLI (e.g. `direnv`) isn't on PATH. */
   cli_available: boolean;

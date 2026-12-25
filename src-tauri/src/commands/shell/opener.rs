@@ -78,7 +78,7 @@ pub fn open(target: &str) -> io::Result<()> {
         ));
     };
     match launch_plan(target, os)? {
-        Launch::Spawn { program, args } => claudette::process::std_command(program)
+        Launch::Spawn { program, args } => owlroom::process::std_command(program)
             .args(&args)
             .spawn()
             .map(crate::commands::settings::spawn_and_reap),
@@ -93,7 +93,7 @@ pub fn open(target: &str) -> io::Result<()> {
 #[cfg(windows)]
 fn shell_execute_open(file: Vec<u16>) -> io::Result<()> {
     std::thread::Builder::new()
-        .name("claudette-shell-open".into())
+        .name("owlroom-shell-open".into())
         .spawn(move || shell_execute_on_current_thread(&file))?
         .join()
         .map_err(|_| io::Error::other("ShellExecuteExW thread panicked"))?

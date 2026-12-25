@@ -158,7 +158,7 @@ mod sessions {
             });
             if let Err(e) = noted {
                 // The next start finds the transcript.
-                tracing::warn!(target: "claudette::pty", chat_session_id = id, "a fork stays unsaved: {e}");
+                tracing::warn!(target: "owlroom::pty", chat_session_id = id, "a fork stays unsaved: {e}");
             }
         }
     }

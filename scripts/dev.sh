@@ -10,43 +10,43 @@
 # toolchain exposes `tauri`; the Nix devshell exposes `cargo tauri` /
 # `cargo-tauri`, so support both launch paths.
 #
-# A discovery file is written to ${TMPDIR:-/tmp}/claudette-dev/<pid>.json so
+# A discovery file is written to ${TMPDIR:-/tmp}/owlroom-dev/<pid>.json so
 # helpers like `debug-eval.sh` can find the matching instance when multiple
 # dev builds run side-by-side. The file is cleaned up on exit.
 #
 # Env overrides:
 #   VITE_PORT_BASE         start port for Vite probe (default 14253)
-#   CLAUDETTE_DEBUG_PORT_BASE   start port for debug probe (default 19432)
+#   OWLROOM_DEBUG_PORT_BASE   start port for debug probe (default 19432)
 #   CARGO_TAURI_FEATURES   features to pass to tauri (default devtools,server,voice,alternative-backends;
 #                          alternative-backends is appended if omitted)
-#   CLAUDETTE_DEV_KEEP_CLAUDE_AUTH_ENV
+#   OWLROOM_DEV_KEEP_CLAUDE_AUTH_ENV
 #                         preserve inherited Claude auth env vars (default strips them)
 #
 # Flags:
-#   --new                  Run as a fresh user — points CLAUDETTE_HOME,
-#                          CLAUDETTE_DATA_DIR, and CLAUDE_CONFIG_DIR at a
+#   --new                  Run as a fresh user — points OWLROOM_HOME,
+#                          OWLROOM_DATA_DIR, and CLAUDE_CONFIG_DIR at a
 #                          per-PID tmp tree so the launch sees no existing
 #                          state and nothing it writes leaks back to the
 #                          real user (workspaces, settings, plugins, or
 #                          Claude auth). Useful for testing first-run UX,
 #                          plugin/marketplace flows, and login flows
-#                          without touching ~/.claudette/ or ~/.claude/.
+#                          without touching ~/.owlroom/ or ~/.claude/.
 #   --clone                Run with an rsync'd snapshot of the user's
 #                          existing state — points the same three env
 #                          vars at a stable tmp tree pre-populated from
-#                          ~/.claudette/, the OS data dir holding
-#                          claudette.db, and ~/.claude/. Excludes caches
+#                          ~/.owlroom/, the OS data dir holding
+#                          owlroom.db, and ~/.claude/. Excludes caches
 #                          and build artifacts (node_modules, target,
 #                          plugins/cache, image-cache, paste-cache,
 #                          logs, updates). The sandbox is NOT removed
 #                          on exit, so a follow-up `dev --clone` re-
 #                          syncs incrementally (rsync delta) — fast.
-#                          claudette.db ships as a raw rsync; quit the
+#                          owlroom.db ships as a raw rsync; quit the
 #                          release app first if you need a guaranteed
 #                          consistent DB snapshot. Mutually exclusive
 #                          with --new.
 #   --clean                Top-level NUKE action: blasts everything under
-#                          ${TMPDIR:-/tmp}/claudette-dev/ (per-PID
+#                          ${TMPDIR:-/tmp}/owlroom-dev/ (per-PID
 #                          sandboxes and discovery files) and exits
 #                          without launching. Use when previous --new /
 #                          --clone runs were killed with SIGKILL and
@@ -70,9 +70,9 @@ Flags:
                        state and nothing it writes leaks back to the
                        real user:
 
-                         CLAUDETTE_HOME      ~/.claudette/ (workspaces,
+                         OWLROOM_HOME      ~/.owlroom/ (workspaces,
                                              themes, logs, packs)
-                         CLAUDETTE_DATA_DIR  OS data dir for claudette.db
+                         OWLROOM_DATA_DIR  OS data dir for owlroom.db
                          CLAUDE_CONFIG_DIR   ~/.claude/ (Claude CLI
                                              settings, credentials,
                                              plugins, marketplaces)
@@ -82,14 +82,14 @@ Flags:
                        flows without nuking real user data.
   --clone              Run with an rsync'd snapshot of the user's
                        existing state. The sandbox at
-                       \${TMPDIR:-/tmp}/claudette-dev/clone/ is stable
+                       \${TMPDIR:-/tmp}/owlroom-dev/clone/ is stable
                        (not per-PID) and is NOT removed on exit, so
                        a follow-up \`dev --clone\` re-syncs incrementally
                        — rsync only re-copies what changed in the real
                        source dirs. Caches and build artifacts
                        (node_modules, target, plugin/image/paste caches,
                        logs, updates) are excluded at copy time.
-                       claudette.db is rsync'd raw — quit the release
+                       owlroom.db is rsync'd raw — quit the release
                        app first if you need a guaranteed consistent
                        snapshot. Mutually exclusive with --new. Use
                        \`dev --clean\` to remove the clone sandbox.
@@ -99,7 +99,7 @@ Flags:
                        dev-app writes that touch git state in those
                        workspaces will hit the real repo. Reads are safe.
   --clean              Top-level NUKE action — does not launch the app.
-                       Wipes everything under \${TMPDIR:-/tmp}/claudette-dev/
+                       Wipes everything under \${TMPDIR:-/tmp}/owlroom-dev/
                        (per-PID sandboxes and discovery files) without
                        checking PIDs. If you have a dev session running,
                        its sandbox is removed too — the dev app will
@@ -111,22 +111,22 @@ Flags:
 
 Env vars (each consulted at process start):
   VITE_PORT_BASE       First Vite port to probe.            Default 14253
-  CLAUDETTE_DEBUG_PORT_BASE
+  OWLROOM_DEBUG_PORT_BASE
                        First debug-eval port to probe.      Default 19432
   CARGO_TAURI_FEATURES Features to forward to \`cargo tauri dev\`.
                        Default: devtools,server,voice,alternative-backends.
                        alternative-backends is always appended when omitted.
-  CLAUDETTE_HOME       Override the ~/.claudette/ tree (workspaces,
+  OWLROOM_HOME       Override the ~/.owlroom/ tree (workspaces,
                        plugins, themes, logs, models, packs, apps.json).
-  CLAUDETTE_DATA_DIR   Override the OS data dir holding claudette.db
-                       (\`dirs::data_dir()/claudette/\` by default).
+  OWLROOM_DATA_DIR   Override the OS data dir holding owlroom.db
+                       (\`dirs::data_dir()/owlroom/\` by default).
   CLAUDE_CONFIG_DIR    Override the Claude CLI's ~/.claude/ tree
                        (settings.json, .credentials.json, plugins,
                        marketplaces). Read by both the Claude CLI
                        itself and Owlroom's plugin / auth code paths.
-  CLAUDETTE_LOG_DIR    Per-instance log dir override (otherwise derived
-                       from CLAUDETTE_HOME).
-  CLAUDETTE_DEV_KEEP_CLAUDE_AUTH_ENV
+  OWLROOM_LOG_DIR    Per-instance log dir override (otherwise derived
+                       from OWLROOM_HOME).
+  OWLROOM_DEV_KEEP_CLAUDE_AUTH_ENV
                        Set to 1 to preserve inherited Claude auth env vars
                        such as CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.
                        By default dev launches strip these so Settings and
@@ -140,8 +140,8 @@ Env vars (each consulted at process start):
                        var explicitly to override either default.
 
 Discovery file:
-  Each invocation writes \${TMPDIR:-/tmp}/claudette-dev/<pid>.json so the
-  /claudette-debug skill (and similar tools) can find the matching dev
+  Each invocation writes \${TMPDIR:-/tmp}/owlroom-dev/<pid>.json so the
+  /owlroom-debug skill (and similar tools) can find the matching dev
   build when multiple are running. Removed on exit.
 EOF
 }
@@ -183,9 +183,9 @@ fi
 # (the user asked for nuke, that's nuke). Runs before any other setup
 # so `dev --clean` works from any directory, even outside the repo.
 if (( clean_action )); then
-  discovery_dir="${TMPDIR:-/tmp}/claudette-dev"
+  discovery_dir="${TMPDIR:-/tmp}/owlroom-dev"
   if [[ ! -d "$discovery_dir" ]]; then
-    echo "[dev.sh] no claudette-dev state at $discovery_dir — nothing to clean"
+    echo "[dev.sh] no owlroom-dev state at $discovery_dir — nothing to clean"
     exit 0
   fi
   echo "▸ Nuking $discovery_dir"
@@ -218,10 +218,10 @@ has_tauri_launcher() {
 # from any cwd, without divergent behaviour. The sentinel guards against
 # infinite re-exec when mise lacks the toolchain.
 if ! has_tauri_launcher \
-   && [[ -z "${CLAUDETTE_DEV_MISE_REEXEC:-}" ]] \
+   && [[ -z "${OWLROOM_DEV_MISE_REEXEC:-}" ]] \
    && command -v mise >/dev/null 2>&1 \
    && [[ -f mise.toml ]]; then
-    export CLAUDETTE_DEV_MISE_REEXEC=1
+    export OWLROOM_DEV_MISE_REEXEC=1
     # Use original_args (snapshotted before the parser collapsed $@ to
     # passthrough-only), so flags like --new / --clone / --clean survive
     # the re-exec instead of getting silently dropped.
@@ -259,16 +259,16 @@ find_free_port() {
 # Owlroom's window. The inline guard in src/ui/index.html catches the
 # residual case where another app still picks the same number.
 vite_port=$(find_free_port "${VITE_PORT_BASE:-14253}")
-debug_port=$(find_free_port "${CLAUDETTE_DEBUG_PORT_BASE:-19432}")
+debug_port=$(find_free_port "${OWLROOM_DEBUG_PORT_BASE:-19432}")
 
 export VITE_PORT="$vite_port"
-export CLAUDETTE_DEBUG_PORT="$debug_port"
+export OWLROOM_DEBUG_PORT="$debug_port"
 
 strip_inherited_claude_auth_env() {
   # Codex/Claude-hosted shells can provide ephemeral Claude Code auth through
   # env vars. Dev builds must exercise the user's real Claude Code config, so
   # avoid letting those parent-process credentials mask sign-in bugs.
-  if [[ "${CLAUDETTE_DEV_KEEP_CLAUDE_AUTH_ENV:-}" == "1" ]]; then
+  if [[ "${OWLROOM_DEV_KEEP_CLAUDE_AUTH_ENV:-}" == "1" ]]; then
     return
   fi
 
@@ -308,7 +308,21 @@ else
   export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS="${CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS:-1}"
 fi
 
-discovery_dir="${TMPDIR:-/tmp}/claudette-dev"
+# The data folder `src/path.rs` resolves. What a copy from before the app was
+# called Owlroom left stays in use (`src/old_names.rs`).
+default_data_dir() {
+  local base="${XDG_DATA_HOME:-$HOME/.local/share}"
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    base="$HOME/Library/Application Support"
+  fi
+  if [[ ! -e "$base/owlroom/owlroom.db" && -f "$base/claudette/claudette.db" ]]; then
+    echo "$base/claudette"
+  else
+    echo "$base/owlroom"
+  fi
+}
+
+discovery_dir="${TMPDIR:-/tmp}/owlroom-dev"
 mkdir -p "$discovery_dir"
 discovery_file="$discovery_dir/$$.json"
 
@@ -317,7 +331,7 @@ cwd="$(pwd)"
 started="$(date +%s)"
 
 # The discovery file itself is written further down, once the --new / --clone
-# sandbox blocks have finalized CLAUDETTE_DATA_DIR. It records that path, and
+# sandbox blocks have finalized OWLROOM_DATA_DIR. It records that path, and
 # recording the pre-sandbox value would tell the app the exact opposite of the
 # truth about which database this instance is on.
 
@@ -330,20 +344,20 @@ if (( new_session )); then
   # `dev --clean` will nuke it later).
   #
   # Three env vars get pointed at the sandbox — only the first two are
-  # Claudette-specific. CLAUDE_CONFIG_DIR routes the *Claude CLI's*
+  # Owlroom-specific. CLAUDE_CONFIG_DIR routes the *Claude CLI's*
   # ~/.claude/ tree, which Owlroom actively reads and writes
   # (settings.json, .credentials.json, plugins/, plugins/marketplaces/).
   # Without that override, a --new run that touches plugins, auth, or
   # marketplaces silently writes those changes into the user's real
   # ~/.claude/, defeating the "simulate a new user" purpose of the flag.
   sandbox_root="$discovery_dir/new-$$"
-  export CLAUDETTE_HOME="$sandbox_root/home"
-  export CLAUDETTE_DATA_DIR="$sandbox_root/data"
+  export OWLROOM_HOME="$sandbox_root/home"
+  export OWLROOM_DATA_DIR="$sandbox_root/data"
   export CLAUDE_CONFIG_DIR="$sandbox_root/claude-config"
-  mkdir -p "$CLAUDETTE_HOME" "$CLAUDETTE_DATA_DIR" "$CLAUDE_CONFIG_DIR"
+  mkdir -p "$OWLROOM_HOME" "$OWLROOM_DATA_DIR" "$CLAUDE_CONFIG_DIR"
   echo "▸ Fresh-user session: $sandbox_root"
-  echo "▸ CLAUDETTE_HOME:     $CLAUDETTE_HOME"
-  echo "▸ CLAUDETTE_DATA_DIR: $CLAUDETTE_DATA_DIR"
+  echo "▸ OWLROOM_HOME:     $OWLROOM_HOME"
+  echo "▸ OWLROOM_DATA_DIR: $OWLROOM_DATA_DIR"
   echo "▸ CLAUDE_CONFIG_DIR:  $CLAUDE_CONFIG_DIR"
 fi
 
@@ -360,25 +374,23 @@ if (( clone_session )); then
   #     full bytes (not block-shared). For one-shot use, the old
   #     clonefile path was cheaper; for iterative dev, rsync wins.
   #
-  # claudette.db ships as a raw rsync (no sqlite3 .backup) — that means
+  # owlroom.db ships as a raw rsync (no sqlite3 .backup) — that means
   # if the release app is actively writing the DB during clone, the dev
   # copy can be torn. Quit release first if you need a guaranteed
   # consistent snapshot. Most desktops are idle enough that this is fine.
   #
   # Capture source paths BEFORE we overwrite the env vars with sandbox
   # destinations. Mirrors path-resolution in src/path.rs and src/logging.rs.
-  if [[ "$(uname -s)" == "Darwin" ]]; then
-    default_data_dir="$HOME/Library/Application Support/claudette"
-  else
-    default_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/claudette"
+  src_owlroom_home="${OWLROOM_HOME:-$HOME/.owlroom}"
+  if [[ ! -e "$src_owlroom_home" && -d "$HOME/.claudette" ]]; then
+    src_owlroom_home="$HOME/.claudette"
   fi
-  src_claudette_home="${CLAUDETTE_HOME:-$HOME/.claudette}"
-  src_data_dir="${CLAUDETTE_DATA_DIR:-$default_data_dir}"
+  src_data_dir="${OWLROOM_DATA_DIR:-$(default_data_dir)}"
   src_claude_config="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
   sandbox_root="$discovery_dir/clone"
-  export CLAUDETTE_HOME="$sandbox_root/home"
-  export CLAUDETTE_DATA_DIR="$sandbox_root/data"
+  export OWLROOM_HOME="$sandbox_root/home"
+  export OWLROOM_DATA_DIR="$sandbox_root/data"
   export CLAUDE_CONFIG_DIR="$sandbox_root/claude-config"
   mkdir -p "$sandbox_root"
 
@@ -396,7 +408,7 @@ if (( clone_session )); then
   # workspaces. File-glob patterns (`*.pyc`, `*.tsbuildinfo`) apply
   # at every depth too.
   rsync_excludes=(
-    # Claudette-internal caches under ~/.claudette and ~/.claude
+    # Owlroom-internal caches under ~/.owlroom and ~/.claude
     --exclude=plugins/cache
     --exclude=image-cache
     --exclude=paste-cache
@@ -504,8 +516,8 @@ if (( clone_session )); then
   )
 
   echo "▸ Clone session:      $sandbox_root  (rsync; re-runs sync incrementally)"
-  echo "▸ Source CLAUDETTE_HOME:     $src_claudette_home"
-  echo "▸ Source CLAUDETTE_DATA_DIR: $src_data_dir"
+  echo "▸ Source OWLROOM_HOME:     $src_owlroom_home"
+  echo "▸ Source OWLROOM_DATA_DIR: $src_data_dir"
   echo "▸ Source CLAUDE_CONFIG_DIR:  $src_claude_config"
 
   rsync_clone() {
@@ -533,28 +545,23 @@ if (( clone_session )); then
     return 0
   }
 
-  rsync_clone "$src_claudette_home" "$sandbox_root/home"          "CLAUDETTE_HOME"
-  rsync_clone "$src_data_dir"       "$sandbox_root/data"          "CLAUDETTE_DATA_DIR"
+  rsync_clone "$src_owlroom_home" "$sandbox_root/home"          "OWLROOM_HOME"
+  rsync_clone "$src_data_dir"       "$sandbox_root/data"          "OWLROOM_DATA_DIR"
   rsync_clone "$src_claude_config"  "$sandbox_root/claude-config" "CLAUDE_CONFIG_DIR"
 
-  echo "▸ CLAUDETTE_HOME:     $CLAUDETTE_HOME"
-  echo "▸ CLAUDETTE_DATA_DIR: $CLAUDETTE_DATA_DIR"
+  echo "▸ OWLROOM_HOME:     $OWLROOM_HOME"
+  echo "▸ OWLROOM_DATA_DIR: $OWLROOM_DATA_DIR"
   echo "▸ CLAUDE_CONFIG_DIR:  $CLAUDE_CONFIG_DIR"
   echo "[dev.sh] Note: cloned workspace .git files still point at the real repo's worktree admin dir; dev-app git writes will land in the real repo." >&2
-  echo "[dev.sh] Note: claudette.db was rsync'd raw — quit the release app first if you need a guaranteed-consistent DB snapshot." >&2
+  echo "[dev.sh] Note: owlroom.db was rsync'd raw — quit the release app first if you need a guaranteed-consistent DB snapshot." >&2
 fi
 
 # The effective data dir for this launch: the sandbox path under --new /
 # --clone, otherwise the OS default that `src/path.rs` resolves. Mirrors the
 # resolution in the --clone block above.
-if [[ "$(uname -s)" == "Darwin" ]]; then
-  discovery_default_data_dir="$HOME/Library/Application Support/claudette"
-else
-  discovery_default_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/claudette"
-fi
-effective_data_dir="${CLAUDETTE_DATA_DIR:-$discovery_default_data_dir}"
+effective_data_dir="${OWLROOM_DATA_DIR:-$(default_data_dir)}"
 
-# `claudette_data_dir` is what lets the app tell an isolated dev instance from
+# `owlroom_data_dir` is what lets the app tell an isolated dev instance from
 # one actually sharing its database — `peer_instances_in` in
 # src-tauri/src/main.rs skips peers whose data dir differs from its own, and
 # that gate guards the orphaned-workflow sweep. The key was consumed there long
@@ -575,7 +582,7 @@ with open(out, "w") as f:
         "cwd": cwd,
         "branch": branch,
         "started_at": int(started),
-        "claudette_data_dir": data_dir,
+        "owlroom_data_dir": data_dir,
     }, f)
 ' "$discovery_file" "$$" "$debug_port" "$vite_port" "$started" "$cwd" "$branch" \
   "$effective_data_dir"
@@ -584,7 +591,7 @@ with open(out, "w") as f:
 # above. Without this the app counts its own launcher as a live peer sharing
 # its database — which, before the data-dir key existed, is why every dev run
 # skipped its own sweep. Read by `live_peer_instances`.
-export CLAUDETTE_DEV_LAUNCHER_PID="$$"
+export OWLROOM_DEV_LAUNCHER_PID="$$"
 
 cleanup() {
   rm -f "$discovery_file"

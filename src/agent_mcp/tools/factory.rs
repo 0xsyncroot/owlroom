@@ -57,7 +57,7 @@ pub const LESSON_RECORD: &str = "lesson_record";
 pub const FACTORY_LINK_PR: &str = "factory_link_pr";
 pub const REPORT_SUBMIT: &str = "report_submit";
 /// `report_submit` as Claude Code names it, for permission lists (D33).
-pub const REPORT_SUBMIT_CLAUDE_TOOL: &str = "mcp__claudette__report_submit";
+pub const REPORT_SUBMIT_CLAUDE_TOOL: &str = "mcp__owlroom__report_submit";
 
 /// The tools only a factory's lead may call.
 pub const LEAD_TOOLS: &[&str] = &[

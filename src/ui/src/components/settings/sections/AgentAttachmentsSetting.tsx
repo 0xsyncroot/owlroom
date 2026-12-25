@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  listBuiltinClaudettePlugins,
-  setBuiltinClaudettePluginEnabled,
-} from "../../../services/claudettePlugins";
+  listBuiltinOwlroomPlugins,
+  setBuiltinOwlroomPluginEnabled,
+} from "../../../services/owlroomPlugins";
 import { SettingRow, SettingToggle } from "../SettingRow";
 import styles from "../Settings.module.css";
 
@@ -16,7 +16,7 @@ export function AgentAttachmentsSetting() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const plugins = await listBuiltinClaudettePlugins();
+    const plugins = await listBuiltinOwlroomPlugins();
     setEnabled(plugins.find((p) => p.name === PLUGIN)?.enabled ?? null);
   }, []);
 
@@ -27,7 +27,7 @@ export function AgentAttachmentsSetting() {
   const toggle = async (next: boolean) => {
     try {
       setError(null);
-      await setBuiltinClaudettePluginEnabled(PLUGIN, next);
+      await setBuiltinOwlroomPluginEnabled(PLUGIN, next);
       await load();
     } catch (e) {
       setError(String(e));

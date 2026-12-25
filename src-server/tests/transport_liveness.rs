@@ -5,9 +5,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use claudette::transport::Transport;
-use claudette::transport::ws::{Timeouts, WebSocketTransport};
 use futures_util::StreamExt;
+use owlroom::transport::Transport;
+use owlroom::transport::ws::{Timeouts, WebSocketTransport};
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 
 const FAST: Timeouts = Timeouts {

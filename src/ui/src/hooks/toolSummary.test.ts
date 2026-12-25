@@ -15,7 +15,7 @@ describe("extractToolSummary", () => {
 
   it("preserves long registry summaries instead of applying an inline cap", () => {
     const command =
-      "tail -5 /Users/me/.claude/projects/-Users-jamesbrink-claudette-workspaces/example/logs/session-output.log 2>&1";
+      "tail -5 /Users/me/.claude/projects/-Users-jamesbrink-owlroom-workspaces/example/logs/session-output.log 2>&1";
     expect(extractToolSummary("Bash", JSON.stringify({ command }))).toBe(command);
   });
 });

@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use claudette::model::diff::{FileStatus, GitFileLayer};
+use owlroom::model::diff::{FileStatus, GitFileLayer};
 
 #[derive(Clone, Serialize)]
 pub struct FileEntry {

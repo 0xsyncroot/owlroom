@@ -39,7 +39,7 @@ The switch takes effect immediately whenever your OS preference changes, with no
 Create your own themes by placing JSON files in:
 
 ```
-~/.claudette/themes/
+~/.owlroom/themes/
 ```
 
 Each file must be valid JSON with the following structure:
@@ -87,7 +87,7 @@ Any property you omit inherits the value from the **Default Dark** theme. You on
 
 ## Importing Base16 themes
 
-Owlroom auto-detects and imports themes from the [Base16](https://github.com/tinted-theming/schemes) family — a community palette format that defines a theme with just 16 colors (`base00`–`base0F`). Drop a canonical Base16 JSON file into `~/.claudette/themes/`, restart, and it shows up in the theme picker alongside any native Owlroom themes.
+Owlroom auto-detects and imports themes from the [Base16](https://github.com/tinted-theming/schemes) family — a community palette format that defines a theme with just 16 colors (`base00`–`base0F`). Drop a canonical Base16 JSON file into `~/.owlroom/themes/`, restart, and it shows up in the theme picker alongside any native Owlroom themes.
 
 Two on-disk shapes are recognized:
 
@@ -109,7 +109,7 @@ Two on-disk shapes are recognized:
    }
    ```
 
-   YAML schemes from `tinted-theming/schemes` use this shape; running them through any YAML→JSON converter and dropping the result into `~/.claudette/themes/` works directly.
+   YAML schemes from `tinted-theming/schemes` use this shape; running them through any YAML→JSON converter and dropping the result into `~/.owlroom/themes/` works directly.
 
 Detection is automatic: a file is treated as Base16 if it provides all 16 `base00`–`base0F` slots (either shape, hex values 3- or 6-char with or without a leading `#`) and does **not** also declare any native Owlroom tokens like `accent-primary` or `app-bg`. A file with both is treated as an Owlroom theme — its author already chose what to map.
 
@@ -412,4 +412,4 @@ Here's a complete example based on the built-in Warm Ember theme:
 }
 ```
 
-Save this file to `~/.claudette/themes/warm-ember.json`, then select it from `Settings > Appearance and editor`. Most custom themes are much shorter — only the tokens you want to change need to appear.
+Save this file to `~/.owlroom/themes/warm-ember.json`, then select it from `Settings > Appearance and editor`. Most custom themes are much shorter — only the tokens you want to change need to appear.

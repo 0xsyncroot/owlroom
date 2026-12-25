@@ -17,9 +17,9 @@ fn the_setup_methods_are_advertised_with_the_proposal_methods() {
 #[test]
 fn setup_checks_and_the_estimate_answer_over_ipc() {
     let dir = tempfile::tempdir().unwrap();
-    let db_path = dir.path().join("claudette.db");
+    let db_path = dir.path().join("owlroom.db");
     Database::open(&db_path).unwrap();
-    let none = |_: &claudette::model::factory_proposal::FactoryProposal| {};
+    let none = |_: &owlroom::model::factory_proposal::FactoryProposal| {};
 
     let unknown = ipc_with(
         &db_path,

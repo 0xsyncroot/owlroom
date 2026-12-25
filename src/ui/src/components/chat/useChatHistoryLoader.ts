@@ -181,9 +181,9 @@ export function useChatHistoryLoader({
         // Agent-presented conclusions persist in their own table; load them
         // alongside history so the inline conclusion cards survive reload.
         // Live conclusions append separately via `agent-conclusion-created`.
-        // Gated on the experimental "Claudette MCP" flag so the feature stays
+        // Gated on the experimental "Owlroom MCP" flag so the feature stays
         // fully dark when off (no card renders, even for past conclusions).
-        if (useAppStore.getState().claudetteMcpEnabled) {
+        if (useAppStore.getState().owlroomMcpEnabled) {
           loadAgentConclusionsForSession(sessionId)
             .then((conclusions) => {
               if (cancelled || !isCurrentHistoryLoad()) return;

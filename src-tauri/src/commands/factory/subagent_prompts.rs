@@ -11,12 +11,12 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
-use claudette::agent_mcp::tools::factory::{ToolError, codes};
-use claudette::db::Database;
-use claudette::factory::orchestration as orch;
-use claudette::factory::prompts::{classify_prompt, summarize_prompt};
-use claudette::factory::runs;
-use claudette::model::{
+use owlroom::agent_mcp::tools::factory::{ToolError, codes};
+use owlroom::db::Database;
+use owlroom::factory::orchestration as orch;
+use owlroom::factory::prompts::{classify_prompt, summarize_prompt};
+use owlroom::factory::runs;
+use owlroom::model::{
     FactoryEventKind, PendingRequestKind, PendingRequestSummary, PendingSubagentRequest, RoleKind,
     RunStatus,
 };

@@ -14,7 +14,7 @@ use super::Database;
 /// Stored in `terminal_tabs.title`. Rows written by earlier releases say
 /// "Coclaude terminal", "Claudette terminal" or "Agent shell"; every query
 /// below accepts all four.
-pub const CLAUDETTE_TERMINAL_TITLE: &str = "Owlroom terminal";
+pub const OWLROOM_TERMINAL_TITLE: &str = "Owlroom terminal";
 
 impl Database {
     // --- Terminal Tabs ---
@@ -474,7 +474,7 @@ mod tests {
             let renamed = db.get_agent_shell_terminal_tab("s1").unwrap().unwrap();
             assert_eq!(
                 (renamed.id, renamed.title.as_str()),
-                (id, CLAUDETTE_TERMINAL_TITLE)
+                (id, OWLROOM_TERMINAL_TITLE)
             );
         }
     }
@@ -534,15 +534,14 @@ mod tests {
             "chat-1",
         ))
         .unwrap();
-        let mut claudette_tab =
-            make_agent_terminal_tab(3, "w1", CLAUDETTE_TERMINAL_TITLE, "chat-1");
-        claudette_tab.sort_order = 1;
-        db.insert_terminal_tab(&claudette_tab).unwrap();
+        let mut owlroom_tab = make_agent_terminal_tab(3, "w1", OWLROOM_TERMINAL_TITLE, "chat-1");
+        owlroom_tab.sort_order = 1;
+        db.insert_terminal_tab(&owlroom_tab).unwrap();
 
         let tabs = db.list_terminal_tabs_by_workspace("w1").unwrap();
         assert_eq!(tabs.len(), 2);
         assert_eq!(tabs[0].title, "Terminal 1");
-        assert_eq!(tabs[1].title, CLAUDETTE_TERMINAL_TITLE);
+        assert_eq!(tabs[1].title, OWLROOM_TERMINAL_TITLE);
     }
 
     #[test]
@@ -563,7 +562,7 @@ mod tests {
             .get_agent_shell_terminal_tab("new-chat")
             .unwrap()
             .unwrap();
-        assert_eq!(tab.title, CLAUDETTE_TERMINAL_TITLE);
+        assert_eq!(tab.title, OWLROOM_TERMINAL_TITLE);
         assert_eq!(tab.sort_order, legacy.sort_order);
         assert_eq!(tab.agent_chat_session_id.as_deref(), Some("new-chat"));
         assert_eq!(tab.agent_tool_use_id, None);
@@ -576,7 +575,7 @@ mod tests {
     #[test]
     fn test_agent_terminal_status_updates_task_binding_and_keeps_summary() {
         let db = setup_db_with_workspace();
-        let mut tab = make_agent_terminal_tab(2, "w1", CLAUDETTE_TERMINAL_TITLE, "chat-1");
+        let mut tab = make_agent_terminal_tab(2, "w1", OWLROOM_TERMINAL_TITLE, "chat-1");
         tab.task_summary = Some("sleep 30 && date".into());
         db.insert_terminal_tab(&tab).unwrap();
 
@@ -606,7 +605,7 @@ mod tests {
         db.insert_terminal_tab(&make_agent_terminal_tab(
             2,
             "w1",
-            CLAUDETTE_TERMINAL_TITLE,
+            OWLROOM_TERMINAL_TITLE,
             "chat-1",
         ))
         .unwrap();
@@ -663,7 +662,7 @@ mod tests {
     #[test]
     fn test_update_terminal_tab_sort_order_can_move_agent_terminal() {
         let db = setup_db_with_workspace();
-        let mut agent_tab = make_agent_terminal_tab(1, "w1", CLAUDETTE_TERMINAL_TITLE, "chat-1");
+        let mut agent_tab = make_agent_terminal_tab(1, "w1", OWLROOM_TERMINAL_TITLE, "chat-1");
         agent_tab.sort_order = -1;
         db.insert_terminal_tab(&agent_tab).unwrap();
         db.insert_terminal_tab(&make_terminal_tab(2, "w1", "Terminal 1"))

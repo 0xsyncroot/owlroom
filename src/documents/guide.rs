@@ -17,7 +17,7 @@ pub const BLOCKS: [&str; 11] = [
 ];
 
 /// The block kit script documents load (D3).
-pub const KIT_URL: &str = "claudette-doc://kit/blocks.js";
+pub const KIT_URL: &str = "owlroom-doc://kit/blocks.js";
 
 /// Where the guide template takes the allowlist.
 const ALLOWLIST_MARKER: &str = "{{ALLOWLIST}}";

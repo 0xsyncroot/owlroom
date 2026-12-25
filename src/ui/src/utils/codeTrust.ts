@@ -2,7 +2,7 @@ import { useAppStore } from "../stores/useAppStore";
 import type { Workspace } from "../types";
 
 /** `EnvSourceInfo.error` for a provider the untrusted-code gate skipped
- *  (`claudette::code_trust::SOURCE_BLOCKED`). */
+ *  (`owlroom::code_trust::SOURCE_BLOCKED`). */
 export const CODE_BLOCKED = "code-blocked";
 
 /**

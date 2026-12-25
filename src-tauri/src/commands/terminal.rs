@@ -7,9 +7,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
-use claudette::agent::background::workspace_terminal_output_path;
-use claudette::db::{CLAUDETTE_TERMINAL_TITLE, Database};
-use claudette::model::{TerminalTab, TerminalTabKind};
+use owlroom::agent::background::workspace_terminal_output_path;
+use owlroom::db::{Database, OWLROOM_TERMINAL_TITLE};
+use owlroom::model::{TerminalTab, TerminalTabKind};
 
 use crate::state::{AgentTaskTailHandle, AppState};
 
@@ -56,7 +56,7 @@ pub async fn create_terminal_tab(
     Ok(tab)
 }
 
-/// Synchronously ensure the Claudette Terminal tab exists for a
+/// Synchronously ensure the Owlroom Terminal tab exists for a
 /// workspace, bound to the workspace-scoped provisioning output file.
 /// Called from `create_workspace` / `fork_workspace_at_checkpoint` /
 /// `run_workspace_setup` *before* env-provider + setup-script sinks
@@ -93,7 +93,7 @@ pub fn ensure_workspace_provisioning_terminal_tab(
         let session_id = tab.agent_chat_session_id.clone().unwrap_or_default();
         db.update_agent_shell_terminal_tab_session(tab.id, &session_id, &output_path)
             .map_err(|e| e.to_string())?;
-        tab.title = CLAUDETTE_TERMINAL_TITLE.to_string();
+        tab.title = OWLROOM_TERMINAL_TITLE.to_string();
         tab.output_path = Some(output_path);
         tab.task_status = None;
         tab.task_summary = None;
@@ -103,10 +103,10 @@ pub fn ensure_workspace_provisioning_terminal_tab(
     let tab = TerminalTab {
         id: db.max_terminal_tab_id().map_err(|e| e.to_string())? + 1,
         workspace_id: workspace_id.to_string(),
-        title: CLAUDETTE_TERMINAL_TITLE.to_string(),
+        title: OWLROOM_TERMINAL_TITLE.to_string(),
         kind: TerminalTabKind::AgentTask,
         is_script_output: false,
-        // sort_order < 0 so the Claudette Terminal sorts before any
+        // sort_order < 0 so the Owlroom Terminal sorts before any
         // user-created `Terminal 1/2/3...` tabs, matching the
         // chat-session ensure path's convention.
         sort_order: -1,
@@ -122,7 +122,7 @@ pub fn ensure_workspace_provisioning_terminal_tab(
     Ok(tab)
 }
 
-/// The background task holding the workspace's shared Claudette terminal
+/// The background task holding the workspace's shared Owlroom terminal
 /// tab, if the agent process that started it still tracks it as running.
 ///
 /// Every agent Bash call, and every caller that rebinds the tab to a chat
@@ -152,12 +152,12 @@ pub(crate) fn is_live_background_task(
 }
 
 #[tauri::command]
-pub async fn ensure_claudette_terminal_tab(
+pub async fn ensure_owlroom_terminal_tab(
     workspace_id: String,
     chat_session_id: String,
     state: State<'_, AppState>,
 ) -> Result<TerminalTab, String> {
-    // The Claudette Terminal tab is workspace-scoped now, not
+    // The Owlroom Terminal tab is workspace-scoped now, not
     // chat-session-scoped: env-provider provisioning writes here,
     // setup-script writes here, and (per the refactor below) the
     // agent shell tool writes here. Binding to the chat-session
@@ -183,7 +183,7 @@ pub async fn ensure_claudette_terminal_tab(
         }
         db.update_agent_shell_terminal_tab_session(tab.id, &chat_session_id, &output_path)
             .map_err(|e| e.to_string())?;
-        tab.title = CLAUDETTE_TERMINAL_TITLE.to_string();
+        tab.title = OWLROOM_TERMINAL_TITLE.to_string();
         tab.agent_chat_session_id = Some(chat_session_id);
         tab.agent_tool_use_id = None;
         tab.agent_task_id = None;
@@ -196,7 +196,7 @@ pub async fn ensure_claudette_terminal_tab(
     let tab = TerminalTab {
         id: db.max_terminal_tab_id().map_err(|e| e.to_string())? + 1,
         workspace_id,
-        title: CLAUDETTE_TERMINAL_TITLE.to_string(),
+        title: OWLROOM_TERMINAL_TITLE.to_string(),
         kind: TerminalTabKind::AgentTask,
         is_script_output: false,
         sort_order: -1,
@@ -318,8 +318,8 @@ pub async fn stop_agent_background_task(
     if let Ok(Some(tab)) = db.get_terminal_tab_by_agent_task(&chat_session_id, &task_id) {
         let _ = app.emit(
             "agent-background-task",
-            &claudette::agent::background::AgentBackgroundTaskEvent {
-                kind: claudette::agent::background::AgentBackgroundTaskEventKind::Status,
+            &owlroom::agent::background::AgentBackgroundTaskEvent {
+                kind: owlroom::agent::background::AgentBackgroundTaskEventKind::Status,
                 workspace_id: tab.workspace_id.clone(),
                 chat_session_id,
                 tab,

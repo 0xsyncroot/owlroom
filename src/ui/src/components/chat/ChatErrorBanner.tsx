@@ -32,7 +32,7 @@ interface Props {
  * structured error classes the backend reports:
  *
  *  1. **Missing CLI** — `claude` (or another required CLI) isn't on PATH.
- *     The CLI is *optional* for many Claudette workflows, so the banner
+ *     The CLI is *optional* for many Owlroom workflows, so the banner
  *     intentionally does NOT auto-pop a modal; instead it offers an inline
  *     "View install options" link that opens `MissingCliModal` on demand.
  *

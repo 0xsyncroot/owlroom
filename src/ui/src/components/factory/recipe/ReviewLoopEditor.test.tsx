@@ -337,7 +337,7 @@ describe("review loop editor", () => {
     });
   });
 
-  describe("copy as .claudette.json", () => {
+  describe("copy as .owlroom.json", () => {
     it("copies the review block in the shorthand shape", async () => {
       await mount();
       await click(container.querySelector<HTMLElement>('[role="switch"]')!);

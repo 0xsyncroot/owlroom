@@ -132,7 +132,7 @@ describe("document pills in the transcript", () => {
       "Catch up once",
     );
     expect(container.textContent).toContain("do it");
-    expect(container.textContent).not.toContain("claudette-choice");
+    expect(container.textContent).not.toContain("owlroom-choice");
   });
 
   it("shows a choice block inside an assistant message as the text it is", async () => {

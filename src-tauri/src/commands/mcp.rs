@@ -2,16 +2,16 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use claudette::db::{Database, RepositoryMcpServer};
-use claudette::mcp::{self, McpServer};
-use claudette::mcp_supervisor::{McpServerStatus, McpStatusSnapshot, McpSupervisor};
+use owlroom::db::{Database, RepositoryMcpServer};
+use owlroom::mcp::{self, McpServer};
+use owlroom::mcp_supervisor::{McpServerStatus, McpStatusSnapshot, McpSupervisor};
 
 use crate::state::AppState;
 
 /// Detect non-portable MCP servers for a repository.
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::mcp",
+    target = "owlroom::mcp",
     skip(state),
     fields(repo_id = %repo_id),
 )]
@@ -39,7 +39,7 @@ pub async fn detect_mcp_servers(
 /// Respects `~/.claude.json` `disabledMcpServers` for initial enabled state.
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::mcp",
+    target = "owlroom::mcp",
     skip(servers, state),
     fields(repo_id = %repo_id, server_count = servers.len()),
 )]
@@ -124,7 +124,7 @@ pub async fn get_mcp_status(
 /// the validated status snapshot with connected/failed states.
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::mcp",
+    target = "owlroom::mcp",
     skip(state, supervisor),
     fields(repo_id = %repo_id),
 )]
@@ -154,7 +154,7 @@ pub async fn ensure_and_validate_mcps(
         .list_repository_mcp_servers(&repo_id)
         .unwrap_or_else(|e| {
             tracing::warn!(
-                target: "claudette::mcp",
+                target: "owlroom::mcp",
                 repo_id = %repo_id,
                 error = %e,
                 "failed to load existing MCP servers"
@@ -196,7 +196,7 @@ pub async fn ensure_and_validate_mcps(
     // Always replace — even with an empty vec — so removed servers are dropped.
     if let Err(e) = db.replace_repository_mcp_servers(&repo_id, &rows) {
         tracing::warn!(
-            target: "claudette::mcp",
+            target: "owlroom::mcp",
             repo_id = %repo_id,
             error = %e,
             "failed to persist MCP servers"
@@ -207,7 +207,7 @@ pub async fn ensure_and_validate_mcps(
         .list_repository_mcp_servers(&repo_id)
         .unwrap_or_else(|e| {
             tracing::warn!(
-                target: "claudette::mcp",
+                target: "owlroom::mcp",
                 repo_id = %repo_id,
                 error = %e,
                 "failed to reload MCP servers"
@@ -236,7 +236,7 @@ pub async fn ensure_and_validate_mcps(
 /// Manually reconnect a specific MCP server.
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::mcp",
+    target = "owlroom::mcp",
     skip(supervisor),
     fields(repo_id = %repo_id, server_name = %server_name),
 )]
@@ -275,10 +275,10 @@ pub async fn set_mcp_server_enabled(
     if let Some(ref repo) = repo {
         let repo_path = std::path::Path::new(&repo.path);
         if let Err(e) =
-            claudette::mcp::set_server_disabled_in_config(repo_path, &server_name, !enabled)
+            owlroom::mcp::set_server_disabled_in_config(repo_path, &server_name, !enabled)
         {
             tracing::warn!(
-                target: "claudette::mcp",
+                target: "owlroom::mcp",
                 repo_id = %repo_id,
                 server_name = %server_name,
                 error = %e,

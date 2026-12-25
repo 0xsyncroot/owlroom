@@ -9,12 +9,12 @@
 use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
 
-use claudette::agent_backend::{
+use owlroom::agent_backend::{
     AgentBackendApiProtocol, AgentBackendConfig, AgentBackendKind, AgentBackendModel,
     AgentBackendRuntimeHarness,
 };
-use claudette::db::Database;
-use claudette::plugin::load_secure_secret;
+use owlroom::db::Database;
+use owlroom::plugin::load_secure_secret;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

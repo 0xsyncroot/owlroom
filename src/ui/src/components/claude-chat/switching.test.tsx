@@ -188,12 +188,12 @@ it("keeps opened steps open", async () => {
 it("saves what is written a moment after the last key", async () => {
   open("a");
   await type("Do not lose this");
-  expect(localStorage.getItem("claudette.chatDrafts")).toBeNull();
+  expect(localStorage.getItem("owlroom.chatDrafts")).toBeNull();
   await later(450);
-  expect(JSON.parse(localStorage.getItem("claudette.chatDrafts")!)).toEqual({ a: "Do not lose this" });
+  expect(JSON.parse(localStorage.getItem("owlroom.chatDrafts")!)).toEqual({ a: "Do not lose this" });
   await type("");
   await later(450);
-  expect(localStorage.getItem("claudette.chatDrafts")).toBe("{}");
+  expect(localStorage.getItem("owlroom.chatDrafts")).toBe("{}");
 });
 
 it("selects the conversation with Ctrl+A, not the window, and leaves the box alone", async () => {

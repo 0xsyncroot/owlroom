@@ -1,4 +1,4 @@
-//! The `claudette` entry every harness is handed in its MCP config: how to
+//! The `owlroom` entry every harness is handed in its MCP config: how to
 //! launch the stdio server (`<app> --agent-mcp`) and the env it needs.
 //!
 //! The app builds it here and merges it into the Claude Code
@@ -44,7 +44,7 @@ pub fn server_entry(exe: &str, handle: &BridgeHandle, features: ServerFeatures) 
     })
 }
 
-/// Mark whether the child serves the `claudette://rich-blocks` resource
+/// Mark whether the child serves the `owlroom://rich-blocks` resource
 /// ([`crate::agent_mcp::rich_blocks_enabled`] at launch). An entry without the
 /// mark reads as off. Kept apart from [`ServerFeatures`] so the struct's
 /// existing literal call sites stay as they are.
@@ -107,9 +107,9 @@ mod tests {
         let config = merge_into_mcp_config(None, entry(Some(true))).unwrap();
 
         let acp = crate::agent::acp::protocol::acp_mcp_servers_from_claude_config(Some(&config));
-        let claudette = acp.iter().find(|s| s["name"] == SERVER_NAME).unwrap();
+        let owlroom = acp.iter().find(|s| s["name"] == SERVER_NAME).unwrap();
         assert!(
-            claudette["env"]
+            owlroom["env"]
                 .as_array()
                 .unwrap()
                 .iter()

@@ -4,10 +4,10 @@
 // against a possibly-foreign DOM. The inline check is the source of truth;
 // the bootIdentityGuard module is exported only for tests.
 //
-// If the inline guard rendered an error, `window.__claudetteHijackBlocked`
+// If the inline guard rendered an error, `window.__owlroomHijackBlocked`
 // is set; we abort early so no further side effects (state, network calls)
 // touch the foreign bundle's environment.
-if ((window as unknown as { __claudetteHijackBlocked?: boolean }).__claudetteHijackBlocked) {
+if ((window as unknown as { __owlroomHijackBlocked?: boolean }).__owlroomHijackBlocked) {
   throw new Error("Owlroom hijack guard refused to mount React.");
 }
 
@@ -32,7 +32,7 @@ import { ErrorBoundary } from "./components/layout/ErrorBoundary";
 import { bootstrapGrammarRegistry } from "./utils/grammarRegistry";
 import { applySavedLanguage } from "./utils/savedLanguage";
 import { installSteppedLoops } from "./utils/steppedLoops";
-// Dev-only: registers window.__CLAUDETTE_THEME_PROOF__ so theme authors can
+// Dev-only: registers window.__OWLROOM_THEME_PROOF__ so theme authors can
 // audit every token from the devtools console. No effect in release builds.
 import "./utils/themeProof";
 import App from "./App.tsx";

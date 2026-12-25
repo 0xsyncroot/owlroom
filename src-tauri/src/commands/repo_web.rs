@@ -1,5 +1,5 @@
-use claudette::db::Database;
-use claudette::scm::detect::remote_web_url;
+use owlroom::db::Database;
+use owlroom::scm::detect::remote_web_url;
 use tauri::State;
 
 use crate::state::AppState;
@@ -15,6 +15,6 @@ pub async fn get_repo_web_url(
         .and_then(|db| db.get_repository(&repo_id))
         .map_err(|e| e.to_string())?
         .ok_or("Repository not found")?;
-    let remote = claudette::git::get_remote_url(&repo.path, repo.default_remote.as_deref()).await;
+    let remote = owlroom::git::get_remote_url(&repo.path, repo.default_remote.as_deref()).await;
     Ok(remote.ok().and_then(|url| remote_web_url(&url)))
 }

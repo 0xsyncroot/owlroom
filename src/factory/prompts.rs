@@ -1,5 +1,5 @@
 //! Classification and summary extraction for interactive prompts raised by
-//! factory subagent sessions (Claude, Codex, ACP, and Claudette MCP).
+//! factory subagent sessions (Claude, Codex, ACP, and Owlroom MCP).
 //!
 //! Pure and IO-free so the desktop app, IPC layer, and core tests share one
 //! rule for mapping a pending tool control into a [`PendingRequestKind`] and

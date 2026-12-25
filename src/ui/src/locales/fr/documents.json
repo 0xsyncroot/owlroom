@@ -53,7 +53,7 @@
     "archived_badge": "Archivé",
     "version": "v{{n}}",
     "empty_title": "Aucun document pour l'instant",
-    "empty_body": "Demandez à un agent d'en publier un, ou lancez claudette doc publish.",
+    "empty_body": "Demandez à un agent d'en publier un, ou lancez owlroom doc publish.",
     "no_results_title": "Aucun document correspondant",
     "no_results_body": "Essayez une autre recherche, ou effacez les filtres.",
     "load_failed": "Impossible de charger les documents : {{message}}",

@@ -7,7 +7,7 @@ import {
   useDeferredValue,
   type ReactNode,
 } from "react";
-import { openClaudetteTerminal, toggleTerminalView } from "../terminal/terminalTabActions";
+import { openOwlroomTerminal, toggleTerminalView } from "../terminal/terminalTabActions";
 import { useTranslation } from "react-i18next";
 import { createWorkspaceOrchestrated } from "../../hooks/useCreateWorkspace";
 import { useAppStore } from "../../stores/useAppStore";
@@ -90,7 +90,7 @@ export function CommandPalette() {
   const toggleFuzzyFinder = useAppStore((s) => s.toggleFuzzyFinder);
   const openModal = useAppStore((s) => s.openModal);
   const selectedWorkspaceId = useAppStore((s) => s.selectedWorkspaceId);
-  const claudetteTerminalEnabled = useAppStore((s) => s.claudetteTerminalEnabled);
+  const owlroomTerminalEnabled = useAppStore((s) => s.owlroomTerminalEnabled);
   const selectedWorkspaceFilesRefreshNonce = useAppStore((s) =>
     s.selectedWorkspaceId
       ? (s.fileTreeRefreshNonceByWorkspace[s.selectedWorkspaceId] ?? 0)
@@ -335,9 +335,9 @@ export function CommandPalette() {
       buildCommands({
         toggleSidebar,
         toggleTerminalPanel: () => void toggleTerminalView(),
-        showClaudetteTerminal:
-          claudetteTerminalEnabled && selectedWorkspaceId
-            ? () => void openClaudetteTerminal(selectedWorkspaceId)
+        showOwlroomTerminal:
+          owlroomTerminalEnabled && selectedWorkspaceId
+            ? () => void openOwlroomTerminal(selectedWorkspaceId)
             : undefined,
         toggleRightSidebar,
         toggleFuzzyFinder,
@@ -387,7 +387,7 @@ export function CommandPalette() {
         updateWorkspace: (id: string, updates: Record<string, unknown>) => updateWorkspace(id, updates),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [themes, selectedWorkspaceId, claudetteTerminalEnabled, selectedSessionId, currentRepoId, thinkingEnabled, planMode, fastMode, effortLevel, selectedModel, selectedModelProvider, keybindings, enterThemeMode, enterFileMode, applyThemeById, handleCreateWorkspace, clearAgentApproval, t],
+    [themes, selectedWorkspaceId, owlroomTerminalEnabled, selectedSessionId, currentRepoId, thinkingEnabled, planMode, fastMode, effortLevel, selectedModel, selectedModelProvider, keybindings, enterThemeMode, enterFileMode, applyThemeById, handleCreateWorkspace, clearAgentApproval, t],
   );
 
   // Build sub-menu command lists

@@ -30,7 +30,7 @@ import type { Factory, Recipe } from "../../../types/factory";
 import type { RecipeTemplate } from "../../../types/factoryRecipe";
 import { makeFactory } from "../testFixtures";
 import { RecipeDrawer } from "./RecipeDrawer";
-import { claudetteJson, cloneRecipe } from "./recipeModel";
+import { owlroomJson, cloneRecipe } from "./recipeModel";
 import {
   click,
   fakeValidate,
@@ -115,7 +115,7 @@ describe("RecipeDrawer", () => {
 
   it("says where the recipe came from when it still matches, and when it does not", async () => {
     await mount();
-    expect(mustField("drawer.origin", document.body).textContent).toBe("Same as this project's .claudette.json recipe.");
+    expect(mustField("drawer.origin", document.body).textContent).toBe("Same as this project's .owlroom.json recipe.");
     act(() => root.unmount());
     root = createRoot(container);
     mocks.getRecipeForNewFactory.mockResolvedValue({ recipe: { roles: [], guidance: "" }, source: "default", issues: [], max_workers: null });
@@ -429,7 +429,7 @@ describe("RecipeDrawer", () => {
       expect(mocks.updateFactorySettings).not.toHaveBeenCalled();
     });
 
-    it("copies the draft as the .claudette.json text a repository commits", async () => {
+    it("copies the draft as the .owlroom.json text a repository commits", async () => {
       mocks.writeText.mockResolvedValue(undefined);
       await mount();
       await setText(mustField<HTMLTextAreaElement>("guidance", document.body), "Share me");
@@ -437,7 +437,7 @@ describe("RecipeDrawer", () => {
       await flush();
       const copied = mocks.writeText.mock.calls[0][0] as string;
       const draft: Recipe = { ...makeRecipe(), guidance: "Share me" };
-      expect(copied).toBe(claudetteJson(draft));
+      expect(copied).toBe(owlroomJson(draft));
       expect((JSON.parse(copied) as { factory: { recipe: Recipe } }).factory.recipe).toEqual(draft);
       expect(text()).toContain("Copied to the clipboard.");
     });

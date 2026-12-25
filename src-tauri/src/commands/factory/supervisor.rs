@@ -23,9 +23,9 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use tauri::{AppHandle, Manager};
 
-use claudette::factory::orchestration as orch;
-use claudette::factory::runs::{self, LiveSessions, RunOutcome};
-use claudette::model::{FactoryStatus, RoleKind, RunStatus};
+use owlroom::factory::orchestration as orch;
+use owlroom::factory::runs::{self, LiveSessions, RunOutcome};
+use owlroom::model::{FactoryStatus, RoleKind, RunStatus};
 
 use super::host::{Host, TauriHost};
 use super::orchestrator::{OrchResult, db_ok, open, settle_and_stop};
@@ -128,7 +128,7 @@ pub(crate) async fn tick(host: &Host, now: DateTime<Utc>) {
 
 fn log(result: OrchResult<()>, what: &str) {
     if let Err(e) = result {
-        tracing::warn!(target: "claudette::factory", error = %e, "factory supervisor: {what} failed");
+        tracing::warn!(target: "owlroom::factory", error = %e, "factory supervisor: {what} failed");
     }
 }
 

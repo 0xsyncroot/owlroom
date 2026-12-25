@@ -68,7 +68,7 @@
     "error": "読み取れませんでした: {{message}}"
   },
   "copy": {
-    "label": ".claudette.json としてコピー",
+    "label": ".owlroom.json としてコピー",
     "hint": "コミットすると、プロジェクトのすべてのファクトリーがこのレビュー設定で始まります。",
     "done": "レビューブロックをコピーしました。",
     "failed": "コピーできませんでした: {{message}}"

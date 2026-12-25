@@ -129,7 +129,7 @@ export function applyMonacoTheme(monaco: typeof MonacoType): void {
     const syntaxOperator = cssColorToHex(resolve("--syntax-operator", isDark ? "#6cb6ff" : "#1a6698"));
     const transparent = withAlpha(bg, "00");
 
-  monaco.editor.defineTheme("claudette", {
+  monaco.editor.defineTheme("owlroom", {
     base,
     inherit: true,
     rules: [
@@ -263,7 +263,7 @@ export function applyMonacoTheme(monaco: typeof MonacoType): void {
     },
   });
 
-  monaco.editor.setTheme("claudette");
+  monaco.editor.setTheme("owlroom");
   } finally {
     // Remove the probe element even if Monaco's defineTheme throws,
     // otherwise repeated theme rebuilds (via the MutationObserver in

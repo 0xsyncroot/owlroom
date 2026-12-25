@@ -40,7 +40,7 @@ If a workspace's account is later unticked for the repository or removed, the wo
 
 ## How it works
 
-Claude Code keeps its login with its config directory (`CLAUDE_CONFIG_DIR`). Owlroom gives each account its own directory under `~/.claudette/claude-accounts/<id>/` and starts Claude with `CLAUDE_CONFIG_DIR` pointing there, so each account has its own login: a separate keychain entry on macOS, a separate `.credentials.json` on Linux and Windows.
+Claude Code keeps its login with its config directory (`CLAUDE_CONFIG_DIR`). Owlroom gives each account its own directory under `~/.owlroom/claude-accounts/<id>/` and starts Claude with `CLAUDE_CONFIG_DIR` pointing there, so each account has its own login: a separate keychain entry on macOS, a separate `.credentials.json` on Linux and Windows.
 
 So that conversations, settings and plugins stay the same whichever account runs, each account directory links these back to your normal Claude config directory (`~/.claude`, or `$CLAUDE_CONFIG_DIR` if you set one):
 
@@ -63,5 +63,5 @@ While an account is in use, `ANTHROPIC_API_KEY` is not passed to Claude, whether
 - Accounts apply to Claude's own sign-in only. Codex, Antigravity and custom endpoints have their own sign-in.
 - The **Usage** panel shows the system login's subscription usage, whichever account the workspace runs as.
 - The model picker's subscription-only models follow the system login's sign-in method.
-- Accounts are managed in the desktop app only; the `claudette` CLI and paired remote clients have no account commands. Chats started from them still run as the workspace's account.
+- Accounts are managed in the desktop app only; the `owlroom` CLI and paired remote clients have no account commands. Chats started from them still run as the workspace's account.
 - Workspace and session names are generated with the workspace's account, like its chats.

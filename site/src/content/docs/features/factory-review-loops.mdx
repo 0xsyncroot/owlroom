@@ -12,7 +12,7 @@ A review role in a [factory](/owlroom/features/factories/) recipe says who revie
 - a **prompt for each reviewer**, so Codex can read the change with the built-in reviewer brief while Claude Code runs `/security-review`;
 - a **review loop**: how many review rounds run without asking you, what happens after that, which findings make another round needed, and who fixes them.
 
-A review role without a loop behaves as it did before loops existed: one review round and one fix round, as the lead's brief describes. This page covers the configuration. You can write it three ways, and all three produce the same recipe: [Describe it](#describe-it), the [structured editor](#the-structured-editor) in the recipe modal, and the [`factory.review` shorthand](#factoryreview-in-claudettejson) in `.claudette.json`.
+A review role without a loop behaves as it did before loops existed: one review round and one fix round, as the lead's brief describes. This page covers the configuration. You can write it three ways, and all three produce the same recipe: [Describe it](#describe-it), the [structured editor](#the-structured-editor) in the recipe modal, and the [`factory.review` shorthand](#factoryreview-in-owlroomjson) in `.owlroom.json`.
 
 ## A prompt for each reviewer
 
@@ -23,7 +23,7 @@ Every agent of a review role can carry its own `prompt`, with the same fields as
 | `skill` | A skill of the project or your user configuration. |
 | `command` | A slash command, such as `/security-review`. A leading `/` is dropped when it is saved. |
 | `inline` | Prompt text you write. It can use the same `{{variables}}` as a role's prompt. |
-| `builtin` | A built-in brief, such as `reviewer`. In the `.claudette.json` shorthand only, `review` and `review-brief` are read as `reviewer`. |
+| `builtin` | A built-in brief, such as `reviewer`. In the `.owlroom.json` shorthand only, `review` and `review-brief` are read as `reviewer`. |
 | `append` | Text, or `builtin:name`, added after the prompt. |
 
 The first of `inline`, `skill`, `command` and `builtin` that is set is the prompt, in that order. A reviewer with no prompt of its own uses the role's prompt. A reviewer whose prompt sets only `append` uses the role's prompt with its own text appended instead of the role's.
@@ -62,7 +62,7 @@ The engine keeps its state in the factory's event log, so it needs no setting an
 
 **Which loop governs a task.** The task's own loop, if you gave it one (see [A loop for one task](#a-loop-for-one-task)). Otherwise the loop of the first review role in the recipe whose `applies_to` fits the task. The role the lead names when it starts a review does not change this: the loop belongs to the task, not to the role that happened to run. A recipe with no review loop, and a `risky_only` loop on a routine task, leave everything below switched off: one review round and one fix round, as the lead's brief describes.
 
-**What counts as a round.** A round starts when the lead starts a review and ends when every reviewer and the merge run have settled. It counts when at least one reviewer filed a valid report. A round where nobody did does not count against `auto_rounds`, so a failed reviewer does not use up a round. After two such rounds in a row the loop stops retrying and asks you, instead of leaving the lead to start the same review again. Starting a task over (`claudette factory task restart`) starts the count from round 1 again.
+**What counts as a round.** A round starts when the lead starts a review and ends when every reviewer and the merge run have settled. It counts when at least one reviewer filed a valid report. A round where nobody did does not count against `auto_rounds`, so a failed reviewer does not use up a round. After two such rounds in a row the loop stops retrying and asks you, instead of leaving the lead to start the same review again. Starting a task over (`owlroom factory task restart`) starts the count from round 1 again.
 
 **After each round that counts**, in this order:
 
@@ -84,7 +84,7 @@ A loop asks you once per round that needs it, as one owner action on the task. I
 | **Stop and take it over** | The loop closes and the task is blocked with the reason `owner took over`. No further review or fix runs. |
 | **Change the loop** | Give the task its own loop (see below). This is not one of the three answers: it changes the rules but does not close the ask, so you still answer it. |
 
-You answer with `claudette factory review-loop <factory> <task>` and one of `--run-round`, `--accept` or `--take-over` (see [From the command line](#from-the-command-line)), or in the task drawer.
+You answer with `owlroom factory review-loop <factory> <task>` and one of `--run-round`, `--accept` or `--take-over` (see [From the command line](#from-the-command-line)), or in the task drawer.
 
 The ask is not the generic **Done** of an owner action. Marking it done without an answer is refused with `review_loop_ask_needs_answer`, and answering a round that is not waiting, or was answered already, with `review_loop_not_waiting`.
 
@@ -95,8 +95,8 @@ The ask is not the generic **Done** of an owner action. Marking it done without 
 You can give one task its own loop, which wins over the recipe's. Only you can set it: it is refused for an agent, as the other owner-only commands are. Write the loop as the JSON of `review.loop` (the same fields as in the table above, in a file) and run:
 
 ```sh
-claudette factory review-loop Login t-12 --loop-file loop.json
-claudette factory review-loop Login t-12 --clear-loop   # The recipe's loop applies again
+owlroom factory review-loop Login t-12 --loop-file loop.json
+owlroom factory review-loop Login t-12 --clear-loop   # The recipe's loop applies again
 ```
 
 The newest setting wins, and clearing it takes the recipe's loop back. The loop is checked as a recipe's is, so a value out of range is refused. Without a flag, the command prints the task's rounds as JSON. Against an older running app the CLI refuses the flags instead of sending them.
@@ -137,7 +137,7 @@ A fallback agent gets the prompt of the reviewer it replaces, in the form its ow
 
 ## Three ways to write it
 
-All three go through the same checks and produce the same recipe, so a sentence, the editor and the `.claudette.json` shorthand agree.
+All three go through the same checks and produce the same recipe, so a sentence, the editor and the `.owlroom.json` shorthand agree.
 
 ### Describe it
 
@@ -167,13 +167,13 @@ The review role in the recipe modal (the factory's **Recipe** drawer, **Customiz
 - **Stop early and ask when**: one checkbox for each growth stop (`stop_early`).
 - **Applies to**: every task, or risky tasks only (`applies_to`).
 
-Under it, **Copy as .claudette.json** copies only the `factory.review` block, ready to commit (see below). It is not the same button as **Copy as .claudette.json** under **Templates and sharing**, which copies the whole recipe as the `factory` key.
+Under it, **Copy as .owlroom.json** copies only the `factory.review` block, ready to commit (see below). It is not the same button as **Copy as .owlroom.json** under **Templates and sharing**, which copies the whole recipe as the `factory` key.
 
 The recipe editor also lists notes that do not block saving, such as the warnings below.
 
-### `factory.review` in `.claudette.json`
+### `factory.review` in `.owlroom.json`
 
-The `review` key under `factory` in a project's `.claudette.json` is a shorthand for the same thing. It can be used on its own, or beside `factory.recipe`. This is the full shape, written the way **Copy as .claudette.json** would write it:
+The `review` key under `factory` in a project's `.owlroom.json` is a shorthand for the same thing. It can be used on its own, or beside `factory.recipe`. This is the full shape, written the way **Copy as .owlroom.json** would write it:
 
 ```json
 {
@@ -216,25 +216,25 @@ A mistake never stops the rest of the file from loading. If the `review` section
 
 ## Warnings
 
-Warnings are shown in the recipe editor and the setup sheet, with the names below as their issue codes. When `.claudette.json` is read, the log prints the others as sentences instead of codes, and never reports `command_prompt_not_native`. They never block saving or starting a factory.
+Warnings are shown in the recipe editor and the setup sheet, with the names below as their issue codes. When `.owlroom.json` is read, the log prints the others as sentences instead of codes, and never reports `command_prompt_not_native`. They never block saving or starting a factory.
 
 | Warning | Meaning |
 |---|---|
 | `unknown_key` | A key in the `review` section, in `review.loop`, `review.merge` or one of `review.reviewers[n]`, is not one this version knows. It was ignored, which may leave a reviewer on a default. |
-| `review_overrides_recipe` | `.claudette.json` sets both a review role in `factory.recipe` and `factory.review`. The shorthand replaced these parts of the role: `reviewers`, `merge`, `loop`, as they apply. |
+| `review_overrides_recipe` | `.owlroom.json` sets both a review role in `factory.recipe` and `factory.review`. The shorthand replaced these parts of the role: `reviewers`, `merge`, `loop`, as they apply. |
 | `command_prompt_not_native` | A reviewer or merge agent has a `command` prompt but its harness (Codex, Antigravity) cannot run slash commands. It is sent the command file's text, or the built-in brief with the command as its focus (see [A reviewer on a harness without slash commands](#a-reviewer-on-a-harness-without-slash-commands)). |
 | `fix_without_loop` | The section sets `fix` but has no `loop`, so `fix` has nothing to apply to and was ignored. The role keeps one review and one fix round. Add a `loop`, or put `fix` inside it. |
 
 ## An example from start to finish
 
-A project wants Codex and Antigravity to review what Claude Code writes, Claude to run `/security-review` as well, the merged findings fixed by the session that wrote the change, three rounds without asking, and then a question. That is the `.claudette.json` shown above, committed to the repository. With it:
+A project wants Codex and Antigravity to review what Claude Code writes, Claude to run `/security-review` as well, the merged findings fixed by the session that wrote the change, three rounds without asking, and then a question. That is the `.owlroom.json` shown above, committed to the repository. With it:
 
 1. A new factory in the project starts from that recipe. The setup sheet lists the review role as three reviewers and a merge step, and `/security-review` is checked against the project's commands.
 2. The lead finishes a task and starts a review. Three reviewers run side by side. Codex and Antigravity are sent the built-in reviewer brief. Claude Code runs `/security-review`. If Codex or Antigravity were given the command instead, they would be sent its file's text, with a `command_prompt_not_native` warning in the setup sheet.
 3. The merge run combines their reports into round 1: findings with ids `F1-1`, `F1-2`, and so on, and any dissent kept. Two are P1, so they are open and blocking. Round 1 is fewer than `auto_rounds` (3), no growth stop tripped, so you are not asked: the lead has the implementing session fix them, and reviews again.
 4. Round 2 reviews only what the fixes changed (`rereview: delta`), and is handed the ledger first. `F1-1` is fixed. A new finding `F2-1` is on fix code, and one earlier finding is carried. Round 3 runs the same way.
-5. After round 3 a blocking finding is still open, and `then` is `ask` (`ask_each_round` in the file). The task gets an owner action: `Review loop on “Add the form” needs your call: 3 round(s) done, 1 blocking finding(s) open (…)`, with the open finding and what the task has cost. You see it in **Needs you** and on `claudette factory owner-action list`. Nothing reviews or fixes the task until you answer. Marking the action done is refused.
-6. You answer `claudette factory review-loop Login t-12 --run-round` for one more round, `--accept` to take it with the finding deferred, or `--take-over` to fix it yourself.
+5. After round 3 a blocking finding is still open, and `then` is `ask` (`ask_each_round` in the file). The task gets an owner action: `Review loop on “Add the form” needs your call: 3 round(s) done, 1 blocking finding(s) open (…)`, with the open finding and what the task has cost. You see it in **Needs you** and on `owlroom factory owner-action list`. Nothing reviews or fixes the task until you answer. Marking the action done is refused.
+6. You answer `owlroom factory review-loop Login t-12 --run-round` for one more round, `--accept` to take it with the finding deferred, or `--take-over` to fix it yourself.
 
 If the third round had converged, or a growth stop had tripped sooner (the fixes outgrew the change, say), the loop would have acted the same way at that point: end, or ask once.
 
@@ -242,7 +242,7 @@ If the third round had converged, or a growth stop had tripped sooner (the fixes
 
 | Command | What it does |
 |---|---|
-| `claudette factory review-loop <factory> <task>` | Print the task's review rounds as JSON. |
+| `owlroom factory review-loop <factory> <task>` | Print the task's review rounds as JSON. |
 | `... --run-round` | Answer the ask: one more round. |
 | `... --accept` | Answer the ask: accept with the findings open (they become deferred). |
 | `... --take-over` | Answer the ask: block the task for you to take over. |

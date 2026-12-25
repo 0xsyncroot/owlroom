@@ -3,7 +3,7 @@
 //!
 //! Compiled only with `debug_assertions` (see the `mod` line in
 //! `factory/mod.rs`), so a release build has none of it. The entry point is
-//! `cargo run -p claudette --example factory_seed -- <db>`, which refuses any
+//! `cargo run -p owlroom --example factory_seed -- <db>`, which refuses any
 //! database outside the dev launcher's sandboxes; no Tauri command, IPC
 //! method or UI reaches it.
 //!
@@ -1254,7 +1254,7 @@ mod tests {
     #[test]
     fn seed_writes_a_factory_the_snapshot_reads() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         seed(&Database::open(&path).unwrap(), "/tmp/seed-shop").unwrap();
 
         // Read back through a fresh open, as the app does.
@@ -1352,7 +1352,7 @@ mod tests {
     #[test]
     fn the_seeded_factory_has_a_sensible_overview() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         seed(&Database::open(&path).unwrap(), "/tmp/seed-shop").unwrap();
         let db = Database::open(&path).unwrap();
         let all = db.list_factories().unwrap();

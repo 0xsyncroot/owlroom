@@ -33,11 +33,11 @@ use crate::env_provider::types::EnvMap;
 use crate::model::CodeTrust;
 
 /// Marker file name inside the worktree's git directory.
-const MARKER: &str = "claudette-untrusted";
+const MARKER: &str = "owlroom-untrusted";
 
 /// Set in the env of every process started in an untrusted workspace. Also
 /// how a [`ResolvedEnv`] tells an agent spawn what the database said.
-pub const ENV_UNTRUSTED: &str = "CLAUDETTE_CODE_UNTRUSTED";
+pub const ENV_UNTRUSTED: &str = "OWLROOM_CODE_UNTRUSTED";
 
 /// The error string on an env-provider source the gate skipped. Must not
 /// match `env_provider::is_trust_error_str`: that would offer the
@@ -94,7 +94,7 @@ pub fn trust_at(path: &Path) -> CodeTrust {
 
 fn unreadable(dir: &Path, error: &io::Error) -> CodeTrust {
     tracing::warn!(
-        target: "claudette::code_trust",
+        target: "owlroom::code_trust",
         dir = %dir.display(),
         %error,
         "could not read the untrusted-code marker; treating the code as untrusted"
@@ -140,7 +140,7 @@ pub fn for_workspace(db: &Database, workspace_id: &str) -> CodeTrust {
                 && let Err(error) = write_marker(worktree)
             {
                 tracing::warn!(
-                    target: "claudette::code_trust",
+                    target: "owlroom::code_trust",
                     workspace_id,
                     %error,
                     "could not restore the untrusted-code marker"
@@ -151,7 +151,7 @@ pub fn for_workspace(db: &Database, workspace_id: &str) -> CodeTrust {
         Ok(None) => CodeTrust::Untrusted,
         Err(error) => {
             tracing::warn!(
-                target: "claudette::code_trust",
+                target: "owlroom::code_trust",
                 workspace_id,
                 %error,
                 "could not read code_trust; treating the workspace as untrusted"
@@ -167,7 +167,7 @@ pub fn for_workspace_at(db_path: &Path, workspace_id: &str) -> CodeTrust {
         Ok(db) => for_workspace(&db, workspace_id),
         Err(error) => {
             tracing::warn!(
-                target: "claudette::code_trust",
+                target: "owlroom::code_trust",
                 workspace_id,
                 %error,
                 "could not open the database; treating the workspace as untrusted"

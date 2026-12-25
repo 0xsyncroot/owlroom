@@ -1,18 +1,18 @@
 //! Tauri commands for the "Claude flags" Settings section. The Settings UI
 //! reads the cached `claude --help` parse from `AppState`, then writes
 //! per-flag enable/value state into the same `app_settings` table the rest
-//! of Claudette persists user preferences in (see `claudette::claude_flags_store`).
+//! of Owlroom persists user preferences in (see `owlroom::claude_flags_store`).
 
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use claudette::claude_flags_store::{
+use owlroom::claude_flags_store::{
     self, FlagValue, clear_global_flag, clear_repo_override, set_global_flag, set_repo_override,
 };
-use claudette::claude_help::{ClaudeFlagDef, discover_claude_flags};
-use claudette::db::Database;
+use owlroom::claude_help::{ClaudeFlagDef, discover_claude_flags};
+use owlroom::db::Database;
 
 use crate::state::{AppState, ClaudeFlagDiscovery};
 

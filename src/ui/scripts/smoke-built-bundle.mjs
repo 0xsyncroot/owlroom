@@ -92,9 +92,9 @@ try {
   await page.addInitScript(() => {
     let nextCallbackId = 1;
     const callbacks = new Map();
-    window.__CLAUDETTE_SMOKE_UNKNOWN_INVOKES__ = [];
+    window.__OWLROOM_SMOKE_UNKNOWN_INVOKES__ = [];
     window.__TAURI_INTERNALS__ = {
-      invoke: async (command) => window.__CLAUDETTE_SMOKE_INVOKE__(command),
+      invoke: async (command) => window.__OWLROOM_SMOKE_INVOKE__(command),
       transformCallback: (callback, once = false) => {
         const id = nextCallbackId++;
         callbacks.set(id, { callback, once });
@@ -109,13 +109,13 @@ try {
         currentWebview: { label: "main" },
       },
     };
-    window.__CLAUDETTE_SMOKE_INVOKE__ = async (command) => {
+    window.__OWLROOM_SMOKE_INVOKE__ = async (command) => {
       switch (command) {
         case "load_initial_data":
           return {
             repositories: [],
             workspaces: [],
-            worktree_base_dir: "/tmp/claudette-smoke/workspaces",
+            worktree_base_dir: "/tmp/owlroom-smoke/workspaces",
             default_branches: {},
             last_messages: [],
             scm_cache: [],
@@ -153,7 +153,7 @@ try {
           // first useful diagnostic. We collect the unknown command and
           // let the Node side decide whether to fail the run after the
           // boot completes.
-          window.__CLAUDETTE_SMOKE_UNKNOWN_INVOKES__.push(command);
+          window.__OWLROOM_SMOKE_UNKNOWN_INVOKES__.push(command);
           return null;
       }
     };
@@ -162,7 +162,7 @@ try {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
   await page.waitForFunction(
     () =>
-      Boolean(window.__claudetteHijackBlocked) ||
+      Boolean(window.__owlroomHijackBlocked) ||
       (document.getElementById("root")?.childElementCount ?? 0) > 0,
     null,
     { timeout: timeoutMs },
@@ -177,11 +177,11 @@ try {
   // rather than a hard failure — the smoke is meant to catch *boot*
   // breakage; an unmocked but optional command shouldn't block PRs
   // unless we explicitly want it to.
-  const unknown = await page.evaluate(() => window.__CLAUDETTE_SMOKE_UNKNOWN_INVOKES__ || []);
+  const unknown = await page.evaluate(() => window.__OWLROOM_SMOKE_UNKNOWN_INVOKES__ || []);
   const dedup = Array.from(new Set(unknown));
   if (dedup.length > 0) {
     const msg = `Smoke saw unmocked Tauri invocations: ${dedup.join(", ")}`;
-    if (process.env.CLAUDETTE_SMOKE_STRICT === "1") {
+    if (process.env.OWLROOM_SMOKE_STRICT === "1") {
       throw new Error(msg);
     }
     console.warn(`warn: ${msg}`);

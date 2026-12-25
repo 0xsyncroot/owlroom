@@ -2,7 +2,7 @@
 // so theme authors can audit their palette end-to-end while porting. Mount
 // from the devtools console:
 //
-//     __CLAUDETTE_THEME_PROOF__()
+//     __OWLROOM_THEME_PROOF__()
 //
 // Close the overlay with Esc or by calling the function again.
 //
@@ -10,7 +10,7 @@
 
 import { __THEMEABLE_VARS } from "./theme";
 
-const OVERLAY_ID = "__claudette-theme-proof__";
+const OVERLAY_ID = "__owlroom-theme-proof__";
 
 // Group tokens for visual organization. Each entry is [section title, prefix-match-regex].
 // Anything that doesn't match a section appears under "Other".
@@ -102,7 +102,7 @@ function renderProof(): HTMLElement {
   title.textContent = "Theme proof — dev only";
   title.style.cssText = "font-size: 20px; margin: 0;";
   const hint = document.createElement("div");
-  hint.textContent = "Press Esc or call __CLAUDETTE_THEME_PROOF__() again to close.";
+  hint.textContent = "Press Esc or call __OWLROOM_THEME_PROOF__() again to close.";
   hint.style.cssText = "font-size: 11px; color: var(--text-muted);";
   header.append(title, hint);
   overlay.append(header);
@@ -190,8 +190,8 @@ export function toggleThemeProof(): void {
   document.body.append(overlay);
 }
 
-// Expose on window in dev builds. Same pattern as __CLAUDETTE_STORE__.
+// Expose on window in dev builds. Same pattern as __OWLROOM_STORE__.
 if (import.meta.env.DEV && typeof window !== "undefined") {
-  (window as unknown as Record<string, unknown>).__CLAUDETTE_THEME_PROOF__ =
+  (window as unknown as Record<string, unknown>).__OWLROOM_THEME_PROOF__ =
     toggleThemeProof;
 }

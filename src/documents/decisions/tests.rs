@@ -603,7 +603,7 @@ fn results_json_carries_the_rows_and_urls() {
     assert_eq!(r["decided"], "Use SQLite");
     assert_eq!(r["document"]["id"], id.as_str());
     assert_eq!(r["status"], "draft");
-    assert_eq!(r["url"], format!("claudette-doc://{id}/v1"));
+    assert_eq!(r["url"], format!("owlroom-doc://{id}/v1"));
 }
 
 #[test]

@@ -8,7 +8,7 @@ export interface ResolvedFlag {
 
 const DANGEROUS_FLAG = "--dangerously-skip-permissions";
 
-/// Mirror of `claudette::claude_flags_store::resolve_for_repo`. Repo state is
+/// Mirror of `owlroom::claude_flags_store::resolve_for_repo`. Repo state is
 /// the entries that have the `:override` sentinel set — the backend already
 /// filters by that, so any key present here wins over the matching global
 /// entry. Disabled flags are excluded; flags absent from `defs` are skipped;

@@ -1,5 +1,5 @@
 //! Stdio MCP server. Runs as a grandchild of the Tauri parent: the parent
-//! tells the Claude CLI (via `--mcp-config`) to spawn `claudette-tauri
+//! tells the Claude CLI (via `--mcp-config`) to spawn `owlroom-tauri
 //! --agent-mcp`, and the CLI hands stdin/stdout to that grandchild as the
 //! MCP transport. The grandchild authenticates back to the parent over a
 //! local socket whose address + token come in via env vars.
@@ -31,29 +31,29 @@ use crate::agent_mcp::tools::send_to_user::{
 };
 use crate::agent_mcp::tools::{documents, factory, factory_proposal, interaction, progress};
 
-pub const ENV_SOCKET_ADDR: &str = "CLAUDETTE_MCP_SOCKET";
+pub const ENV_SOCKET_ADDR: &str = "OWLROOM_MCP_SOCKET";
 /// Full bridge token. Set only in the MCP server's `--mcp-config` env block,
 /// never on the agent process env (every Bash child would inherit it).
-pub const ENV_TOKEN: &str = "CLAUDETTE_MCP_TOKEN";
+pub const ENV_TOKEN: &str = "OWLROOM_MCP_TOKEN";
 /// Hook-only bridge credential, set on the agent process env so Claude Code
 /// hook commands can post `HookEvent`s. The bridge rejects it for anything
 /// else.
-pub const ENV_HOOK_TOKEN: &str = "CLAUDETTE_HOOK_TOKEN";
+pub const ENV_HOOK_TOKEN: &str = "OWLROOM_HOOK_TOKEN";
 /// Set to `"true"` by the parent when the experimental "Owlroom MCP" feature
 /// is on. The grandchild has no DB access, so this env var is how it learns
 /// whether to advertise + accept the interaction tools (`ask_user`,
 /// `request_review`, `present_conclusion`). Absent / any other value = off.
-pub const ENV_INTERACTION_ENABLED: &str = "CLAUDETTE_MCP_INTERACTION";
+pub const ENV_INTERACTION_ENABLED: &str = "OWLROOM_MCP_INTERACTION";
 /// Set to `"true"` by the parent when documents are enabled at launch
 /// (`documents::settings::documents_enabled`). The grandchild lists the
 /// `doc_*` tools only then; the parent checks the setting again on every
 /// call. Absent / any other value = off.
-pub const ENV_DOCUMENTS_ENABLED: &str = "CLAUDETTE_MCP_DOCUMENTS";
+pub const ENV_DOCUMENTS_ENABLED: &str = "OWLROOM_MCP_DOCUMENTS";
 /// Set to `"true"` by the parent when rich blocks are enabled at launch
 /// ([`crate::agent_mcp::rich_blocks_enabled`]). The grandchild lists and serves
-/// the `claudette://rich-blocks` resource only then. Absent / any other value
+/// the `owlroom://rich-blocks` resource only then. Absent / any other value
 /// = off.
-pub const ENV_RICH_BLOCKS_ENABLED: &str = "CLAUDETTE_MCP_RICH_BLOCKS";
+pub const ENV_RICH_BLOCKS_ENABLED: &str = "OWLROOM_MCP_RICH_BLOCKS";
 pub const SEND_TO_USER_TOOL_NAME: &str = "send_to_user";
 pub const SCHEDULE_WAKEUP_TOOL_NAME: &str = "ScheduleWakeup";
 pub const CRON_CREATE_TOOL_NAME: &str = "CronCreate";
@@ -63,7 +63,7 @@ pub const MONITOR_TOOL_NAME: &str = "Monitor";
 pub const ASK_USER_TOOL_NAME: &str = "ask_user";
 pub const REQUEST_REVIEW_TOOL_NAME: &str = "request_review";
 pub const PRESENT_CONCLUSION_TOOL_NAME: &str = "present_conclusion";
-pub const SERVER_NAME: &str = "claudette";
+pub const SERVER_NAME: &str = "owlroom";
 
 /// What the stdio server reads from its env (the `--mcp-config` env block,
 /// see [`super::launch::server_entry`]).
@@ -209,7 +209,7 @@ fn initialize_result(interaction_enabled: bool, rich_blocks_enabled: bool) -> Va
         );
     }
     // `resources` only while rich blocks are on (the one resource is
-    // `claudette://rich-blocks`), so a session with them off initializes
+    // `owlroom://rich-blocks`), so a session with them off initializes
     // exactly as before the resource existed.
     let mut capabilities = json!({ "tools": {} });
     if rich_blocks_enabled {
@@ -329,7 +329,7 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
             "description": "REQUIRED way to ask the user a question in Owlroom. Ask one or more \
                            questions and BLOCK until they answer. Use this instead of asking in \
                            plain chat text, and instead of any native/built-in question tool \
-                           (e.g. AskUserQuestion) — `mcp__claudette__ask_user` is the correct \
+                           (e.g. AskUserQuestion) — `mcp__owlroom__ask_user` is the correct \
                            tool here. Renders as interactive option buttons in the Owlroom \
                            chat surface (the user can also type a freeform answer). Returns the \
                            user's answers keyed by question text.",
@@ -369,7 +369,7 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
             "description": "REQUIRED way to get the user's sign-off on a plan or decision in \
                            Owlroom. Ask the user to review and BLOCK until they respond with a \
                            verdict: approve, deny, or suggest changes (with an optional note). \
-                           Call `mcp__claudette__request_review` (not plain chat) before acting \
+                           Call `mcp__owlroom__request_review` (not plain chat) before acting \
                            on a plan or any consequential, hard-to-reverse decision. Returns the \
                            verdict and any note the user left.",
             "inputSchema": {
@@ -382,7 +382,7 @@ fn tools_list_result(interaction_enabled: bool, documents_enabled: bool) -> Valu
             }
         }, {
             "name": PRESENT_CONCLUSION_TOOL_NAME,
-            "description": "Call `mcp__claudette__present_conclusion` when you finish a unit of \
+            "description": "Call `mcp__owlroom__present_conclusion` when you finish a unit of \
                            work to present a final summary. Recorded in the transcript and \
                            surfaced to the user as a conclusion card. Does NOT block — use it as \
                            you wrap up, not to ask a question. List any produced files in \
@@ -790,7 +790,7 @@ async fn append_factory_tools(result: &mut Value, socket_addr: &str, token: &str
                     Ok(Ok(resp)) => resp.error.unwrap_or_else(|| "malformed reply".into()),
                 };
                 if !FACTORY_LIST_FAILURE_LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                    eprintln!("claudette agent-mcp: factory tools not listed: {why}");
+                    eprintln!("owlroom agent-mcp: factory tools not listed: {why}");
                 }
                 return;
             }
@@ -1090,9 +1090,9 @@ mod tests {
         );
         let listed = r[1]["result"]["resources"].as_array().unwrap();
         assert_eq!(listed.len(), 1);
-        assert_eq!(listed[0]["uri"], "claudette://rich-blocks");
+        assert_eq!(listed[0]["uri"], "owlroom://rich-blocks");
         let contents = &r[2]["result"]["contents"][0];
-        assert_eq!(contents["uri"], "claudette://rich-blocks");
+        assert_eq!(contents["uri"], "owlroom://rich-blocks");
         assert_eq!(contents["text"], resources::RICH_BLOCKS_RESOURCE);
         assert_eq!(r[3]["result"]["resourceTemplates"], json!([]));
     }
@@ -1105,7 +1105,7 @@ mod tests {
         assert_eq!(r[1]["result"]["resources"], json!([]));
         assert!(r[2].get("result").is_none());
         assert_eq!(r[2]["error"]["code"], error_codes::RESOURCE_NOT_FOUND);
-        assert_eq!(r[2]["error"]["data"]["uri"], "claudette://rich-blocks");
+        assert_eq!(r[2]["error"]["data"]["uri"], "owlroom://rich-blocks");
     }
 
     #[test]

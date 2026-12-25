@@ -22,7 +22,7 @@ interface DiagnosticsSettingsPayload {
 }
 
 // Coarse log levels the select offers. The Rust logging bootstrap
-// scopes these to Claudette's own crates and caps noisy dependency
+// scopes these to Owlroom's own crates and caps noisy dependency
 // targets like mdns_sd. Anything more exotic belongs in RUST_LOG.
 const LOG_LEVELS = [
   { value: "", label: "default" },

@@ -1,8 +1,8 @@
-//! CLI side of the GUI's discovery file. Reads `${state_dir}/Claudette/app.json`,
+//! CLI side of the GUI's discovery file. Reads `${state_dir}/Owlroom/app.json`,
 //! verifies the GUI's PID is still alive, and returns the IPC socket
 //! address + auth token.
 //!
-//! Mirrors `claudette-tauri/src/app_info.rs` — both files target the
+//! Mirrors `owlroom-tauri/src/app_info.rs` — both files target the
 //! same on-disk location with the same JSON shape. Stale records (PID
 //! gone, e.g. GUI crashed without unlinking) are reported as "GUI not
 //! running" rather than blindly dialed.
@@ -12,11 +12,11 @@ use std::path::PathBuf;
 use serde::Deserialize;
 
 const APP_INFO_FILENAME: &str = "app.json";
-const STATE_SUBDIR: &str = "Claudette";
+const STATE_SUBDIR: &str = "Owlroom";
 
 /// Discovery record persisted by the running GUI.
 ///
-/// Mirrors `claudette_tauri::app_info::AppInfo`. We re-declare the type
+/// Mirrors `owlroom_tauri::app_info::AppInfo`. We re-declare the type
 /// here rather than depending on the GUI crate so the CLI doesn't pull
 /// `tauri` (and a webview) into its build.
 #[derive(Debug, Clone, Deserialize)]
@@ -24,14 +24,14 @@ pub struct AppInfo {
     pub pid: u32,
     pub socket: String,
     pub token: String,
-    /// `claudette` package version of the running GUI. Surfaced by
-    /// `claudette version` for triage; not currently used for compat
+    /// `owlroom` package version of the running GUI. Surfaced by
+    /// `owlroom version` for triage; not currently used for compat
     /// gating.
     #[serde(default)]
     #[allow(dead_code)]
     pub app_version: String,
     /// ISO 8601 (or epoch-prefixed) instant the GUI started writing
-    /// this record. Surfaced by `claudette status` (future) for
+    /// this record. Surfaced by `owlroom status` (future) for
     /// triage.
     #[serde(default)]
     #[allow(dead_code)]
@@ -109,7 +109,7 @@ fn pid_alive(pid: u32) -> bool {
 
 #[cfg(windows)]
 fn pid_alive(pid: u32) -> bool {
-    // Mirrors `claudette-tauri::boot_probation::is_pid_alive`: open the
+    // Mirrors `owlroom-tauri::boot_probation::is_pid_alive`: open the
     // process with the most narrowly scoped right that lets us call
     // `GetExitCodeProcess`, then treat `STILL_ACTIVE` (259) as "alive"
     // and any other exit code (or `OpenProcess` returning NULL because

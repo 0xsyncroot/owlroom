@@ -29,7 +29,7 @@ pub async fn detect_shell() -> Result<String, String> {
     Ok(shell)
 }
 
-/// Configure the standard environment variables for a Claudette PTY session.
+/// Configure the standard environment variables for an Owlroom PTY session.
 ///
 /// xterm.js implements xterm-compatible escape sequences, so we set `TERM`
 /// accordingly. Without this, release builds launched from Dock/Finder
@@ -37,13 +37,13 @@ pub async fn detect_shell() -> Result<String, String> {
 /// input and broken `clear`/`tput`.
 fn configure_pty_env(cmd: &mut CommandBuilder) {
     cmd.env("TERM", "xterm-256color");
-    cmd.env("CLAUDETTE_PTY", "1");
+    cmd.env("OWLROOM_PTY", "1");
 }
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 #[tracing::instrument(
-    target = "claudette::pty",
+    target = "owlroom::pty",
     skip(on_output, app, state),
     fields(
         workspace_id = %workspace_id,
@@ -81,7 +81,7 @@ pub async fn spawn_pty(
     // which is exactly the symptom we just fixed at creation time. Strip
     // here too so existing workspaces open in the right directory without
     // a data migration.
-    let working_dir = claudette::path::strip_verbatim_prefix(&working_dir).to_string();
+    let working_dir = owlroom::path::strip_verbatim_prefix(&working_dir).to_string();
 
     // Use our own shell detection rather than portable-pty's
     // `new_default_prog()`. The portable-pty default is `$SHELL`-or-/bin/sh
@@ -100,7 +100,7 @@ pub async fn spawn_pty(
     // Unlike the agent spawn path, the PTY hosts an interactive shell that
     // runs the user's profile — so ~/.zprofile / ~/.bashrc / direnv shell
     // hooks will ALSO layer env on top of whatever we set here. The result
-    // is: our CLAUDETTE_* markers + direnv/mise/dotenv/nix-devshell env is
+    // is: our OWLROOM_* markers + direnv/mise/dotenv/nix-devshell env is
     // the "base" the shell inherits; the user's shell profile runs after
     // and can override/add if they want.
     // Look up repo_id once: same DB open feeds both the per-repo
@@ -108,7 +108,7 @@ pub async fn spawn_pty(
     // routes per-repo plugin overrides (Environment subsection of
     // Repo Settings) through to the runtime.
     let (repo_id_opt, disabled_env_providers) = {
-        use claudette::db::Database;
+        use owlroom::db::Database;
         Database::open(&state.db_path)
             .ok()
             .map(|db| {
@@ -131,14 +131,14 @@ pub async fn spawn_pty(
             })
             .unwrap_or_else(|| (None, Default::default()))
     };
-    let ws_info = claudette::plugin_runtime::host_api::WorkspaceInfo {
+    let ws_info = owlroom::plugin_runtime::host_api::WorkspaceInfo {
         id: workspace_id.clone(),
         name: workspace_name.clone(),
         branch: branch_name.clone(),
         worktree_path: working_dir.clone(),
         repo_path: root_path.clone(),
         repo_id: repo_id_opt,
-        code_trust: Some(claudette::code_trust::for_workspace_at(
+        code_trust: Some(owlroom::code_trust::for_workspace_at(
             &state.db_path,
             &workspace_id,
         )),
@@ -146,12 +146,12 @@ pub async fn spawn_pty(
     let mut resolved_env = {
         // Snapshot the plugin registry — `plugins_snapshot` releases
         // the outer RwLock immediately so opening the Plugins
-        // settings page (which awaits `list_claudette_plugins`) is
+        // settings page (which awaits `list_owlroom_plugins`) is
         // never blocked by a slow PTY-spawn env resolve.
         let registry = state.plugins_snapshot().await;
         let (progress, output) =
             crate::commands::env::make_env_sinks(app.clone(), workspace_id.clone());
-        claudette::env_provider::resolve_with_registry_streaming(
+        owlroom::env_provider::resolve_with_registry_streaming(
             &registry,
             &state.env_cache,
             std::path::Path::new(&working_dir),
@@ -167,7 +167,7 @@ pub async fn spawn_pty(
     // sees them. Reopening the DB here mirrors the rest of pty.rs — every
     // Tauri command opens its own `rusqlite::Connection` because the type
     // isn't `Send`.
-    if let Ok(db) = claudette::db::Database::open(&state.db_path) {
+    if let Ok(db) = owlroom::db::Database::open(&state.db_path) {
         crate::commands::env::merge_workspace_input_env(&db, &workspace_id, &mut resolved_env);
     }
     crate::commands::env::register_resolved_with_watcher(
@@ -179,7 +179,7 @@ pub async fn spawn_pty(
 
     // When the env-nix-devshell provider detects a devshell for this
     // workspace, spawn the terminal as plain `nix develop` so it lands in
-    // the workspace's own devshell — not whatever devshell the Claudette
+    // the workspace's own devshell — not whatever devshell the Owlroom
     // process inherited at launch. The wrap fires whenever the provider
     // is enabled and a `flake.nix` / `shell.nix` is present;
     // `nix_develop_wrap` returns `None` (plain shell) only when there is
@@ -195,10 +195,8 @@ pub async fn spawn_pty(
     // shell profile (oh-my-zsh, `nix-daemon.sh`, and on nix-darwin the
     // `/etc/zshenv` `set-environment` reset), which hard-overwrites
     // `PATH` and strips the devshell back out. See issue #915.
-    let nix_develop_argv = claudette::env_provider::nix_develop_wrap(
-        std::path::Path::new(&working_dir),
-        &resolved_env,
-    );
+    let nix_develop_argv =
+        owlroom::env_provider::nix_develop_wrap(std::path::Path::new(&working_dir), &resolved_env);
     let wrapped_in_nix_develop = nix_develop_argv.is_some();
     let mut cmd = match nix_develop_argv {
         Some(argv) => {
@@ -222,14 +220,14 @@ pub async fn spawn_pty(
                 // the terminal. Mirrors the agent spawn path's
                 // `apply_resolved_env_to_command`.
                 Some(val) if k.as_str() == "PATH" => {
-                    cmd.env("PATH", claudette::env::merge_path_with_enriched(val));
+                    cmd.env("PATH", owlroom::env::merge_path_with_enriched(val));
                 }
                 // A provider that *unsets* PATH must not leave the terminal
                 // with no PATH at all (a broken interactive shell). Fall
                 // back to the enriched base — the same way the agent spawn
                 // path's `agent_path` ignores a PATH removal.
                 None if k.as_str() == "PATH" => {
-                    cmd.env("PATH", claudette::env::enriched_path());
+                    cmd.env("PATH", owlroom::env::enriched_path());
                 }
                 Some(val) => cmd.env(k, val),
                 // portable-pty's CommandBuilder inherits the base env, so
@@ -242,8 +240,8 @@ pub async fn spawn_pty(
     }
 
     // Set workspace context env vars for scripts and tools. Applied AFTER
-    // resolved_env so CLAUDETTE_* markers always win.
-    let ws_env = claudette::env::WorkspaceEnv {
+    // resolved_env so OWLROOM_* markers always win.
+    let ws_env = owlroom::env::WorkspaceEnv {
         workspace_name,
         workspace_id,
         workspace_path: working_dir.clone(),
@@ -261,7 +259,7 @@ pub async fn spawn_pty(
         .spawn_command(cmd)
         .map_err(|e| format!("Failed to spawn shell: {e}"))?;
 
-    claudette::process::ends_with_us::terminal(child.process_id());
+    owlroom::process::ends_with_us::terminal(child.process_id());
 
     // Drop slave — we only need the master side.
     drop(pair.slave);
@@ -361,7 +359,7 @@ fn start_reader(
     let exit_emit = emit.clone();
     let exit_channel = on_output.clone();
     let mut offset = 0u64;
-    claudette::claude_sessions::spawn_reader(
+    owlroom::claude_sessions::spawn_reader(
         reader,
         move |data| match &on_output {
             Some(channel) => {
@@ -742,7 +740,7 @@ mod tests {
 
     #[test]
     fn pty_spawn_emits_expected_output() {
-        let (master, mut child, reader) = open_sh("printf claudette-pty-ok");
+        let (master, mut child, reader) = open_sh("printf owlroom-pty-ok");
 
         // Read until the child prints its payload and closes the PTY.
         let bytes = read_with_deadline(reader, Duration::from_secs(5));
@@ -754,7 +752,7 @@ mod tests {
 
         let s = String::from_utf8_lossy(&bytes);
         assert!(
-            s.contains("claudette-pty-ok"),
+            s.contains("owlroom-pty-ok"),
             "expected PTY output to contain marker, got: {s:?}"
         );
     }

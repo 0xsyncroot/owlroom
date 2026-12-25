@@ -300,7 +300,7 @@ impl PtyAliases {
         }
         output.awaits_snapshot = false;
         let Some(bytes) = output_bytes(&payload) else {
-            tracing::warn!(target: "claudette::remote", "unreadable terminal output from a peer");
+            tracing::warn!(target: "owlroom::remote", "unreadable terminal output from a peer");
             return None;
         };
         let offset = payload.get("offset").and_then(Value::as_u64);
@@ -456,7 +456,7 @@ fn is_snapshot(payload: &Value) -> bool {
 /// that does not know the encoding.
 fn output_bytes(payload: &Value) -> Option<Vec<u8>> {
     if let Some(b64) = payload.get("b64").and_then(Value::as_str) {
-        return claudette::base64_decode(b64).ok();
+        return owlroom::base64_decode(b64).ok();
     }
     payload
         .get("data")?

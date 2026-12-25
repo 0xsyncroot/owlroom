@@ -148,11 +148,11 @@ impl PlatformSpeechEngine for DefaultPlatformSpeechEngine {
         let result = windows_speech::transcribe_wav_path(&wav_path);
         if let Err(error) = &result {
             // Funnel everything we know about the failure through the global
-            // tracing pipeline (`claudette::logging`). The daily-rotated log
+            // tracing pipeline (`owlroom::logging`). The daily-rotated log
             // file under Settings → Diagnostics → Open log directory captures
             // the structured fields, so no parallel debug-file scheme.
             tracing::warn!(
-                target: "claudette::voice::platform_speech::windows",
+                target: "owlroom::voice::platform_speech::windows",
                 sample_count,
                 sample_rate,
                 wav = %wav_path.display(),
@@ -188,7 +188,7 @@ impl PlatformSpeechEngine for DefaultPlatformSpeechEngine {
 #[cfg(any(target_os = "macos", windows))]
 fn temp_wav_path() -> std::path::PathBuf {
     std::env::temp_dir().join(format!(
-        "claudette-platform-speech-{}-{}.wav",
+        "owlroom-platform-speech-{}-{}.wav",
         std::process::id(),
         uuid::Uuid::new_v4()
     ))
@@ -222,9 +222,9 @@ fn native_status(prepare: bool) -> PlatformSpeechAvailability {
     let mut engine = 0_i32;
     let mut message = std::ptr::null_mut();
     if prepare {
-        unsafe { claudette_platform_speech_prepare(&mut code, &mut engine, &mut message) };
+        unsafe { owlroom_platform_speech_prepare(&mut code, &mut engine, &mut message) };
     } else {
-        unsafe { claudette_platform_speech_status(&mut code, &mut engine, &mut message) };
+        unsafe { owlroom_platform_speech_status(&mut code, &mut engine, &mut message) };
     }
     let message = unsafe { take_c_string(message) }
         .unwrap_or_else(|| "Apple speech status unavailable".to_string());
@@ -242,7 +242,7 @@ fn transcribe_wav_path(path: &Path) -> Result<String, String> {
     let mut text_ptr = std::ptr::null_mut();
     let mut message_ptr = std::ptr::null_mut();
     unsafe {
-        claudette_platform_speech_transcribe_file(
+        owlroom_platform_speech_transcribe_file(
             path.as_ptr(),
             &mut code,
             &mut engine,
@@ -294,36 +294,36 @@ unsafe fn take_c_string(pointer: *mut std::ffi::c_char) -> Option<String> {
     let value = unsafe { std::ffi::CStr::from_ptr(pointer) }
         .to_string_lossy()
         .into_owned();
-    unsafe { claudette_platform_speech_free_string(pointer) };
+    unsafe { owlroom_platform_speech_free_string(pointer) };
     Some(value)
 }
 
 #[cfg(target_os = "macos")]
 pub(crate) fn cancel_active_transcription() {
-    unsafe { claudette_platform_speech_cancel() };
+    unsafe { owlroom_platform_speech_cancel() };
 }
 
 #[cfg(target_os = "macos")]
 unsafe extern "C" {
-    fn claudette_platform_speech_status(
+    fn owlroom_platform_speech_status(
         code: *mut i32,
         engine: *mut i32,
         message: *mut *mut std::ffi::c_char,
     );
-    fn claudette_platform_speech_prepare(
+    fn owlroom_platform_speech_prepare(
         code: *mut i32,
         engine: *mut i32,
         message: *mut *mut std::ffi::c_char,
     );
-    fn claudette_platform_speech_transcribe_file(
+    fn owlroom_platform_speech_transcribe_file(
         path: *const std::ffi::c_char,
         code: *mut i32,
         engine: *mut i32,
         text: *mut *mut std::ffi::c_char,
         message: *mut *mut std::ffi::c_char,
     );
-    fn claudette_platform_speech_free_string(pointer: *mut std::ffi::c_char);
-    fn claudette_platform_speech_cancel();
+    fn owlroom_platform_speech_free_string(pointer: *mut std::ffi::c_char);
+    fn owlroom_platform_speech_cancel();
 }
 
 // Windows speech recognition bridge — drives SAPI 5.4's in-process
@@ -415,7 +415,7 @@ mod windows_speech {
             Ok(metadata) if metadata.len() < 44 => {
                 let len = metadata.len();
                 tracing::error!(
-                    target: "claudette::voice::platform_speech::windows",
+                    target: "owlroom::voice::platform_speech::windows",
                     wav = %wav_path.display(),
                     bytes = len,
                     "Recorded WAV is shorter than a RIFF header — audio capture produced no usable data",
@@ -427,7 +427,7 @@ mod windows_speech {
             }
             Err(err) => {
                 tracing::error!(
-                    target: "claudette::voice::platform_speech::windows",
+                    target: "owlroom::voice::platform_speech::windows",
                     wav = %wav_path.display(),
                     error = %err,
                     "Recorded WAV is not readable",
@@ -442,7 +442,7 @@ mod windows_speech {
 
         let _com = ComApartment::initialize().map_err(|hr| {
             tracing::error!(
-                target: "claudette::voice::platform_speech::windows",
+                target: "owlroom::voice::platform_speech::windows",
                 hresult = %format!("0x{:08x}", hr),
                 "CoInitializeEx failed",
             );
@@ -457,7 +457,7 @@ mod windows_speech {
                 message,
             }) => {
                 tracing::error!(
-                    target: "claudette::voice::platform_speech::windows",
+                    target: "owlroom::voice::platform_speech::windows",
                     wav = %wav_path.display(),
                     stage = %stage,
                     hresult = %format!("0x{hresult:08x}"),
@@ -608,7 +608,7 @@ mod windows_speech {
         loop {
             if started.elapsed() > RECOGNITION_DEADLINE {
                 tracing::warn!(
-                    target: "claudette::voice::platform_speech::windows",
+                    target: "owlroom::voice::platform_speech::windows",
                     "SAPI event loop hit RECOGNITION_DEADLINE without SPEI_END_SR_STREAM",
                 );
                 break;
@@ -842,11 +842,11 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires CLAUDETTE_PLATFORM_SPEECH_SAMPLE_WAV and macOS speech permissions"]
+    #[ignore = "requires OWLROOM_PLATFORM_SPEECH_SAMPLE_WAV and macOS speech permissions"]
     fn ignored_platform_speech_transcribes_fixture_wav() {
-        let sample_path = std::env::var_os("CLAUDETTE_PLATFORM_SPEECH_SAMPLE_WAV")
+        let sample_path = std::env::var_os("OWLROOM_PLATFORM_SPEECH_SAMPLE_WAV")
             .map(std::path::PathBuf::from)
-            .expect("set CLAUDETTE_PLATFORM_SPEECH_SAMPLE_WAV to a short speech WAV");
+            .expect("set OWLROOM_PLATFORM_SPEECH_SAMPLE_WAV to a short speech WAV");
 
         let transcript = transcribe_wav_path(&sample_path).expect("transcribe fixture");
 

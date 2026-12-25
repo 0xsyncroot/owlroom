@@ -14,7 +14,7 @@ use crate::db::{Database, retry_on_busy};
 use crate::model::{Factory, FactoryEventKind, SpawnDecision};
 
 /// Complete every open owner action of the factory tagged `action_key`,
-/// as Claudette (not the owner): an `owner_action_done` with `reason` as
+/// as Owlroom (not the owner): an `owner_action_done` with `reason` as
 /// its body and `data.reason`. On a connection inside a write transaction.
 pub(super) fn close_owner_actions_in(
     conn: &Connection,

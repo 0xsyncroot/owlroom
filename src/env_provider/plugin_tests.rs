@@ -922,7 +922,7 @@ fn direnv_export_strip_is_prefix_based_for_future_markers() {
 fn direnv_export_strip_handles_failed_use_flake_payload() {
     // Reproduces the exact wire-shape `direnv export json` returns
     // when the .envrc body failed (e.g. `use flake` couldn't find
-    // `nix` because launchd-launched Claudette's host_exec PATH
+    // `nix` because launchd-launched Owlroom's host_exec PATH
     // didn't recover the user's nix profile). direnv emits ONLY the
     // four memos and no real env. Pre-fix, this leaked into the PTY,
     // tricking the shell hook into a no-op. Post-fix, the dispatcher
@@ -1808,7 +1808,7 @@ async fn integration_direnv_export_returns_env() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::write(
         tmp.path().join(".envrc"),
-        "export CLAUDETTE_DIRENV_TEST=hello\n",
+        "export OWLROOM_DIRENV_TEST=hello\n",
     )
     .unwrap();
 
@@ -1862,10 +1862,10 @@ async fn integration_direnv_export_returns_env() {
     assert_eq!(
         resolved
             .vars
-            .get("CLAUDETTE_DIRENV_TEST")
+            .get("OWLROOM_DIRENV_TEST")
             .and_then(|v| v.as_deref()),
         Some("hello"),
-        "expected CLAUDETTE_DIRENV_TEST=hello in merged env; full resolved = {resolved:#?}"
+        "expected OWLROOM_DIRENV_TEST=hello in merged env; full resolved = {resolved:#?}"
     );
     // End-to-end strip pin: real `direnv export json` always emits
     // DIRENV_DIR / DIRENV_FILE / DIRENV_DIFF / DIRENV_WATCHES memos.
@@ -1892,7 +1892,7 @@ async fn integration_mise_export_returns_env() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::write(
         tmp.path().join("mise.toml"),
-        "[env]\nCLAUDETTE_MISE_TEST = \"world\"\n",
+        "[env]\nOWLROOM_MISE_TEST = \"world\"\n",
     )
     .unwrap();
 
@@ -1940,7 +1940,7 @@ async fn integration_mise_export_returns_env() {
     assert_eq!(
         resolved
             .vars
-            .get("CLAUDETTE_MISE_TEST")
+            .get("OWLROOM_MISE_TEST")
             .and_then(|v| v.as_deref()),
         Some("world"),
     );
@@ -1958,7 +1958,7 @@ async fn integration_direnv_untrusted_repo_surfaces_blocked_error() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::write(
         tmp.path().join(".envrc"),
-        "export CLAUDETTE_DIRENV_DENY=oops\n",
+        "export OWLROOM_DIRENV_DENY=oops\n",
     )
     .unwrap();
 
@@ -2020,7 +2020,7 @@ async fn integration_direnv_untrusted_repo_surfaces_blocked_error() {
     );
     assert_eq!(direnv_source.vars_contributed, 0);
     assert!(
-        !resolved.vars.contains_key("CLAUDETTE_DIRENV_DENY"),
+        !resolved.vars.contains_key("OWLROOM_DIRENV_DENY"),
         "no vars should leak from a blocked .envrc"
     );
 }
@@ -2040,7 +2040,7 @@ async fn integration_direnv_trusted_repo_retries_after_blocked() {
     let _scoped = ScopedHome::new();
 
     let tmp = tempfile::tempdir().unwrap();
-    let envrc = "export CLAUDETTE_DIRENV_AUTO=yes\n";
+    let envrc = "export OWLROOM_DIRENV_AUTO=yes\n";
     std::fs::write(tmp.path().join(".envrc"), envrc).unwrap();
 
     let plugin_dir = tempfile::tempdir().unwrap();
@@ -2090,7 +2090,7 @@ async fn integration_direnv_trusted_repo_retries_after_blocked() {
     assert_eq!(
         resolved
             .vars
-            .get("CLAUDETTE_DIRENV_AUTO")
+            .get("OWLROOM_DIRENV_AUTO")
             .and_then(|v| v.as_deref()),
         Some("yes"),
     );
@@ -2104,7 +2104,7 @@ async fn integration_direnv_changed_envrc_digest_prompts_again() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::write(
         tmp.path().join(".envrc"),
-        "export CLAUDETTE_DIRENV_CHANGED=yes\n",
+        "export OWLROOM_DIRENV_CHANGED=yes\n",
     )
     .unwrap();
 
@@ -2152,7 +2152,7 @@ async fn integration_direnv_changed_envrc_digest_prompts_again() {
         direnv_source.error
     );
     assert!(
-        !resolved.vars.contains_key("CLAUDETTE_DIRENV_CHANGED"),
+        !resolved.vars.contains_key("OWLROOM_DIRENV_CHANGED"),
         "vars must not leak from a changed unapproved .envrc"
     );
 }
@@ -2167,7 +2167,7 @@ async fn integration_mise_untrusted_repo_surfaces_untrusted_error() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::write(
         tmp.path().join("mise.toml"),
-        "[env]\nCLAUDETTE_MISE_DENY = \"nope\"\n",
+        "[env]\nOWLROOM_MISE_DENY = \"nope\"\n",
     )
     .unwrap();
 
@@ -2230,7 +2230,7 @@ async fn integration_mise_untrusted_repo_surfaces_untrusted_error() {
         "tightened plugin must drop the duplicate parse-error header; got: {err}"
     );
     assert_eq!(mise_source.vars_contributed, 0);
-    assert!(!resolved.vars.contains_key("CLAUDETTE_MISE_DENY"));
+    assert!(!resolved.vars.contains_key("OWLROOM_MISE_DENY"));
 }
 
 /// `repo_trust = "allow"` must retry after `mise trust` when the
@@ -2244,7 +2244,7 @@ async fn integration_mise_trusted_repo_retries_after_untrusted() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::write(
         tmp.path().join("mise.toml"),
-        "[env]\nCLAUDETTE_MISE_AUTO = \"yes\"\n",
+        "[env]\nOWLROOM_MISE_AUTO = \"yes\"\n",
     )
     .unwrap();
 
@@ -2292,7 +2292,7 @@ async fn integration_mise_trusted_repo_retries_after_untrusted() {
     assert_eq!(
         resolved
             .vars
-            .get("CLAUDETTE_MISE_AUTO")
+            .get("OWLROOM_MISE_AUTO")
             .and_then(|v| v.as_deref()),
         Some("yes"),
     );
@@ -2303,10 +2303,10 @@ async fn integration_mise_trusted_repo_retries_after_untrusted() {
 /// `nix print-dev-env --json` on a fresh flake with a nixpkgs input
 /// evaluates the flake from scratch; that's ~3s with warm nixpkgs in
 /// the store and 10–60s cold. Too slow for the default fast-test loop,
-/// so this is `#[ignore]`-gated plus a `CLAUDETTE_SLOW_TESTS=1`
+/// so this is `#[ignore]`-gated plus an `OWLROOM_SLOW_TESTS=1`
 /// backstop. Run it explicitly:
 ///
-///   CLAUDETTE_SLOW_TESTS=1 cargo test -p claudette \
+///   OWLROOM_SLOW_TESTS=1 cargo test -p owlroom \
 ///     integration_nix_devshell_export_returns_env -- --ignored --nocapture
 ///
 /// The env-var check exists so `cargo test -- --include-ignored` on a
@@ -2316,12 +2316,12 @@ async fn integration_mise_trusted_repo_retries_after_untrusted() {
 /// Nix), so this test only compiles into the binary on Linux + macOS
 /// where Nix is installed.
 #[cfg(has_nix)]
-#[ignore = "slow: needs nix + network; run with CLAUDETTE_SLOW_TESTS=1 -- --ignored"]
+#[ignore = "slow: needs nix + network; run with OWLROOM_SLOW_TESTS=1 -- --ignored"]
 #[tokio::test]
 async fn integration_nix_devshell_export_returns_env() {
-    if std::env::var("CLAUDETTE_SLOW_TESTS").ok().as_deref() != Some("1") {
+    if std::env::var("OWLROOM_SLOW_TESTS").ok().as_deref() != Some("1") {
         eprintln!(
-            "integration_nix_devshell_export_returns_env: skipped (set CLAUDETTE_SLOW_TESTS=1 to run)"
+            "integration_nix_devshell_export_returns_env: skipped (set OWLROOM_SLOW_TESTS=1 to run)"
         );
         return;
     }
@@ -2362,7 +2362,7 @@ async fn integration_nix_devshell_export_returns_env() {
     in {
       devShells = forAll (system:
         let pkgs = nixpkgs.legacyPackages.${system};
-        in { default = pkgs.mkShellNoCC { CLAUDETTE_NIX_TEST = "ok"; }; });
+        in { default = pkgs.mkShellNoCC { OWLROOM_NIX_TEST = "ok"; }; });
     };
 }
 "#,
@@ -2410,10 +2410,10 @@ async fn integration_nix_devshell_export_returns_env() {
     assert_eq!(
         resolved
             .vars
-            .get("CLAUDETTE_NIX_TEST")
+            .get("OWLROOM_NIX_TEST")
             .and_then(|v| v.as_deref()),
         Some("ok"),
-        "expected CLAUDETTE_NIX_TEST=ok in merged env; full resolved = {resolved:#?}"
+        "expected OWLROOM_NIX_TEST=ok in merged env; full resolved = {resolved:#?}"
     );
 
     // #915: the devshell's real PATH must be recovered via the

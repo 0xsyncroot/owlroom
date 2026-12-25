@@ -14,7 +14,7 @@ fn link(number: i64) -> NewReviewLink<'static> {
 
 fn file_db() -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&make_repo("r1", "/tmp/r1", "r1"))
         .unwrap();

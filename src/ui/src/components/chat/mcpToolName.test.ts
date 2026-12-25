@@ -36,11 +36,11 @@ describe("parseMcpToolName", () => {
   });
 
   it("supports single-underscore Antigravity MCP tool names as a fallback", () => {
-    expect(parseMcpToolName("mcp_claudette_send_to_user")).toEqual({
-      server: "claudette",
+    expect(parseMcpToolName("mcp_owlroom_send_to_user")).toEqual({
+      server: "owlroom",
       tool: "send_to_user",
     });
-    expect(isMcpToolName("mcp_claudette_send_to_user")).toBe(true);
-    expect(parseMcpToolName("mcp_claudette")).toBeNull();
+    expect(isMcpToolName("mcp_owlroom_send_to_user")).toBe(true);
+    expect(parseMcpToolName("mcp_owlroom")).toBeNull();
   });
 });

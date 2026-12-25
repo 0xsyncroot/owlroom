@@ -1,14 +1,14 @@
-//! Child runs registered by `claudette agent run`: Tauri commands for the
+//! Child runs registered by `owlroom agent run`: Tauri commands for the
 //! GUI and the `child_run.*` IPC handlers. Logic lives in
-//! `claudette::child_run`; this module opens the DB, wires the host's
+//! `owlroom::child_run`; this module opens the DB, wires the host's
 //! credential registry and log directory, and emits `child-run-updated` for
 //! every row that changes.
 
-use claudette::child_run::{
+use owlroom::child_run::{
     self, ChildRunHost, FinishParams, PollParams, StartParams, UpdateParams, parse_params,
 };
-use claudette::db::{ChildRunWrite, Database};
-use claudette::model::ChildRun;
+use owlroom::db::{ChildRunWrite, Database};
+use owlroom::model::ChildRun;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -78,7 +78,7 @@ pub(crate) fn remote_request_stop(
     Ok(Value::Null)
 }
 
-/// Ask a run's launcher to stop its child. Claudette never signals the
+/// Ask a run's launcher to stop its child. Owlroom never signals the
 /// process itself; the launcher sees the flag through `child_run.poll`.
 #[tauri::command]
 pub async fn request_child_run_stop(

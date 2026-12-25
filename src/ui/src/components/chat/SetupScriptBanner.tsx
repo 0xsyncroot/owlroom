@@ -35,7 +35,7 @@ export function SetupScriptBanner({ outcome, messageId }: Props) {
   const isRunning = outcome.status === "running";
   const isFailure = outcome.status === "failed" || outcome.status === "timed-out";
   const hasOutput = outcome.output.trim().length > 0;
-  const storageKey = `claudette.setupScriptBanner.expanded:${messageId}`;
+  const storageKey = `owlroom.setupScriptBanner.expanded:${messageId}`;
   const bodyId = `${storageKey}-body`;
 
   const elapsedSeconds = useElapsedSeconds(isRunning);

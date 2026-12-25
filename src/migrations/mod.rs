@@ -434,4 +434,9 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("20261224175800_native_session_usage.sql"),
         legacy_version: None,
     },
+    Migration {
+        id: "20261225032101_owlroom_setting_names",
+        sql: include_str!("20261225032101_owlroom_setting_names.sql"),
+        legacy_version: None,
+    },
 ];

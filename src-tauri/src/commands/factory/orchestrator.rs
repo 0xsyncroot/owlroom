@@ -4,7 +4,7 @@
 //!
 //! Every public operation has an `&AppHandle` form (for the MCP tools and
 //! the IPC/CLI) and a `*_with(&Host, ..)` form the tests drive with a fake
-//! host. Policy lives in `claudette::factory`; this module sequences the
+//! host. Policy lives in `owlroom::factory`; this module sequences the
 //! core calls around workspace, session and send side effects.
 //!
 //! A spawn, in order: validate and render the prompt (nothing created yet),
@@ -19,15 +19,13 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use claudette::agent::{AgentEvent, StreamEvent};
-use claudette::db::Database;
-use claudette::factory::orchestration::{self as orch, TurnEnd, TurnEndAction};
-use claudette::factory::recipe::{
-    self, PromptVars, ResolvedRole, describe_standing_permissions_for,
-};
-use claudette::factory::runs::{self, PlanRun, RunOutcome, SettleResult};
-use claudette::factory::{FactoryError, state as fstate};
-use claudette::model::{
+use owlroom::agent::{AgentEvent, StreamEvent};
+use owlroom::db::Database;
+use owlroom::factory::orchestration::{self as orch, TurnEnd, TurnEndAction};
+use owlroom::factory::recipe::{self, PromptVars, ResolvedRole, describe_standing_permissions_for};
+use owlroom::factory::runs::{self, PlanRun, RunOutcome, SettleResult};
+use owlroom::factory::{FactoryError, state as fstate};
+use owlroom::model::{
     BlockingFinding, DeliveryMode, Factory, FactoryRun, FactoryTask, PromptSource, RecipeAgent,
     RoleKind, RunStatus, SessionStatus,
 };
@@ -169,7 +167,7 @@ pub(super) fn open(host: &Host) -> OrchResult<Database> {
 
 /// The level a role's runs are sent at: the recipe's, except that review
 /// and merge-review roles never get more than `review` (D30), whatever a
-/// repository's `.claudette.json` says.
+/// repository's `.owlroom.json` says.
 pub(super) fn permission_for(role: &ResolvedRole) -> String {
     orch::clamp_role_level(role.kind, &role.permission)
 }
@@ -198,7 +196,7 @@ fn worker_session_name(
     task: &FactoryTask,
     agent: &RecipeAgent,
 ) -> String {
-    claudette::factory::session_identity::worker_session_name(
+    owlroom::factory::session_identity::worker_session_name(
         kind,
         &task.title,
         role,
@@ -264,10 +262,10 @@ pub(super) fn resolve(
 }
 
 /// The repository's base branch: its setting, else what git reports.
-pub(super) async fn base_branch(repo: &claudette::model::Repository) -> String {
+pub(super) async fn base_branch(repo: &owlroom::model::Repository) -> String {
     match repo.base_branch.as_deref() {
         Some(b) if !b.trim().is_empty() => b.to_string(),
-        _ => claudette::git::default_branch(&repo.path, repo.default_remote.as_deref())
+        _ => owlroom::git::default_branch(&repo.path, repo.default_remote.as_deref())
             .await
             .unwrap_or_else(|_| "main".to_string()),
     }
@@ -277,7 +275,7 @@ pub(super) async fn base_branch(repo: &claudette::model::Repository) -> String {
 /// branch in `IntegrationBranch` mode, else the repository's base branch.
 pub(super) async fn effective_task_base_branch(
     factory: &Factory,
-    repo: &claudette::model::Repository,
+    repo: &owlroom::model::Repository,
 ) -> String {
     if let Some(branch) = worker_base_branch_override(factory) {
         return branch.to_string();
@@ -371,7 +369,7 @@ pub(super) fn fail_spawn(
     }) {
         Ok(_) => {}
         Err(e) => tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             run_id = %run.id,
             error = %e,
             "could not settle a run whose spawn failed; reconcile will"
@@ -389,7 +387,7 @@ fn link_provisioning(host: &Host, run: &FactoryRun, workspace_id: &str) {
     match open(host).and_then(|db| Ok(runs::attach_provisioning(&db, &run.id, workspace_id)?)) {
         Ok(_) => host.emit_factory_updated(&run.factory_id),
         Err(e) => tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             run_id = %run.id,
             workspace_id = %workspace_id,
             error = %e,
@@ -457,13 +455,13 @@ pub(super) async fn send_checked(
 /// a task with none attached, and nothing here detaches one: that happens
 /// when the owner deletes the workspace.
 pub(super) enum WorkWorkspace {
-    Usable(claudette::model::Workspace),
+    Usable(owlroom::model::Workspace),
     /// Archived: restored before the run starts.
-    Archived(claudette::model::Workspace),
+    Archived(owlroom::model::Workspace),
 }
 
 impl WorkWorkspace {
-    pub(super) fn row(&self) -> &claudette::model::Workspace {
+    pub(super) fn row(&self) -> &owlroom::model::Workspace {
         let (Self::Usable(ws) | Self::Archived(ws)) = self;
         ws
     }
@@ -486,7 +484,7 @@ pub(super) fn unrecoverable(
     task: &FactoryTask,
     what: &str,
     why: &RestoreError,
-    attached: Option<&claudette::model::Workspace>,
+    attached: Option<&owlroom::model::Workspace>,
 ) -> OrchestratorError {
     let (why, state) = match why {
         RestoreError::Lost(why) => (why, "Its earlier work cannot be continued."),
@@ -547,7 +545,7 @@ fn ensure_plannable(
 /// the restore is not undone.
 pub(super) fn after_restore(
     restored: bool,
-    workspace: &claudette::model::Workspace,
+    workspace: &owlroom::model::Workspace,
 ) -> impl Fn(OrchestratorError) -> OrchestratorError + '_ {
     move |mut err| {
         if restored {
@@ -569,7 +567,7 @@ pub(super) async fn work_workspace(
     ws_id: &str,
     what: &str,
 ) -> OrchResult<(WorkWorkspace, Restoring)> {
-    use claudette::model::WorkspaceStatus;
+    use owlroom::model::WorkspaceStatus;
     let lock = restoring(host, ws_id).await;
     let ws = db_ok(open(host)?.list_workspaces())?
         .into_iter()
@@ -628,7 +626,7 @@ pub(super) async fn restored(
     task: &FactoryTask,
     found: WorkWorkspace,
     what: &str,
-) -> OrchResult<(claudette::model::Workspace, bool)> {
+) -> OrchResult<(owlroom::model::Workspace, bool)> {
     let mut ws = match found {
         WorkWorkspace::Usable(ws) => return Ok((ws, false)),
         WorkWorkspace::Archived(ws) => ws,
@@ -638,14 +636,14 @@ pub(super) async fn restored(
         .await
         .map_err(|why| unrecoverable(task, what, &why, Some(&ws)))?;
     tracing::info!(
-        target: "claudette::factory",
+        target: "owlroom::factory",
         task_id = %task.id,
         workspace_id = %ws.id,
         branch = %back.branch_name,
         adopted = back.adopted,
         "restored an archived workspace for a {what}"
     );
-    ws.status = claudette::model::WorkspaceStatus::Active;
+    ws.status = owlroom::model::WorkspaceStatus::Active;
     ws.worktree_path = Some(back.worktree_path);
     ws.branch_name = back.branch_name;
     Ok((ws, true))
@@ -697,7 +695,7 @@ pub(crate) async fn spawn_run_with(host: &Host, input: SpawnRunInput) -> OrchRes
         let role = resolve(&factory, &input.role_id, RoleKind::Implement)?;
         // While the task's review loop waits on the owner, no implement
         // run (a fix the loop never allowed): `review_round_cap`.
-        claudette::factory::review_rounds::ensure_no_owner_wait(&db, &factory.recipe, &task)?;
+        owlroom::factory::review_rounds::ensure_no_owner_wait(&db, &factory.recipe, &task)?;
         let repo = db_ok(db.get_repository(&factory.repository_id))?
             .ok_or_else(|| repository_not_found(&factory.repository_id))?;
         (factory, task, role, repo)
@@ -906,7 +904,7 @@ pub(crate) async fn resume_run_with(host: &Host, input: ResumeRunInput) -> OrchR
     // round whose reviewers settled is resolved first, so the gate never
     // reads a round the sweep has not reached yet.
     super::review::resolve_rounds(host, &factory.id).await;
-    let fix = claudette::factory::review_rounds::fix_findings(
+    let fix = owlroom::factory::review_rounds::fix_findings(
         &open(host)?,
         &factory.recipe,
         &task,
@@ -984,7 +982,7 @@ pub(crate) async fn resume_run_with(host: &Host, input: ResumeRunInput) -> OrchR
         .filter(|n| !n.is_empty())
         .map(|note| format!("\n\n## Note from the lead\n\n{note}"))
         .unwrap_or_default()
-        + &claudette::factory::review_rounds::fix_ids_note(&fix.ids);
+        + &owlroom::factory::review_rounds::fix_ids_note(&fix.ids);
     // Rendered now to refuse a bad prompt before anything exists.
     render(&prompt_role, &vars, &skills)?;
 
@@ -1160,7 +1158,7 @@ pub(super) async fn settle_and_stop(
             && let Err(e) = SEND_WAITED.scope((), host.stop_agent(session)).await
         {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 run_id = %run_id,
                 error = %e,
                 "could not stop the agent of a settled run"
@@ -1188,7 +1186,7 @@ pub(crate) async fn on_turn_end(app: &AppHandle, chat_session_id: &str, end: Tur
 pub(crate) async fn on_turn_end_with(host: &Host, chat_session_id: &str, end: TurnEnd) {
     if let Err(e) = handle_turn_end(host, chat_session_id, end).await {
         tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             chat_session_id = %chat_session_id,
             error = %e,
             "factory turn-end handling failed"
@@ -1286,7 +1284,7 @@ async fn remind(host: &Host, run: &FactoryRun, chat_session_id: &str) -> OrchRes
         }
         Err(e) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 run_id = %run.id,
                 error = %e,
                 "report reminder could not be sent; settling the run"
@@ -1320,7 +1318,7 @@ pub(crate) async fn on_attention_with(host: &Host, chat_session_id: &str) {
     .await;
     if let Err(e) = result {
         tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             chat_session_id = %chat_session_id,
             error = %e,
             "factory attention handling failed"
@@ -1383,7 +1381,7 @@ pub(crate) async fn on_attention_prompt_with(
     .await;
     if let Err(e) = result {
         tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             chat_session_id = %chat_session_id,
             error = %e,
             "factory prompt attention handling failed"
@@ -1426,7 +1424,7 @@ pub(crate) async fn on_attention_cleared_with(host: &Host, chat_session_id: &str
     .await;
     if let Err(e) = result {
         tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             chat_session_id = %chat_session_id,
             error = %e,
             "factory attention clear handling failed"
@@ -1524,13 +1522,13 @@ fn hold_lead_wakes(host: &Host, chat_session_id: &str) {
         let Some(factory) = lead_factory(&db, chat_session_id)? else {
             return Ok(None);
         };
-        Ok(claudette::factory::lead_hold::hold_wakes(&db, &factory)?.then_some(factory.id))
+        Ok(owlroom::factory::lead_hold::hold_wakes(&db, &factory)?.then_some(factory.id))
     });
     match held {
         Ok(Some(factory_id)) => host.emit_factory_updated(&factory_id),
         Ok(None) => {}
         Err(e) => tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             chat_session_id = %chat_session_id,
             error = %e,
             "could not hold the lead's wakes after a stop"
@@ -1555,7 +1553,7 @@ fn lead_factory_of(db: &Database, info: &orch::SessionFactoryInfo) -> OrchResult
     let factory = fstate::get_factory(db, &run.factory_id)?;
     Ok(matches!(
         factory.status,
-        claudette::model::FactoryStatus::Active | claudette::model::FactoryStatus::Paused
+        owlroom::model::FactoryStatus::Active | owlroom::model::FactoryStatus::Paused
     )
     .then_some(factory))
 }
@@ -1574,7 +1572,7 @@ pub(crate) fn on_owner_send(
         Ok(Some(factory_id)) => TauriHost::for_app(app).emit_factory_updated(&factory_id),
         Ok(None) => {}
         Err(e) => tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             error = %e,
             "could not release the lead's held wakes"
         ),
@@ -1594,10 +1592,7 @@ pub(crate) fn release_on_owner_send(
     let Some(factory) = lead_factory_of(db, info)? else {
         return Ok(None);
     };
-    Ok(
-        claudette::factory::lead_hold::release_wakes(db, &factory, "message")?
-            .then_some(factory.id),
-    )
+    Ok(owlroom::factory::lead_hold::release_wakes(db, &factory, "message")?.then_some(factory.id))
 }
 
 /// Watches one chat turn's events and calls [`on_turn_end`] once when the
@@ -1739,7 +1734,7 @@ pub(crate) fn note_factory_session(info: &orch::SessionFactoryInfo, chat_session
 }
 
 pub(crate) fn note_factory_session_in(
-    membership: &claudette::factory::membership::Membership,
+    membership: &owlroom::factory::membership::Membership,
     info: &orch::SessionFactoryInfo,
     chat_session_id: &str,
 ) {
@@ -1789,11 +1784,11 @@ pub(crate) fn session_level(
 /// `Cron*`) in a reviewer's session, or `None` to handle it. Any other
 /// payload is `None`. A failed read refuses (fail closed, like the cap).
 pub(crate) fn scheduling_refusal(
-    payload: &claudette::agent_mcp::protocol::BridgePayload,
+    payload: &owlroom::agent_mcp::protocol::BridgePayload,
     db_path: &Path,
     chat_session_id: &str,
 ) -> Option<String> {
-    use claudette::agent_mcp::protocol::BridgePayload as P;
+    use owlroom::agent_mcp::protocol::BridgePayload as P;
     if !matches!(
         payload,
         P::ScheduleWakeup { .. } | P::CronCreate { .. } | P::CronList | P::CronDelete { .. }
@@ -1811,21 +1806,21 @@ pub(crate) fn scheduling_refusal(
     }
 }
 
-/// The per-session `CLAUDETTE_*` variables for an agent spawned in
-/// `chat_session_id`: `CLAUDETTE_SESSION_ID` always, and for a session with
-/// an unsettled factory run `CLAUDETTE_FACTORY_ID`, `CLAUDETTE_FACTORY_RUN_ID`
-/// and `CLAUDETTE_FACTORY_ROLE` (the recipe role id). They are fixed when
+/// The per-session `OWLROOM_*` variables for an agent spawned in
+/// `chat_session_id`: `OWLROOM_SESSION_ID` always, and for a session with
+/// an unsettled factory run `OWLROOM_FACTORY_ID`, `OWLROOM_FACTORY_RUN_ID`
+/// and `OWLROOM_FACTORY_ROLE` (the recipe role id). They are fixed when
 /// the agent process starts: a fix round sent into a running process keeps
 /// the parent run's values, so tools key on the session id.
 pub(crate) fn session_env_vars(
     info: &orch::SessionFactoryInfo,
     chat_session_id: &str,
 ) -> Vec<(&'static str, String)> {
-    let mut vars = vec![("CLAUDETTE_SESSION_ID", chat_session_id.to_string())];
+    let mut vars = vec![("OWLROOM_SESSION_ID", chat_session_id.to_string())];
     if let Some(run) = &info.active_run {
-        vars.push(("CLAUDETTE_FACTORY_ID", run.factory_id.clone()));
-        vars.push(("CLAUDETTE_FACTORY_RUN_ID", run.id.clone()));
-        vars.push(("CLAUDETTE_FACTORY_ROLE", run.role.clone()));
+        vars.push(("OWLROOM_FACTORY_ID", run.factory_id.clone()));
+        vars.push(("OWLROOM_FACTORY_RUN_ID", run.id.clone()));
+        vars.push(("OWLROOM_FACTORY_ROLE", run.role.clone()));
     }
     vars
 }

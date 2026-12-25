@@ -25,7 +25,7 @@ pub fn validate_pack_name(name: &str) -> Result<(), String> {
 }
 
 pub fn packs_dir() -> PathBuf {
-    let base = crate::path::claudette_home().join("packs");
+    let base = crate::path::owlroom_home().join("packs");
     let _ = std::fs::create_dir_all(&base);
     base
 }
@@ -478,7 +478,7 @@ pub fn play_audio_file(path: &Path, volume: f64) {
         let played = crate::audio::play_audio_file_async(path, volume as f32);
         if !played {
             tracing::warn!(
-                target: "claudette::cesp",
+                target: "owlroom::cesp",
                 path = %path.display(),
                 "rodio playback failed to queue — see earlier audio log for the underlying error"
             );

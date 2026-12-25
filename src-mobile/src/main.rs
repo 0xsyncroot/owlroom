@@ -3,5 +3,5 @@
 // reached for `cargo tauri dev` style invocations on macOS/Linux/Windows
 // (useful for fast iteration on the chat UI before deploying to a phone).
 fn main() {
-    claudette_mobile_lib::run();
+    owlroom_mobile_lib::run();
 }

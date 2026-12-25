@@ -38,7 +38,7 @@ export function ChatAuthFailureCallout({
     (s) => s.closeChatAuthLoginPanel,
   );
   const { markAuthRecovered, validateAuthLoginSuccess } = useClaudeAuthRecovery();
-  // A workspace running as one of Claudette's extra Claude accounts signs
+  // A workspace running as one of Owlroom's extra Claude accounts signs
   // that account back in, not the system login.
   const workspaceId = useAppStore((s) => s.selectedWorkspaceId);
   const repoId = useAppStore(

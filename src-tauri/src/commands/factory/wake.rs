@@ -1,7 +1,7 @@
 //! Waking the lead. After a run settles or its attention changes, the lead
 //! gets ONE short message the next time it is idle, listing everything
 //! since the last wake. What is pending comes from the event log
-//! (`claudette::factory::orchestration::pending_wake`), so nothing is lost
+//! (`owlroom::factory::orchestration::pending_wake`), so nothing is lost
 //! across a restart; this module only decides when to deliver.
 //!
 //! - [`enqueue`] schedules a delivery after the debounce (3 s). Triggers
@@ -35,12 +35,12 @@ use std::sync::{Arc, Mutex};
 
 use tauri::AppHandle;
 
-use claudette::factory::budget_hold;
-use claudette::factory::orchestration as orch;
-use claudette::factory::recipe;
-use claudette::factory::runs;
-use claudette::factory::state as fstate;
-use claudette::model::{RoleKind, SessionStatus};
+use owlroom::factory::budget_hold;
+use owlroom::factory::orchestration as orch;
+use owlroom::factory::recipe;
+use owlroom::factory::runs;
+use owlroom::factory::state as fstate;
+use owlroom::model::{RoleKind, SessionStatus};
 
 use super::host::{Host, SendSpec, TauriHost};
 use super::orchestrator::{
@@ -101,7 +101,7 @@ pub(crate) fn enqueue_with(host: &Host, factory_id: &str) {
         }
         if let Err(e) = deliver_with(&host, &factory_id).await {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 factory_id = %factory_id,
                 error = %e,
                 "lead wake not delivered; it stays pending"
@@ -184,7 +184,7 @@ pub(crate) async fn deliver_with(host: &Host, factory_id: &str) -> OrchResult<De
             if host.runtime().auto_advance
                 && attempt < 5
                 && (attempt == 0 || progressed)
-                && claudette::factory::state_machine::has_pending_automation(
+                && owlroom::factory::state_machine::has_pending_automation(
                     &db,
                     factory_id,
                     lead_busy,
@@ -212,7 +212,7 @@ pub(crate) async fn deliver_with(host: &Host, factory_id: &str) -> OrchResult<De
                 }
                 return Ok(Delivery::LeadMissing);
             }
-            if claudette::factory::lead_hold::wakes_held(&db, factory_id)? {
+            if owlroom::factory::lead_hold::wakes_held(&db, factory_id)? {
                 return Ok(Delivery::Held);
             }
             // Before the lead's liveness is read, so a held factory costs no
@@ -239,7 +239,7 @@ pub(crate) async fn deliver_with(host: &Host, factory_id: &str) -> OrchResult<De
     }
     // Again right before sending, still under the delivery lock: an owner
     // Stop that landed since the first check keeps the batch pending.
-    if claudette::factory::lead_hold::wakes_held(&open(host)?, factory_id)? {
+    if owlroom::factory::lead_hold::wakes_held(&open(host)?, factory_id)? {
         return Ok(Delivery::Held);
     }
     let mut message = orch::format_wake_message(&batch);
@@ -266,7 +266,7 @@ pub(crate) async fn deliver_with(host: &Host, factory_id: &str) -> OrchResult<De
                 .and_then(|db| Ok(budget_hold::unclaim_final_wake(&db, factory_id, hold)?))
         {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 factory_id = %factory_id,
                 error = %e,
                 "could not give back the final wake at the budget; it will not be retried"
@@ -298,7 +298,7 @@ enum FinalWake {
 /// one sorts it out.
 fn claim_final_wake(
     host: &Host,
-    factory: &claudette::model::Factory,
+    factory: &owlroom::model::Factory,
     hold: Option<budget_hold::OverBudget>,
 ) -> OrchResult<FinalWake> {
     use budget_hold::FinalWakeClaim;
@@ -341,8 +341,8 @@ fn claim_final_wake(
 /// lead role. Without a run the level is always the lead's (`full`, D40),
 /// whatever the stored recipe says.
 fn lead_send_spec(
-    db: &claudette::db::Database,
-    factory: &claudette::model::Factory,
+    db: &owlroom::db::Database,
+    factory: &owlroom::model::Factory,
 ) -> OrchResult<SendSpec> {
     if let Some(session) = factory.lead_session_id.as_deref()
         && let Some(run) = runs::run_for_session(db, session)?
@@ -354,7 +354,7 @@ fn lead_send_spec(
 }
 
 /// The lead's send settings when it has no lead run to read them from.
-fn no_run_lead_spec(recipe: &claudette::model::Recipe) -> SendSpec {
+fn no_run_lead_spec(recipe: &owlroom::model::Recipe) -> SendSpec {
     let agent = recipe
         .roles
         .iter()
@@ -372,7 +372,7 @@ mod budget_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::model::{Recipe, RecipeAgent, RecipeRole};
+    use owlroom::model::{Recipe, RecipeAgent, RecipeRole};
 
     /// D40: a stored recipe whose lead role names a lower level (written
     /// before validation refused it) still wakes the lead at `full`.

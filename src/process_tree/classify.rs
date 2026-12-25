@@ -232,6 +232,6 @@ mod tests {
         assert_eq!(c(&["node", "--inspect"]), None);
         assert_eq!(c(&[""]), None);
         assert_eq!(c(&["pythonista", "/x/codex"]), None);
-        assert_eq!(c(&["claudette"]), None);
+        assert_eq!(c(&["owlroom"]), None);
     }
 }

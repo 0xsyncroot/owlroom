@@ -1,6 +1,6 @@
 //! The seam between the WSS transport and whatever actually serves requests.
 //!
-//! The standalone `claudette-server` binary serves requests from its own
+//! The standalone `owlroom-server` binary serves requests from its own
 //! [`ServerState`] via [`crate::handler`]. The desktop app's "Share this
 //! machine" runs the same transport in-process but implements [`RpcHost`]
 //! on top of its own command core, so remote clients drive exactly the same
@@ -8,9 +8,9 @@
 
 use std::sync::Arc;
 
-use claudette::claude_sessions::team::Personal;
-use claudette::claude_sessions::{OutSink, Viewer};
-use claudette::rpc::RpcError;
+use owlroom::claude_sessions::team::Personal;
+use owlroom::claude_sessions::{OutSink, Viewer};
+use owlroom::rpc::RpcError;
 use tokio::sync::broadcast;
 
 use crate::ws::ServerState;

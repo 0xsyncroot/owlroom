@@ -20,13 +20,13 @@
 
 use std::path::Path;
 
-use claudette::community::{
-    self, ContributionKind, ContributionSource, InstallPlan, InstallRoots, PluginKindWire,
-};
-use claudette::plugin_runtime::host_api::WorkspaceInfo;
-use claudette::plugin_runtime::{PluginError, PluginRegistry, PluginTrust};
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use owlroom::community::{
+    self, ContributionKind, ContributionSource, InstallPlan, InstallRoots, PluginKindWire,
+};
+use owlroom::plugin_runtime::host_api::WorkspaceInfo;
+use owlroom::plugin_runtime::{PluginError, PluginRegistry, PluginTrust};
 
 const PLUGIN_NAME: &str = "scm-fake";
 

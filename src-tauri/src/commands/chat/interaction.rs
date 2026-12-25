@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, State};
 
-use claudette::agent::{
+use owlroom::agent::{
     AgentSession, acp_approval_option_mismatch, acp_approval_response_allows,
     acp_user_input_response_allows, build_antigravity_approval_response_payload_with_option,
     build_antigravity_user_input_response_payload, build_codex_approval_response_payload,
@@ -34,9 +34,9 @@ fn check_review_approval_ceiling(state: &AppState, session_id: &str) -> Result<(
     if !crate::commands::factory::orchestrator::may_have_factory_session(session_id) {
         return Ok(());
     }
-    let db = claudette::db::Database::open(&state.db_path)
+    let db = owlroom::db::Database::open(&state.db_path)
         .map_err(|e| format!("Failed to check factory review ceiling: {e}"))?;
-    match claudette::factory::orchestration::review_approval_refusal(&db, session_id)
+    match owlroom::factory::orchestration::review_approval_refusal(&db, session_id)
         .map_err(|e| format!("Failed to check factory review ceiling: {e}"))?
     {
         Some(refusal) => Err(refusal.to_string()),
@@ -68,7 +68,7 @@ pub(crate) async fn clear_attention_inner(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::chat",
+    target = "owlroom::chat",
     skip(app, state),
     fields(chat_session_id = %session_id),
 )]
@@ -190,7 +190,7 @@ async fn submit_agent_answer_core(
         updated_input = serde_json::Value::Object(serde_json::Map::new());
     }
     if pending.child_owned {
-        claudette::agent::strip_subagent_run_id_in_place(&mut updated_input);
+        owlroom::agent::strip_subagent_run_id_in_place(&mut updated_input);
     }
     if let Some(obj) = updated_input.as_object_mut() {
         let answers_value =
@@ -231,7 +231,7 @@ async fn submit_agent_answer_core(
 /// `call(updatedInput)` which produces the real tool_result.
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::chat",
+    target = "owlroom::chat",
     skip(answers, annotations, app, state),
     fields(chat_session_id = %session_id, tool_use_id = %tool_use_id),
 )]
@@ -255,7 +255,7 @@ pub async fn submit_agent_answer(
     .await
 }
 
-/// Resolve a pending control that originated from a Claudette MCP tool
+/// Resolve a pending control that originated from an Owlroom MCP tool
 /// (`ask_user` / `request_review`) by sending `answer` to the awaiting bridge
 /// handler's oneshot. Mirrors the validate-before-remove discipline of the CLI
 /// path, but there is no `persistent_session` to reply to — the agent is
@@ -293,7 +293,7 @@ pub(crate) async fn submit_mcp_answer(
         ));
     };
     tracing::info!(
-        target: "claudette::agent_mcp",
+        target: "owlroom::agent_mcp",
         tool_use_id = %tool_use_id,
         expected_tool = %expected_tool,
         "routing user response to MCP interactive prompt"
@@ -330,7 +330,7 @@ fn build_attention_response(
 
     if approved {
         let updated_input = if pending.child_owned {
-            claudette::agent::strip_subagent_run_id(&pending.original_input)
+            owlroom::agent::strip_subagent_run_id(&pending.original_input)
         } else {
             pending.original_input.clone()
         };
@@ -537,7 +537,7 @@ async fn submit_approval_response_core(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::chat",
+    target = "owlroom::chat",
     skip(reason, app, state),
     fields(chat_session_id = %session_id, tool_use_id = %tool_use_id, approved),
 )]
@@ -564,7 +564,7 @@ pub async fn submit_plan_approval(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::chat",
+    target = "owlroom::chat",
     skip(reason, option_id, app, state),
     fields(chat_session_id = %session_id, tool_use_id = %tool_use_id, approved),
 )]
@@ -670,7 +670,7 @@ pub(crate) async fn deny_drained_permissions(
             });
         if let Err(e) = ps.send_control_response(&pending.request_id, deny).await {
             tracing::warn!(
-                target: "claudette::chat",
+                target: "owlroom::chat",
                 tool_name = %pending.tool_name,
                 request_id = %pending.request_id,
                 error = %e,
@@ -723,7 +723,7 @@ mod tests {
     #[tokio::test]
     async fn deny_drained_permissions_cancels_mcp_prompt_without_hanging() {
         let dir = tempfile::tempdir().unwrap();
-        let registry = claudette::plugin_runtime::PluginRegistry::discover(dir.path());
+        let registry = owlroom::plugin_runtime::PluginRegistry::discover(dir.path());
         let state = AppState::new(
             dir.path().join("test.db"),
             dir.path().join("worktrees"),
@@ -765,12 +765,12 @@ mod tests {
     /// An app state whose database has a factory with a running review run
     /// in chat session `review-s`. Keep `dir` alive while `state` is used.
     fn review_session_state() -> (tempfile::TempDir, AppState) {
-        use claudette::db::Database;
-        use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-        use claudette::factory::recipe::default_recipe;
-        use claudette::factory::runs::{PlanRun, mark_running, plan_run};
-        use claudette::factory::state::{NewFactory, NewTask, create_task, move_task};
-        use claudette::model::{
+        use owlroom::db::Database;
+        use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+        use owlroom::factory::recipe::default_recipe;
+        use owlroom::factory::runs::{PlanRun, mark_running, plan_run};
+        use owlroom::factory::state::{NewFactory, NewTask, create_task, move_task};
+        use owlroom::model::{
             AgentStatus, Repository, RoleKind, TaskStage, Workspace, WorkspaceStatus,
         };
 
@@ -812,7 +812,7 @@ mod tests {
                 input_values: None,
                 sleeping: false,
                 in_project: false,
-                code_trust: claudette::model::CodeTrust::Trusted,
+                code_trust: owlroom::model::CodeTrust::Trusted,
             })
             .unwrap();
         }
@@ -872,7 +872,7 @@ mod tests {
         mark_running(&db, &rev_run.id, "rev-ws", rev_session).unwrap();
         drop(db);
 
-        let registry = claudette::plugin_runtime::PluginRegistry::discover(dir.path());
+        let registry = owlroom::plugin_runtime::PluginRegistry::discover(dir.path());
         let state = AppState::new(db_path, dir.path().join("worktrees"), registry);
         (dir, state)
     }
@@ -1079,12 +1079,12 @@ mod tests {
     fn project_review_state() -> (tempfile::TempDir, AppState, String) {
         let (dir, state) = review_session_state();
         let session_id = {
-            let db = claudette::db::Database::open(&state.db_path).unwrap();
+            let db = owlroom::db::Database::open(&state.db_path).unwrap();
             let mut ws = db.list_workspaces().unwrap().remove(0);
             ws.id = "pr-ws".into();
             ws.name = "review-7".into();
             ws.branch_name = "review-7".into();
-            let link = claudette::db::NewReviewLink {
+            let link = owlroom::db::NewReviewLink {
                 number: 7,
                 url: "https://github.com/o/r/pull/7",
                 title: "t",
@@ -1189,7 +1189,7 @@ mod tests {
             super::super::review_posts::post_url(&state.db_path, &session_id, "Bash").as_deref(),
             Some(URL)
         );
-        let (ps, stdin, _events) = claudette::agent::PersistentSession::new_in_memory_for_test(1);
+        let (ps, stdin, _events) = owlroom::agent::PersistentSession::new_in_memory_for_test(1);
         let mut session = test_session(&session_id);
         session.persistent_session = Some(Arc::new(AgentSession::from_claude_code(ps)));
         let post = format!("gh pr comment {URL} --body 'ok'");
@@ -1334,14 +1334,14 @@ mod tests {
         use tokio::io::AsyncBufReadExt;
 
         let dir = tempfile::tempdir().unwrap();
-        let registry = claudette::plugin_runtime::PluginRegistry::discover(dir.path());
+        let registry = owlroom::plugin_runtime::PluginRegistry::discover(dir.path());
         let state = AppState::new(
             dir.path().join("test.db"),
             dir.path().join("worktrees"),
             registry,
         );
         let (ps, stdin_reader, _in_tx) =
-            claudette::agent::PersistentSession::new_in_memory_for_test(9001);
+            owlroom::agent::PersistentSession::new_in_memory_for_test(9001);
         let ps = Arc::new(AgentSession::from_claude_code(ps));
 
         let mut session = test_session("sess-child");

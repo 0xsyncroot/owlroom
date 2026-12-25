@@ -4,7 +4,9 @@ Cross-platform desktop orchestrator for parallel Claude Code agents: Rust (Tauri
 
 ## Name
 
-People see **Owlroom**. Before that the app was called Coclaude, and it is based on Claudette. Crates, binaries, the app identifier, data folders, settings keys, environment variables and the `coclaude` MCP server keep their older names, because installed copies and running sessions depend on them. Do not rename them. The GitHub repository was called `co-claude` before; GitHub redirects the old address.
+The app, its crates, commands, settings, folders and variables are called **Owlroom** (`owlroom`). It was called Coclaude before, it is based on Claudette, and it used Claudette's name inside. Do not bring those names back.
+
+What earlier copies left has to keep working: data folders, databases, `.claudette.json`, variables in people's scripts, pairing links, saved chats. `src/old_names.rs` recognises the old names for Rust; the UI does it where it reads saved text (`docRefBlock.ts`, `docToolCall.ts`, `filePathLinks.ts`, `draftStorage.ts`). Old folders are used where they are and never moved, because worktrees and Claude's session history hold full paths into them. The names also stay in `LICENSE`, in the credits, in released migrations, and for the community registry `utensils/claudette-community`, which belongs to the original project. The GitHub repository was called `co-claude`; GitHub redirects the old address.
 
 ## About these instruction files
 
@@ -34,11 +36,11 @@ make typecheck              # bunx tsc -b; vitest does not type-check
 make test                   # test-rust (core crates) + test-ui (vitest)
 make test-rust T=<filter>   # e.g. T=migrations, or T='diff::tests::test_validate_file_path_rejects_traversal -- --exact'
 make test-ui T=<path>       # one vitest file or pattern
-make check-tauri            # clippy + tests for claudette-tauri, not part of make check
+make check-tauri            # clippy + tests for owlroom-tauri, not part of make check
 make build                  # release build
 ```
 
-One integration test file: `cargo test -p claudette --test grants_enforcement`. The make targets pass `-D warnings` to clippy instead of setting `RUSTFLAGS`, so local builds keep their cache.
+One integration test file: `cargo test -p owlroom --test grants_enforcement`. The make targets pass `-D warnings` to clippy instead of setting `RUSTFLAGS`, so local builds keep their cache.
 
 ## Before you commit
 
@@ -67,13 +69,13 @@ Five crates in one Cargo workspace:
 
 | Crate | Path | Role |
 |---|---|---|
-| `claudette` | `src/` | Core library: models, db, git, diff, agents, transport. No UI or Tauri deps. |
-| `claudette-tauri` | `src-tauri/` | The app binary (`claudette-app`). Thin `#[tauri::command]` wrappers over `claudette`. |
-| `claudette-server` | `src-server/` | WSS remote server (TLS, pairing). Runs standalone or in-process for "Share this machine". |
-| `claudette-cli` | `src-cli/` | `claudette` CLI; drives the running GUI over a local IPC socket. |
-| `claudette-mobile` | `src-mobile/` | iOS/Android remote-control client; pairs with a desktop or server. |
+| `owlroom` | `src/` | Core library: models, db, git, diff, agents, transport. No UI or Tauri deps. |
+| `owlroom-tauri` | `src-tauri/` | The app binary (`owlroom-app`). Thin `#[tauri::command]` wrappers over `owlroom`. |
+| `owlroom-server` | `src-server/` | WSS remote server (TLS, pairing). Runs standalone or in-process for "Share this machine". |
+| `owlroom-cli` | `src-cli/` | `owlroom` CLI; drives the running GUI over a local IPC socket. |
+| `owlroom-mobile` | `src-mobile/` | iOS/Android remote-control client; pairs with a desktop or server. |
 
-- **Logic lives in the `claudette` crate.** Tauri commands parse input, call core, and map the result. Data types go in `src/model/`, stay IO-free, and derive `Serialize`.
+- **Logic lives in the `owlroom` crate.** Tauri commands parse input, call core, and map the result. Data types go in `src/model/`, stay IO-free, and derive `Serialize`.
 - **Three entry points, one core.** Most operations are reachable from the GUI (Tauri command), the CLI (`src-tauri/src/ipc.rs`), and paired remote clients (`src-tauri/src/remote_host.rs`, `src-server/`). When you change one, check the others still do the same things around the core call (events, tray rebuilds, notifications). Move shared side effects into the core rather than copying them.
 - **Shared ops:** `src/ops/` holds operations that more than one entry point calls (workspace lifecycle and sleep so far), shaped `(db, hooks, params) -> Result<_, OpsError>`. UI side effects go through the `OpsHooks` trait (the GUI's impl is `src-tauri/src/ops_hooks.rs`). Extend this pattern when an operation needs to reach another entry point, rather than duplicating it in a command, `ipc.rs`, and `src-server/`.
 - **State:** UI state lives in Zustand slices. Agent sessions live in the Rust-side `AppState`. Streaming data (agent events, PTY output) flows as Tauri events. UI-only state (collapsed sections, panel widths, selection) is never persisted.
@@ -118,9 +120,9 @@ These files are already too large. Don't make them the default home for new beha
 ## Windows specifics
 
 - **No raw `Command::new`.** A Windows GUI process has no console, so a child spawned without `CREATE_NO_WINDOW` flashes a blank `cmd.exe` window. It only shows in release builds, never in dev.
-  - Build commands with the `claudette::process` helpers, or call `.no_console_window()` (`CommandWindowExt`) before `.spawn()` / `.output()` / `.status()`.
+  - Build commands with the `owlroom::process` helpers, or call `.no_console_window()` (`CommandWindowExt`) before `.spawn()` / `.output()` / `.status()`.
   - Use `.new_console_window()` only for a terminal the user deliberately opens (cmd, pwsh, wt).
-  - `clippy.toml` bans raw `Command::new` in the crates `make lint` covers, but does not fail the check in `claudette-tauri`, so check spawn sites there by hand.
+  - `clippy.toml` bans raw `Command::new` in the crates `make lint` covers, but does not fail the check in `owlroom-tauri`, so check spawn sites there by hand.
 - Gate OS-specific code with `#[cfg(windows)]` / `#[cfg(not(windows))]` and friends. Don't assume Unix paths or shells.
 - Only a release builds for Windows, so `cfg(windows)` code goes unchecked until someone builds it. Say in the PR how you verified it. For cross-compiling and Windows VMs, see `scripts/AGENTS.md`.
 
@@ -164,7 +166,7 @@ Nothing runs by itself on a push or an ordinary pull request. Run the checks und
 
 CI does not cover:
 
-- `claudette-mobile` (`make lint-mobile test-mobile`, macOS only)
+- `owlroom-mobile` (`make lint-mobile test-mobile`, macOS only)
 - Windows, iOS and Android builds
 - edits to a released migration
 - the docs site (`cd site && bun install && bun run build`) and docs updates

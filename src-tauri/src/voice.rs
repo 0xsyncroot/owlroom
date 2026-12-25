@@ -7,10 +7,10 @@ use async_trait::async_trait;
 use candle_core::{D, Device, IndexOp, Tensor};
 use candle_nn::{VarBuilder, ops::softmax};
 use candle_transformers::models::whisper::{self as whisper, Config, audio};
-use claudette::db::Database;
 use cpal::Sample;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use futures_util::StreamExt;
+use owlroom::db::Database;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
@@ -437,9 +437,7 @@ impl VoiceProviderRegistry {
     }
 
     pub fn default_model_root() -> PathBuf {
-        claudette::path::claudette_home()
-            .join("models")
-            .join("voice")
+        owlroom::path::owlroom_home().join("models").join("voice")
     }
 
     pub fn distil_cache_path(&self) -> PathBuf {
@@ -1407,7 +1405,7 @@ impl AudioRecorder for CpalAudioRecorder {
                     },
                     move |err| {
                         *stream_error.lock() = Some(err.to_string());
-                        tracing::warn!(target: "claudette::voice", error = %err, "input stream error");
+                        tracing::warn!(target: "owlroom::voice", error = %err, "input stream error");
                     },
                     None,
                 )
@@ -1925,7 +1923,7 @@ mod tests {
 
     fn test_db_path() -> (tempfile::TempDir, PathBuf) {
         let dir = tempdir().expect("tempdir");
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let db = Database::open(&db_path).expect("open db");
         drop(db);
         (dir, db_path)
@@ -2129,16 +2127,16 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires local Distil-Whisper cache and CLAUDETTE_VOICE_SAMPLE_WAV"]
+    #[ignore = "requires local Distil-Whisper cache and OWLROOM_VOICE_SAMPLE_WAV"]
     fn ignored_real_model_probe_transcribes_fixture_wav() {
-        let cache_path = std::env::var_os("CLAUDETTE_VOICE_MODEL_CACHE")
+        let cache_path = std::env::var_os("OWLROOM_VOICE_MODEL_CACHE")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
-                PathBuf::from("/Users/jamesbrink/.claudette/models/voice/distil-whisper-large-v3")
+                PathBuf::from("/Users/jamesbrink/.owlroom/models/voice/distil-whisper-large-v3")
             });
-        let sample_path = std::env::var_os("CLAUDETTE_VOICE_SAMPLE_WAV")
+        let sample_path = std::env::var_os("OWLROOM_VOICE_SAMPLE_WAV")
             .map(PathBuf::from)
-            .expect("set CLAUDETTE_VOICE_SAMPLE_WAV to a short speech WAV");
+            .expect("set OWLROOM_VOICE_SAMPLE_WAV to a short speech WAV");
         let audio = read_wav_fixture(&sample_path).expect("read speech wav");
 
         let cancel = Arc::new(AtomicBool::new(false));
@@ -2388,7 +2386,7 @@ mod tests {
 
     #[test]
     fn distil_cache_path_uses_provider_specific_directory() {
-        let root = PathBuf::from("/tmp/claudette-test-models");
+        let root = PathBuf::from("/tmp/owlroom-test-models");
         let registry = VoiceProviderRegistry::new(root.clone());
 
         assert_eq!(

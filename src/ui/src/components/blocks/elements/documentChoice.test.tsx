@@ -153,7 +153,7 @@ describe("bridge.js", () => {
       getSelection: () => null,
     };
     const src = BRIDGE.replace(
-      "__CLAUDETTE_BRIDGE_CONFIG__",
+      "__OWLROOM_BRIDGE_CONFIG__",
       JSON.stringify({ documentId: "0b8f5c1e-3a2d-4c6b-9e7f-1a2b3c4d5e6f", version: 3 }),
     );
     new Function("window", "requestAnimationFrame", "ResizeObserver", src)(fakeWindow, () => 0, undefined);
@@ -168,7 +168,7 @@ describe("bridge.js", () => {
     );
     expect(post).toHaveBeenCalledWith(
       {
-        claudetteDoc: 1,
+        owlroomDoc: 1,
         kind: "choice",
         documentId: "0b8f5c1e-3a2d-4c6b-9e7f-1a2b3c4d5e6f",
         version: 3,

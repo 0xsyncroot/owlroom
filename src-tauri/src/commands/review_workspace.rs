@@ -2,7 +2,7 @@
 //! behind the Tauri command, the CLI's IPC method and paired remote clients.
 //!
 //! The rules (once per pull request, fork code untrusted, the exact head commit) are
-//! core's, in `claudette::ops::review_workspace`. This resolves the provider
+//! core's, in `owlroom::ops::review_workspace`. This resolves the provider
 //! and the agent, provisions a new workspace like any other create, launches
 //! the review turn, and records what was reviewed when that turn ends.
 
@@ -11,23 +11,23 @@ use std::sync::LazyLock;
 use std::time::Instant;
 
 use async_trait::async_trait;
-use claudette::agent::AgentEvent;
-use claudette::claude_sessions::ClaudeSessions;
-use claudette::db::Database;
-use claudette::model::{CodeTrust, Repository, Workspace};
-use claudette::ops::code_trust::StopSessions;
-use claudette::ops::review_runs::ReviewLinkView;
-use claudette::ops::review_turns::{self, ReviewCoordinator, WaitsOn};
-use claudette::ops::review_workspace::{
+use owlroom::agent::AgentEvent;
+use owlroom::claude_sessions::ClaudeSessions;
+use owlroom::db::Database;
+use owlroom::model::{CodeTrust, Repository, Workspace};
+use owlroom::ops::code_trust::StopSessions;
+use owlroom::ops::review_runs::ReviewLinkView;
+use owlroom::ops::review_turns::{self, ReviewCoordinator, WaitsOn};
+use owlroom::ops::review_workspace::{
     self as op, ReviewHost, ReviewOutcome, ReviewWorkspaceParams,
 };
-use claudette::ops::workspace::{
+use owlroom::ops::workspace::{
     SetupResult, has_setup_script, read_branch_prefix_settings, resolve_branch_prefix,
 };
-use claudette::ops::{OpsHooks, WorkspaceChangeKind};
-use claudette::plugin_runtime::host_api::WorkspaceInfo;
-use claudette::plugin_runtime::{PluginError, PluginRegistry};
-use claudette::pr_review::settings::{ReviewSettingSource, ReviewSettings};
+use owlroom::ops::{OpsHooks, WorkspaceChangeKind};
+use owlroom::plugin_runtime::host_api::WorkspaceInfo;
+use owlroom::plugin_runtime::{PluginError, PluginRegistry};
+use owlroom::pr_review::settings::{ReviewSettingSource, ReviewSettings};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
@@ -96,7 +96,7 @@ pub struct ReviewWorkspaceResult {
 /// Start a review of a pull request, in a new workspace or its existing one.
 /// Never selects the workspace: the user stays where they are.
 #[tauri::command]
-#[tracing::instrument(target = "claudette::workspace", skip(request, app, state), fields(
+#[tracing::instrument(target = "owlroom::workspace", skip(request, app, state), fields(
     repo_id = %request.repo_id, number = request.number,
 ))]
 pub async fn create_review_workspace(
@@ -464,7 +464,7 @@ fn session_is_busy(chat_session_id: &str, session: &AgentSessionState) -> bool {
 // ----- the review turn -----
 
 /// The review a chat turn carries out, watched to its end. The rules are
-/// core's, in `claudette::ops::review_turns`.
+/// core's, in `owlroom::ops::review_turns`.
 #[derive(Debug)]
 pub(crate) struct ReviewTurn {
     session: String,
@@ -512,7 +512,7 @@ impl ReviewTurn {
                 .and_then(|db| REVIEWS.finish(&db, &self.session, turn, waits, Instant::now()));
             if let Err(e) = recorded {
                 tracing::error!(
-                    target: "claudette::workspace",
+                    target: "owlroom::workspace",
                     chat_session_id = %self.session,
                     error = %e,
                     "could not record the reviewed commit"

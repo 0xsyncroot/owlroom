@@ -1,4 +1,4 @@
-//! `claudette agent …` — track commands an agent runs as child runs of its
+//! `owlroom agent …` — track commands an agent runs as child runs of its
 //! chat. Logic lives in `crate::agent_run`.
 
 use clap::Subcommand;
@@ -9,14 +9,14 @@ use crate::agent_run;
 pub enum Action {
     /// Run a command as a tracked child run of the chat it was started
     /// from. Output, stdin and exit code pass through unchanged; outside
-    /// a Claudette chat (or when the app is not running) the command just
-    /// runs. Example: `claudette agent run --name review -- codex exec "review"`
+    /// an Owlroom chat (or when the app is not running) the command just
+    /// runs. Example: `owlroom agent run --name review -- codex exec "review"`
     Run {
-        /// Label shown for the run in Claudette.
+        /// Label shown for the run in Owlroom.
         #[arg(long)]
         name: Option<String>,
         /// The command and its arguments. Put `--` before it so its own
-        /// flags are not read as `claudette` flags.
+        /// flags are not read as `owlroom` flags.
         #[arg(
             required = true,
             trailing_var_arg = true,
@@ -27,10 +27,10 @@ pub enum Action {
     },
 
     /// Post a one-line summary for a tracked run. Defaults to the run
-    /// this command is running under (`CLAUDETTE_CHILD_RUN_ID`); does
+    /// this command is running under (`OWLROOM_CHILD_RUN_ID`); does
     /// nothing outside a tracked run.
     Report {
-        /// Run id; defaults to `CLAUDETTE_CHILD_RUN_ID`.
+        /// Run id; defaults to `OWLROOM_CHILD_RUN_ID`.
         #[arg(long)]
         id: Option<String>,
         /// Summary text (words are joined with spaces; at most 512

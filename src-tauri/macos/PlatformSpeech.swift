@@ -14,21 +14,21 @@ private let engineNone: Int32 = 0
 private let engineSpeechAnalyzer: Int32 = 1
 private let engineSFSpeech: Int32 = 2
 
-public struct ClaudettePlatformSpeechStatus {
+public struct OwlroomPlatformSpeechStatus {
     public var code: Int32
     public var engine: Int32
     public var message: UnsafeMutablePointer<CChar>?
 }
 
-public struct ClaudettePlatformSpeechTranscription {
+public struct OwlroomPlatformSpeechTranscription {
     public var code: Int32
     public var engine: Int32
     public var text: UnsafeMutablePointer<CChar>?
     public var message: UnsafeMutablePointer<CChar>?
 }
 
-@_cdecl("claudette_platform_speech_status")
-public func claudette_platform_speech_status(
+@_cdecl("owlroom_platform_speech_status")
+public func owlroom_platform_speech_status(
     _ code: UnsafeMutablePointer<Int32>?,
     _ engine: UnsafeMutablePointer<Int32>?,
     _ message: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
@@ -36,8 +36,8 @@ public func claudette_platform_speech_status(
     writeStatus(platformSpeechStatus(prepare: false), code, engine, message)
 }
 
-@_cdecl("claudette_platform_speech_prepare")
-public func claudette_platform_speech_prepare(
+@_cdecl("owlroom_platform_speech_prepare")
+public func owlroom_platform_speech_prepare(
     _ code: UnsafeMutablePointer<Int32>?,
     _ engine: UnsafeMutablePointer<Int32>?,
     _ message: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
@@ -45,8 +45,8 @@ public func claudette_platform_speech_prepare(
     writeStatus(platformSpeechStatus(prepare: true), code, engine, message)
 }
 
-@_cdecl("claudette_platform_speech_transcribe_file")
-public func claudette_platform_speech_transcribe_file(
+@_cdecl("owlroom_platform_speech_transcribe_file")
+public func owlroom_platform_speech_transcribe_file(
     _ pathPointer: UnsafePointer<CChar>?,
     _ code: UnsafeMutablePointer<Int32>?,
     _ engine: UnsafeMutablePointer<Int32>?,
@@ -66,7 +66,7 @@ public func claudette_platform_speech_transcribe_file(
     let url = URL(fileURLWithPath: path)
     let status = platformSpeechStatus(prepare: true)
     guard status.code == statusReady else {
-        writeTranscription(ClaudettePlatformSpeechTranscription(
+        writeTranscription(OwlroomPlatformSpeechTranscription(
             code: status.code,
             engine: status.engine,
             text: nil,
@@ -74,13 +74,13 @@ public func claudette_platform_speech_transcribe_file(
         ), code, engine, text, message)
         return
     }
-    claudette_platform_speech_free_string(status.message)
+    owlroom_platform_speech_free_string(status.message)
 
     writeTranscription(transcribeWithSFSpeech(url: url), code, engine, text, message)
 }
 
-@_cdecl("claudette_platform_speech_free_string")
-public func claudette_platform_speech_free_string(_ pointer: UnsafeMutablePointer<CChar>?) {
+@_cdecl("owlroom_platform_speech_free_string")
+public func owlroom_platform_speech_free_string(_ pointer: UnsafeMutablePointer<CChar>?) {
     if let pointer {
         free(pointer)
     }
@@ -89,15 +89,15 @@ public func claudette_platform_speech_free_string(_ pointer: UnsafeMutablePointe
 private let activeSpeechTaskLock = NSLock()
 private var activeSpeechTask: SFSpeechRecognitionTask?
 
-@_cdecl("claudette_platform_speech_cancel")
-public func claudette_platform_speech_cancel() {
+@_cdecl("owlroom_platform_speech_cancel")
+public func owlroom_platform_speech_cancel() {
     activeSpeechTaskLock.lock()
     defer { activeSpeechTaskLock.unlock() }
     activeSpeechTask?.cancel()
     activeSpeechTask = nil
 }
 
-private func platformSpeechStatus(prepare: Bool) -> ClaudettePlatformSpeechStatus {
+private func platformSpeechStatus(prepare: Bool) -> OwlroomPlatformSpeechStatus {
     if let preflightFailure = tccPreflightFailureMessage() {
         return status(statusEngineUnavailable, engineNone, preflightFailure)
     }
@@ -178,7 +178,7 @@ private func speechAuthorizationStatus(prepare: Bool) -> SFSpeechRecognizerAutho
     return SFSpeechRecognizer.authorizationStatus()
 }
 
-private func sfSpeechStatus() -> ClaudettePlatformSpeechStatus {
+private func sfSpeechStatus() -> OwlroomPlatformSpeechStatus {
     guard let recognizer = SFSpeechRecognizer(locale: Locale.current) else {
         return status(
             statusEngineUnavailable,
@@ -196,7 +196,7 @@ private func sfSpeechStatus() -> ClaudettePlatformSpeechStatus {
     return status(statusReady, engineSFSpeech, "Ready via Apple Speech")
 }
 
-private func transcribeWithSFSpeech(url: URL) -> ClaudettePlatformSpeechTranscription {
+private func transcribeWithSFSpeech(url: URL) -> OwlroomPlatformSpeechTranscription {
     guard let recognizer = SFSpeechRecognizer(locale: Locale.current) else {
         return transcriptionError(
             statusEngineUnavailable,
@@ -298,7 +298,7 @@ private func friendlySFSpeechErrorMessage(_ error: Error) -> String {
 }
 
 private func writeStatus(
-    _ status: ClaudettePlatformSpeechStatus,
+    _ status: OwlroomPlatformSpeechStatus,
     _ code: UnsafeMutablePointer<Int32>?,
     _ engine: UnsafeMutablePointer<Int32>?,
     _ message: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
@@ -309,7 +309,7 @@ private func writeStatus(
 }
 
 private func writeTranscription(
-    _ transcription: ClaudettePlatformSpeechTranscription,
+    _ transcription: OwlroomPlatformSpeechTranscription,
     _ code: UnsafeMutablePointer<Int32>?,
     _ engine: UnsafeMutablePointer<Int32>?,
     _ text: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?,
@@ -325,15 +325,15 @@ private func status(
     _ code: Int32,
     _ engine: Int32,
     _ message: String
-) -> ClaudettePlatformSpeechStatus {
-    ClaudettePlatformSpeechStatus(code: code, engine: engine, message: copyCString(message))
+) -> OwlroomPlatformSpeechStatus {
+    OwlroomPlatformSpeechStatus(code: code, engine: engine, message: copyCString(message))
 }
 
 private func transcriptionSuccess(
     _ engine: Int32,
     _ text: String
-) -> ClaudettePlatformSpeechTranscription {
-    ClaudettePlatformSpeechTranscription(
+) -> OwlroomPlatformSpeechTranscription {
+    OwlroomPlatformSpeechTranscription(
         code: statusReady,
         engine: engine,
         text: copyCString(text),
@@ -345,8 +345,8 @@ private func transcriptionError(
     _ code: Int32,
     _ engine: Int32,
     _ message: String
-) -> ClaudettePlatformSpeechTranscription {
-    ClaudettePlatformSpeechTranscription(
+) -> OwlroomPlatformSpeechTranscription {
+    OwlroomPlatformSpeechTranscription(
         code: code,
         engine: engine,
         text: nil,

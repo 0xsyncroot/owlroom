@@ -10,7 +10,7 @@ import {
   runEnvTrust,
   setEnvProviderEnabled,
 } from "../../services/env";
-import { setClaudettePluginRepoSetting } from "../../services/claudettePlugins";
+import { setOwlroomPluginRepoSetting } from "../../services/owlroomPlugins";
 import { prepareWorkspaceEnvironment } from "../../services/tauri";
 import { formatElapsed } from "./envTrustFormat";
 import shared from "./shared.module.css";
@@ -313,7 +313,7 @@ export function EnvTrustModal() {
           // out above. direnv deliberately does not use this broad
           // switch anymore; the backend stores approved .envrc
           // content digests during runEnvTrust.
-          await setClaudettePluginRepoSetting(
+          await setOwlroomPluginRepoSetting(
             data.repo_id,
             pluginName,
             "repo_trust",

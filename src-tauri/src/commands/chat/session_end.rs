@@ -7,8 +7,8 @@
 
 use std::collections::HashMap;
 
-use claudette::db::Database;
-use claudette::model::EndReason;
+use owlroom::db::Database;
+use owlroom::model::EndReason;
 
 use crate::state::AgentSessionState;
 
@@ -143,8 +143,8 @@ pub(crate) fn reconcile_init_session(
 mod tests {
     use std::sync::Arc;
 
-    use claudette::agent::{AgentSession, CodexAppServerSession, StreamEvent};
-    use claudette::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
+    use owlroom::agent::{AgentSession, CodexAppServerSession, StreamEvent};
+    use owlroom::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
 
     use super::*;
 
@@ -211,7 +211,7 @@ mod tests {
             id: "w1".into(),
             repository_id: "r1".into(),
             name: "w1".into(),
-            branch_name: "claudette/w1".into(),
+            branch_name: "owlroom/w1".into(),
             worktree_path: None,
             status: WorkspaceStatus::Active,
             agent_status: AgentStatus::Idle,
@@ -221,7 +221,7 @@ mod tests {
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         })
         .unwrap();
         db

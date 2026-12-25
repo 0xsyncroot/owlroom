@@ -1,15 +1,15 @@
 //! Storage-related Tauri commands: per-repo disk usage stats and an
 //! orphaned-worktree scanner that surfaces worktree directories sitting
 //! under the configured workspace base dir but not tracked by any DB
-//! workspace row (e.g. survived a `~/.claudette/data.db` reset or a
+//! workspace row (e.g. survived a `~/.owlroom/data.db` reset or a
 //! dev-build crash).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use claudette::db::Database;
-use claudette::model::WorkspaceStatus;
-use claudette::ops::project_folder;
+use owlroom::db::Database;
+use owlroom::model::WorkspaceStatus;
+use owlroom::ops::project_folder;
 use serde::Serialize;
 use tauri::State;
 
@@ -268,7 +268,9 @@ fn detect_orphaned_dirs(
             Some(n) => n.to_string_lossy().to_string(),
             None => continue,
         };
-        if slug_name == claudette::git::WORKTREE_TRASH_DIR_NAME {
+        if slug_name == owlroom::git::WORKTREE_TRASH_DIR_NAME
+            || slug_name == owlroom::old_names::WORKTREE_TRASH
+        {
             continue;
         }
         let wt_entries = match std::fs::read_dir(&slug_path) {
@@ -411,7 +413,7 @@ pub async fn scan_orphaned_worktrees(
     .await
     .map_err(|e| format!("orphaned scan join error: {e}"))?;
     tracing::info!(
-        target: "claudette::storage",
+        target: "owlroom::storage",
         base = %base_for_log,
         tracked_path_keys = tracked_count,
         orphan_count = orphaned.len(),
@@ -477,7 +479,7 @@ mod tests {
     use std::collections::HashSet;
 
     /// Build the standard `<base>/<slug>/<wt_name>/` two-level tree
-    /// shape that Claudette puts worktrees in, populate it, and return
+    /// shape that Owlroom puts worktrees in, populate it, and return
     /// the tempdir + paths the test can reference.
     struct Tree {
         _dir: tempfile::TempDir,
@@ -524,7 +526,7 @@ mod tests {
     #[test]
     fn detect_orphaned_ignores_worktree_trash_staging_dir() {
         let tree = make_tree(&[
-            (claudette::git::WORKTREE_TRASH_DIR_NAME, &["in-flight-uuid"]),
+            (owlroom::git::WORKTREE_TRASH_DIR_NAME, &["in-flight-uuid"]),
             ("my-repo", &["real-orphan"]),
         ]);
         let orphaned = detect_orphaned_dirs(&tree.base, &HashSet::new());

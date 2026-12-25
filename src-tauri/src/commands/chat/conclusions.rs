@@ -1,7 +1,7 @@
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::model::AgentConclusion;
+use owlroom::db::Database;
+use owlroom::model::AgentConclusion;
 
 use crate::state::AppState;
 

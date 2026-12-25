@@ -360,7 +360,7 @@ impl ClaudeSessions {
             let children = host.open_db().ok()?.release_sessions_opened_by(&lead);
             children
                 .inspect_err(|e| {
-                    tracing::warn!(target: "claudette::pty", chat_session_id = %lead, "not released: {e}");
+                    tracing::warn!(target: "owlroom::pty", chat_session_id = %lead, "not released: {e}");
                 })
                 .ok()
         };

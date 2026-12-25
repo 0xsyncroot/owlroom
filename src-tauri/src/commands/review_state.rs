@@ -1,16 +1,16 @@
 //! What the project page shows about each pull request's review: how the last
 //! one stands, and what the pull request gained since. The rules are core's,
-//! in `claudette::ops::review_runs` and `claudette::ops::review_changes`.
+//! in `owlroom::ops::review_runs` and `owlroom::ops::review_changes`.
 
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use claudette::agent::AgentEvent;
-use claudette::agent::live_tasks::task_change;
-use claudette::db::Database;
-use claudette::ops::review_changes::{self, HeadFetcher, ListedPr, ReviewChange};
-use claudette::ops::review_runs::ReviewLinkView;
-use claudette::ops::review_turns::WAKE_GRACE;
+use owlroom::agent::AgentEvent;
+use owlroom::agent::live_tasks::task_change;
+use owlroom::db::Database;
+use owlroom::ops::review_changes::{self, HeadFetcher, ListedPr, ReviewChange};
+use owlroom::ops::review_runs::ReviewLinkView;
+use owlroom::ops::review_turns::WAKE_GRACE;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::review_workspace::{LINK_UPDATED_EVENT, REVIEWS};
@@ -46,7 +46,7 @@ pub(super) fn watch(app: &AppHandle) {
             }
             Ok(None) => {}
             Err(e) => tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 workspace_id, error = %e,
                 "could not report a review's state"
             ),
@@ -68,7 +68,7 @@ pub(crate) fn on_child_event(app: &AppHandle, event: &AgentEvent) {
             Database::open(&state.db_path).and_then(|db| REVIEWS.settle(&db, Instant::now()));
         if let Err(e) = settled {
             tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 error = %e,
                 "could not settle a review"
             );

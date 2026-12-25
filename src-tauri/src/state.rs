@@ -6,16 +6,16 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use claudette::agent::AgentSession;
+use owlroom::agent::AgentSession;
 use tokio::sync::{RwLock, Semaphore, oneshot};
 
-use claudette::claude_help::ClaudeFlagDef;
-use claudette::env_provider::{EnvCache, EnvWatcher};
-use claudette::file_watcher::FileWatcher;
-use claudette::plugin_runtime::PluginRegistry;
-use claudette::scm::auto_archive::ObservedPr;
-use claudette::scm::repo_list::RepoScmListsCache;
-use claudette::scm::types::{CiCheck, CiOverallStatus, PullRequest};
+use owlroom::claude_help::ClaudeFlagDef;
+use owlroom::env_provider::{EnvCache, EnvWatcher};
+use owlroom::file_watcher::FileWatcher;
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom::scm::auto_archive::ObservedPr;
+use owlroom::scm::repo_list::RepoScmListsCache;
+use owlroom::scm::types::{CiCheck, CiOverallStatus, PullRequest};
 use serde::{Deserialize, Serialize};
 
 use crate::boot_probation::BootProbationState;
@@ -25,7 +25,7 @@ use crate::remote::DiscoveredServer;
 use crate::usage::UsageCacheEntry;
 #[cfg(feature = "voice")]
 use crate::voice::VoiceProviderRegistry;
-use claudette::agent::codex_app_server::CodexRateLimitSnapshot;
+use owlroom::agent::codex_app_server::CodexRateLimitSnapshot;
 
 /// Set during `RunEvent::Exit` before we tear down PTY shells and agent
 /// subprocesses. PTY reader threads use this to avoid reporting shutdown
@@ -77,7 +77,7 @@ pub struct PendingPermission {
     pub original_input: serde_json::Value,
 }
 
-/// A blocking interactive request that originated from a Claudette MCP tool
+/// A blocking interactive request that originated from an Owlroom MCP tool
 /// (`ask_user` / `request_review`) rather than from a Claude-CLI control
 /// request. The agent's MCP tool call is suspended inside the bridge handler,
 /// which holds the paired [`oneshot::Receiver`]; the user's answer is delivered
@@ -167,7 +167,7 @@ pub struct AgentSessionState {
     pub claude_remote_control: ClaudeRemoteControlStatus,
     /// PID whose stdout stream is currently monitored for remote-origin turns.
     pub claude_remote_control_monitor_pid: Option<u32>,
-    /// User-message UUIDs Claudette wrote to the persistent CLI over stdin.
+    /// User-message UUIDs Owlroom wrote to the persistent CLI over stdin.
     /// When `--replay-user-messages` is active, the Remote Control monitor
     /// receives those prompts back from stdout and must not classify them as
     /// remote-origin turns.
@@ -210,7 +210,7 @@ pub struct AgentSessionState {
     /// Keys begin as tool_use_id while the task is starting, then switch to the
     /// CLI task_id once the tool result binds it.
     pub running_background_tasks: std::collections::HashSet<String>,
-    /// True while Claudette has an internal wake turn queued/running to let
+    /// True while Owlroom has an internal wake turn queued/running to let
     /// Claude Code drain task-notification messages for background jobs.
     pub background_wake_active: bool,
     /// Trusted output files reported by Claude Code's Bash tool result when a
@@ -230,7 +230,7 @@ pub struct AgentSessionState {
     /// forces a teardown so the fresh env reaches the agent subprocess.
     /// Stored as a plain map because `EnvMap` already is one; keeping a
     /// snapshot lets the comparison be a single equality check.
-    pub session_resolved_env: claudette::env_provider::types::EnvMap,
+    pub session_resolved_env: owlroom::env_provider::types::EnvMap,
     /// Fingerprint of successful env-provider source evaluations baked
     /// into the current persistent session. Complements
     /// `session_resolved_env`: a provider can re-run and export the same
@@ -238,10 +238,10 @@ pub struct AgentSessionState {
     /// sees after a restart.
     pub session_resolved_env_signature: String,
     /// Lifecycle handle for the in-process MCP server bridge that powers
-    /// `mcp__claudette__send_to_user`. Created alongside `persistent_session`
+    /// `mcp__owlroom__send_to_user`. Created alongside `persistent_session`
     /// at spawn time; dropped when `persistent_session = None` so the listener
     /// task is cancelled and the socket file unlinked. `None` between spawns.
-    pub mcp_bridge: Option<Arc<claudette::agent_mcp::bridge::McpBridgeSession>>,
+    pub mcp_bridge: Option<Arc<owlroom::agent_mcp::bridge::McpBridgeSession>>,
     /// `id` of the user message that triggered the most recent turn, used as
     /// the FK anchor for any agent-authored attachments produced during that
     /// turn. Updated each time a new user message is inserted; cleared on
@@ -298,7 +298,7 @@ impl AgentSessionState {
     /// Their terminal notifications can never arrive once the process that
     /// owned them dies, so every path that drops or kills the process calls
     /// this. A task left behind keeps the session `IdleWithBackground`, keeps
-    /// the wake loop waiting, and keeps holding the shared Claudette terminal
+    /// the wake loop waiting, and keeps holding the shared Owlroom terminal
     /// tab (`commands::terminal::live_agent_shell_task_id`).
     pub fn forget_background_tasks(&mut self) {
         self.running_background_tasks.clear();
@@ -361,10 +361,10 @@ pub struct AgentTaskTailHandle {
 
 /// The in-process share server ("Share this machine").
 pub struct LocalServerState {
-    /// `claudette://host:port/token` shown in the Share modal.
+    /// `owlroom://host:port/token` shown in the Share modal.
     pub connection_string: String,
     #[cfg(feature = "server")]
-    pub handle: claudette_server::ServerHandle,
+    pub handle: owlroom_server::ServerHandle,
     #[cfg(feature = "server")]
     pub host: std::sync::Arc<crate::remote_host::TauriRpcHost>,
 }
@@ -482,7 +482,7 @@ pub struct AppState {
     pub agents: RwLock<HashMap<String, AgentSessionState>>,
     pub(crate) session_startup: SessionStartup,
     /// Native Claude CLI sessions, private until the user shares one.
-    pub claude_sessions: Arc<claudette::claude_sessions::ClaudeSessions>,
+    pub claude_sessions: Arc<owlroom::claude_sessions::ClaudeSessions>,
     pub(crate) claude_launches: crate::claude_host::Launches,
     /// Active PTY processes keyed by pty_id.
     pub ptys: RwLock<HashMap<u64, PtyHandle>>,
@@ -492,7 +492,7 @@ pub struct AppState {
     pub next_pty_id: AtomicU64,
     /// mDNS-discovered servers on the local network.
     pub discovered_servers: RwLock<Vec<DiscoveredServer>>,
-    /// Embedded local claudette-server process (when "Share this machine" is active).
+    /// Embedded local owlroom-server process (when "Share this machine" is active).
     pub local_server: RwLock<Option<LocalServerState>>,
     /// Detected apps cache (populated on startup, read by open_workspace_in_app for TUI wrapping).
     pub detected_apps: RwLock<Vec<DetectedApp>>,
@@ -528,11 +528,11 @@ pub struct AppState {
     /// requests share one `codex app-server` spawn instead of racing.
     pub codex_probe_lock: tokio::sync::Mutex<()>,
     /// In-memory credentials agent processes use to register child runs
-    /// (`claudette agent run`). Never persisted; dies with the app.
-    pub child_auth: claudette::child_run::ChildAuthRegistry,
+    /// (`owlroom agent run`). Never persisted; dies with the app.
+    pub child_auth: owlroom::child_run::ChildAuthRegistry,
     /// Short-lived cache for `agy -p /usage` snapshots (`(fetched_at_ms, snapshot)`).
     /// Avoids spawning `agy` on every composer usage poll tick.
-    pub antigravity_usage_cache: RwLock<Option<(i64, claudette::usage::UsageSnapshot)>>,
+    pub antigravity_usage_cache: RwLock<Option<(i64, owlroom::usage::UsageSnapshot)>>,
     /// SCM + env-provider + language-grammar plugin registry.
     ///
     /// Wrapped as `RwLock<Arc<PluginRegistry>>` (rather than the simpler
@@ -541,7 +541,7 @@ pub struct AppState {
     /// matters because env-provider resolves can run for ~120 seconds
     /// (the new default timeout); holding the outer read lock for that
     /// long stalls every other Tauri command that also reads plugins
-    /// (notably `list_claudette_plugins`, which is what the Plugins
+    /// (notably `list_owlroom_plugins`, which is what the Plugins
     /// settings page awaits on mount). The snapshot pattern keeps the
     /// lock-hold-time bounded to the few microseconds it takes to
     /// `Arc::clone`, regardless of how long the resolve runs.
@@ -584,7 +584,7 @@ pub struct AppState {
     /// by `(repo_id, list_kind)`. Powers the project-view sections.
     pub repo_scm_lists_cache: RepoScmListsCache,
     /// The user's login on each repo's SCM provider, kept for the session.
-    pub scm_current_user: claudette::scm::current_user::CurrentUserCache,
+    pub scm_current_user: owlroom::scm::current_user::CurrentUserCache,
     /// Short-TTL cache for `git merge-base <base_branch> HEAD`, keyed by
     /// workspace_id. See `MergeBaseCache` doc comment for the full rationale.
     pub merge_base_cache: MergeBaseCache,
@@ -602,7 +602,7 @@ pub struct AppState {
     /// timestamp. Deliberately keyed by workspace rather than by branch, so a
     /// branch rename starts fresh instead of inheriting the previous branch's
     /// history. In-memory only: a restart simply falls back to the merge-time
-    /// check in `claudette::scm::auto_archive`.
+    /// check in `owlroom::scm::auto_archive`.
     pub pr_last_observed: RwLock<HashMap<String, ObservedPr>>,
     /// Limits concurrent SCM CLI invocations.
     pub scm_semaphore: Arc<Semaphore>,
@@ -629,7 +629,7 @@ pub struct AppState {
     /// clears the sentinel via `boot_ok`; otherwise the startup timer rolls back.
     pub boot_probation: Arc<BootProbationState>,
     /// CESP sound pack playback state (no-repeat + debounce tracking).
-    pub cesp_playback: Mutex<claudette::cesp::SoundPlaybackState>,
+    pub cesp_playback: Mutex<owlroom::cesp::SoundPlaybackState>,
     /// Cached `claude --help` parse result. Populated by a background task
     /// spawned at startup; `Loading` until it completes. Settings reads this
     /// to render the user-toggleable flags list.
@@ -667,7 +667,7 @@ pub struct AppState {
     /// deleted, or manually fired so the polling loop can recompute its next
     /// deadline immediately instead of waiting for the fallback tick.
     pub scheduler_notify: Arc<tokio::sync::Notify>,
-    /// In-flight blocking interactive requests from Claudette MCP tools
+    /// In-flight blocking interactive requests from Owlroom MCP tools
     /// (`ask_user` / `request_review`), keyed by `tool_use_id`. See
     /// [`McpPendingReply`].
     pub mcp_pending_replies: RwLock<HashMap<String, McpPendingReply>>,
@@ -681,7 +681,7 @@ impl AppState {
         // Best-effort: a missing/corrupt row falls back to `None` and
         // the next chat turn (or prefetch command) repopulates the
         // in-memory + on-disk copies together.
-        let codex_rate_limits = claudette::db::Database::open(&db_path)
+        let codex_rate_limits = owlroom::db::Database::open(&db_path)
             .ok()
             .and_then(|db| db.load_codex_rate_limits().ok().flatten());
 
@@ -690,7 +690,7 @@ impl AppState {
             worktree_base_dir: RwLock::new(worktree_base_dir),
             agents: RwLock::new(HashMap::new()),
             session_startup: SessionStartup::default(),
-            claude_sessions: claudette::claude_sessions::ClaudeSessions::new(false),
+            claude_sessions: owlroom::claude_sessions::ClaudeSessions::new(false),
             claude_launches: Default::default(),
             ptys: RwLock::new(HashMap::new()),
             agent_task_tailers: RwLock::new(HashMap::new()),
@@ -705,7 +705,7 @@ impl AppState {
             codex_rate_limits: RwLock::new(codex_rate_limits),
             codex_rate_limits_probed_at_ms: AtomicI64::new(0),
             codex_probe_lock: tokio::sync::Mutex::new(()),
-            child_auth: claudette::child_run::ChildAuthRegistry::new(),
+            child_auth: owlroom::child_run::ChildAuthRegistry::new(),
             antigravity_usage_cache: RwLock::new(None),
             plugins: RwLock::new(Arc::new(plugins)),
             #[cfg(feature = "voice")]
@@ -729,7 +729,7 @@ impl AppState {
             scm_last_polled: RwLock::new(HashMap::new()),
             pending_update: tokio::sync::Mutex::new(None),
             boot_probation: Arc::new(BootProbationState::default()),
-            cesp_playback: Mutex::new(claudette::cesp::SoundPlaybackState::new()),
+            cesp_playback: Mutex::new(owlroom::cesp::SoundPlaybackState::new()),
             claude_flag_defs: Arc::new(RwLock::new(ClaudeFlagDiscovery::Loading)),
             auth_login_cancel: tokio::sync::Mutex::new(None),
             auth_login_stdin: tokio::sync::Mutex::new(None),
@@ -842,18 +842,18 @@ mod tests {
     // ---- Regression: Plugins page hangs while env loads ---------------------
     //
     // The `state.plugins` lock pattern is what keeps the Plugins settings page
-    // (which awaits `list_claudette_plugins`) responsive while a long-running
+    // (which awaits `list_owlroom_plugins`) responsive while a long-running
     // env-provider resolve is in flight elsewhere in the app. Before the
     // `Arc<PluginRegistry>` snapshot fix, the env-resolve held the outer
     // `RwLock` for the full ~120s of its `host.exec` budget, and any
-    // concurrent `list_claudette_plugins` call queued behind it (especially
+    // concurrent `list_owlroom_plugins` call queued behind it (especially
     // problematic given tokio's writer-preferring fairness — a brief setting
     // write would freeze every reader behind it).
     //
     // These tests pin the invariant so a future refactor that re-introduces
     // long-held outer locks fails fast in CI rather than as a UX bug report.
 
-    use claudette::plugin_runtime::PluginRegistry;
+    use owlroom::plugin_runtime::PluginRegistry;
 
     fn empty_registry() -> PluginRegistry {
         // Empty plugin dir — no plugins, no Lua, no I/O. We're testing the
@@ -863,7 +863,7 @@ mod tests {
     }
 
     /// `plugins_snapshot()` must not hold the outer lock past return —
-    /// otherwise a concurrent `list_claudette_plugins` would queue behind a
+    /// otherwise a concurrent `list_owlroom_plugins` would queue behind a
     /// long-running env resolve. Holding a snapshot is fine; it's the outer
     /// `RwLock` that must stay free.
     #[tokio::test]
@@ -895,7 +895,7 @@ mod tests {
 
     /// While one task is mid-resolve (holding a snapshot), another task's
     /// `plugins_snapshot()` must return within milliseconds. This is the
-    /// exact contract `list_claudette_plugins` relies on to keep the
+    /// exact contract `list_owlroom_plugins` relies on to keep the
     /// Plugins settings page from showing "Loading…" indefinitely while
     /// `prepare_workspace_environment` runs.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -920,7 +920,7 @@ mod tests {
         started_rx.await.unwrap();
 
         // The Plugins settings page does this on mount: take a snapshot to
-        // build its `ClaudettePluginInfo` list. Even with the resolve task
+        // build its `OwlroomPluginInfo` list. Even with the resolve task
         // holding its own snapshot, this must return well under 50ms.
         let elapsed = {
             let started = std::time::Instant::now();
@@ -929,7 +929,7 @@ mod tests {
         };
         assert!(
             elapsed < Duration::from_millis(50),
-            "list_claudette_plugins-equivalent snapshot took {elapsed:?} \
+            "list_owlroom_plugins-equivalent snapshot took {elapsed:?} \
              while a concurrent env-resolve was in flight; the Arc \
              snapshot pattern must keep the outer lock contention-free"
         );
@@ -948,7 +948,7 @@ mod tests {
 #[cfg(test)]
 mod create_slot_tests {
     use super::AppState;
-    use claudette::plugin_runtime::PluginRegistry;
+    use owlroom::plugin_runtime::PluginRegistry;
 
     /// Build a throwaway `AppState`. The temp dir is returned so the caller
     /// keeps it alive — `AppState::new` opens a SQLite DB under it during
@@ -957,7 +957,7 @@ mod create_slot_tests {
         let dir = tempfile::tempdir().unwrap();
         let registry = PluginRegistry::discover(dir.path());
         let state = AppState::new(
-            dir.path().join("claudette.db"),
+            dir.path().join("owlroom.db"),
             dir.path().join("worktrees"),
             registry,
         );

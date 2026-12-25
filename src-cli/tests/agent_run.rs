@@ -1,11 +1,11 @@
-//! End-to-end tests for `claudette agent run` / `agent report`, driving the
+//! End-to-end tests for `owlroom agent run` / `agent report`, driving the
 //! real binary.
 //!
 //! Tracked-mode tests run a fake GUI: a discovery file (`app.json`) under a
 //! temp `HOME`, and a Unix socket server that speaks the framing the CLI's
 //! `ipc.rs` uses (one line of JSON `{"token","id","method","params"}` in,
 //! one `RpcResponse` line out). Every child process gets a cleared
-//! environment, so no test can reach a real Claudette.
+//! environment, so no test can reach a real Owlroom.
 //!
 //! Unix only: the discovery location can't be redirected on Windows.
 #![cfg(unix)]
@@ -17,10 +17,10 @@ use std::process::{Child, Output, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use claudette::rpc::RpcResponse;
+use owlroom::rpc::RpcResponse;
 use serde_json::{Value, json};
 
-const BIN: &str = env!("CARGO_BIN_EXE_claudette");
+const BIN: &str = env!("CARGO_BIN_EXE_owlroom");
 const TOKEN: &str = "app-token-for-tests";
 const AUTH: &str = "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00";
 const SESSION: &str = "chat-session-1";
@@ -67,7 +67,7 @@ impl Env {
         } else {
             self.home.join(".local/share")
         };
-        base.join("Claudette/app.json")
+        base.join("Owlroom/app.json")
     }
 
     /// Start a fake GUI answering with `handler`.
@@ -141,10 +141,10 @@ impl Env {
             .unwrap_or_else(|| panic!("no {method} request in {:?}", self.methods()))
     }
 
-    /// `claudette <args>` with a cleared environment: only PATH, the temp
+    /// `owlroom <args>` with a cleared environment: only PATH, the temp
     /// HOME, and (when `tracked`) the chat identity.
     fn command(&self, tracked: bool, args: &[&str]) -> std::process::Command {
-        let mut cmd = claudette::process::std_command(BIN);
+        let mut cmd = owlroom::process::std_command(BIN);
         cmd.args(args)
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
@@ -152,8 +152,8 @@ impl Env {
             .env("XDG_DATA_HOME", self.home.join(".local/share"))
             .stdin(Stdio::null());
         if tracked {
-            cmd.env("CLAUDETTE_CHAT_SESSION_ID", SESSION)
-                .env("CLAUDETTE_CHILD_AUTH", AUTH);
+            cmd.env("OWLROOM_CHAT_SESSION_ID", SESSION)
+                .env("OWLROOM_CHILD_AUTH", AUTH);
         }
         cmd
     }
@@ -267,7 +267,7 @@ fn agent_run_degrades_when_child_run_start_is_rejected() {
             "--",
             "sh",
             "-c",
-            r#"printf '%s' "${CLAUDETTE_CHILD_RUN_ID-unset}"; exit 4"#,
+            r#"printf '%s' "${OWLROOM_CHILD_RUN_ID-unset}"; exit 4"#,
         ],
     );
     assert_eq!(out.stdout, b"unset");
@@ -327,7 +327,7 @@ fn agent_run_contract_start_finish_credential_and_log() {
                 "--",
                 "sh",
                 "-c",
-                r#"printf '%s|' "$CLAUDETTE_CHILD_RUN_ID"; printf 'out\000\377\n'; printf 'err line\n' >&2; exit 5"#,
+                r#"printf '%s|' "$OWLROOM_CHILD_RUN_ID"; printf 'out\000\377\n'; printf 'err line\n' >&2; exit 5"#,
             ],
         )
         .stdout(Stdio::piped())
@@ -359,7 +359,7 @@ fn agent_run_contract_start_finish_credential_and_log() {
     assert_eq!(start.params["name"], "probe");
     assert_eq!(
         start.params["command"],
-        r#"sh -c 'printf '\''%s|'\'' "$CLAUDETTE_CHILD_RUN_ID"; printf '\''out\000\377\n'\''; printf '\''err line\n'\'' >&2; exit 5'"#
+        r#"sh -c 'printf '\''%s|'\'' "$OWLROOM_CHILD_RUN_ID"; printf '\''out\000\377\n'\''; printf '\''err line\n'\'' >&2; exit 5'"#
     );
     assert!(start.params["harness"].is_null());
     assert!(
@@ -425,7 +425,7 @@ fn agent_run_tracked_detects_harness_and_truncates_fields() {
 
     let long_prompt = "é".repeat(3000);
     let long_name = "n".repeat(300);
-    let leak = format!("CLAUDETTE_CHILD_AUTH={AUTH}");
+    let leak = format!("OWLROOM_CHILD_AUTH={AUTH}");
     let out = env.run(
         true,
         &[
@@ -1072,7 +1072,7 @@ fn agent_run_report_posts_summary_for_the_current_run() {
     env.serve_accepting();
     let out = env
         .command(true, &["agent", "report", "found", "3", "issues"])
-        .env("CLAUDETTE_CHILD_RUN_ID", "run-from-env")
+        .env("OWLROOM_CHILD_RUN_ID", "run-from-env")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
@@ -1092,7 +1092,7 @@ fn agent_run_report_id_flag_overrides_env_and_summary_is_truncated() {
     let long = "s".repeat(900);
     let out = env
         .command(true, &["agent", "report", "--id", "explicit", &long])
-        .env("CLAUDETTE_CHILD_RUN_ID", "run-from-env")
+        .env("OWLROOM_CHILD_RUN_ID", "run-from-env")
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(0));
@@ -1125,7 +1125,7 @@ fn agent_run_report_rejected_by_gui_warns_but_exits_zero() {
     env.serve(Box::new(|_, _| Err("child_run: unknown run".into())));
     let out = env
         .command(true, &["agent", "report", "x"])
-        .env("CLAUDETTE_CHILD_RUN_ID", "r")
+        .env("OWLROOM_CHILD_RUN_ID", "r")
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(0));

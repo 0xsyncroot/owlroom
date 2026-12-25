@@ -112,7 +112,7 @@ export type StreamEvent =
             model_context_window?: number | null;
             // Per-iteration breakdown. The CLI emits a single-entry array
             // containing the FINAL iteration's per-call usage, regardless
-            // of how many backend API calls the Claudette-level turn
+            // of how many backend API calls the Owlroom-level turn
             // contained. The ContextMeter uses this (not the top-level
             // aggregate) to reflect actual end-of-turn context size.
             iterations?: Array<{

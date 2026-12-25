@@ -39,7 +39,7 @@ impl DocumentHtmlSource for StoreDocuments {
                 // The page still serves; its file-backed blocks draw "not
                 // available". The error names no file contents.
                 tracing::warn!(
-                    target: "claudette::documents",
+                    target: "owlroom::documents",
                     document_id,
                     version,
                     error = %e,
@@ -79,7 +79,7 @@ mod tests {
     #[test]
     fn serves_exactly_the_stored_version() {
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let root = dir.path().join("documents");
         let id = {
             let db = Database::open(&db_path).unwrap();
@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn allowlist_follows_settings() {
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let source = StoreDocuments::new(db_path.clone(), dir.path().join("documents"));
         assert_eq!(source.cdn_allowlist(), settings::default_cdn_allowlist());
         let db = Database::open(&db_path).unwrap();

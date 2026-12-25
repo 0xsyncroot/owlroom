@@ -2,9 +2,9 @@
 //! reviewers (codex, antigravity, Claude running `/security-review`), a
 //! merge, fix runs between rounds, the cap, the owner's ask and answers.
 
-use claudette::factory::review_rounds::{self as rounds, LoopAnswer, REVIEW_LOOP_ASK};
-use claudette::model::{ReviewLoopState, StallCause};
-use claudette::slash_commands::SlashCommand;
+use owlroom::factory::review_rounds::{self as rounds, LoopAnswer, REVIEW_LOOP_ASK};
+use owlroom::model::{ReviewLoopState, StallCause};
+use owlroom::slash_commands::SlashCommand;
 
 use super::*;
 use crate::commands::factory::review::resolve_groups_with;
@@ -17,7 +17,7 @@ const AGY: &str = "antigravity/default";
 fn loop_fx() -> Fx {
     let f = fx();
     let mut factory = fstate::get_factory(&f.db(), &f.factory.id).unwrap();
-    factory.recipe = claudette::factory::templates::builtin_templates()
+    factory.recipe = owlroom::factory::templates::builtin_templates()
         .remove(0)
         .recipe;
     f.db().update_factory(&factory).unwrap();
@@ -47,7 +47,7 @@ fn finding_report(verdict: &str, with_finding: bool) -> serde_json::Value {
     })
 }
 
-fn asks(f: &Fx) -> Vec<claudette::model::FactoryEvent> {
+fn asks(f: &Fx) -> Vec<owlroom::model::FactoryEvent> {
     f.db()
         .list_factory_events(&f.factory.id)
         .unwrap()
@@ -207,7 +207,7 @@ async fn three_rounds_run_without_asking_then_the_owner_is_asked_once() {
     // The whole command, for this factory and task (the CLI's own test
     // parses it).
     let command = format!(
-        "`claudette factory review-loop {} {} --run-round`",
+        "`owlroom factory review-loop {} {} --run-round`",
         f.factory.id, task.id
     );
     assert!(ask.body.contains(&command), "{}", ask.body);
@@ -217,7 +217,7 @@ async fn three_rounds_run_without_asking_then_the_owner_is_asked_once() {
     assert_eq!(asks(&f).len(), 1);
 
     // T22's stall and the snapshot both see the ask.
-    let snap = claudette::factory::status::factory_status(&f.db(), &f.factory.id).unwrap();
+    let snap = owlroom::factory::status::factory_status(&f.db(), &f.factory.id).unwrap();
     let line = snap
         .stages
         .iter()
@@ -417,7 +417,7 @@ async fn a_codex_reviewer_with_a_command_prompt_gets_the_brief() {
     let mut factory = fstate::get_factory(&f.db(), &f.factory.id).unwrap();
     for role in &mut factory.recipe.roles {
         if role.kind == RoleKind::Review {
-            role.agents[0].prompt = Some(claudette::model::PromptSource {
+            role.agents[0].prompt = Some(owlroom::model::PromptSource {
                 command: Some("security-review".into()),
                 ..Default::default()
             });
@@ -482,7 +482,7 @@ fn reviewer_command(f: &Fx, i: usize, backend: Option<&str>, command: &str) {
     for role in &mut factory.recipe.roles {
         if role.kind == RoleKind::Review {
             role.agents[i].backend_id = backend.map(str::to_string);
-            role.agents[i].prompt = Some(claudette::model::PromptSource {
+            role.agents[i].prompt = Some(owlroom::model::PromptSource {
                 command: Some(command.into()),
                 ..Default::default()
             });
@@ -552,7 +552,7 @@ async fn a_codex_merge_agent_with_a_command_prompt_gets_the_merge_brief() {
         if role.kind == RoleKind::Review {
             let merge = role.merge.as_mut().unwrap();
             merge.agent.backend_id = Some("codex".into());
-            merge.prompt = claudette::model::PromptSource {
+            merge.prompt = owlroom::model::PromptSource {
                 command: Some("security-review".into()),
                 ..Default::default()
             };
@@ -593,7 +593,7 @@ async fn a_codex_fallback_for_a_command_reviewer_gets_the_brief() {
     let mut factory = fstate::get_factory(&f.db(), &f.factory.id).unwrap();
     for role in &mut factory.recipe.roles {
         if role.kind == RoleKind::Review {
-            role.fallback = vec![claudette::model::RecipeAgent {
+            role.fallback = vec![owlroom::model::RecipeAgent {
                 backend_id: Some("codex-subscription".into()),
                 ..Default::default()
             }];

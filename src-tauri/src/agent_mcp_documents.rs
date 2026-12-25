@@ -1,14 +1,14 @@
 //! The bridge sink's half of the `doc_*` tools (#1089). The work is in
-//! `claudette::agent_mcp::documents`; this module supplies the identity from
+//! `owlroom::agent_mcp::documents`; this module supplies the identity from
 //! the sink (D13), runs the call on a blocking thread with a fresh database
 //! connection, and emits `document-changed` after a write.
 
 use std::path::PathBuf;
 
-use claudette::agent_backend::AgentBackendRuntimeHarness;
-use claudette::agent_mcp::documents::{DocCallContext, handle, harness_label};
-use claudette::agent_mcp::protocol::{BridgePayload, BridgeResponse};
-use claudette::db::Database;
+use owlroom::agent_backend::AgentBackendRuntimeHarness;
+use owlroom::agent_mcp::documents::{DocCallContext, handle, harness_label};
+use owlroom::agent_mcp::protocol::{BridgePayload, BridgeResponse};
+use owlroom::db::Database;
 use tauri::{AppHandle, Manager};
 
 use crate::document_events::{DocumentChangedPayload, emit_document_changed};
@@ -37,7 +37,7 @@ pub(crate) async fn handle_document_payload(
         chat_session_id: chat_session_id.clone(),
         chat_message_id,
     };
-    let root = claudette::path::documents_dir();
+    let root = owlroom::path::documents_dir();
     let joined = tokio::task::spawn_blocking(move || {
         Database::open(&db_path)
             .map(|db| handle(&db, root, &ctx, payload))
@@ -59,7 +59,7 @@ pub(crate) async fn handle_document_payload(
 }
 
 fn internal(message: String) -> BridgeResponse {
-    tracing::warn!(target: "claudette::agent_mcp", %message, "document tool failed");
+    tracing::warn!(target: "owlroom::agent_mcp", %message, "document tool failed");
     BridgeResponse::err_data(
         message.clone(),
         serde_json::json!({ "error": "internal", "message": message }),

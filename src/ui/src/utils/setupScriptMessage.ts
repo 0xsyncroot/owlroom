@@ -11,22 +11,22 @@ import type { SetupResult } from "../types/repository";
 export type SetupScriptStatus = "running" | "completed" | "failed" | "timed-out";
 
 export interface SetupScriptOutcome {
-  /** `.claudette.json` (repo config) or `settings` (repo-level setting), or
+  /** `.owlroom.json` (repo config) or `settings` (repo-level setting), or
    *  `null` for the catch-path message which doesn't carry a source. */
   source: string | null;
   status: SetupScriptStatus;
   output: string;
 }
 
-/** Where a setup script came from: `"repo"` is `.claudette.json` (committed
- *  repo config), `"settings"` is the repo-level setting in Claudette. */
+/** Where a setup script came from: `"repo"` is `.owlroom.json` (committed
+ *  repo config), `"settings"` is the repo-level setting in Owlroom. */
 export type SetupScriptSource = "repo" | "settings";
 
 /** The user-facing label embedded in the message content / running banner.
  *  Kept here so the builders, the parser, and the running banner all agree on
  *  exactly one spelling. */
 function sourceLabel(source: string): string {
-  return source === "repo" ? ".claudette.json" : "settings";
+  return source === "repo" ? ".owlroom.json" : "settings";
 }
 
 /** Build the `System` message content string for a finished setup run. This
@@ -84,7 +84,7 @@ export interface SetupScriptRecorderDeps {
   ) => void;
   /** `setRunningSetupScript` from the chat slice — flag the session as having a
    *  setup script in flight, passing the user-facing source *label*
-   *  (`.claudette.json` / `settings`) for the running banner, or `null` to
+   *  (`.owlroom.json` / `settings`) for the running banner, or `null` to
    *  clear. `runAndRecordSetupScript` does the source→label conversion. */
   setRunningSetupScript: (sessionId: string, label: string | null) => void;
   addToast: (message: string) => void;
@@ -131,7 +131,7 @@ export function runAndRecordSetupScript(opts: {
 }): void {
   const { sessionId, workspaceId, source, run, deps } = opts;
   // Store the user-facing label, not the raw source, so the running banner
-  // reads `(.claudette.json)` / `(settings)` — matching the completed entry,
+  // reads `(.owlroom.json)` / `(settings)` — matching the completed entry,
   // which `buildSetupScriptContent` writes with the same `sourceLabel`.
   deps.setRunningSetupScript(sessionId, sourceLabel(source));
   deps.revealSetupTerminal(workspaceId, sessionId);

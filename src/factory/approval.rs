@@ -146,10 +146,10 @@ pub(crate) fn rounds_from_events(events: &[FactoryEvent]) -> HashMap<String, Rou
                     .and_then(|d| d.get("action_id"))
                     .and_then(serde_json::Value::as_i64)
                 {
-                    let closed_by_claudette = super::owner_review::is_system_closure(
+                    let closed_by_owlroom = super::owner_review::is_system_closure(
                         data.and_then(|d| d.get("reason")).and_then(|v| v.as_str()),
                     );
-                    done.insert(id, (e.id, !closed_by_claudette));
+                    done.insert(id, (e.id, !closed_by_owlroom));
                 }
             }
             FactoryEventKind::Note => {

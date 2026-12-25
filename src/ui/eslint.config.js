@@ -39,7 +39,7 @@ export default defineConfig([
           destructuredArrayIgnorePattern: '^_',
         },
       ],
-      // Chrome icons come from the Claudette glyph set (`Icon` in components/ui).
+      // Chrome icons come from the Owlroom glyph set (`Icon` in components/ui).
       // Lucide's `icons` map stays only for the user-chosen repository icon.
       'no-restricted-imports': [
         'error',

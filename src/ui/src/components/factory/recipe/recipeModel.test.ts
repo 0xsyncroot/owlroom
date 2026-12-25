@@ -16,7 +16,7 @@ import {
   answerQuestions,
   applyReviewSetup,
   blockingIssues,
-  claudetteReviewJson,
+  owlroomReviewJson,
   defaultReviewLoop,
   isWarningIssue,
   reviewRoleIndex,
@@ -27,7 +27,7 @@ import {
   agentHarness,
   agentKey,
   applyModelOption,
-  claudetteJson,
+  owlroomJson,
   cloneRecipe,
   harnessChoices,
   issueTargets,
@@ -43,8 +43,8 @@ import {
   setPromptValue,
   uniqueRoleId,
 } from "./recipeModel";
-import fixtureText from "./claudetteJson.fixture.json?raw";
-import reviewFixtureText from "./claudetteJsonReview.fixture.json?raw";
+import fixtureText from "./owlroomJson.fixture.json?raw";
+import reviewFixtureText from "./owlroomJsonReview.fixture.json?raw";
 import { fixtureRecipe } from "./recipeFixture";
 import { emptyPromptSource, makeRecipe, makeRole, roleOf } from "./recipeTestKit";
 
@@ -281,9 +281,9 @@ describe("issueTargets", () => {
   });
 });
 
-describe(".claudette.json text", () => {
-  it("is the exact text the Rust config test loads (claudetteJson.fixture.json)", () => {
-    expect(`${claudetteJson(fixtureRecipe)}\n`).toBe(fixtureText);
+describe(".owlroom.json text", () => {
+  it("is the exact text the Rust config test loads (owlroomJson.fixture.json)", () => {
+    expect(`${owlroomJson(fixtureRecipe)}\n`).toBe(fixtureText);
   });
 
   it("is the `factory.recipe` key core reads, and round-trips through the type", () => {
@@ -292,7 +292,7 @@ describe(".claudette.json text", () => {
       agent: { backend_id: "codex", model: "gpt-x", effort: "high" },
       prompt: { ...emptyPromptSource, inline: "Merge {{branch}}" },
     };
-    const parsed = JSON.parse(claudetteJson(recipe)) as { factory: { recipe: Recipe } };
+    const parsed = JSON.parse(owlroomJson(recipe)) as { factory: { recipe: Recipe } };
     expect(Object.keys(parsed)).toEqual(["factory"]);
     expect(Object.keys(parsed.factory)).toEqual(["recipe"]);
     expect(parsed.factory.recipe).toEqual(recipe);
@@ -402,7 +402,7 @@ function comparable(recipe: Recipe) {
 describe("the same review object, three ways in", () => {
   it("the structured draft serializes to T23's fixture", () => {
     const draft = structuredBoardDraft();
-    expect(JSON.parse(claudetteReviewJson(draft)!)).toEqual(JSON.parse(reviewFixtureText));
+    expect(JSON.parse(owlroomReviewJson(draft)!)).toEqual(JSON.parse(reviewFixtureText));
   });
 
   it("applying the describe result gives the structured draft's review role, and the words are kept", () => {
@@ -422,7 +422,7 @@ describe("the same review object, three ways in", () => {
       agents: role.agents.map((a, i) => ({ ...a, model: models[i] })),
       merge_agent: { ...role.merge!.agent, model: "opus" },
     });
-    const text = JSON.parse(claudetteReviewJson(withModels)!);
+    const text = JSON.parse(owlroomReviewJson(withModels)!);
     delete text.factory.review.loop.described_as;
     expect(text).toEqual(JSON.parse(reviewFixtureText));
   });
@@ -557,7 +557,7 @@ describe("shorthand", () => {
 
   it("is null for a recipe without a review role", () => {
     const none: Recipe = { ...makeRecipe(), roles: makeRecipe().roles.filter((r) => r.kind !== "review") };
-    expect(claudetteReviewJson(none)).toBeNull();
+    expect(owlroomReviewJson(none)).toBeNull();
   });
 });
 

@@ -6,7 +6,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{ChildStderr, ChildStdout};
 use tokio::time::timeout;
 
-use claudette::process::sanitize_claude_subprocess_env;
+use owlroom::process::sanitize_claude_subprocess_env;
 
 use crate::state::AppState;
 
@@ -82,7 +82,7 @@ const AUTH_VALIDATE_TIMEOUT: Duration = Duration::from_secs(10);
 ///
 /// `validate`: ask right after a sign-in. The CLI gets longer to answer, and
 /// its yes counts as verified. No model is called: Claude never runs headless
-/// (`claudette::agent::headless`).
+/// (`owlroom::agent::headless`).
 ///
 /// `quiet`: when true, suppresses the missing-CLI dialog event on spawn
 /// failure. Used by the startup OAuth-method probe in App.tsx so a user
@@ -95,7 +95,7 @@ pub async fn get_claude_auth_status(
     quiet: Option<bool>,
     account_id: Option<String>,
 ) -> Result<ClaudeAuthStatus, String> {
-    let claude_path = claudette::agent::resolve_claude_path().await;
+    let claude_path = owlroom::agent::resolve_claude_path().await;
     let validate = validate == Some(true);
     let mut command = claude_command(&claude_path);
     command
@@ -106,7 +106,7 @@ pub async fn get_claude_auth_status(
     // An extra account signs in with its own config dir, never the gateway.
     let gateway = account_id.is_none() && uses_gateway(|key| effective_env(&command, key));
     if let Some(id) = account_id.as_deref() {
-        claudette::claude_accounts::apply_account_to_command(&mut command, id)?;
+        owlroom::claude_accounts::apply_account_to_command(&mut command, id)?;
     }
 
     let limit = if validate {
@@ -119,7 +119,7 @@ pub async fn get_claude_auth_status(
     let output = match output {
         Ok(Ok(output)) => output,
         Ok(Err(e)) => {
-            let err = claudette::missing_cli::map_spawn_err(&e, "claude", || {
+            let err = owlroom::missing_cli::map_spawn_err(&e, "claude", || {
                 format!("Failed to run `claude auth status`: {e}")
             });
             if quiet == Some(true) {
@@ -158,10 +158,10 @@ pub async fn get_claude_auth_status(
 /// gateway, a proxy or a config dir is often set, minus what belongs to a
 /// parent Claude session.
 fn claude_command(claude_path: &std::ffi::OsStr) -> tokio::process::Command {
-    let mut command = claudette::process::command(claude_path);
-    claudette::env::enriched_env().apply(&mut command);
+    let mut command = owlroom::process::command(claude_path);
+    owlroom::env::enriched_env().apply(&mut command);
     command
-        .env("PATH", claudette::env::enriched_path())
+        .env("PATH", owlroom::env::enriched_path())
         .kill_on_drop(true);
     sanitize_claude_subprocess_env(&mut command);
     command
@@ -310,7 +310,7 @@ pub async fn claude_auth_login(
     // Resolve the binary path before taking the lock — path resolution can do
     // filesystem work, and holding `auth_login_cancel` across that await would
     // stall a concurrent Cancel unnecessarily.
-    let claude_path = claudette::agent::resolve_claude_path().await;
+    let claude_path = owlroom::agent::resolve_claude_path().await;
 
     let mut slot = state.auth_login_cancel.lock().await;
     if slot.is_some() {
@@ -326,11 +326,11 @@ pub async fn claude_auth_login(
     if let Some(id) = account_id.as_deref() {
         // Sign the account in inside its own config dir, never the system
         // login's.
-        claudette::claude_accounts::apply_account_to_command(&mut command, id)?;
+        owlroom::claude_accounts::apply_account_to_command(&mut command, id)?;
     }
 
     let mut child = command.spawn().map_err(|e| {
-        let err = claudette::missing_cli::map_spawn_err(&e, "claude", || {
+        let err = owlroom::missing_cli::map_spawn_err(&e, "claude", || {
             format!("Failed to spawn `claude auth login`: {e}")
         });
         crate::missing_cli::handle_err(&app, &err).unwrap_or(err)

@@ -1,8 +1,8 @@
-//! `claudette plugin …` — generic surface over the running GUI's
+//! `owlroom plugin …` — generic surface over the running GUI's
 //! `PluginRegistry`. Lets scripts inspect which plugins are loaded and
 //! invoke any declared operation directly.
 //!
-//! Friendly per-kind shortcuts (e.g. `claudette pr list`) live in their
+//! Friendly per-kind shortcuts (e.g. `owlroom pr list`) live in their
 //! own modules; this surface is the lowest-common-denominator escape
 //! hatch — useful for plugins that don't have first-class CLI support
 //! and for debugging plugin authors.
@@ -20,10 +20,10 @@ pub enum Action {
     List,
     /// Invoke a plugin operation directly. Requires a workspace context
     /// because plugin operations resolve paths relative to a worktree;
-    /// pass `--workspace` or set `CLAUDETTE_WORKSPACE_ID`.
+    /// pass `--workspace` or set `OWLROOM_WORKSPACE_ID`.
     ///
     /// Example:
-    ///   claudette plugin invoke github list_pull_requests \
+    ///   owlroom plugin invoke github list_pull_requests \
     ///       --workspace ws-abc \
     ///       '{"branch":"feature/x"}'
     Invoke {
@@ -36,8 +36,8 @@ pub enum Action {
         /// Defaults to `{}`.
         #[arg(default_value = "{}")]
         args: String,
-        /// Workspace ID — defaults to `$CLAUDETTE_WORKSPACE_ID`.
-        #[arg(long, env = "CLAUDETTE_WORKSPACE_ID")]
+        /// Workspace ID — defaults to `$OWLROOM_WORKSPACE_ID`.
+        #[arg(long, env = "OWLROOM_WORKSPACE_ID")]
         workspace: String,
     },
 }

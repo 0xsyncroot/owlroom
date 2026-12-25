@@ -16,7 +16,7 @@ import { ClaudeAuthCodeForm } from "./ClaudeAuthCodeForm";
 import styles from "../settings/Settings.module.css";
 
 /**
- * Settings › Models card for Claudette's extra Claude accounts. Each one
+ * Settings › Models card for Owlroom's extra Claude accounts. Each one
  * signs in inside its own Claude config dir; repositories then choose which
  * ones their workspaces may use (Repository settings).
  */

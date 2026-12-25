@@ -1,8 +1,8 @@
 use tauri::State;
 
-use claudette::cesp;
-use claudette::db::Database;
-use claudette::model::cesp::{InstalledPack, RegistryIndex, RegistryPack};
+use owlroom::cesp;
+use owlroom::db::Database;
+use owlroom::model::cesp::{InstalledPack, RegistryIndex, RegistryPack};
 
 use crate::state::AppState;
 

@@ -1,6 +1,6 @@
 //! Factory board commands. The reads below are thin wrappers over
-//! `claudette::db::factory`; [`manage`] holds the management commands.
-//! Policy lives in `claudette::factory`.
+//! `owlroom::db::factory`; [`manage`] holds the management commands.
+//! Policy lives in `owlroom::factory`.
 
 pub(crate) mod agent_tools;
 mod done_workers;
@@ -26,8 +26,8 @@ pub mod supervisor;
 pub(crate) mod task_restart;
 pub mod wake;
 
-use claudette::db::Database;
-use claudette::model::{Factory, FactoryEvent, FactoryRun, FactoryTask};
+use owlroom::db::Database;
+use owlroom::model::{Factory, FactoryEvent, FactoryRun, FactoryTask};
 use tauri::State;
 
 use crate::state::AppState;
@@ -51,7 +51,7 @@ pub async fn list_factories(state: State<'_, AppState>) -> Result<Vec<Factory>, 
     // The UI lists factories on load and reload: a cheap moment to pick up
     // factories another process wrote (best effort).
     if let Err(e) = host::app_runtime().membership.refresh(&db) {
-        tracing::warn!(target: "claudette::factory", error = %e, "could not refresh the factory membership");
+        tracing::warn!(target: "owlroom::factory", error = %e, "could not refresh the factory membership");
     }
     db.list_factories().map_err(|e| e.to_string())
 }

@@ -61,10 +61,10 @@ function terminalSelectionPatch(
 }
 
 /**
- * After `goneTabId` leaves the strip (closed, or a Claudette terminal hidden
+ * After `goneTabId` leaves the strip (closed, or an Owlroom terminal hidden
  * again): if it was the active tab, activate the strip tab to its left (or
  * the new first one); if the strip is now empty, fall back to the chat.
- * Only strip tabs count, so a hidden Claudette terminal never becomes the
+ * Only strip tabs count, so a hidden Owlroom terminal never becomes the
  * terminal view's tab, and closing the last shell never leaves an empty
  * terminal view behind.
  */
@@ -76,7 +76,7 @@ function stripFallbackPatch(
   revealedAfter: readonly number[] | undefined,
   goneTabId: number,
 ): Partial<AppState> {
-  const enabled = s.claudetteTerminalEnabled;
+  const enabled = s.owlroomTerminalEnabled;
   const stripBefore = stripTerminalTabs(tabsBefore, s.revealedTerminalTabIds[wsId], enabled);
   const stripAfter = stripTerminalTabs(tabsAfter, revealedAfter, enabled);
   const patch: Partial<AppState> = {};
@@ -127,7 +127,7 @@ export interface TerminalSlice {
   terminalViewByWorkspace: Record<string, boolean>;
   /// Per workspace: the terminal tab ids the strip shows (see
   /// `stripTerminalTabs`). A tab joins when the user opens or selects it, or
-  /// a setup script starts, so rows nobody opened (the backend's Claudette
+  /// a setup script starts, so rows nobody opened (the backend's Owlroom
   /// terminal, the old bottom panel's auto-created "Terminal 1") stay out of
   /// the strip. Persisted in view state, so opened tabs survive a restart.
   revealedTerminalTabIds: Record<string, number[]>;
@@ -153,9 +153,9 @@ export interface TerminalSlice {
   /** Show (or leave) the terminal view for one workspace. Turning it on
    *  releases the file and diff selection so the terminal is what shows. */
   setTerminalViewActive: (wsId: string, active: boolean) => void;
-  /** Add a Claudette terminal tab to the strip without selecting it. */
+  /** Add an Owlroom terminal tab to the strip without selecting it. */
   revealTerminalTab: (wsId: string, tabId: number) => void;
-  /** Take a Claudette terminal tab back out of the strip (its row and
+  /** Take an Owlroom terminal tab back out of the strip (its row and
    *  transcript stay). */
   concealTerminalTab: (wsId: string, tabId: number) => void;
   /** Toggle the selected workspace's terminal view. */

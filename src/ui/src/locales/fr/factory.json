@@ -239,7 +239,7 @@
     "recipe": "Recette",
     "recipe_loading": "Chargement de la recette…",
     "recipe_error": "La recette n'a pas pu être chargée : {{message}}",
-    "recipe_source_repo": "Depuis le .claudette.json de ce projet",
+    "recipe_source_repo": "Depuis le .owlroom.json de ce projet",
     "recipe_source_template": "Depuis vos modèles de recette",
     "recipe_source_default": "Valeur par défaut intégrée",
     "recipe_role": "{{role}} : {{agents}} · autorisation {{permission}}",

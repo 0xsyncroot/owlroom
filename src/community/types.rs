@@ -1,5 +1,5 @@
 //! Data types for the community registry — themes, plugins, and
-//! grammars Claudette can install from `utensils/claudette-community`.
+//! grammars Owlroom can install from `utensils/claudette-community`.
 //!
 //! Schema mirrors `registry.schema.json` in that repo. Field naming
 //! uses snake_case in Rust; serde renames apply where the JSON uses
@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-/// Top-level registry index. Claudette fetches this once, parses it,
+/// Top-level registry index. Owlroom fetches this once, parses it,
 /// and renders contributions for browsing.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Registry {
@@ -139,7 +139,7 @@ pub enum ColorScheme {
 /// the registry's `source.sha`. Fetch via the codeload tarball.
 ///
 /// `external`: files are in the author's own repo. The community repo
-/// keeps a tarball mirror at `mirror_path`; Claudette fetches the
+/// keeps a tarball mirror at `mirror_path`; Owlroom fetches the
 /// mirror, never the upstream directly.
 ///
 /// In both cases `sha256` is the content hash (see

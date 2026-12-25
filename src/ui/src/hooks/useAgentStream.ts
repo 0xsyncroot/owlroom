@@ -588,8 +588,8 @@ interface AgentHookEventPayload {
     tool_use_id?: string;
     error?: string;
     last_assistant_message?: unknown;
-    claudette_agent_final_result?: unknown;
-    claudette_agent_thinking_blocks?: unknown;
+    owlroom_agent_final_result?: unknown;
+    owlroom_agent_thinking_blocks?: unknown;
   };
 }
 
@@ -971,7 +971,7 @@ export function useAgentStream() {
             }
             if (streamEvent.subtype === "acp_commands_updated") {
               window.dispatchEvent(
-                new CustomEvent("claudette:acp-commands-updated", {
+                new CustomEvent("owlroom:acp-commands-updated", {
                   detail: { sessionId },
                 }),
               );
@@ -1235,7 +1235,7 @@ export function useAgentStream() {
             });
             // CompletedTurn / TurnFooter keep aggregate semantics — the
             // top-level `result.usage.*` is the total cost/work across
-            // all inner tool-use iterations in this Claudette-level turn.
+            // all inner tool-use iterations in this Owlroom-level turn.
             finalizeTurn(
               sessionId,
               turnMessageCountRef.current[sessionId] || 0,
@@ -1364,9 +1364,9 @@ export function useAgentStream() {
         if (!activity) return;
         const finalResult =
           stringFromUnknown(input.last_assistant_message) ??
-          stringFromUnknown(input.claudette_agent_final_result);
+          stringFromUnknown(input.owlroom_agent_final_result);
         const thinkingBlocks = stringArrayFromUnknown(
-          input.claudette_agent_thinking_blocks,
+          input.owlroom_agent_thinking_blocks,
         );
         const updates: Parameters<typeof updateToolActivity>[2] = {
           agentStatus: input.error ? "failed" : "completed",
@@ -1658,7 +1658,7 @@ export function useAgentStream() {
   }, [addChatMessage]);
 
   // Listen for agent-authored attachments delivered via the
-  // `mcp__claudette__send_to_user` tool. The Rust bridge has already
+  // `mcp__owlroom__send_to_user` tool. The Rust bridge has already
   // persisted them; we just need to mirror into the in-memory store so the
   // chat surface re-renders. Reuses the existing user-attachment shape +
   // rendering — origin: "agent" lets future code distinguish if needed.
@@ -1710,7 +1710,7 @@ export function useAgentStream() {
   }, [addChatAttachments]);
 
   // Listen for agent-presented conclusions delivered via the
-  // `mcp__claudette__present_conclusion` tool. The Rust bridge has already
+  // `mcp__owlroom__present_conclusion` tool. The Rust bridge has already
   // persisted the row; we mirror it into the store so the inline conclusion
   // card renders live. The event payload IS the serialized AgentConclusion.
   const addChatConclusions = useAppStore((s) => s.addChatConclusions);

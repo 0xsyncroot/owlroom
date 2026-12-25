@@ -68,7 +68,7 @@
     "error": "Não foi possível ler: {{message}}"
   },
   "copy": {
-    "label": "Copiar como .claudette.json",
+    "label": "Copiar como .owlroom.json",
     "hint": "Faça o commit e cada fábrica do projeto começa com esta revisão.",
     "done": "Bloco de revisão copiado.",
     "failed": "Não foi possível copiar: {{message}}"

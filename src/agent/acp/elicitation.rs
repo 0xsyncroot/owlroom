@@ -1,6 +1,6 @@
 //! ACP `elicitation/create` form parsing and response encoding.
 //!
-//! Translates JSON Schema `requestedSchema` forms into Claudette's
+//! Translates JSON Schema `requestedSchema` forms into Owlroom's
 //! `AskUserQuestion` card shape:
 //! - Honors `requestedSchema.required` so optional fields can be skipped/submitted empty.
 //! - Extracts multi-select choices from `items.oneOf` / `items.anyOf` / `items.enum`.

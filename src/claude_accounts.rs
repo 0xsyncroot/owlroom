@@ -1,7 +1,7 @@
 //! Multiple Claude Code accounts.
 //!
 //! Each extra account signs in inside its own `CLAUDE_CONFIG_DIR`
-//! (`~/.claudette/claude-accounts/<id>/`). Claude Code keys its stored login
+//! (`~/.owlroom/claude-accounts/<id>/`). Claude Code keys its stored login
 //! on the config dir (a separate keychain entry on macOS, a separate
 //! `.credentials.json` elsewhere), so accounts never see each other's
 //! credentials.
@@ -39,7 +39,7 @@ pub const SHARED_DIRS: &[&str] = &[
     "themes",
     "todos",
     "plans",
-    // Agent teams: Claudette's teammate bridge reads `teams/<team>/inboxes`
+    // Agent teams: Owlroom's teammate bridge reads `teams/<team>/inboxes`
     // from the system config dir.
     "teams",
     "tasks",
@@ -58,10 +58,10 @@ pub const SHARED_FILES: &[&str] = &[
 
 /// Root of every account's config dir.
 pub fn accounts_root() -> PathBuf {
-    crate::path::claudette_home().join("claude-accounts")
+    crate::path::owlroom_home().join("claude-accounts")
 }
 
-/// Account ids become path components, so only accept the shape Claudette
+/// Account ids become path components, so only accept the shape Owlroom
 /// generates (UUIDs and similar): ASCII alphanumerics and `-`.
 pub fn is_valid_account_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
@@ -89,7 +89,7 @@ pub fn ensure_account_dir(dir: &Path, shared_base: &Path) -> Result<(), String> 
     for name in SHARED_DIRS {
         let target = shared_base.join(name);
         if let Err(e) = std::fs::create_dir_all(&target) {
-            tracing::warn!(target: "claudette::claude_accounts", path = %target.display(), error = %e, "could not create shared dir");
+            tracing::warn!(target: "owlroom::claude_accounts", path = %target.display(), error = %e, "could not create shared dir");
             continue;
         }
         link_if_absent(&target, &dir.join(name), true);
@@ -109,7 +109,7 @@ fn link_if_absent(target: &Path, link: &Path, is_dir: bool) {
     }
     if let Err(e) = make_link(target, link, is_dir) {
         tracing::warn!(
-            target: "claudette::claude_accounts",
+            target: "owlroom::claude_accounts",
             link = %link.display(),
             error = %e,
             "could not link shared Claude config into account dir"
@@ -333,10 +333,10 @@ pub async fn delete_account(db_path: &Path, id: &str) -> Result<(), String> {
         match tokio::time::timeout(LOGOUT_TIMEOUT, cmd.status()).await {
             Ok(Ok(_)) => {}
             Ok(Err(e)) => {
-                tracing::warn!(target: "claudette::claude_accounts", error = %e, "claude auth logout failed to run")
+                tracing::warn!(target: "owlroom::claude_accounts", error = %e, "claude auth logout failed to run")
             }
             Err(_) => {
-                tracing::warn!(target: "claudette::claude_accounts", "claude auth logout timed out")
+                tracing::warn!(target: "owlroom::claude_accounts", "claude auth logout timed out")
             }
         }
     }

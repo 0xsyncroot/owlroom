@@ -134,7 +134,7 @@ pub async fn restore_archived(
         db.update_workspace_status(workspace_id, &WorkspaceStatus::Archived, None)
     {
         tracing::error!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             workspace_id = %workspace_id,
             restore_error = %why,
             rollback_error = %rollback,

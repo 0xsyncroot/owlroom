@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use claudette::agent::acp::{AcpSession, AcpSessionOptions};
-use claudette::agent::codex_app_server::{CodexAppServerOptions, CodexAppServerSession};
-use claudette::agent::{AgentSettings, PersistentSession};
-use claudette::code_trust::{ENV_UNTRUSTED, write_marker};
-use claudette::env_provider::{ResolvedEnv, ResolvedSource};
+use owlroom::agent::acp::{AcpSession, AcpSessionOptions};
+use owlroom::agent::codex_app_server::{CodexAppServerOptions, CodexAppServerSession};
+use owlroom::agent::{AgentSettings, PersistentSession};
+use owlroom::code_trust::{ENV_UNTRUSTED, write_marker};
+use owlroom::env_provider::{ResolvedEnv, ResolvedSource};
 use serde_json::{Value, json};
 
 const RECORD: &str = r#"#!/bin/sh
@@ -39,7 +39,7 @@ done
 /// Put the fake CLIs first on `PATH`, before anything looks a CLI up.
 fn install_fake_clis() {
     static BIN: OnceLock<tempfile::TempDir> = OnceLock::new();
-    claudette::agent::headless::testing::allow_print_mode();
+    owlroom::agent::headless::testing::allow_print_mode();
     BIN.get_or_init(|| {
         let bin = tempfile::tempdir().unwrap();
         for (name, body) in [
@@ -144,7 +144,7 @@ async fn naming_switches_plugins_off_too() {
     for untrusted in [true, false] {
         let wt = Worktree::new(untrusted);
         let path = wt.path.to_str().unwrap();
-        let _ = claudette::agent::generate_branch_name("fix it", path, None, None).await;
+        let _ = owlroom::agent::generate_branch_name("fix it", path, None, None).await;
         let args = wt.args().await;
         if untrusted {
             assert_plugins_off(&args);
@@ -180,7 +180,7 @@ async fn persistent_claude_ignores_project_config() {
 #[tokio::test]
 async fn one_shot_claude_ignores_project_config() {
     let wt = Worktree::new(true);
-    let _turn = claudette::agent::run_turn(
+    let _turn = owlroom::agent::run_turn(
         &wt.path,
         "s1",
         "the prompt",

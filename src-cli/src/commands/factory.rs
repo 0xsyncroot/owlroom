@@ -1,4 +1,4 @@
-//! `claudette factory …` — drive factories (a lead agent working a backlog
+//! `owlroom factory …` — drive factories (a lead agent working a backlog
 //! through worker and reviewer agents) in the running app.
 //!
 //! Each command turns into one `factory_*` IPC call (see
@@ -41,7 +41,7 @@ pub enum Action {
     },
     /// Create a factory: a lead workspace whose agent works the backlog.
     Create {
-        /// Repository id or unambiguous name (`claudette repo list`).
+        /// Repository id or unambiguous name (`owlroom repo list`).
         #[arg(long)]
         repo: String,
         /// Factory name.
@@ -70,7 +70,7 @@ pub enum Action {
         #[arg(long, conflicts_with = "tasks")]
         tasks_file: Option<PathBuf>,
         /// Create it paused as a draft: no brief is sent and nothing runs
-        /// until `claudette factory resume` starts it.
+        /// until `owlroom factory resume` starts it.
         #[arg(long)]
         draft: bool,
         /// Grant a standing permission. Repeat for more. All are off
@@ -84,7 +84,7 @@ pub enum Action {
         /// Custom integration branch name (requires or implies `--delivery integration-branch`).
         #[arg(long)]
         integration_branch: Option<String>,
-        /// Accept an open agent factory proposal (`claudette factory proposal list`).
+        /// Accept an open agent factory proposal (`owlroom factory proposal list`).
         #[arg(long)]
         proposal: Option<String>,
         /// Chat session whose context is included in the lead's first brief.
@@ -236,7 +236,7 @@ pub enum Action {
     },
     /// Estimate a factory's cost and wall-clock time from this repository's history.
     Estimate {
-        /// Repository id or unambiguous name (`claudette repo list`).
+        /// Repository id or unambiguous name (`owlroom repo list`).
         #[arg(long)]
         repo: String,
         /// Number of tasks in the plan.
@@ -477,7 +477,7 @@ pub enum BacklogAction {
 #[derive(Subcommand, Debug)]
 pub enum RunAction {
     /// Start a worker run for a task with a recipe role
-    /// (`claudette factory roles`).
+    /// (`owlroom factory roles`).
     Spawn {
         /// Factory id or unambiguous name.
         factory: String,
@@ -1314,7 +1314,7 @@ fn explain(err: &(dyn Error + 'static), json: bool) -> (Option<Value>, String) {
     match call {
         CallError::Server(e) if e.message.starts_with("Unknown method: factory_") => {
             let message = "the running Owlroom app has no factory support; \
-                           update the desktop app to use `claudette factory`"
+                           update the desktop app to use `owlroom factory`"
                 .to_string();
             let data = json.then(|| json!({ "code": "unsupported", "message": message }));
             (data, message)
@@ -1454,7 +1454,7 @@ async fn send(
 // ----- D34: owner-only commands -----
 
 /// Set in every agent session's environment (not in workspace terminals).
-pub(crate) const SESSION_ENV: &str = "CLAUDETTE_SESSION_ID";
+pub(crate) const SESSION_ENV: &str = "OWLROOM_SESSION_ID";
 const OWNER_ONLY_MESSAGE: &str =
     "this action is the owner's; ask them in the factory's owner actions";
 

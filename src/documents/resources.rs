@@ -561,7 +561,7 @@ pub fn to_sidecar(resources: &BlockResources) -> String {
 }
 
 /// Stored sidecar JSON made safe inside a
-/// `<script type="application/json" data-claudette-block-resources>` element:
+/// `<script type="application/json" data-owlroom-block-resources>` element:
 /// parsed (anything that is not a JSON object is dropped) and written again
 /// with `<`, `>` and `&` escaped, so no file content can close the element
 /// or open a comment.

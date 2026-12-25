@@ -5,7 +5,7 @@ import {
 } from "./claudeFlagsLogic";
 
 /// One option parsed out of `claude --help`. Mirrors
-/// `claudette::claude_help::ClaudeFlagDef` (snake_case via serde default).
+/// `owlroom::claude_help::ClaudeFlagDef` (snake_case via serde default).
 export interface ClaudeFlagDef {
   name: string;
   short: string | null;

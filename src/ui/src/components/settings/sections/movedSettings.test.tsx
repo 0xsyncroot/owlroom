@@ -24,7 +24,7 @@ import { useAppStore } from "../../../stores/useAppStore";
 import { cleanupUi, renderUi } from "../../ui/test-render";
 import { ArchiveOnMergeSetting } from "./ArchiveOnMergeSetting";
 import { CheckpointRetentionSetting } from "./CheckpointRetentionSetting";
-import { CoclaudeTerminalSetting } from "./CoclaudeTerminalSetting";
+import { OwlroomTerminalSetting } from "./OwlroomTerminalSetting";
 import { TrayIconSetting } from "./TrayIconSetting";
 
 const render = async (node: ReactNode) => (await renderUi(node)).container;
@@ -42,7 +42,7 @@ describe("settings that moved to another page", () => {
   beforeEach(() => {
     db.clear();
     vi.clearAllMocks();
-    useAppStore.setState({ claudetteTerminalEnabled: true });
+    useAppStore.setState({ owlroomTerminalEnabled: true });
   });
   afterEach(cleanupUi);
 
@@ -62,13 +62,13 @@ describe("settings that moved to another page", () => {
   });
 
   it("Owlroom terminal: saves, updates the app at once, and switches back on failure", async () => {
-    const c = await render(<CoclaudeTerminalSetting />);
+    const c = await render(<OwlroomTerminalSetting />);
     await act(async () => toggle(c).click());
-    expect(setAppSetting).toHaveBeenCalledWith("claudette_terminal_enabled", "false");
-    expect(useAppStore.getState().claudetteTerminalEnabled).toBe(false);
+    expect(setAppSetting).toHaveBeenCalledWith("owlroom_terminal_enabled", "false");
+    expect(useAppStore.getState().owlroomTerminalEnabled).toBe(false);
     vi.mocked(setAppSetting).mockRejectedValueOnce("database is locked");
     await reset(c);
-    expect(useAppStore.getState().claudetteTerminalEnabled).toBe(false);
+    expect(useAppStore.getState().owlroomTerminalEnabled).toBe(false);
     expect(c.querySelector('[role="alert"]')?.textContent).toBe("database is locked");
   });
 

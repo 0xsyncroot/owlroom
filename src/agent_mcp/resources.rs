@@ -1,4 +1,4 @@
-//! MCP resources served by the Claudette stdio server. There is one:
+//! MCP resources served by the Owlroom stdio server. There is one:
 //! [`RICH_BLOCKS_URI`], the full rich block schemas that
 //! [`super::RICH_BLOCKS_NUDGE`] points at. It is offered only while rich blocks
 //! are enabled: otherwise the list is empty and a read is refused as an
@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use super::protocol::{JsonRpcResponse, error_codes};
 
 /// The rich block schema resource.
-pub const RICH_BLOCKS_URI: &str = "claudette://rich-blocks";
+pub const RICH_BLOCKS_URI: &str = "owlroom://rich-blocks";
 
 /// Its body: one section per block kind with the JSON shape, limits and a
 /// valid example. Tests check every [`crate::documents::blocks::BlockKind`]
@@ -578,11 +578,11 @@ mod tests {
 
     #[test]
     fn read_of_an_unknown_uri_is_resource_not_found() {
-        let params = json!({ "uri": "claudette://nope" });
+        let params = json!({ "uri": "owlroom://nope" });
         let r = serde_json::to_value(read(json!(3), Some(&params), true)).unwrap();
         assert_eq!(r["error"]["code"], -32002);
         assert_eq!(r["error"]["message"], "Resource not found");
-        assert_eq!(r["error"]["data"]["uri"], "claudette://nope");
+        assert_eq!(r["error"]["data"]["uri"], "owlroom://nope");
     }
 
     #[test]

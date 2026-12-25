@@ -1,15 +1,15 @@
 //! Commands for native Claude sessions. Thin: the sessions live in
-//! `claudette::claude_sessions`.
+//! `owlroom::claude_sessions`.
 
-use claudette::claude_sessions::activity::ActivityPage;
-use claudette::claude_sessions::chat::{AskAnswer, CHAT_EVENT, ChatPage, OlderEntries, Picture};
-use claudette::claude_sessions::overview::Overview;
-use claudette::claude_sessions::{
+use owlroom::claude_sessions::activity::ActivityPage;
+use owlroom::claude_sessions::chat::{AskAnswer, CHAT_EVENT, ChatPage, OlderEntries, Picture};
+use owlroom::claude_sessions::overview::Overview;
+use owlroom::claude_sessions::{
     ClaudeSessions, LOCAL_VIEWER, LiveSession, NOT_FOUND, OpenReply, PtyOut, Viewer,
     clean_identity, out_channel,
 };
-use claudette::db::Database;
-use claudette::model::{ChatSession, ClaudeSessionPrompt};
+use owlroom::db::Database;
+use owlroom::model::{ChatSession, ClaudeSessionPrompt};
 use serde::Serialize;
 use serde_json::json;
 use tauri::{AppHandle, Emitter, State};

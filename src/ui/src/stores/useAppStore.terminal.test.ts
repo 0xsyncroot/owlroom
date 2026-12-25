@@ -96,7 +96,7 @@ describe("terminal slice: terminal view", () => {
       diffSelectedFile: null,
       diffSelectedLayer: null,
       pendingTerminalCommands: [],
-      claudetteTerminalEnabled: true,
+      owlroomTerminalEnabled: true,
     });
   });
 
@@ -160,7 +160,7 @@ describe("terminal slice: terminal view", () => {
     expect(useAppStore.getState().terminalViewByWorkspace[WS_A]).toBe(true);
   });
 
-  // Rows not in the strip (the hidden Claudette terminal, an unopened
+  // Rows not in the strip (the hidden Owlroom terminal, an unopened
   // auto-created shell row) must not keep the view alive or be picked as
   // the next tab once the last opened shell closes.
   it("closing the last strip tab falls back to the chat", () => {
@@ -308,7 +308,7 @@ describe("terminal slice: upsertAgentTaskTerminalTab", () => {
       agent_chat_session_id: "session-a",
       task_status: "running",
     };
-    const claudetteTerminal: TerminalTab = {
+    const owlroomTerminal: TerminalTab = {
       ...makeTab(3, WS_A),
       sort_order: 0,
       title: "Owlroom terminal",
@@ -320,20 +320,20 @@ describe("terminal slice: upsertAgentTaskTerminalTab", () => {
     useAppStore.getState().setTerminalTabs(WS_A, [userTerminal, legacyAgentTab]);
     useAppStore
       .getState()
-      .upsertAgentTaskTerminalTab(WS_A, "session-a", claudetteTerminal);
+      .upsertAgentTaskTerminalTab(WS_A, "session-a", owlroomTerminal);
 
     expect(useAppStore.getState().terminalTabs[WS_A]).toEqual([
-      claudetteTerminal,
+      owlroomTerminal,
       userTerminal,
     ]);
     expect(
       useAppStore.getState().agentBackgroundTasksBySessionId["session-a"],
-    ).toEqual([claudetteTerminal]);
+    ).toEqual([owlroomTerminal]);
   });
 
   it("preserves explicit user tab order even when an agent terminal is present", () => {
     const userTerminal = { ...makeTab(1, WS_A), sort_order: 0 };
-    const claudetteTerminal: TerminalTab = {
+    const owlroomTerminal: TerminalTab = {
       ...makeTab(2, WS_A),
       sort_order: 1,
       title: "Owlroom terminal",
@@ -343,17 +343,17 @@ describe("terminal slice: upsertAgentTaskTerminalTab", () => {
 
     useAppStore
       .getState()
-      .setTerminalTabs(WS_A, [claudetteTerminal, userTerminal]);
+      .setTerminalTabs(WS_A, [owlroomTerminal, userTerminal]);
 
     expect(useAppStore.getState().terminalTabs[WS_A]).toEqual([
       userTerminal,
-      claudetteTerminal,
+      owlroomTerminal,
     ]);
   });
 
   it("preserves a reordered agent terminal after the user drags it", () => {
     const userTerminal = { ...makeTab(1, WS_A), sort_order: 0 };
-    const claudetteTerminal: TerminalTab = {
+    const owlroomTerminal: TerminalTab = {
       ...makeTab(2, WS_A),
       sort_order: 1,
       title: "Owlroom terminal",
@@ -363,7 +363,7 @@ describe("terminal slice: upsertAgentTaskTerminalTab", () => {
 
     useAppStore
       .getState()
-      .setTerminalTabs(WS_A, [claudetteTerminal, userTerminal]);
+      .setTerminalTabs(WS_A, [owlroomTerminal, userTerminal]);
 
     expect(useAppStore.getState().terminalTabs[WS_A].map((tab) => tab.id)).toEqual([
       1,

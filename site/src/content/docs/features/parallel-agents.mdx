@@ -18,10 +18,10 @@ Sessions of one project see each other's changes at once. When two of them would
 - Ask Claude to work in a worktree. Claude Code makes and removes it by itself.
 - Or make one yourself with `git worktree add`, and [import it](/owlroom/features/git-worktrees/#discovering-existing-worktrees) as a session.
 
-[Factories](/owlroom/features/factories/), pull request reviews, forks from a turn and [`claudette batch`](/owlroom/features/cli-client/) make such copies automatically, because their agents work on their own at the same time.
+[Factories](/owlroom/features/factories/), pull request reviews, forks from a turn and [`owlroom batch`](/owlroom/features/cli-client/) make such copies automatically, because their agents work on their own at the same time.
 
 :::note[The word workspace]
-These pages and the `claudette` CLI call a session with everything open in it a **workspace**. In the app you see its session instead.
+These pages and the `owlroom` CLI call a session with everything open in it a **workspace**. In the app you see its session instead.
 :::
 
 ## Your first session
@@ -164,7 +164,7 @@ While a setup script runs, the new session shows that it runs and for how long. 
 
 ## Start many from the CLI
 
-With the [`claudette` CLI](/owlroom/features/cli-client/) you can write a plan that creates several workspaces and sends a prompt to each.
+With the [`owlroom` CLI](/owlroom/features/cli-client/) you can write a plan that creates several workspaces and sends a prompt to each.
 
 ```yaml
 # plan.yaml
@@ -182,8 +182,8 @@ workspaces:
 ```
 
 ```sh
-claudette batch validate plan.yaml    # Lint without creating
-claudette batch run plan.yaml         # Create + dispatch
+owlroom batch validate plan.yaml    # Lint without creating
+owlroom batch run plan.yaml         # Create + dispatch
 ```
 
 The CLI talks to the running desktop app, so the new workspaces appear in the sidebar and start their agents immediately. An agent can run the same commands. If you want Claude to split the work itself, use a [lead session](/owlroom/features/lead-sessions/).

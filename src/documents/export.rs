@@ -3,7 +3,7 @@
 //! minus the header-only directives, so a copy opened outside the app still
 //! only reaches the allowlist. The stored version is never changed.
 //!
-//! Outside the app `claudette-doc://` does not resolve, so the block kit's
+//! Outside the app `owlroom-doc://` does not resolve, so the block kit's
 //! `<script src>` is replaced by the kit itself ([`inline_kit`]); inline
 //! scripts are already allowed, so the meta policy needs no kit source.
 //! The version's block resources sidecar (#1220), if any, is inlined as the
@@ -86,7 +86,7 @@ fn script_safe(kit: &str) -> String {
 }
 
 /// `html` with every `<script src>` element that loads the block kit
-/// replaced: the first by `<script data-claudette-kit>` holding `kit`, the
+/// replaced: the first by `<script data-owlroom-kit>` holding `kit`, the
 /// rest removed (the kit defines its elements once). Unchanged when the
 /// document does not load the kit.
 pub fn inline_kit(html: &str, kit: &str) -> String {
@@ -113,7 +113,7 @@ pub fn inline_kit(html: &str, kit: &str) -> String {
     for (i, (start, end)) in spans.iter().enumerate() {
         out.push_str(&html[last..*start]);
         if i == 0 {
-            out.push_str("<script data-claudette-kit>");
+            out.push_str("<script data-owlroom-kit>");
             out.push_str(&script_safe(kit));
             out.push_str("</script>");
         }
@@ -175,7 +175,7 @@ impl DocumentStore<'_> {
         // and those blocks show "not available in this document".
         let sidecar = self.blobs.read_resources(id, number).unwrap_or_else(|e| {
             tracing::warn!(
-                target: "claudette::documents",
+                target: "owlroom::documents",
                 document_id = id,
                 version = number,
                 error = %e,
@@ -480,11 +480,11 @@ mod tests {
 
     #[test]
     fn inline_kit_replaces_the_first_kit_script_and_drops_the_rest() {
-        let html = r#"<head><script src="claudette-doc://kit/blocks.js"></script></head><body><cd-callout kind="ask">x</cd-callout><SCRIPT src=" http://claudette-doc.localhost/kit/blocks.js "></SCRIPT><script src="https://unpkg.com/a.js"></script></body>"#;
+        let html = r#"<head><script src="owlroom-doc://kit/blocks.js"></script></head><body><cd-callout kind="ask">x</cd-callout><SCRIPT src=" http://owlroom-doc.localhost/kit/blocks.js "></SCRIPT><script src="https://unpkg.com/a.js"></script></body>"#;
         let out = inline_kit(html, "KIT();");
         assert_eq!(
             out,
-            r#"<head><script data-claudette-kit>KIT();</script></head><body><cd-callout kind="ask">x</cd-callout><script src="https://unpkg.com/a.js"></script></body>"#
+            r#"<head><script data-owlroom-kit>KIT();</script></head><body><cd-callout kind="ask">x</cd-callout><script src="https://unpkg.com/a.js"></script></body>"#
         );
     }
 
@@ -493,12 +493,12 @@ mod tests {
         // The app's CSP source and handler match the URL exactly and the
         // module form never loads there, so export leaves these alone too.
         for html in [
-            r#"<script type="module" src="claudette-doc://kit/blocks.js"></script>"#,
-            r#"<script type=" Module " src="http://claudette-doc.localhost/kit/blocks.js"></script>"#,
-            r#"<script src="CLAUDETTE-DOC://kit/blocks.js"></script>"#,
-            r#"<script src="claudette-doc://KIT/blocks.js"></script>"#,
-            r#"<script src="HTTP://claudette-doc.localhost/kit/blocks.js"></script>"#,
-            r#"<script src="claudette-doc://kit/blocks.js?v=1"></script>"#,
+            r#"<script type="module" src="owlroom-doc://kit/blocks.js"></script>"#,
+            r#"<script type=" Module " src="http://owlroom-doc.localhost/kit/blocks.js"></script>"#,
+            r#"<script src="OWLROOM-DOC://kit/blocks.js"></script>"#,
+            r#"<script src="owlroom-doc://KIT/blocks.js"></script>"#,
+            r#"<script src="HTTP://owlroom-doc.localhost/kit/blocks.js"></script>"#,
+            r#"<script src="owlroom-doc://kit/blocks.js?v=1"></script>"#,
         ] {
             assert_eq!(inline_kit(html, "KIT();"), html, "{html}");
         }
@@ -508,9 +508,9 @@ mod tests {
     fn inline_kit_leaves_documents_without_the_kit_alone() {
         for html in [
             "<p>no kit</p>",
-            r#"<script src="claudette-doc://kit/other.js"></script>"#,
-            r#"<script>var u = "claudette-doc://kit/blocks.js";</script>"#,
-            r#"<!-- <script src="claudette-doc://kit/blocks.js"></script> -->"#,
+            r#"<script src="owlroom-doc://kit/other.js"></script>"#,
+            r#"<script>var u = "owlroom-doc://kit/blocks.js";</script>"#,
+            r#"<!-- <script src="owlroom-doc://kit/blocks.js"></script> -->"#,
         ] {
             assert_eq!(inline_kit(html, "KIT();"), html);
         }
@@ -519,12 +519,12 @@ mod tests {
     #[test]
     fn an_inlined_kit_cannot_close_its_script_early() {
         let out = inline_kit(
-            r#"<script src="claudette-doc://kit/blocks.js"></script><p>after</p>"#,
+            r#"<script src="owlroom-doc://kit/blocks.js"></script><p>after</p>"#,
             r#"a("</script><b>"); b("</SCRIPT>"); c("<!--");"#,
         );
         assert_eq!(
             out,
-            r#"<script data-claudette-kit>a("<\/script><b>"); b("<\/SCRIPT>"); c("<\!--");</script><p>after</p>"#
+            r#"<script data-owlroom-kit>a("<\/script><b>"); b("<\/SCRIPT>"); c("<\!--");</script><p>after</p>"#
         );
         let lower = out.to_ascii_lowercase();
         assert_eq!(lower.matches("</script").count(), 1);
@@ -540,7 +540,7 @@ mod tests {
             .create(
                 &NewDocument {
                     title: Some("Blocks".into()),
-                    html: r#"<!doctype html><html><head><script src="claudette-doc://kit/blocks.js"></script></head><body><cd-callout kind="ask">x</cd-callout></body></html>"#.into(),
+                    html: r#"<!doctype html><html><head><script src="owlroom-doc://kit/blocks.js"></script></head><body><cd-callout kind="ask">x</cd-callout></body></html>"#.into(),
                     ..Default::default()
                 },
                 &WriteOrigin {
@@ -555,8 +555,8 @@ mod tests {
             .export_html_with_kit(&id, None, Some("KIT();"))
             .unwrap()
             .html;
-        assert!(out.contains("<script data-claudette-kit>KIT();</script>"));
-        assert!(!out.contains("claudette-doc://"));
+        assert!(out.contains("<script data-owlroom-kit>KIT();</script>"));
+        assert!(!out.contains("owlroom-doc://"));
         // The meta policy is the one every export carries: inline scripts
         // run, and no kit source is needed or present.
         assert!(out.contains(&meta()));
@@ -567,7 +567,7 @@ mod tests {
         assert!(std::fs::read_to_string(path).unwrap().contains("KIT();"));
         // Without a kit the tag is left as written.
         let plain = store.export_html(&id, None).unwrap().html;
-        assert!(plain.contains(r#"<script src="claudette-doc://kit/blocks.js"></script>"#));
+        assert!(plain.contains(r#"<script src="owlroom-doc://kit/blocks.js"></script>"#));
     }
 
     #[test]

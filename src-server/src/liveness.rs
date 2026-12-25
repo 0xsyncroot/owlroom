@@ -4,9 +4,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use claudette::transport::MAX_REQUEST_BYTES;
-use claudette::transport::heard::Heard;
 use futures_util::{SinkExt, Stream, StreamExt};
+use owlroom::transport::MAX_REQUEST_BYTES;
+use owlroom::transport::heard::Heard;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio::time::Instant;
 use tokio_tungstenite::tungstenite::{Bytes, Error, Message, Utf8Bytes};
@@ -96,7 +96,7 @@ where
                 // Tungstenite answers pings by itself.
                 Some(Ok(_)) => {}
                 Some(Err(e)) => {
-                    tracing::warn!(target: "claudette::ws", error = %e, "connection error");
+                    tracing::warn!(target: "owlroom::ws", error = %e, "connection error");
                     return;
                 }
             }

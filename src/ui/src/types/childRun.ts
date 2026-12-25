@@ -1,10 +1,10 @@
-/** Mirrors `claudette::model::ChildRunStatus`. */
+/** Mirrors `owlroom::model::ChildRunStatus`. */
 export type ChildRunStatus = "running" | "completed" | "failed" | "stopped" | "lost";
 
 /**
- * A run registered by `claudette agent run` from inside a chat. `pid` is
+ * A run registered by `owlroom agent run` from inside a chat. `pid` is
  * display-only; `log_path` is assigned by the host under its data dir.
- * Mirrors `claudette::model::ChildRun`. From a paired remote host, `command`
+ * Mirrors `owlroom::model::ChildRun`. From a paired remote host, `command`
  * is only the program name and `log_path` is absent.
  */
 export interface ChildRun {

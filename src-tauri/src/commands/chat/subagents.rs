@@ -1,9 +1,9 @@
 use crate::state::AppState;
-use claudette::agent::{
+use owlroom::agent::{
     AgentEvent, ChildControlReplay, SubagentRunUpdate, subagent_tracking::SubagentTracker,
 };
-use claudette::db::Database;
-use claudette::model::SubagentRun;
+use owlroom::db::Database;
+use owlroom::model::SubagentRun;
 use std::path::Path;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::broadcast::{Receiver, error::RecvError};

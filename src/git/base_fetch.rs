@@ -115,7 +115,7 @@ pub(super) async fn first_remote(repo_path: &str) -> Option<String> {
         Ok(names) => names.lines().next().map(str::to_string),
         Err(e) => {
             tracing::warn!(
-                target: "claudette::git",
+                target: "owlroom::git",
                 repo_path = %repo_path,
                 error = %e,
                 "failed to list remotes"
@@ -132,7 +132,7 @@ pub(super) async fn first_remote(repo_path: &str) -> Option<String> {
 /// potentially stale refs when the network is unavailable.
 #[tracing::instrument(
     level = "debug",
-    target = "claudette::git",
+    target = "owlroom::git",
     skip_all,
     fields(repo_path = %repo_path, remote = remote_override),
 )]
@@ -168,7 +168,7 @@ async fn fetch(repo_path: &str, remote: &str) -> Result<bool, GitError> {
         Err(_) => format!("no end after {} s", FETCH_LIMIT.as_secs()),
     };
     tracing::warn!(
-        target: "claudette::git",
+        target: "owlroom::git",
         repo_path = %repo_path,
         remote = %remote,
         problem = %problem,

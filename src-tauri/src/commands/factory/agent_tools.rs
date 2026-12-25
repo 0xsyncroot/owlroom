@@ -2,7 +2,7 @@
 //!
 //! The bridge sink calls [`list`] for `tools/list` and [`call`] for a
 //! factory tool call, with the chat session its bridge belongs to. Who may
-//! do what is decided in `claudette::agent_mcp::tools::factory`
+//! do what is decided in `owlroom::agent_mcp::tools::factory`
 //! (`authorize`), which also derives the factory from the caller and checks
 //! every id. This module only executes the authorized call: one existing
 //! factory function per call (T6a `manage`, T6b `orchestrator`/`review`,
@@ -14,11 +14,11 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
-use claudette::agent_mcp::protocol::BridgeResponse;
-use claudette::agent_mcp::tools::factory::{self as tools, FactoryCall, TaskLink, ToolError};
-use claudette::db::Database;
-use claudette::factory::runs::SettleResult;
-use claudette::model::{FactoryTask, TaskStage};
+use owlroom::agent_mcp::protocol::BridgeResponse;
+use owlroom::agent_mcp::tools::factory::{self as tools, FactoryCall, TaskLink, ToolError};
+use owlroom::db::Database;
+use owlroom::factory::runs::SettleResult;
+use owlroom::model::{FactoryTask, TaskStage};
 
 use super::host::{Host, TauriHost as OrchestratorHost};
 use super::lead_ops::{self, LinkInput};
@@ -40,7 +40,7 @@ pub(crate) fn list(db_path: &Path, chat_session_id: &str) -> BridgeResponse {
 /// [`list`] against a given membership. While no factory run was ever
 /// written there is nothing to list, and no database is opened.
 pub(crate) fn list_with(
-    membership: &claudette::factory::membership::Membership,
+    membership: &owlroom::factory::membership::Membership,
     db_path: &Path,
     chat_session_id: &str,
 ) -> BridgeResponse {
@@ -54,7 +54,7 @@ pub(crate) fn list_with(
         Ok(entries) => BridgeResponse::data("factory tools", Value::Array(entries)),
         Err(e) => {
             tracing::warn!(
-                target: "claudette::agent_mcp",
+                target: "owlroom::agent_mcp",
                 chat_session_id,
                 error = %e,
                 "could not list factory tools"
@@ -79,7 +79,7 @@ pub(crate) async fn call(
         Ok(data) => BridgeResponse::data(name.to_string(), data),
         Err(e) => {
             tracing::info!(
-                target: "claudette::agent_mcp",
+                target: "owlroom::agent_mcp",
                 tool = name,
                 chat_session_id,
                 code = %e.code,
@@ -202,7 +202,7 @@ async fn execute<M: ManageHost>(
                 &factory_id,
                 &task_id,
                 &reason,
-                claudette::factory::task_restart::RestartBy::Agent,
+                owlroom::factory::task_restart::RestartBy::Agent,
             )
             .await
             .map_err(command)?;
@@ -402,7 +402,7 @@ fn task_update<M: ManageHost>(
     manager: &M,
     factory_id: &str,
     task_id: &str,
-    patch: Option<claudette::factory::state::TaskPatch>,
+    patch: Option<owlroom::factory::state::TaskPatch>,
     link: Option<TaskLink>,
     blocked: Option<Option<String>>,
     stage: Option<(TaskStage, Option<String>)>,

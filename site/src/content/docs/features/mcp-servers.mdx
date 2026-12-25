@@ -45,7 +45,7 @@ Each server moves through a small state machine:
 
 Status changes broadcast to the UI via `tokio::sync::watch`, so the indicator updates the instant something flips. The terminal-error pattern list is the same one Claude Code uses internally; if Claude considers a connection terminally broken, Owlroom does too.
 
-The supervisor lives in the `claudette` library crate, so the same behavior applies whether you're running the desktop app or the standalone `claudette-server` for [remote machines](/owlroom/features/remote-workspaces/).
+The supervisor lives in the `owlroom` library crate, so the same behavior applies whether you're running the desktop app or the standalone `owlroom-server` for [remote machines](/owlroom/features/remote-workspaces/).
 
 ## Transports
 
@@ -96,4 +96,4 @@ MCP servers run with the merged environment from the workspace's [env-provider p
 ## See also
 
 - [Per-repo settings](/owlroom/features/per-repo-settings/) — where the MCP panel lives and how it interacts with other repo-scoped state
-- [Remote machines](/owlroom/features/remote-workspaces/) — supervision behaves identically when running `claudette-server` headless
+- [Remote machines](/owlroom/features/remote-workspaces/) — supervision behaves identically when running `owlroom-server` headless

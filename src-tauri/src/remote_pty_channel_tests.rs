@@ -7,7 +7,7 @@ const REMOTE: u64 = 1 << 40;
 fn output(text: &str, offset: u64, snapshot: bool) -> Value {
     let mut payload = json!({
         "pty_id": REMOTE,
-        "b64": claudette::base64_encode(text.as_bytes()),
+        "b64": owlroom::base64_encode(text.as_bytes()),
         "offset": offset,
     });
     if snapshot {

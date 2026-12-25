@@ -239,7 +239,7 @@
     "recipe": "配方",
     "recipe_loading": "正在加载配方…",
     "recipe_error": "无法加载配方:{{message}}",
-    "recipe_source_repo": "来自此项目的 .claudette.json",
+    "recipe_source_repo": "来自此项目的 .owlroom.json",
     "recipe_source_template": "来自你的配方模板",
     "recipe_source_default": "内置默认值",
     "recipe_role": "{{role}}:{{agents}} · 权限 {{permission}}",

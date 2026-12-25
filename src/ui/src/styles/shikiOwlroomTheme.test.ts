@@ -1,4 +1,4 @@
-// Integration test: build the Claudette Shiki theme, load a small set of
+// Integration test: build the Owlroom Shiki theme, load a small set of
 // grammars, and verify the highlighter actually emits `style="color:
 // var(--syntax-*)"` spans. This guards against a class of silent
 // regression Copilot flagged: Shiki could change its theme normalization
@@ -10,21 +10,21 @@ import { describe, expect, it } from "vitest";
 import { createHighlighterCore } from "shiki/core";
 import { createOnigurumaEngine } from "shiki/engine/oniguruma";
 import {
-  buildClaudetteShikiTheme,
-  CLAUDETTE_SHIKI_THEME_NAME,
-} from "./shikiClaudetteTheme";
+  buildOwlroomShikiTheme,
+  OWLROOM_SHIKI_THEME_NAME,
+} from "./shikiOwlroomTheme";
 
 describe("Owlroom Shiki theme — Shiki integration", () => {
   it("highlights real code and emits var(--syntax-*) color values in inline styles", async () => {
     const hl = await createHighlighterCore({
-      themes: [buildClaudetteShikiTheme()],
+      themes: [buildOwlroomShikiTheme()],
       langs: [(await import("@shikijs/langs/typescript")).default],
       engine: createOnigurumaEngine(import("shiki/wasm")),
     });
     try {
       const html = hl.codeToHtml('const greeting = "hi";', {
         lang: "typescript",
-        theme: CLAUDETTE_SHIKI_THEME_NAME,
+        theme: OWLROOM_SHIKI_THEME_NAME,
       });
 
       // Shiki passes the foreground value verbatim into a `color:` rule.
@@ -42,14 +42,14 @@ describe("Owlroom Shiki theme — Shiki integration", () => {
   });
 
   it("uses var(--app-bg) and var(--text-primary) for the editor surface", () => {
-    const theme = buildClaudetteShikiTheme();
+    const theme = buildOwlroomShikiTheme();
     expect(theme.colors).toBeDefined();
     expect(theme.colors?.["editor.background"]).toBe("var(--app-bg)");
     expect(theme.colors?.["editor.foreground"]).toBe("var(--text-primary)");
   });
 
   it("registers theme settings with var(--syntax-*) foregrounds (not hex literals)", () => {
-    const theme = buildClaudetteShikiTheme();
+    const theme = buildOwlroomShikiTheme();
     expect(theme.settings).toBeDefined();
     expect(theme.settings!.length).toBeGreaterThan(0);
     for (const rule of theme.settings!) {

@@ -23,9 +23,9 @@ from pathlib import Path
 
 
 ROOT = Path(os.environ.get("PRJ_ROOT", Path.cwd()))
-DEFAULT_APP = ROOT / "target/debug/Claudette Dev.app"
-DEFAULT_BINARY = ROOT / "target/debug/claudette-app"
-DEFAULT_DB = Path.home() / "Library/Application Support/claudette/claudette.db"
+DEFAULT_APP = ROOT / "target/debug/Owlroom Dev.app"
+DEFAULT_BINARY = ROOT / "target/debug/owlroom-app"
+DEFAULT_DB = Path.home() / "Library/Application Support/owlroom/owlroom.db"
 
 
 def parse_args() -> argparse.Namespace:
@@ -37,11 +37,11 @@ def parse_args() -> argparse.Namespace:
         )
     )
     parser.add_argument("--app", type=Path, default=DEFAULT_APP, help="Path to Owlroom Dev.app")
-    parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Path to claudette.db")
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Path to owlroom.db")
     parser.add_argument(
         "--build",
         action="store_true",
-        help="Build claudette-app and refresh the dev .app bundle before testing",
+        help="Build owlroom-app and refresh the dev .app bundle before testing",
     )
     parser.add_argument(
         "--features",
@@ -156,7 +156,7 @@ def generated_cases(screens):
 
 
 def executable_path(app: Path) -> Path:
-    return app / "Contents/MacOS/claudette-app"
+    return app / "Contents/MacOS/owlroom-app"
 
 
 def app_pids(app: Path):
@@ -199,7 +199,7 @@ def launch_app(app: Path):
         "--env",
         f"VITE_PORT={os.environ.get('VITE_PORT', '14253')}",
         "--env",
-        f"CLAUDETTE_DEBUG_PORT={os.environ.get('CLAUDETTE_DEBUG_PORT', '19432')}",
+        f"OWLROOM_DEBUG_PORT={os.environ.get('OWLROOM_DEBUG_PORT', '19432')}",
     ]
     run(["open", "-n", "-a", str(app), *env_args])
     wait_app_running(app)
@@ -224,7 +224,7 @@ def wait_ax_ready(timeout=20.0):
 
 def ax_get_script():
     return (
-        'tell application "System Events" to tell process "claudette-app" '
+        'tell application "System Events" to tell process "owlroom-app" '
         'to tell front window to get {position, size, value of attribute "AXFullScreen"}'
     )
 
@@ -243,7 +243,7 @@ def ax_bounds():
 def set_ax_bounds(case):
     script = f'''
 tell application "System Events"
-  tell process "claudette-app"
+  tell process "owlroom-app"
     set position of front window to {{{case["x"]}, {case["y"]}}}
     set size of front window to {{{case["w"]}, {case["h"]}}}
   end tell

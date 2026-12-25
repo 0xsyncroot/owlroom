@@ -10,8 +10,8 @@
 //! Startup detection of `agy` then turns the switch on unless the user
 //! opted out (see [`apply_detected_first_class_gates`]).
 
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendKind};
-use claudette::db::Database;
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendKind};
+use owlroom::db::Database;
 
 use super::auto_detect::{BackendAutoDetection, backend_auto_detect_disabled};
 use super::codex_gate::{

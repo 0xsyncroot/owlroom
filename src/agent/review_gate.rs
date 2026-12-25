@@ -11,7 +11,7 @@
 //!   The command must run in the worktree itself.
 //! - Any other tool is allowed only when its Claude name is on
 //!   `tools_for_level("review")`: file reads and searches (`Read`, `Grep`),
-//!   and of the MCP tools only `mcp__claudette__report_submit`, matched by
+//!   and of the MCP tools only `mcp__owlroom__report_submit`, matched by
 //!   exact name. No web tools (`fetch`, `search_web`, `read_url_content`).
 //!   An allowed read-only command such as `gh pr view` may still reach the
 //!   network: the gate keeps a reviewer from changing files, not offline.
@@ -630,7 +630,7 @@ async fn deliver<W, R>(
     R: Serialize,
 {
     tracing::info!(
-        target: "claudette::agent",
+        target: "owlroom::agent",
         harness,
         pid,
         allowed = answer.allowed,
@@ -647,7 +647,7 @@ async fn deliver<W, R>(
     let mut stdin = stdin.lock().await;
     if let Err(err) = write_jsonrpc_message(&mut *stdin, &answer.response).await {
         tracing::warn!(
-            target: "claudette::agent",
+            target: "owlroom::agent",
             harness,
             pid,
             error = %err,

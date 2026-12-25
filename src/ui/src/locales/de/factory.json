@@ -239,7 +239,7 @@
     "recipe": "Rezept",
     "recipe_loading": "Rezept wird geladen…",
     "recipe_error": "Das Rezept konnte nicht geladen werden: {{message}}",
-    "recipe_source_repo": "Aus der .claudette.json dieses Projekts",
+    "recipe_source_repo": "Aus der .owlroom.json dieses Projekts",
     "recipe_source_template": "Aus deinen Rezeptvorlagen",
     "recipe_source_default": "Eingebaute Vorgabe",
     "recipe_role": "{{role}}: {{agents}} · Berechtigung {{permission}}",

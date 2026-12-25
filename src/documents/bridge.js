@@ -1,4 +1,4 @@
-// Claudette document bridge. Injected into every served document and never
+// Owlroom document bridge. Injected into every served document and never
 // stored. It runs in a sandboxed frame with an opaque origin, so the only way
 // it can reach the app is postMessage. It sends exactly four kinds of
 // message, and none of them is trusted: the document's own scripts share this
@@ -9,7 +9,7 @@
 //   open-link  { url }       an http(s) link the user clicked
 //   choice     { optionId, optionName, caption }
 //                            Choose clicked in a cd-choice block (the kit
-//                            dispatches "claudette-doc-choice" on the
+//                            dispatches "owlroom-doc-choice" on the
 //                            document; see documentChoice.ts)
 //
 // The app never sends anything back.
@@ -20,7 +20,7 @@
 
   function post(kind, fields) {
     var message = {
-      claudetteDoc: 1,
+      owlroomDoc: 1,
       kind: kind,
       documentId: CONFIG.documentId,
       version: CONFIG.version
@@ -101,7 +101,7 @@
 
   // ---- choice ---------------------------------------------------------------
   // The app puts the pick in the chat composer as a pill; it never sends it.
-  document.addEventListener("claudette-doc-choice", function (event) {
+  document.addEventListener("owlroom-doc-choice", function (event) {
     var d = event && event.detail;
     if (!d || typeof d !== "object") return;
     if (
@@ -113,4 +113,4 @@
     }
     post("choice", { optionId: d.optionId, optionName: d.optionName, caption: d.caption });
   });
-})(__CLAUDETTE_BRIDGE_CONFIG__);
+})(__OWLROOM_BRIDGE_CONFIG__);

@@ -471,7 +471,7 @@ fn stamp_after_transition(db: &Database, run: FactoryRun) -> FactoryRun {
         Ok(stamped) => stamped,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 run_id = %run.id,
                 error = %e,
                 "could not stamp a run's activity"
@@ -619,7 +619,7 @@ pub(crate) fn is_overdue(run: &FactoryRun, now: DateTime<Utc>) -> bool {
         Some(t) => t < now,
         None => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 run_id = %run.id,
                 deadline = %deadline,
                 "factory run deadline does not parse; ignoring it"

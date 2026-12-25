@@ -709,7 +709,7 @@
   "untrusted_code_message": "This session holds code from a fork. Its setup script, environment, git hooks, MCP servers and agent config are off. Read the changes first: allowing them loads the environment at once.",
   "untrusted_code_commit": "Commit {{commit}}",
   "untrusted_code_request_title": "Allow code from a fork?",
-  "untrusted_code_request_message": "The claudette command line asks to allow the fork's code in \"{{name}}\" at commit {{commit}}. Its environment loads at once, and its scripts, git hooks, MCP servers and agent config can run. If you didn't ask for this, cancel.",
+  "untrusted_code_request_message": "The owlroom command line asks to allow the fork's code in \"{{name}}\" at commit {{commit}}. Its environment loads at once, and its scripts, git hooks, MCP servers and agent config can run. If you didn't ask for this, cancel.",
   "untrusted_code_allow": "Allow for this session",
   "untrusted_code_allow_failed": "Couldn't allow this session's code: {{error}}",
   "permission_level_review": "Review (read-only)",

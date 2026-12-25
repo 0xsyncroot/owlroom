@@ -98,7 +98,7 @@ pub fn antigravity_builtin_slash_commands() -> Vec<crate::agent::AcpSlashCommand
 }
 
 /// Merge dynamically advertised ACP slash commands into `commands`, skipping
-/// any command name or alias already registered (so native Claudette commands
+/// any command name or alias already registered (so native Owlroom commands
 /// like `/compact` and `/plan` keep their local handlers without duplicates).
 pub fn merge_acp_slash_commands(
     commands: &mut Vec<SlashCommand>,
@@ -1018,7 +1018,7 @@ mod tests {
         // Workspace-control natives (clear/plan/model/permissions/status) are
         // NOT on the reserved list — they share `is_reserved_native_name`'s
         // rules with config/usage/review: if a human has a `.claude/commands/
-        // clear.md`, their version wins so Claudette does not silently displace
+        // clear.md`, their version wins so Owlroom does not silently displace
         // a custom workflow the user already relied on.
         let mut commands = vec![
             SlashCommand::file_based("clear".into(), "User custom clear".into(), "user"),

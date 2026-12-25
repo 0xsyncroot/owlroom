@@ -1,7 +1,7 @@
 use tauri::State;
 
-use claudette::base64_encode;
-use claudette::db::Database;
+use owlroom::base64_encode;
+use owlroom::db::Database;
 
 use crate::state::AppState;
 
@@ -86,7 +86,7 @@ pub async fn load_attachment_data(
 /// Unknown extensions are tested for UTF-8 validity — valid text files are
 /// returned as `text/plain` with the content in `text_content`.
 ///
-/// With `any` it takes every regular file (`claudette::picked_file`).
+/// With `any` it takes every regular file (`owlroom::picked_file`).
 ///
 /// It reads whatever the person at this computer can read, so it must stay
 /// out of reach for paired machines.
@@ -189,7 +189,7 @@ pub async fn read_file_as_base64(
                 width: None,
                 height: None,
                 size_bytes,
-                origin: claudette::model::AttachmentOrigin::User,
+                origin: owlroom::model::AttachmentOrigin::User,
                 tool_use_id: None,
             })
         }
@@ -208,7 +208,7 @@ pub async fn read_file_as_base64(
                 width: None,
                 height: None,
                 size_bytes,
-                origin: claudette::model::AttachmentOrigin::User,
+                origin: owlroom::model::AttachmentOrigin::User,
                 tool_use_id: None,
             })
         }
@@ -237,7 +237,7 @@ pub async fn read_file_as_base64(
                 width: None,
                 height: None,
                 size_bytes,
-                origin: claudette::model::AttachmentOrigin::User,
+                origin: owlroom::model::AttachmentOrigin::User,
                 tool_use_id: None,
             })
         }
@@ -260,7 +260,7 @@ pub async fn read_file_as_base64(
                         width: None,
                         height: None,
                         size_bytes,
-                        origin: claudette::model::AttachmentOrigin::User,
+                        origin: owlroom::model::AttachmentOrigin::User,
                         tool_use_id: None,
                     })
                 }
@@ -272,7 +272,7 @@ pub async fn read_file_as_base64(
 
 async fn read_any_file(path: String) -> Result<AttachmentResponse, String> {
     let read = move || {
-        let file = claudette::picked_file::read(path.as_ref())?;
+        let file = owlroom::picked_file::read(path.as_ref())?;
         Ok(AttachmentResponse {
             id: String::new(),
             message_id: String::new(),
@@ -283,7 +283,7 @@ async fn read_any_file(path: String) -> Result<AttachmentResponse, String> {
             width: None,
             height: None,
             size_bytes: file.data.len() as i64,
-            origin: claudette::model::AttachmentOrigin::User,
+            origin: owlroom::model::AttachmentOrigin::User,
             tool_use_id: None,
         })
     };

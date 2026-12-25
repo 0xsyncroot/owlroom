@@ -12,8 +12,8 @@ interface PlanApprovalCardProps {
   /** Owning workspace for the plan. Lets the rendered plan content route
    *  file-path clicks into this workspace's Monaco tab instead of falling
    *  through to the OS default editor — plans frequently enumerate
-   *  "Critical Files" with absolute paths under `~/.claudette/workspaces/`,
-   *  which previously rendered as `<a href="claudettepath:…">` links with
+   *  "Critical Files" with absolute paths under `~/.owlroom/workspaces/`,
+   *  which previously rendered as `<a href="owlroompath:…">` links with
    *  no in-app opener context. */
   workspaceId: string;
   /**

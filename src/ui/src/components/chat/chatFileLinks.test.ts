@@ -49,14 +49,14 @@ describe("monacoFileLinkPath", () => {
     // tail opens the same logical file in this worktree's Monaco.
     expect(
       monacoFileLinkPath(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/main.rs",
-        "/Users/me/.claudette/workspaces/Claudette/jolly-ranunculus",
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/src/main.rs",
+        "/Users/me/.owlroom/workspaces/Owlroom/jolly-ranunculus",
       ),
     ).toBe("src/main.rs");
     expect(
       monacoFileLinkTarget(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/ui/src/components/chat/composer/OverflowMenu.tsx:42:5",
-        "/Users/me/.claudette/workspaces/Claudette/jolly-ranunculus",
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/src/ui/src/components/chat/composer/OverflowMenu.tsx:42:5",
+        "/Users/me/.owlroom/workspaces/Owlroom/jolly-ranunculus",
       ),
     ).toEqual({
       path: "src/ui/src/components/chat/composer/OverflowMenu.tsx",
@@ -71,30 +71,30 @@ describe("monacoFileLinkPath", () => {
 
   it("does not match absolute paths outside any Owlroom worktree", () => {
     // Genuine out-of-project absolute paths still bail so the OS opener
-    // handles them. The Claudette-pattern shortcut must not turn random
+    // handles them. The Owlroom-pattern shortcut must not turn random
     // absolute paths into in-workspace links.
     expect(
       monacoFileLinkPath(
         "/Users/me/Documents/notes.md",
-        "/Users/me/.claudette/workspaces/Claudette/jolly-ranunculus",
+        "/Users/me/.owlroom/workspaces/Owlroom/jolly-ranunculus",
       ),
     ).toBeNull();
     expect(
       monacoFileLinkPath(
         "/var/log/system.log",
-        "/Users/me/.claudette/workspaces/Claudette/jolly-ranunculus",
+        "/Users/me/.owlroom/workspaces/Owlroom/jolly-ranunculus",
       ),
     ).toBeNull();
   });
 
   it("rejects cross-worktree paths whose tail contains parent traversal", () => {
-    // A traversal-shaped path under the Claudette workspaces dir would
+    // A traversal-shaped path under the Owlroom workspaces dir would
     // otherwise extract to `../other.rs` and bypass the existing
     // `..`/`../` guard on the non-cross-worktree branch.
     expect(
       monacoFileLinkPath(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/../etc/passwd",
-        "/Users/me/.claudette/workspaces/Claudette/jolly-ranunculus",
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/../etc/passwd",
+        "/Users/me/.owlroom/workspaces/Owlroom/jolly-ranunculus",
       ),
     ).toBeNull();
   });

@@ -167,7 +167,7 @@ describe("writing card", () => {
       <ToolActivityRow activity={activity} sessionId={SESSION_A} searchQuery="" />,
     );
     expect(container.querySelector('[data-testid="document-card"]')).toBeNull();
-    expect(container.textContent).toContain("mcp__claudette__doc_create");
+    expect(container.textContent).toContain("mcp__owlroom__doc_create");
     expect(container.textContent).not.toContain("Stop");
   });
 
@@ -178,7 +178,7 @@ describe("writing card", () => {
         <ToolActivityRow activity={activity} sessionId={SESSION_A} searchQuery="" live={live} />,
       );
       expect(container.querySelector('[data-testid="document-card"]')).toBeNull();
-      expect(container.textContent).toContain("mcp__claudette__doc_create");
+      expect(container.textContent).toContain("mcp__owlroom__doc_create");
       await cleanupUi();
     }
   });
@@ -487,7 +487,7 @@ describe("conflict card", () => {
 });
 
 describe("compact rows", () => {
-  it("summarise read tools inside the claudette group without a card", async () => {
+  it("summarise read tools inside the owlroom group without a card", async () => {
     const search = docActivity(
       "claude_code",
       "doc_search",

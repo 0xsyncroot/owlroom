@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 use tauri::{AppHandle, State};
 
-use claudette::db::Database;
-use claudette::plugin::{
+use owlroom::db::Database;
+use owlroom::plugin::{
     self, BulkPluginUpdateResult, InstalledPlugin, PluginCatalog, PluginConfiguration,
     PluginMarketplace, PluginScope,
 };
@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::state::AppState;
 
-/// Translate a `claudette::plugin::*` error into a user-facing string,
+/// Translate an `owlroom::plugin::*` error into a user-facing string,
 /// emitting the missing-dependency event when the underlying cause is a
 /// missing CLI (issue #641). Mirrors the pattern in `repository.rs` /
 /// `scm.rs`.
@@ -58,7 +58,7 @@ pub async fn list_plugin_marketplaces(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::plugin",
+    target = "owlroom::plugin",
     skip(app, state),
     fields(target = %target, scope = ?scope, repo_id = repo_id.as_deref()),
 )]
@@ -83,7 +83,7 @@ pub async fn install_plugin(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::plugin",
+    target = "owlroom::plugin",
     skip(app, state),
     fields(
         plugin_id = %plugin_id,

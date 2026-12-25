@@ -29,7 +29,7 @@ pub fn set(app: &tauri::AppHandle, low: bool) {
     let _ = webview.with_webview(move |webview| {
         if let Err(e) = set_level(&webview.controller(), low) {
             // Too old for it.
-            tracing::debug!(target: "claudette::ui", "memory level: {}", e.code());
+            tracing::debug!(target: "owlroom::ui", "memory level: {}", e.code());
         }
     });
 }

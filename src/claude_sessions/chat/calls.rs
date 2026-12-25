@@ -282,7 +282,7 @@ async fn run_pump(sessions: Weak<ClaudeSessions>, chat: Arc<Chat>) {
             Ok(Some(rest)) => more = rest,
             Ok(None) => return,
             Err(e) => {
-                tracing::warn!(target: "claudette::pty", chat_session_id = %chat.id, "chat: {e}");
+                tracing::warn!(target: "owlroom::pty", chat_session_id = %chat.id, "chat: {e}");
                 more = false;
             }
         }
@@ -429,7 +429,7 @@ impl Chat {
                 Ok(News::Other) => restart = Some(follower.of().clone()),
                 // Such as a virus scanner that holds the file: try again.
                 Err(e) => {
-                    tracing::debug!(target: "claudette::pty", chat_session_id = %self.id, "transcript: {}", e.kind());
+                    tracing::debug!(target: "owlroom::pty", chat_session_id = %self.id, "transcript: {}", e.kind());
                 }
             }
         }
@@ -443,7 +443,7 @@ impl Chat {
                     view.unnamed.clear();
                 }
                 Err(e) => {
-                    tracing::debug!(target: "claudette::pty", chat_session_id = %self.id, "transcript: {}", e.kind());
+                    tracing::debug!(target: "owlroom::pty", chat_session_id = %self.id, "transcript: {}", e.kind());
                 }
             }
         }

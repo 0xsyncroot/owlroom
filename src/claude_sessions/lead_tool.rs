@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-pub const SERVER: &str = "coclaude";
+pub const SERVER: &str = "owlroom-lead";
 pub const TOOL: &str = "open_session";
 
 /// A name is a tab's title and an address, a task the first prompt.

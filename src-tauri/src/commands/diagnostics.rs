@@ -14,9 +14,9 @@
 //! 3. **Persisted log-level override.** [`set_log_level`] writes
 //!    `app_settings["diagnostics.log_level"]`; the value is read on
 //!    startup by `main.rs` and threaded into
-//!    `claudette::logging::init_with_override`. We do **not** install a
+//!    `owlroom::logging::init_with_override`. We do **not** install a
 //!    `tracing_subscriber::reload::Handle` — the user-facing UX is
-//!    "change level, restart Claudette" rather than racing a live
+//!    "change level, restart Owlroom" rather than racing a live
 //!    swap mid-turn, which keeps the subscriber path zero-overhead.
 //!
 //! The commands are registered in `src-tauri/src/main.rs` alongside the
@@ -27,13 +27,13 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use claudette::db::Database;
+use owlroom::db::Database;
 
 use crate::state::AppState;
 
 /// Settings key that persists the user's chosen log filter.
 /// Read once at startup by `main.rs`. Bare levels such as `debug` are
-/// scoped to Claudette's own crates by `claudette::logging` before the
+/// scoped to Owlroom's own crates by `owlroom::logging` before the
 /// `EnvFilter` is built, with noisy dependency caps such as
 /// `mdns_sd=warn`; custom directives are preserved as written. `RUST_LOG`,
 /// if set, still wins.
@@ -61,12 +61,12 @@ pub enum FrontendLogLevel {
 #[derive(Debug, Clone, Deserialize)]
 pub struct FrontendLogPayload {
     pub level: FrontendLogLevel,
-    /// Sub-domain inside `claudette::frontend`. Free-form so callers
+    /// Sub-domain inside `owlroom::frontend`. Free-form so callers
     /// can group related events (e.g. `error-boundary`, `console`,
     /// `unhandled-rejection`). We always emit under
-    /// `target = "claudette::frontend"` and stamp the sub-domain into
+    /// `target = "owlroom::frontend"` and stamp the sub-domain into
     /// a structured `frontend_target` field — that way a single
-    /// `RUST_LOG=claudette::frontend=trace` filter still matches every
+    /// `RUST_LOG=owlroom::frontend=trace` filter still matches every
     /// browser event without juggling per-component targets.
     pub frontend_target: Option<String>,
     pub message: String,
@@ -87,7 +87,7 @@ pub struct FrontendLogPayload {
 /// Forward a structured event from the React webview into the global
 /// `tracing` registry. The browser side wraps this in
 /// `src/ui/src/utils/log.ts`; everything ends up in
-/// `claudette::frontend` so a single filter targets all webview
+/// `owlroom::frontend` so a single filter targets all webview
 /// activity.
 #[tauri::command]
 pub fn log_from_frontend(payload: FrontendLogPayload) {
@@ -107,7 +107,7 @@ pub fn log_from_frontend(payload: FrontendLogPayload) {
     // `target:` and structured fields.
     match payload.level {
         FrontendLogLevel::Error => tracing::error!(
-            target: "claudette::frontend",
+            target: "owlroom::frontend",
             frontend_target,
             source = payload.source.as_deref(),
             stack = payload.stack.as_deref(),
@@ -115,7 +115,7 @@ pub fn log_from_frontend(payload: FrontendLogPayload) {
             "{}", payload.message
         ),
         FrontendLogLevel::Warn => tracing::warn!(
-            target: "claudette::frontend",
+            target: "owlroom::frontend",
             frontend_target,
             source = payload.source.as_deref(),
             stack = payload.stack.as_deref(),
@@ -123,20 +123,20 @@ pub fn log_from_frontend(payload: FrontendLogPayload) {
             "{}", payload.message
         ),
         FrontendLogLevel::Info => tracing::info!(
-            target: "claudette::frontend",
+            target: "owlroom::frontend",
             frontend_target,
             source = payload.source.as_deref(),
             fields = %fields,
             "{}", payload.message
         ),
         FrontendLogLevel::Debug => tracing::debug!(
-            target: "claudette::frontend",
+            target: "owlroom::frontend",
             frontend_target,
             fields = %fields,
             "{}", payload.message
         ),
         FrontendLogLevel::Trace => tracing::trace!(
-            target: "claudette::frontend",
+            target: "owlroom::frontend",
             frontend_target,
             fields = %fields,
             "{}", payload.message
@@ -151,7 +151,7 @@ pub fn log_from_frontend(payload: FrontendLogPayload) {
 /// because `main` calls `logging::init` before any commands register.
 #[tauri::command]
 pub fn get_log_dir() -> Option<String> {
-    claudette::logging::log_dir().map(|p| p.display().to_string())
+    owlroom::logging::log_dir().map(|p| p.display().to_string())
 }
 
 /// Reveal the log directory in the host file manager. Reuses the same
@@ -159,7 +159,7 @@ pub fn get_log_dir() -> Option<String> {
 /// cross-platform path through `open` / `xdg-open` / `ShellExecuteExW`.
 #[tauri::command]
 pub fn open_log_dir() -> Result<(), String> {
-    let path = claudette::logging::log_dir()
+    let path = owlroom::logging::log_dir()
         .ok_or_else(|| "logging not initialized — no log directory to open".to_string())?;
     super::shell::opener::open(&path.display().to_string())
         .map_err(|e| format!("failed to open log directory: {e}"))
@@ -193,7 +193,7 @@ pub fn get_diagnostics_settings(state: State<'_, AppState>) -> Result<Diagnostic
     Ok(DiagnosticsSettings {
         log_level,
         frontend_verbosity,
-        log_dir: claudette::logging::log_dir().map(|p| p.display().to_string()),
+        log_dir: owlroom::logging::log_dir().map(|p| p.display().to_string()),
         rust_log_active: std::env::var_os("RUST_LOG").is_some(),
     })
 }
@@ -215,7 +215,7 @@ pub fn set_log_level(level: String, state: State<'_, AppState>) -> Result<(), St
     db.set_app_setting(LOG_LEVEL_SETTING, trimmed)
         .map_err(|e| e.to_string())?;
     tracing::info!(
-        target: "claudette::ui",
+        target: "owlroom::ui",
         log_level = trimmed,
         "log_level setting updated (restart required for the new filter to take effect)"
     );

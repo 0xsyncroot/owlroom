@@ -52,10 +52,10 @@ describe("build / parse setup-script content", () => {
     });
   });
 
-  it("uses the .claudette.json label for repo-config scripts", () => {
+  it("uses the .owlroom.json label for repo-config scripts", () => {
     const content = buildSetupScriptContent(result({ source: "repo", output: "ok" }));
-    expect(content).toBe("Setup script (.claudette.json) completed:\nok");
-    expect(parseSetupScriptMessage(content)?.source).toBe(".claudette.json");
+    expect(content).toBe("Setup script (.owlroom.json) completed:\nok");
+    expect(parseSetupScriptMessage(content)?.source).toBe(".owlroom.json");
   });
 
   it("maps an unsuccessful run to failed", () => {
@@ -137,13 +137,13 @@ describe("runAndRecordSetupScript", () => {
       run: async () => result({ source: "repo", output: "ok" }),
       deps,
     });
-    // Running banner label: ".claudette.json" — not the raw "repo" — matching
+    // Running banner label: ".owlroom.json" — not the raw "repo" — matching
     // what `buildSetupScriptContent` writes for the completed entry.
-    expect(deps.setRunningSetupScript).toHaveBeenNthCalledWith(1, "sess", ".claudette.json");
+    expect(deps.setRunningSetupScript).toHaveBeenNthCalledWith(1, "sess", ".owlroom.json");
     await Promise.resolve();
     await Promise.resolve();
     const [, msg] = (deps.addChatMessage as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(msg.content).toBe("Setup script (.claudette.json) completed:\nok");
+    expect(msg.content).toBe("Setup script (.owlroom.json) completed:\nok");
   });
 
   it("raises a failure toast and appends the failed content", async () => {

@@ -3,14 +3,14 @@
 // The three harnesses record the same MCP call differently in a
 // `ToolActivity` (see `docToolCall.test.ts` for one recorded shape each):
 //
-// - Claude Code: `mcp__claudette__doc_create`; the result is the MCP content
+// - Claude Code: `mcp__owlroom__doc_create`; the result is the MCP content
 //   array, stringified (`[{"type":"text","text":"{…}"}, …]`).
-// - Codex: `mcp__claudette__doc_create` (built from `server` + `tool` in
+// - Codex: `mcp__owlroom__doc_create` (built from `server` + `tool` in
 //   `codex_item_tool_use`); the result is the app server's `result` object
 //   (`{"content":[…],"structuredContent":…}`), or its `error` object
 //   (`{"message":"…"}`), stringified.
-// - Antigravity (ACP): normalised to `mcp__claudette__doc_create`, though
-//   rows persisted before that kept `mcp_claudette_doc_create`; the result is
+// - Antigravity (ACP): normalised to `mcp__owlroom__doc_create`, though
+//   rows persisted before that kept `mcp_owlroom_doc_create`; the result is
 //   the text blocks joined with newlines (`extract_acp_tool_output`), so the
 //   compact JSON body is the first line.
 //
@@ -39,8 +39,9 @@ export const DOC_CARD_TOOLS: ReadonlySet<DocToolName> = new Set([
   "doc_replace",
 ]);
 
-/** The MCP server the document tools are registered on (D8). */
-const DOC_SERVER = "claudette";
+/** The MCP server the document tools are registered on (D8), and its name in
+ *  chats from before Owlroom. */
+const DOC_SERVERS = ["owlroom", "claudette"];
 
 export type JsonRecord = Record<string, unknown>;
 
@@ -66,7 +67,7 @@ type ActivityShape = Pick<ToolActivity, "toolName" | "inputJson" | "resultText">
 /** The bare document tool a tool name calls, or `null` for any other tool. */
 export function docToolName(toolName: string): DocToolName | null {
   const parsed = parseMcpToolName(toolName);
-  if (!parsed || parsed.server !== DOC_SERVER) return null;
+  if (!parsed || !DOC_SERVERS.includes(parsed.server)) return null;
   return (DOC_TOOL_NAMES as readonly string[]).includes(parsed.tool)
     ? (parsed.tool as DocToolName)
     : null;

@@ -27,7 +27,7 @@
 //!   factory" answer, so ordinary sessions skip factory bookkeeping.
 //! - [`review_merge`]: review groups (several reviewers) and their merge run.
 //! - [`review_loop`]: a review role's loop: one normalize path for the
-//!   recipe editor, "Describe it" and `.claudette.json`, and the rules the
+//!   recipe editor, "Describe it" and `.owlroom.json`, and the rules the
 //!   loop engine calls.
 //! - [`approval`]: whether the owner approved a task (D32).
 //! - [`owner_review`]: the owner's "request changes" note on a task

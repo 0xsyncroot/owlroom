@@ -23,8 +23,8 @@ const PART_CONTENT: Record<string, ComponentType> = {
   "tray-icon": lazy(() =>
     import("../sections/TrayIconSetting").then((m) => ({ default: m.TrayIconSetting })),
   ),
-  "coclaude-terminal": lazy(() =>
-    import("../sections/CoclaudeTerminalSetting").then((m) => ({ default: m.CoclaudeTerminalSetting })),
+  "owlroom-terminal-tab": lazy(() =>
+    import("../sections/OwlroomTerminalSetting").then((m) => ({ default: m.OwlroomTerminalSetting })),
   ),
   diagnostics: lazy(() =>
     import("../sections/DiagnosticsSettings").then((m) => ({ default: m.DiagnosticsSettings })),

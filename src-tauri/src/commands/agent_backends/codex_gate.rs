@@ -4,8 +4,8 @@
 //! "should this backend be reachable in this build" predicates aren't
 //! mixed in with the runtime resolver or the wire-translation code.
 
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendKind};
-use claudette::db::Database;
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendKind};
+use owlroom::db::Database;
 
 use super::antigravity_gate::{
     ensure_antigravity_enabled, is_antigravity_gate_backend, is_antigravity_gate_backend_id,

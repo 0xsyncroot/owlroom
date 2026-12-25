@@ -5,9 +5,9 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager};
 
-use claudette::db::Database;
-use claudette::i18n::{Locale, t, t_args};
-use claudette::model::WorkspaceStatus;
+use owlroom::db::Database;
+use owlroom::i18n::{Locale, t, t_args};
+use owlroom::model::WorkspaceStatus;
 
 use crate::one_at_a_time::OneAtATime;
 use crate::state::{AppState, AttentionKind};
@@ -82,7 +82,7 @@ pub struct ResolvedSound {
 /// sound name. Callers only need to handle the system-sound path.
 pub fn resolve_notification(
     db: &Database,
-    cesp_playback: &std::sync::Mutex<claudette::cesp::SoundPlaybackState>,
+    cesp_playback: &std::sync::Mutex<owlroom::cesp::SoundPlaybackState>,
     event: NotificationEvent,
 ) -> ResolvedSound {
     let db_get = |key: &str| db.get_app_setting(key).ok().flatten();
@@ -98,7 +98,7 @@ pub fn resolve_notification(
         "None".to_string()
     } else if db_get("sound_source").as_deref() == Some("openpeon") {
         if let Ok(mut playback) = cesp_playback.lock() {
-            claudette::cesp::play_cesp_sound_for_event_with_state(
+            owlroom::cesp::play_cesp_sound_for_event_with_state(
                 event.cesp_event_name(),
                 &mut playback,
                 &db_get,
@@ -217,7 +217,7 @@ fn mint_tray_id(state: &AppState) -> String {
     let seq = state
         .next_tray_seq
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    format!("claudette-tray-{seq}")
+    format!("owlroom-tray-{seq}")
 }
 
 /// Create and register the system tray icon.
@@ -267,7 +267,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), String> {
     // Each tray instance gets a unique id. On Linux, libayatana-appindicator
     // exports DBus objects derived from the id, and the previous tray's
     // DBus path releases asynchronously on the GLib main loop. Reusing a
-    // fixed id like "claudette-tray" collides on toggle off->on so the
+    // fixed id like "owlroom-tray" collides on toggle off->on so the
     // new tray fails to register and silently vanishes. A monotonic
     // suffix sidesteps the collision entirely.
     let tray_id = mint_tray_id(&state);
@@ -549,9 +549,9 @@ pub(crate) fn notify_attention<'a>(
                 .as_ref()
                 .and_then(|r| r.base_branch.clone())
                 .unwrap_or_else(|| "main".into());
-            claudette::env::WorkspaceEnv::from_workspace(ws, repo_path, default_branch)
+            owlroom::env::WorkspaceEnv::from_workspace(ws, repo_path, default_branch)
         } else {
-            claudette::env::WorkspaceEnv {
+            owlroom::env::WorkspaceEnv {
                 workspace_name: ws_name.clone(),
                 workspace_id: workspace_id.to_string(),
                 workspace_path: String::new(),
@@ -609,10 +609,10 @@ fn compute_tray_state(state: &AppState, db: Option<&Database>) -> TrayState {
 /// Add the native Claude sessions to what the other agents show.
 fn with_native_sessions(
     agents: TrayState,
-    sessions: &[claudette::claude_sessions::LiveSession],
+    sessions: &[owlroom::claude_sessions::LiveSession],
     is_quiet: impl Fn(&str) -> bool,
 ) -> TrayState {
-    use claudette::claude_sessions::ActivityState;
+    use owlroom::claude_sessions::ActivityState;
     let waiting = sessions
         .iter()
         .filter(|s| {
@@ -1132,7 +1132,7 @@ mod tests {
     #[test]
     fn native_sessions_count_like_the_other_agents() {
         use crate::claude_attention::tests::live;
-        use claudette::claude_sessions::{ActivityState, WaitReason};
+        use owlroom::claude_sessions::{ActivityState, WaitReason};
         let running = live("a", ActivityState::Running, None);
         let asks = live("b", ActivityState::Idle, Some(WaitReason::Confirm));
         let done = live("c", ActivityState::Idle, Some(WaitReason::Done));
@@ -1314,9 +1314,8 @@ mod tests {
     fn fresh_state() -> AppState {
         // Lightweight AppState for unit tests — the db path and worktree
         // dir aren't exercised here, only next_tray_seq.
-        let plugins = claudette::plugin_runtime::PluginRegistry::discover(std::path::Path::new(
-            "/nonexistent",
-        ));
+        let plugins =
+            owlroom::plugin_runtime::PluginRegistry::discover(std::path::Path::new("/nonexistent"));
         AppState::new(
             std::path::PathBuf::from(":memory:"),
             std::path::PathBuf::from("/tmp"),
@@ -1339,19 +1338,19 @@ mod tests {
     }
 
     #[test]
-    fn mint_tray_id_uses_claudette_tray_prefix() {
+    fn mint_tray_id_uses_owlroom_tray_prefix() {
         // The id appears in DBus paths and user-facing logs. Keeping the
-        // recognizable `claudette-tray` prefix makes it easy to grep for
+        // recognizable `owlroom-tray` prefix makes it easy to grep for
         // while still varying the suffix.
         let state = fresh_state();
         let id = mint_tray_id(&state);
         assert!(
-            id.starts_with("claudette-tray-"),
-            "expected claudette-tray-* prefix, got {id:?}"
+            id.starts_with("owlroom-tray-"),
+            "expected owlroom-tray-* prefix, got {id:?}"
         );
         // The suffix must be parseable as a u64 so it can't accidentally
         // become something that breaks DBus name rules.
-        let suffix = id.trim_start_matches("claudette-tray-");
+        let suffix = id.trim_start_matches("owlroom-tray-");
         suffix
             .parse::<u64>()
             .unwrap_or_else(|_| panic!("tray id suffix must be numeric: {id:?}"));
@@ -1362,7 +1361,7 @@ mod tests {
         // Matches the AppState::new initialization. A zero starting value
         // would be surprising in logs; keep the baseline at 1.
         let state = fresh_state();
-        assert_eq!(mint_tray_id(&state), "claudette-tray-1");
+        assert_eq!(mint_tray_id(&state), "owlroom-tray-1");
     }
 
     #[test]

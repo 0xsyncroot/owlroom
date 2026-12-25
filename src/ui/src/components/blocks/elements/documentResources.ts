@@ -8,14 +8,14 @@
  * both are pinned to `src/tests/fixtures/documents/block-resources.json`.
  *
  * The scheme injects one `<script type="application/json"
- * data-claudette-block-resources>` before `</body>`. The kit reads the last
+ * data-owlroom-block-resources>` before `</body>`. The kit reads the last
  * such element after the document has parsed. There is no HEAD data: in a
  * document an excerpt is what was pinned at publish, and "changed at HEAD"
  * is shown only in chat (D11).
  */
 import type { ExcerptDiffLine, ExcerptLine, HostTextFile } from "../host";
 
-export const RESOURCES_ATTR = "data-claudette-block-resources";
+export const RESOURCES_ATTR = "data-owlroom-block-resources";
 
 export interface ResourceExcerpt {
   path: string;

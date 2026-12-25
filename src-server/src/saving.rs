@@ -31,7 +31,7 @@ impl Saving {
                 let saved =
                     tokio::task::spawn_blocking(move || now.save(&path).map_err(|e| e.to_string()));
                 if let Err(e) = saved.await.unwrap_or_else(|e| Err(e.to_string())) {
-                    tracing::warn!(target: "claudette::ws", error = %e, "the list of paired people was not saved");
+                    tracing::warn!(target: "owlroom::ws", error = %e, "the list of paired people was not saved");
                 }
                 let _ = written.send(upto);
             }

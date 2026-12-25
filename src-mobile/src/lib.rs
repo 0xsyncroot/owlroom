@@ -1,9 +1,9 @@
-//! Claudette mobile binary — Tauri 2 iOS / Android client.
+//! Owlroom mobile binary — Tauri 2 iOS / Android client.
 //!
 //! This binary is a **thin remote-control client**: it doesn't run `claude`
 //! subprocesses, doesn't touch git, doesn't open SQLite. Its only job is
-//! to open an authenticated WSS connection to a paired Claudette server
-//! (desktop GUI or headless `claudette-server`), pipe RPC calls + events
+//! to open an authenticated WSS connection to a paired Owlroom server
+//! (desktop GUI or headless `owlroom-server`), pipe RPC calls + events
 //! between the webview and that server, and keep the session token in
 //! the OS keychain.
 //!
@@ -35,7 +35,7 @@ pub fn run() {
 
     // The barcode-scanner plugin is `#![cfg(mobile)]` upstream — it only
     // exists on iOS / Android targets. Branch the builder so the desktop
-    // fallback build (`cargo tauri dev --bin claudette-mobile`) keeps
+    // fallback build (`cargo tauri dev --bin owlroom-mobile`) keeps
     // working for fast UI iteration without dragging the mobile plugin
     // into desktop linkage. Each branch produces the same `Builder<…>`
     // type and runs through the same invoke-handler / run path below.
@@ -56,5 +56,5 @@ pub fn run() {
             commands::send_rpc,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running claudette mobile app");
+        .expect("error while running owlroom mobile app");
 }

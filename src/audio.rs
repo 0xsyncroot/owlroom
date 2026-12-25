@@ -113,7 +113,7 @@ mod win {
             Ok(f) => f,
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::audio",
+                    target: "owlroom::audio",
                     path = %path.display(),
                     error = %e,
                     "could not open sound file"
@@ -126,7 +126,7 @@ mod win {
             Ok(d) => d,
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::audio",
+                    target: "owlroom::audio",
                     path = %path.display(),
                     error = %e,
                     "could not decode sound file (unsupported format?)"
@@ -149,7 +149,7 @@ mod win {
                 Ok(s) => s,
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::audio",
+                        target: "owlroom::audio",
                         path = %owned.display(),
                         error = %e,
                         "no default audio output device — skipping playback"
@@ -262,7 +262,7 @@ mod tests {
         // but the decoder reject it. The function should return
         // `false`, log a warning, and NOT spawn the worker thread.
         // Validates the contract documented on `play_audio_file_async`.
-        let tmp = std::env::temp_dir().join("claudette-audio-bogus.mp3");
+        let tmp = std::env::temp_dir().join("owlroom-audio-bogus.mp3");
         std::fs::write(&tmp, b"not actually mp3").expect("write tmp");
         let ok = super::play_audio_file_async(&tmp, 0.5);
         std::fs::remove_file(&tmp).ok();

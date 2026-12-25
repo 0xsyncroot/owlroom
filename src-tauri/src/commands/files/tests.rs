@@ -25,7 +25,7 @@ async fn list_includes_gitignored_files() {
         vec!["config", "user.email", "test@test.com"],
         vec!["config", "user.name", "Test"],
     ] {
-        claudette::process::std_command("git")
+        owlroom::process::std_command("git")
             .args(&args)
             .current_dir(root)
             .output()
@@ -33,7 +33,7 @@ async fn list_includes_gitignored_files() {
     }
     std::fs::write(root.join("tracked.txt"), "hello").unwrap();
     for args in [vec!["add", "tracked.txt"], vec!["commit", "-m", "init"]] {
-        claudette::process::std_command("git")
+        owlroom::process::std_command("git")
             .args(&args)
             .current_dir(root)
             .output()
@@ -98,7 +98,7 @@ async fn ignored_tree_does_not_starve_tracked_files() {
         vec!["config", "user.email", "test@test.com"],
         vec!["config", "user.name", "Test"],
     ] {
-        claudette::process::std_command("git")
+        owlroom::process::std_command("git")
             .args(&args)
             .current_dir(root)
             .output()
@@ -117,7 +117,7 @@ async fn ignored_tree_does_not_starve_tracked_files() {
         vec!["add", "Cargo.toml", "README.md", "src/main.rs"],
         vec!["commit", "-m", "init"],
     ] {
-        claudette::process::std_command("git")
+        owlroom::process::std_command("git")
             .args(&args)
             .current_dir(root)
             .output()
@@ -355,7 +355,7 @@ fn cleanup_stale_attachments_is_noop_when_dir_missing() {
 #[test]
 fn create_staging_dir_creates_when_missing() {
     let parent = tempdir().unwrap();
-    let target = parent.path().join("claudette-staging");
+    let target = parent.path().join("owlroom-staging");
     assert!(!target.exists());
     create_staging_dir(&target).unwrap();
     assert!(target.is_dir());
@@ -373,7 +373,7 @@ fn create_staging_dir_rejects_a_regular_file_at_the_path() {
 #[test]
 fn stage_image_html_for_browser_uses_hardened_staging_dir() {
     let parent = tempdir().unwrap();
-    let target = parent.path().join("claudette-attachments");
+    let target = parent.path().join("owlroom-attachments");
     std::fs::write(&target, b"not a directory").unwrap();
     let err = stage_image_html_for_browser(&target, "cat.png", "image/png", b"\x89PNG")
         .expect_err("regular file at staging path must be rejected");

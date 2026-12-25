@@ -1,16 +1,16 @@
 //! "Allow for this workspace": let an untrusted workspace's own scripts, env
-//! providers and agent config run (`claudette::code_trust`).
+//! providers and agent config run (`owlroom::code_trust`).
 //!
 //! The banner and paired devices allow directly: a person clicked there. The
-//! local socket can't tell a person from an agent that runs the `claudette`
+//! local socket can't tell a person from an agent that runs the `owlroom`
 //! CLI, so a request from it waits for an answer in the app ([`ipc_allow`]).
 
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
-use claudette::db::Database;
-use claudette::ops::code_trust::{self, StopSessions};
+use owlroom::db::Database;
+use owlroom::ops::code_trust::{self, StopSessions};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -29,7 +29,7 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state),
     fields(workspace_id = %id),
 )]

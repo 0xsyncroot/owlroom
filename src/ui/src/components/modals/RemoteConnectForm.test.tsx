@@ -34,7 +34,7 @@ vi.mock("../sidebar/remoteConnectionActions", () => ({
   pairRemoteServer: async (...args: unknown[]) => void mocks.log.push(["pair", ...args]),
 }));
 
-const ADDRESS = "claudette://h:1/t";
+const ADDRESS = "owlroom://h:1/t";
 
 describe("connecting to a machine", () => {
   let root: Root;

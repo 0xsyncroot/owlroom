@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use base64::Engine as _;
-use claudette::agent_backend::AgentBackendConfig;
+use owlroom::agent_backend::AgentBackendConfig;
 use rand::RngCore;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -57,7 +57,7 @@ impl BackendGateway {
             // one process — the cardinality matters for diagnosing
             // whether a leak rides on the shared surface.
             tracing::debug!(
-                target: "claudette::backend",
+                target: "owlroom::backend",
                 backend_id = %config.id,
                 model = ?model,
                 base_url = %existing.base_url,
@@ -68,7 +68,7 @@ impl BackendGateway {
 
         if let Some(existing) = self.servers.write().await.remove(&config.id) {
             tracing::info!(
-                target: "claudette::backend",
+                target: "owlroom::backend",
                 backend_id = %config.id,
                 model = ?model,
                 "config drift — tearing down old gateway"
@@ -123,7 +123,7 @@ async fn run_gateway(
         .map(|a| a.to_string())
         .unwrap_or_else(|_| "<unknown>".to_string());
     tracing::info!(
-        target: "claudette::backend",
+        target: "owlroom::backend",
         backend_id = %config.id,
         backend_label = %config.label,
         addr = %local_addr,
@@ -133,7 +133,7 @@ async fn run_gateway(
         tokio::select! {
             _ = cancel.notified() => {
                 tracing::info!(
-                    target: "claudette::backend",
+                    target: "owlroom::backend",
                     backend_id = %config.id,
                     addr = %local_addr,
                     "gateway shutting down"
@@ -155,7 +155,7 @@ async fn run_gateway(
                         // postmortem can tie a failure to the specific
                         // Claude CLI process that hit the gateway.
                         tracing::warn!(
-                            target: "claudette::backend",
+                            target: "owlroom::backend",
                             backend_id = %backend_id,
                             peer = %peer,
                             error = %err,
@@ -337,7 +337,7 @@ pub(super) fn anthropic_sse_body(message: &Value) -> String {
             } else if block_type == Some("tool_use") {
                 json!({
                     "type": "tool_use",
-                    "id": block.get("id").cloned().unwrap_or(json!("toolu_claudette_gateway")),
+                    "id": block.get("id").cloned().unwrap_or(json!("toolu_owlroom_gateway")),
                     "name": block.get("name").cloned().unwrap_or(json!("tool")),
                     "input": ""
                 })

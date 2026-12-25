@@ -339,7 +339,7 @@ fn validate_revision(revision: &str) -> Result<(), GitError> {
 /// or when an underlying git command fails.
 #[tracing::instrument(
     level = "trace",
-    target = "claudette::git",
+    target = "owlroom::git",
     skip_all,
     fields(worktree_path = %worktree_path, file_path = %file_path, revision = %revision),
 )]
@@ -520,7 +520,7 @@ pub async fn default_branch(
 /// How long [`fetch_refspec`] waits for the remote.
 const FETCH_REFSPEC_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Fetch one explicit refspec (e.g. `+refs/pull/7/head:refs/claudette/pr/7`)
+/// Fetch one explicit refspec (e.g. `+refs/pull/7/head:refs/owlroom/pr/7`)
 /// from `remote_override`, or from the first configured remote.
 ///
 /// Unlike [`fetch_remote`] every failure is returned, including a timeout:
@@ -531,7 +531,7 @@ const FETCH_REFSPEC_TIMEOUT: std::time::Duration = std::time::Duration::from_sec
 /// credential prompt, and starts no maintenance.
 #[tracing::instrument(
     level = "debug",
-    target = "claudette::git",
+    target = "owlroom::git",
     skip_all,
     fields(repo_path = %repo_path, refspec = %refspec, remote = remote_override),
 )]
@@ -648,7 +648,7 @@ pub async fn move_worktree(
 
 #[tracing::instrument(
     level = "debug",
-    target = "claudette::git",
+    target = "owlroom::git",
     skip_all,
     fields(
         repo_path = %repo_path,
@@ -921,7 +921,7 @@ pub async fn prune_worktrees(repo_path: &str) -> Result<(), GitError> {
 #[allow(dead_code)]
 #[tracing::instrument(
     level = "trace",
-    target = "claudette::git",
+    target = "owlroom::git",
     skip_all,
     fields(repo_path = %repo_path),
 )]
@@ -1469,7 +1469,7 @@ mod tests {
         let wt_path = wt_dir.path().to_str().unwrap();
         create_worktree(
             repo_path,
-            "claudette/restore-test",
+            "owlroom/restore-test",
             wt_path,
             None,
             None,
@@ -1484,7 +1484,7 @@ mod tests {
         let wt_path2 = wt_dir2.path().to_str().unwrap();
         let abs = restore_worktree(
             repo_path,
-            "claudette/restore-test",
+            "owlroom/restore-test",
             wt_path2,
             CodeTrust::Trusted,
         )
@@ -1494,7 +1494,7 @@ mod tests {
 
         // The restored worktree should be on the expected branch.
         let branch = current_branch(wt_path2).await.unwrap();
-        assert_eq!(branch, "claudette/restore-test");
+        assert_eq!(branch, "owlroom/restore-test");
 
         // Clean up.
         remove_worktree(repo_path, wt_path2, true).await.unwrap();
@@ -1504,7 +1504,7 @@ mod tests {
     async fn test_restore_worktree_after_manual_rm() {
         // Regression for the missing-worktree recovery banner: when the
         // user has `rm -rf`'d the worktree directory directly (without
-        // going through Claudette's archive flow), Git still has the
+        // going through Owlroom's archive flow), Git still has the
         // stale registration in `.git/worktrees/<name>/`. A bare
         // `git worktree add <same-path>` then fails with
         // `'<path>' is a missing but locked worktree`. `restore_worktree`
@@ -1518,7 +1518,7 @@ mod tests {
         let wt_path = wt_dir.path().to_str().unwrap().to_string();
         create_worktree(
             repo_path,
-            "claudette/manual-rm",
+            "owlroom/manual-rm",
             &wt_path,
             None,
             None,
@@ -1535,17 +1535,12 @@ mod tests {
         // Without the prune in `restore_worktree`, this would error with
         // `'<path>' is a missing but locked worktree` and the user's
         // Recreate button would fail.
-        let abs = restore_worktree(
-            repo_path,
-            "claudette/manual-rm",
-            &wt_path,
-            CodeTrust::Trusted,
-        )
-        .await
-        .expect("restore_worktree should prune stale registration and re-add");
+        let abs = restore_worktree(repo_path, "owlroom/manual-rm", &wt_path, CodeTrust::Trusted)
+            .await
+            .expect("restore_worktree should prune stale registration and re-add");
         assert!(!abs.is_empty());
         let branch = current_branch(&wt_path).await.unwrap();
-        assert_eq!(branch, "claudette/manual-rm");
+        assert_eq!(branch, "owlroom/manual-rm");
 
         remove_worktree(repo_path, &wt_path, true).await.unwrap();
     }
@@ -1556,19 +1551,19 @@ mod tests {
         let path = dir.path().to_str().unwrap();
 
         // Create a feature branch.
-        run_git(path, &["checkout", "-b", "claudette/old-name"])
+        run_git(path, &["checkout", "-b", "owlroom/old-name"])
             .await
             .unwrap();
         run_git(path, &["checkout", "main"]).await.unwrap();
 
-        rename_branch(path, "claudette/old-name", "claudette/new-name")
+        rename_branch(path, "owlroom/old-name", "owlroom/new-name")
             .await
             .unwrap();
 
         // Old branch should be gone, new branch should exist.
         let branches = list_branches(path).await.unwrap();
-        assert!(!branches.contains(&"claudette/old-name".to_string()));
-        assert!(branches.contains(&"claudette/new-name".to_string()));
+        assert!(!branches.contains(&"owlroom/old-name".to_string()));
+        assert!(branches.contains(&"owlroom/new-name".to_string()));
     }
 
     #[tokio::test]
@@ -1581,7 +1576,7 @@ mod tests {
         let wt_path = wt_dir.path().to_str().unwrap();
         create_worktree(
             repo_path,
-            "claudette/feature",
+            "owlroom/feature",
             wt_path,
             None,
             None,
@@ -1591,13 +1586,13 @@ mod tests {
         .unwrap();
 
         // Renaming from the worktree (where the branch is checked out) should work.
-        rename_branch(wt_path, "claudette/feature", "claudette/renamed")
+        rename_branch(wt_path, "owlroom/feature", "owlroom/renamed")
             .await
             .unwrap();
 
         let branches = list_branches(repo_path).await.unwrap();
-        assert!(!branches.contains(&"claudette/feature".to_string()));
-        assert!(branches.contains(&"claudette/renamed".to_string()));
+        assert!(!branches.contains(&"owlroom/feature".to_string()));
+        assert!(branches.contains(&"owlroom/renamed".to_string()));
 
         // Clean up worktree before temp dirs are dropped.
         remove_worktree(repo_path, wt_path, true).await.unwrap();
@@ -2088,7 +2083,7 @@ mod tests {
 
     /// Scoop installs git under `%USERPROFILE%\scoop\apps\git\current\cmd`.
     /// Users who prefer Scoop shouldn't have to install Git for Windows
-    /// just to use claudette.
+    /// just to use owlroom.
     #[cfg(windows)]
     #[test]
     fn test_resolve_git_falls_back_scoop_windows() {

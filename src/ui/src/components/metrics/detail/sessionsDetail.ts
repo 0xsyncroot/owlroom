@@ -7,7 +7,7 @@ import type { DetailRow, MetricDetailData } from "./types";
 
 const TOTAL_KEY = "sessions";
 
-/** Product names for the backend kinds Claudette ships; any other kind
+/** Product names for the backend kinds Owlroom ships; any other kind
  *  shows as stored. Names, so not translated. */
 const BACKEND_NAMES: Readonly<Record<string, string>> = {
   anthropic: "Claude",

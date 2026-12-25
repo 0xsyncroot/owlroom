@@ -441,7 +441,7 @@ async fn fetch_usage(access_token: &str) -> Result<UsageData, String> {
     if let serde_json::Value::Object(ref map) = raw {
         // Key names only: enough to spot a new limit bucket the parser misses.
         let keys: Vec<&str> = map.keys().map(String::as_str).collect();
-        tracing::debug!(target: "claudette::usage", ?keys, "usage API response keys");
+        tracing::debug!(target: "owlroom::usage", ?keys, "usage API response keys");
     }
     UsageData::from_api_value(raw).map_err(|e| format!("Failed to parse usage data: {e}"))
 }
@@ -480,7 +480,7 @@ async fn resolve_token(
     let creds = read_credentials_platform().await?;
     let oauth = &creds.claude_ai_oauth;
 
-    // An expired token is reported, not refreshed. Claudette never writes
+    // An expired token is reported, not refreshed. Owlroom never writes
     // credentials back, so refreshing here would leave the `claude` CLI
     // holding a refresh token the server may already have rotated out,
     // signing it out. The CLI renews the token on its next run.

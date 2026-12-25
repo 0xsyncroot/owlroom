@@ -1,7 +1,7 @@
-//! Shared command core used by every public surface of Claudette.
+//! Shared command core used by every public surface of Owlroom.
 //!
-//! Tauri commands (GUI), the WebSocket JSON-RPC handler (`claudette-server`),
-//! the upcoming local-IPC handler used by the `claudette` CLI, and the CLI
+//! Tauri commands (GUI), the WebSocket JSON-RPC handler (`owlroom-server`),
+//! the upcoming local-IPC handler used by the `owlroom` CLI, and the CLI
 //! itself in remote-driven scenarios all dispatch into this module so a single
 //! implementation owns each operation.
 //!

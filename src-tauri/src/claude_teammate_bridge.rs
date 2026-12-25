@@ -3,20 +3,20 @@
 //! Claude Code's TeamCreate tool only writes team metadata. Its Agent tool
 //! launches teammates by running the command named by
 //! `CLAUDE_CODE_TEAMMATE_COMMAND` with `--agent-id`, `--agent-name`, and
-//! `--team-name` flags. Claudette sets that env var to this executable, so
+//! `--team-name` flags. Owlroom sets that env var to this executable, so
 //! those launches come back through this lightweight child mode instead of
 //! starting another Claude Code terminal session.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use claudette::rpc::{RpcError, RpcRequest, RpcResponse};
 use interprocess::local_socket::Name;
 use interprocess::local_socket::tokio::{Stream, prelude::*};
 #[cfg(unix)]
 use interprocess::local_socket::{GenericFilePath, ToFsName};
 #[cfg(windows)]
 use interprocess::local_socket::{GenericNamespaced, ToNsName};
+use owlroom::rpc::{RpcError, RpcRequest, RpcResponse};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -30,7 +30,7 @@ pub(crate) fn is_teammate_launch(args: &[String]) -> bool {
 }
 
 pub(crate) fn is_send_chat_launch(args: &[String]) -> bool {
-    has_flag(args, "--claudette-send-chat")
+    has_flag(args, "--owlroom-send-chat")
 }
 
 pub(crate) async fn run_send_chat_from_args(args: Vec<String>) -> Result<(), String> {
@@ -398,8 +398,8 @@ mod tests {
     #[test]
     fn detects_send_chat_launch_args() {
         let args = vec![
-            "claudette-app".into(),
-            "--claudette-send-chat".into(),
+            "owlroom-app".into(),
+            "--owlroom-send-chat".into(),
             "--session-id".into(),
             "s1".into(),
             "--prompt-file".into(),
@@ -412,7 +412,7 @@ mod tests {
     #[test]
     fn detects_teammate_launch_args() {
         let args = vec![
-            "claudette-app".into(),
+            "owlroom-app".into(),
             "--agent-id".into(),
             "a".into(),
             "--agent-name".into(),

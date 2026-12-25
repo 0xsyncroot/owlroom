@@ -63,9 +63,11 @@ There is no telemetry endpoint, no analytics endpoint, and no crash-reporting en
 
 Owlroom stores workspace metadata and chat history in a local **SQLite database** on your machine:
 
-- **macOS**: `~/Library/Application Support/claudette/claudette.db`
-- **Linux**: `~/.local/share/claudette/claudette.db`
-- **Windows**: `%APPDATA%\claudette\claudette.db`
+- **macOS**: `~/Library/Application Support/owlroom/owlroom.db`
+- **Linux**: `~/.local/share/owlroom/owlroom.db`
+- **Windows**: `%APPDATA%\owlroom\owlroom.db`
+
+If you used the app when it was called Coclaude, the folder and the file are still [called `claudette`](/owlroom/getting-started/installation/#from-coclaude-or-claudette).
 
 This database contains workspace names, chat messages and settings. The conversations of Claude sessions are stored by the `claude` CLI itself, under `~/.claude/`. For the session's [History](/owlroom/features/working-together/#history), Owlroom also keeps the messages sent to Claude and what people decided and did in the session, with the person's name, role and the time. For a session with Remote on they stay on the host. You can back it up, delete it, or move it at any time.
 
@@ -79,7 +81,7 @@ The optional [connection to other machines](/owlroom/features/remote-workspaces/
 
 - **End-to-end encrypted** with TLS
 - **Authenticated** with trust-on-first-use certificate pinning
-- **Your machines only** — a desktop app with **Share this machine** on, or `claudette-server` that you run yourself
+- **Your machines only** — a desktop app with **Share this machine** on, or `owlroom-server` that you run yourself
 
 When you turn on [Remote](/owlroom/features/working-together/) for a session, paired machines can read its whole conversation, and see the name and role that each person typed. Names and roles go only to connected machines. Owlroom does not tell Claude who wrote a message. A name that somebody types, such as `+Mai` in a tag, is part of the message and does go to Claude.
 

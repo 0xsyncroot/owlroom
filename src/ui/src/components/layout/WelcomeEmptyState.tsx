@@ -24,7 +24,7 @@ export interface WelcomeEmptyStateProps {
   creating?: boolean;
   /** Optional headline override. Defaults to a context-neutral greeting; the
    *  project-scoped view in Dashboard passes a title that names the selected
-   *  project so "Welcome to Claudette" doesn't feel like a first-run banner
+   *  project so "Welcome to Owlroom" doesn't feel like a first-run banner
    *  on every navigation. */
   title?: string;
   /** Optional sub-headline override paired with `title`. Defaults flex on the
@@ -95,7 +95,7 @@ export const WelcomeEmptyState = memo(function WelcomeEmptyState({
 
   const hasRepos = orderedRepos.length > 0;
 
-  // Default headline avoids "Welcome to Claudette" because the card also
+  // Default headline avoids "Welcome to Owlroom" because the card also
   // appears in non-first-run states (returning user with no active
   // workspace, project-scoped view). "Ready when you are." reads as the
   // assistant's standby rather than a launch screen.

@@ -3,7 +3,7 @@ import type { Workspace } from "../../types/workspace";
 /**
  * Tolerant parser for the `create_workspace` remote-server response.
  *
- * The shared command core extraction (`claudette::ops::workspace::create`)
+ * The shared command core extraction (`owlroom::ops::workspace::create`)
  * changed the server's response from a bare `Workspace` row to
  * `{workspace, default_session_id, setup_result?}` so it could carry the
  * auto-created chat session id and any setup-script output.

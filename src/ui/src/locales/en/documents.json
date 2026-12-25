@@ -47,7 +47,7 @@
     "archived_badge": "Archived",
     "version": "v{{n}}",
     "empty_title": "No documents yet",
-    "empty_body": "Ask an agent to publish one, or run claudette doc publish.",
+    "empty_body": "Ask an agent to publish one, or run owlroom doc publish.",
     "no_results_title": "No matching documents",
     "no_results_body": "Try a different search, or clear the filters.",
     "load_failed": "Couldn't load documents: {{message}}",

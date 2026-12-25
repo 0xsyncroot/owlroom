@@ -229,7 +229,7 @@ pub async fn open_in_editor(path: String) -> Result<(), String> {
 /// Whether a string looks like a local file path we should hand to the OS
 /// opener. Reject URLs (`opener::open` happily opens `https://…` or even
 /// `javascript:` on some platforms) so a crafted markdown link with a
-/// `claudettepath:` href can't be smuggled into a generic URL trampoline.
+/// `owlroompath:` href can't be smuggled into a generic URL trampoline.
 /// Also reject relative paths — the autolinker only emits absolute matches,
 /// and a relative input would resolve against an unpredictable cwd.
 fn is_acceptable_open_target(s: &str) -> bool {
@@ -287,12 +287,12 @@ fn expand_home_tilde(path: &str) -> String {
 pub async fn open_url(url: String) -> Result<(), String> {
     // Parse and normalise before handing anything to the OS: only
     // http, https and mailto, no control characters (see
-    // `claudette::external_url`).
+    // `owlroom::external_url`).
     let url = url_to_open(&url)?;
     tauri::async_runtime::spawn(async move {
         if let Err(e) = opener::open(&url) {
             tracing::warn!(
-                target: "claudette::ui",
+                target: "owlroom::ui",
                 url = %url,
                 error = %e,
                 "failed to open URL in system browser"
@@ -305,7 +305,7 @@ pub async fn open_url(url: String) -> Result<(), String> {
 /// The string `open_url` hands to the opener: the normalised URL, or the
 /// error message returned to the frontend.
 fn url_to_open(url: &str) -> Result<String, String> {
-    use claudette::external_url::{ExternalUrlError, normalize_external_url};
+    use owlroom::external_url::{ExternalUrlError, normalize_external_url};
     normalize_external_url(url).map_err(|e| match e {
         ExternalUrlError::UnsupportedScheme(_) => {
             format!("Blocked URL with unsupported scheme: {url}")
@@ -398,7 +398,7 @@ mod tests {
         assert!(!is_acceptable_open_target("https://example.com"));
         assert!(!is_acceptable_open_target("http://example.com/path"));
         assert!(!is_acceptable_open_target("file:///etc/passwd"));
-        // Even a "claudettepath:" prefix gets stripped by the frontend
+        // Even a "owlroompath:" prefix gets stripped by the frontend
         // before invocation, but if a crafted link slipped through with
         // a URL payload after the scheme we still reject:
         assert!(!is_acceptable_open_target("javascript://alert(1)"));

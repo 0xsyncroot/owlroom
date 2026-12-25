@@ -16,10 +16,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use claudette::db::Database;
-use claudette::factory::routing::{RoleOption, list_role_options};
-use claudette::factory::{FactoryError, journal, runs, state};
-use claudette::model::{
+use owlroom::db::Database;
+use owlroom::factory::routing::{RoleOption, list_role_options};
+use owlroom::factory::{FactoryError, journal, runs, state};
+use owlroom::model::{
     Factory, FactoryEvent, FactoryRun, FactoryTask, RoleKind, RunStatus, TaskStage,
 };
 
@@ -189,7 +189,7 @@ pub(crate) fn link_factory_pr_with<H: FactoryHost>(
     let current = factory(&db, factory_id)?;
     let effective_url = trimmed_url.or(current.pr_url.as_deref());
     let effective_number = pr_number
-        .or_else(|| trimmed_url.and_then(claudette::factory::orchestration::pr_number_from_url))
+        .or_else(|| trimmed_url.and_then(owlroom::factory::orchestration::pr_number_from_url))
         .or(current.pr_number);
     let updated = state::link_factory_pr(&db, factory_id, effective_number, effective_url)?;
     host.factory_updated(factory_id);
@@ -345,7 +345,7 @@ pub(crate) fn role_menu_with<H: FactoryHost>(host: &H, factory_id: &str) -> CmdR
     let recipe = factory(&db, factory_id)?.recipe;
     Ok(RoleMenu {
         roles: list_role_options(&recipe),
-        review_loops: claudette::factory::review_rounds::review_loop_lines(&recipe),
+        review_loops: owlroom::factory::review_rounds::review_loop_lines(&recipe),
         guidance: recipe.guidance,
     })
 }

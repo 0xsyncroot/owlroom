@@ -139,7 +139,7 @@ describe("ReviewSplitButton", () => {
     await click(arrow());
     expect(arrow().getAttribute("aria-expanded")).toBe("true");
     expect(panel()!.textContent).toContain("Review #42");
-    expect(panel()!.textContent).toContain("Runs the repository's prompt (.claudette.json)");
+    expect(panel()!.textContent).toContain("Runs the repository's prompt (.owlroom.json)");
     await click(panel()!.querySelector<HTMLElement>('[aria-haspopup="listbox"]')!);
     const options = [...panel()!.querySelectorAll('[role="option"]')].map((o) => o.textContent);
     expect(options).toEqual(["Project default", "Opus", "Ollama / Local"]);

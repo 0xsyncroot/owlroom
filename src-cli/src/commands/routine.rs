@@ -1,4 +1,4 @@
-//! `claudette routine …` — native scheduled agent routines.
+//! `owlroom routine …` — native scheduled agent routines.
 
 use std::error::Error;
 

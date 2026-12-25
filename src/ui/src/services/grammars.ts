@@ -2,7 +2,7 @@
  * Tauri-backed accessors for the `language-grammar` plugin kind.
  * Thin invoke wrappers — all logic (path-traversal protection, size
  * caps, manifest filtering) lives on the Rust side in
- * `claudette::grammar_provider`.
+ * `owlroom::grammar_provider`.
  */
 
 import { invoke } from "@tauri-apps/api/core";

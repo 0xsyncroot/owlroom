@@ -4,13 +4,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use claudette::db::Database;
-use claudette::factory::budget_hold::{BUDGET_FINAL_WAKE, FINAL_WAKE_ATTEMPTS};
-use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::state::{self as fstate, FactorySettingsPatch, NewFactory, NewTask};
-use claudette::factory::{journal, lead_hold};
-use claudette::model::{
+use owlroom::db::Database;
+use owlroom::factory::budget_hold::{BUDGET_FINAL_WAKE, FINAL_WAKE_ATTEMPTS};
+use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::state::{self as fstate, FactorySettingsPatch, NewFactory, NewTask};
+use owlroom::factory::{journal, lead_hold};
+use owlroom::model::{
     AgentStatus, Factory, FactoryTask, Repository, TurnUsage, Workspace, WorkspaceStatus,
 };
 
@@ -29,7 +29,7 @@ struct Owner {
 }
 
 impl ManageHost for Owner {
-    fn membership(&self) -> Option<&claudette::factory::membership::Membership> {
+    fn membership(&self) -> Option<&owlroom::factory::membership::Membership> {
         None
     }
     fn db_path(&self) -> &Path {
@@ -50,7 +50,7 @@ impl ManageHost for Owner {
         &self,
         _: &str,
         _: String,
-        _: &claudette::model::RecipeAgent,
+        _: &owlroom::model::RecipeAgent,
         _: &str,
     ) -> Result<(), String> {
         unreachable!()
@@ -85,7 +85,7 @@ struct Fx {
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&Repository {
         id: "r1".into(),
@@ -111,7 +111,7 @@ fn fx() -> Fx {
         id: "lead".into(),
         repository_id: "r1".into(),
         name: "lead".into(),
-        branch_name: "claudette/lead".into(),
+        branch_name: "owlroom/lead".into(),
         worktree_path: Some("/tmp/lead".into()),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -121,7 +121,7 @@ fn fx() -> Fx {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     })
     .unwrap();
     let lead = db
@@ -245,7 +245,7 @@ impl Fx {
     }
 
     /// The notes claiming a final wake, one per budget value reached.
-    fn final_wake_claims(&self) -> Vec<claudette::model::FactoryEvent> {
+    fn final_wake_claims(&self) -> Vec<owlroom::model::FactoryEvent> {
         self.db()
             .list_factory_events(&self.factory.id)
             .unwrap()
@@ -261,7 +261,7 @@ impl Fx {
     }
 
     fn pending(&self) -> usize {
-        claudette::factory::orchestration::pending_wake(&self.db(), &self.factory.id)
+        owlroom::factory::orchestration::pending_wake(&self.db(), &self.factory.id)
             .unwrap()
             .map_or(0, |b| b.items.len())
     }
@@ -366,7 +366,7 @@ async fn a_factory_with_no_budget_or_under_it_is_woken_as_before() {
     assert_eq!(f.deliver().await, Delivery::Sent);
     for prompt in f.sends() {
         assert!(!prompt.contains(NOTICE), "{prompt}");
-        assert!(prompt.ends_with(claudette::factory::orchestration::WAKE_FOOTER));
+        assert!(prompt.ends_with(owlroom::factory::orchestration::WAKE_FOOTER));
     }
     assert!(f.open_actions().is_empty());
     assert!(f.final_wake_claims().is_empty());
@@ -437,7 +437,7 @@ async fn the_final_wake_waits_for_a_pause_a_stopped_lead_and_a_busy_one() {
 
     // An ended factory keeps its items and is not "held by the budget".
     f.owner_task("Two");
-    claudette::factory::lead::complete_factory_with_lead(&f.db(), &f.factory.id).unwrap();
+    owlroom::factory::lead::complete_factory_with_lead(&f.db(), &f.factory.id).unwrap();
     assert_eq!(f.deliver().await, Delivery::NotAllowed);
 }
 

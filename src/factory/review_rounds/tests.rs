@@ -905,7 +905,7 @@ async fn the_sweep_measures_growth_and_a_preexisting_p0_asks_the_owner() {
             id: "w-loop".into(),
             repository_id: "r1".into(),
             name: "w-loop".into(),
-            branch_name: "claudette/w-loop".into(),
+            branch_name: "owlroom/w-loop".into(),
             worktree_path: Some(d.to_string_lossy().into_owned()),
             status: crate::model::WorkspaceStatus::Active,
             agent_status: crate::model::AgentStatus::Idle,
@@ -1310,15 +1310,15 @@ fn the_ask_names_the_whole_answer_command() {
     assert_eq!(
         resolve::answer_commands("fac", "tsk", true),
         [
-            "claudette factory review-loop fac tsk --run-round",
-            "claudette factory review-loop fac tsk --accept",
-            "claudette factory review-loop fac tsk --take-over",
+            "owlroom factory review-loop fac tsk --run-round",
+            "owlroom factory review-loop fac tsk --accept",
+            "owlroom factory review-loop fac tsk --take-over",
         ]
     );
     assert_eq!(
         resolve::answer_command("fac", "tsk", false),
-        "`claudette factory review-loop fac tsk --accept` or \
-         `claudette factory review-loop fac tsk --take-over`"
+        "`owlroom factory review-loop fac tsk --accept` or \
+         `owlroom factory review-loop fac tsk --take-over`"
     );
 }
 
@@ -1345,10 +1345,7 @@ fn the_sweeps_ask_carries_the_factory_and_task() {
     );
     sweep_now(&path, &f);
     let ask = open_asks(&db, &f).remove(0);
-    let want = format!(
-        "claudette factory review-loop {} {} --run-round",
-        f.id, t.id
-    );
+    let want = format!("owlroom factory review-loop {} {} --run-round", f.id, t.id);
     assert!(ask.body.contains(&format!("`{want}`")), "{}", ask.body);
     assert_eq!(ask.data.unwrap()["commands"][0], want.as_str());
 }
@@ -1493,7 +1490,7 @@ fn repo_task(db: &Database, f: &Factory, repo: &Path) -> FactoryTask {
         id: "w-loop".into(),
         repository_id: "r1".into(),
         name: "w-loop".into(),
-        branch_name: "claudette/w-loop".into(),
+        branch_name: "owlroom/w-loop".into(),
         worktree_path: Some(repo.to_string_lossy().into_owned()),
         status: crate::model::WorkspaceStatus::Active,
         agent_status: crate::model::AgentStatus::Idle,

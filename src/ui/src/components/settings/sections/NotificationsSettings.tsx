@@ -241,7 +241,7 @@ export function NotificationsSettings() {
         "",
         "",
         "main",
-        "claudette/test-workspace",
+        "owlroom/test-workspace",
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : t("notifications_command_failed"));

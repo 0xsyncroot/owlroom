@@ -68,7 +68,7 @@
     "error": "无法读取:{{message}}"
   },
   "copy": {
-    "label": "复制为 .claudette.json",
+    "label": "复制为 .owlroom.json",
     "hint": "提交后,项目中的每个工厂都会以此评审设置启动。",
     "done": "已复制评审部分。",
     "failed": "无法复制:{{message}}"

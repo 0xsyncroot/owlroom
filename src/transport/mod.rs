@@ -19,7 +19,7 @@ pub const EVENTS_DROPPED_EVENT: &str = "server-events-dropped";
 /// The largest request a server takes.
 pub const MAX_REQUEST_BYTES: usize = 64 << 20;
 
-/// Transport-agnostic connection to a remote claudette-server.
+/// Transport-agnostic connection to a remote owlroom-server.
 // async_trait's expansion marks the boxed futures `#[must_use]`, which newer
 // clippy flags as `double_must_use` on the generated trait methods.
 #[allow(clippy::double_must_use)]

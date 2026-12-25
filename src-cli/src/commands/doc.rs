@@ -1,4 +1,4 @@
-//! `claudette doc …` — publish and search HTML documents, and set their
+//! `owlroom doc …` — publish and search HTML documents, and set their
 //! status and metadata.
 //!
 //! A CLI for anything that can run a shell, writing to the same store under
@@ -10,7 +10,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
-use claudette::documents::rules::MAX_HTML_BYTES;
+use owlroom::documents::rules::MAX_HTML_BYTES;
 use serde_json::{Value, json};
 
 use crate::{discovery, ipc, output};
@@ -27,7 +27,7 @@ pub enum Action {
         since are listed with the +added \u{2212}removed line change, and the \
         command exits non-zero.\n\n\
         The file must be UTF-8 text of at most 5,000,000 bytes. Prints the \
-        id, version and claudette-doc:// URL, then any warnings (for example \
+        id, version and owlroom-doc:// URL, then any warnings (for example \
         a script loaded from a host the document sandbox will block), one \
         per line. With --json, prints the result object instead.\n\n\
         Nothing is saved, and the command exits non-zero, when the HTML holds \
@@ -37,8 +37,8 @@ pub enum Action {
         Fails with a clear message while documents are switched off in \
         Settings or unavailable on this platform.\n\n\
         Examples:\n  \
-        claudette doc publish report.html --title \"Nightly flake report\" --tag ci\n  \
-        claudette doc publish report.html --id <id> --summary \"Tuesday run\"")]
+        owlroom doc publish report.html --title \"Nightly flake report\" --tag ci\n  \
+        owlroom doc publish report.html --id <id> --summary \"Tuesday run\"")]
     Publish {
         /// HTML file to publish.
         file: PathBuf,
@@ -80,8 +80,8 @@ pub enum Action {
         the decision, then the document's title and id (and what superseded \
         it).\n\n\
         Examples:\n  \
-        claudette doc search flake --tag ci --json\n  \
-        claudette doc search --decisions sqlite --status accepted"
+        owlroom doc search flake --tag ci --json\n  \
+        owlroom doc search --decisions sqlite --status accepted"
     )]
     Search {
         /// Words to search for.
@@ -116,13 +116,13 @@ pub enum Action {
         :// of a URL. An empty --author, --for or --supersedes clears it; \
         --clear-reviewers and --clear-links empty those lists.\n\n\
         Examples:\n  \
-        claudette doc meta <id> --status in-review --reviewer Sam\n  \
-        claudette doc meta <id> --link url:https://example.com/spec:Spec --supersedes <old-id>"
+        owlroom doc meta <id> --status in-review --reviewer Sam\n  \
+        owlroom doc meta <id> --link url:https://example.com/spec:Spec --supersedes <old-id>"
     )]
     Meta(MetaArgs),
 }
 
-/// `claudette doc meta` flags.
+/// `owlroom doc meta` flags.
 #[derive(clap::Args)]
 pub struct MetaArgs {
     /// The document's id.
@@ -356,7 +356,7 @@ fn io_reason(e: &std::io::Error) -> String {
     }
 }
 
-/// `published <id> v<n> · claudette-doc://<id>/v<n>`, then one warning per
+/// `published <id> v<n> · owlroom-doc://<id>/v<n>`, then one warning per
 /// line.
 fn render_published(value: &Value) -> String {
     let s = |k: &str| value.get(k).and_then(Value::as_str).unwrap_or("?");

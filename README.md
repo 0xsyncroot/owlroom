@@ -25,7 +25,7 @@ It is not an official Anthropic product. It is based on [Claudette](https://gith
 
 ## Build and install
 
-Download the file for Windows, Linux or macOS from the [Releases page](https://github.com/0xsyncroot/owlroom/releases). The files are not signed, so your system warns when you open them; the release notes say what to click. The app does not update itself: install the new version over the old one.
+Download the file for Windows, Linux or macOS from the [Releases page](https://github.com/0xsyncroot/owlroom/releases). The files are not signed, so your system warns when you open them; the release notes say what to click. On Windows there is nothing to install: extract the zip and open `Owlroom.exe`. The app does not update itself: put the new version in the place of the old one.
 
 You can also build it from source.
 
@@ -53,7 +53,7 @@ make setup
 make build
 ```
 
-The program is in `target/release`, the installers are in `target/release/bundle`. The first build takes a while. Your build is not signed, so Windows and macOS may warn when you open it. The [install guide](site/src/content/docs/getting-started/installation.mdx) has the commands without `make`, and help for other systems.
+The program is in `target/release`. On Linux and macOS the installers are in `target/release/bundle`. The first build takes a while. Your build is not signed, so Windows and macOS may warn when you open it. The [install guide](site/src/content/docs/getting-started/installation.mdx) has the commands without `make`, and help for other systems.
 
 ## Share a session
 
@@ -67,7 +67,7 @@ For a machine without a screen, run the server on its own:
 
 ```sh
 cargo install --path src-server
-claudette-server
+owlroom-server
 ```
 
 ## Limits
@@ -93,7 +93,7 @@ The guides are in [`site/src/content/docs`](site/src/content/docs). Good startin
 
 What changed is in the [changelog](CHANGELOG.md).
 
-Some technical names still say `claudette`: the CLI, the server, the data folder and `claudette://` links. They stay, so that existing data and paired machines keep working.
+Before 0.0.1 the app was called Coclaude. If you built it then, your sessions and settings are still there: see [Update](site/src/content/docs/getting-started/installation.mdx#update).
 
 ## Contributing
 

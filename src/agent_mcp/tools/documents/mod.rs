@@ -56,13 +56,13 @@ pub fn is_document_tool(name: &str) -> bool {
 }
 
 /// The doc tools to pre-approve in Claude Code's `--settings`, as Claude
-/// names them (`mcp__claudette__doc_*`): all eight when the `claudette` entry
+/// names them (`mcp__owlroom__doc_*`): all eight when the `owlroom` entry
 /// in `mcp_config` was launched with documents enabled, else none. Turning
 /// documents on in Settings is the user's consent, so the tools must not
 /// prompt on every call.
 ///
 /// Call only after [`super::progress::has_trusted_claude_entry`] accepted the
-/// entry as Claudette's own; this reads only its documents gate.
+/// entry as Owlroom's own; this reads only its documents gate.
 pub(crate) fn claude_preapproved(mcp_config: Option<&str>) -> Vec<String> {
     use crate::agent_mcp::server::{ENV_DOCUMENTS_ENABLED, SERVER_NAME};
     let enabled = mcp_config
@@ -324,7 +324,7 @@ pub fn definitions() -> Vec<Value> {
     // MCP tool annotations. Codex prompts for an unannotated tool unless
     // its approval policy is `never`; these tell it the reads are read-only
     // and the content writes only add a version (history is kept) and touch
-    // nothing outside Claudette.
+    // nothing outside Owlroom.
     let read_only = || json!({ "readOnlyHint": true, "openWorldHint": false });
     let adds_a_version = || json!({ "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false });
     // Overwrites title, description or tags with no version to go back to.

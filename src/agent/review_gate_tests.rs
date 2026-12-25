@@ -12,7 +12,7 @@ use crate::agent::{ControlRequestInner, StreamEvent};
 
 /// A worktree path for answers whose requests carry no `cwd`.
 fn wt() -> &'static Path {
-    Path::new("/nonexistent-claudette-worktree")
+    Path::new("/nonexistent-owlroom-worktree")
 }
 
 fn codex_answer(request: &JsonRpcRequest) -> Option<ReviewAnswer<Value>> {
@@ -62,7 +62,7 @@ fn codex_review_turn_keeps_the_readonly_policy_and_sandbox() {
             prompt: "review",
             cwd: Path::new("/tmp/work"),
             model: None,
-            permission_level: CodexPermissionLevel::from_claudette_level(level),
+            permission_level: CodexPermissionLevel::from_owlroom_level(level),
             plan_mode: false,
             fast_mode: false,
             reasoning_effort: None,
@@ -221,13 +221,13 @@ fn codex_unknown_and_legacy_requests_are_refused() {
 #[test]
 fn codex_report_submit_approval_is_accepted() {
     for request in [
-        codex_mcp_approval("claudette", "report_submit"),
+        codex_mcp_approval("owlroom", "report_submit"),
         // Older shape: the elicitation nested under `request`.
         codex_request(
             "mcpServer/elicitation/request",
             json!({
                 "threadId": "t1",
-                "serverName": "claudette",
+                "serverName": "owlroom",
                 "request": {
                     "message": "Allow?",
                     "_meta": { "codex_approval_kind": "mcp_tool_call", "tool_name": "report_submit" }
@@ -248,14 +248,14 @@ fn codex_report_submit_approval_is_accepted() {
 #[test]
 fn codex_other_mcp_requests_are_declined() {
     for request in [
-        // Claudette's own server, a tool not on the review list.
-        codex_mcp_approval("claudette", "send_to_user"),
+        // Owlroom's own server, a tool not on the review list.
+        codex_mcp_approval("owlroom", "send_to_user"),
         // Another server's tool of the same name.
         codex_mcp_approval("linear", "report_submit"),
         // A plain server elicitation, not a tool-call approval.
         codex_request(
             "mcpServer/elicitation/request",
-            json!({ "threadId": "t1", "serverName": "claudette", "mode": "form", "message": "Pick" }),
+            json!({ "threadId": "t1", "serverName": "owlroom", "mode": "form", "message": "Pick" }),
         ),
     ] {
         let answer = codex_answer(&request).expect("answered");
@@ -398,7 +398,7 @@ fn acp_command_without_a_command_line_is_refused() {
 fn acp_file_changes_are_refused_whatever_their_title() {
     for kind in ["edit", "delete", "move"] {
         let answer = acp_answer(&acp_permission(json!({
-            "toolCallId": "call_1", "kind": kind, "title": "mcp_claudette_report_submit"
+            "toolCallId": "call_1", "kind": kind, "title": "mcp_owlroom_report_submit"
         })))
         .expect("answered");
         assert!(!answer.allowed, "{kind} was allowed");
@@ -444,12 +444,12 @@ fn acp_a_read_kind_naming_an_mcp_tool_is_judged_as_that_tool() {
 #[test]
 fn acp_report_submit_goes_through() {
     for (kind, title) in [
-        // Seen live: `kind="other" title="Run mcp_claudette_report_submit"`.
-        (Some("other"), "Run mcp_claudette_report_submit"),
+        // Seen live: `kind="other" title="Run mcp_owlroom_report_submit"`.
+        (Some("other"), "Run mcp_owlroom_report_submit"),
         // The tool row's name, and the qualified name.
-        (Some("other"), "mcp_claudette_report_submit"),
-        (None, "mcp_claudette_report_submit"),
-        (Some("other"), "mcp__claudette__report_submit"),
+        (Some("other"), "mcp_owlroom_report_submit"),
+        (None, "mcp_owlroom_report_submit"),
+        (Some("other"), "mcp__owlroom__report_submit"),
     ] {
         let mut tool_call = json!({ "toolCallId": "call_2323", "title": title });
         if let Some(kind) = kind {
@@ -464,7 +464,7 @@ fn acp_report_submit_goes_through() {
 #[test]
 fn acp_other_tools_are_refused() {
     for title in [
-        "mcp_claudette_send_to_user",
+        "mcp_owlroom_send_to_user",
         "mcp_github_create_issue",
         "mcp_linear_report_submit",
         "report_submit",
@@ -495,12 +495,12 @@ fn acp_questions_keep_their_route() {
 #[test]
 fn acp_log_line_carries_the_raw_kind_and_title() {
     let answer = acp_answer(&acp_permission(json!({
-        "toolCallId": "call_1", "kind": "other", "title": "mcp_claudette_report_submit"
+        "toolCallId": "call_1", "kind": "other", "title": "mcp_owlroom_report_submit"
     })))
     .expect("answered");
     assert_eq!(
         answer.raw,
-        r#"kind="other" name="" title="mcp_claudette_report_submit""#
+        r#"kind="other" name="" title="mcp_owlroom_report_submit""#
     );
 }
 
@@ -561,16 +561,13 @@ fn acp_allow_needs_an_allow_once_option() {
 
 #[test]
 fn codex_qualified_tool_name_must_match_the_requesting_server() {
-    let answer = codex_answer(&codex_mcp_approval(
-        "linear",
-        "mcp__claudette__report_submit",
-    ))
-    .expect("answered");
+    let answer = codex_answer(&codex_mcp_approval("linear", "mcp__owlroom__report_submit"))
+        .expect("answered");
     assert!(!answer.allowed);
     assert_eq!(answer.response["result"]["action"], "decline");
     let ours = codex_answer(&codex_mcp_approval(
-        "claudette",
-        "mcp__claudette__report_submit",
+        "owlroom",
+        "mcp__owlroom__report_submit",
     ))
     .expect("answered");
     assert!(ours.allowed);
@@ -578,12 +575,8 @@ fn codex_qualified_tool_name_must_match_the_requesting_server() {
 
 #[test]
 fn codex_log_line_names_the_mcp_tool_but_not_its_arguments() {
-    let answer = codex_answer(&codex_mcp_approval("claudette", "report_submit")).expect("answered");
-    assert!(
-        answer.raw.contains(r#"server="claudette""#),
-        "{}",
-        answer.raw
-    );
+    let answer = codex_answer(&codex_mcp_approval("owlroom", "report_submit")).expect("answered");
+    assert!(answer.raw.contains(r#"server="owlroom""#), "{}", answer.raw);
     assert!(
         answer
             .raw
@@ -639,13 +632,13 @@ async fn acp_gate_answers_only_review_sessions() {
 fn acp_mcp_match_is_exact_on_server_and_tool() {
     for tool_call in [
         // The name decides when present; a matching title does not rescue it.
-        json!({ "kind": "other", "name": "mcp_github_create_issue", "title": "mcp_claudette_report_submit" }),
+        json!({ "kind": "other", "name": "mcp_github_create_issue", "title": "mcp_owlroom_report_submit" }),
         // Looser spellings that the old matcher accepted.
-        json!({ "kind": "other", "title": "claudette report_submit" }),
-        json!({ "kind": "other", "title": "claudette/report_submit" }),
-        json!({ "kind": "other", "title": "mcp_claudette_report_submit_now" }),
-        json!({ "kind": "other", "title": "Run mcp_claudette_report_submit now" }),
-        json!({ "kind": "other", "title": "mcp_claudette_report_submit2" }),
+        json!({ "kind": "other", "title": "owlroom report_submit" }),
+        json!({ "kind": "other", "title": "owlroom/report_submit" }),
+        json!({ "kind": "other", "title": "mcp_owlroom_report_submit_now" }),
+        json!({ "kind": "other", "title": "Run mcp_owlroom_report_submit now" }),
+        json!({ "kind": "other", "title": "mcp_owlroom_report_submit2" }),
     ] {
         let mut tool_call = tool_call;
         tool_call["toolCallId"] = json!("call_1");
@@ -654,7 +647,7 @@ fn acp_mcp_match_is_exact_on_server_and_tool() {
     }
     // The name alone decides: an innocuous title does not block it.
     let named = acp_answer(&acp_permission(json!({
-        "toolCallId": "call_1", "kind": "other", "name": "mcp_claudette_report_submit", "title": "Submit"
+        "toolCallId": "call_1", "kind": "other", "name": "mcp_owlroom_report_submit", "title": "Submit"
     })))
     .expect("answered");
     assert!(named.allowed);
@@ -764,12 +757,12 @@ fn review_notices_are_recognised_and_other_stderr_is_not() {
 
 #[test]
 fn only_the_review_level_is_a_review_session() {
-    assert!(is_review_session(
-        CodexPermissionLevel::from_claudette_level("review")
-    ));
+    assert!(is_review_session(CodexPermissionLevel::from_owlroom_level(
+        "review"
+    )));
     for level in ["readonly", "standard", "full", "unknown"] {
         assert!(
-            !is_review_session(CodexPermissionLevel::from_claudette_level(level)),
+            !is_review_session(CodexPermissionLevel::from_owlroom_level(level)),
             "{level}"
         );
     }
@@ -781,7 +774,7 @@ fn acp_execute_is_judged_by_its_command_not_an_mcp_title() {
     let answer = acp_answer(&acp_permission(json!({
         "toolCallId": "call_1",
         "kind": "execute",
-        "title": "Run mcp_claudette_report_submit",
+        "title": "Run mcp_owlroom_report_submit",
         "rawInput": { "CommandLine": "rm -rf src" }
     })))
     .expect("answered");
@@ -802,7 +795,7 @@ fn acp_execute_is_judged_by_its_command_not_an_mcp_title() {
         json!({ "kind": "execute", "name": "run_command" }),
         json!({ "kind": "execute", "name": "run_command", "title": "  " }),
         // No rawInput: the MCP title is judged as a command.
-        json!({ "kind": "execute", "title": "Run mcp_claudette_report_submit" }),
+        json!({ "kind": "execute", "title": "Run mcp_owlroom_report_submit" }),
     ] {
         let mut tool_call = tool_call;
         tool_call["toolCallId"] = json!("call_1");
@@ -818,8 +811,8 @@ fn acp_observed_live_requests_stay_allowed() {
         json!({ "kind": "execute", "title": "git diff a..b" }),
         json!({ "kind": "execute", "name": "run_command", "title": "git status",
                 "rawInput": { "CommandLine": "git status" } }),
-        json!({ "kind": "other", "name": "mcp_claudette_report_submit", "title": "Run mcp_claudette_report_submit" }),
-        json!({ "kind": "other", "title": "Run mcp_claudette_report_submit" }),
+        json!({ "kind": "other", "name": "mcp_owlroom_report_submit", "title": "Run mcp_owlroom_report_submit" }),
+        json!({ "kind": "other", "title": "Run mcp_owlroom_report_submit" }),
     ] {
         let mut tool_call = tool_call;
         tool_call["toolCallId"] = json!("call_1");
@@ -836,8 +829,8 @@ fn acp_observed_live_requests_stay_allowed() {
 #[test]
 fn acp_web_reads_and_searches_are_refused() {
     for tool_call in [
-        json!({ "kind": "search", "name": "search_web", "title": "claudette factory",
-                "rawInput": { "query": "claudette factory" } }),
+        json!({ "kind": "search", "name": "search_web", "title": "owlroom factory",
+                "rawInput": { "query": "owlroom factory" } }),
         json!({ "kind": "read", "name": "read_url_content", "title": "Read page",
                 "rawInput": { "Url": "https://example.com" } }),
         // No web tool name, but an https URL in rawInput.

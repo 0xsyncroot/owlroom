@@ -1,6 +1,6 @@
 //! Harness reach for the `doc_*` tools (#1089): one test per harness.
 //!
-//! Each test builds the `claudette` MCP entry the app builds
+//! Each test builds the `owlroom` MCP entry the app builds
 //! (`agent_mcp::launch`), runs it through that harness's real translation,
 //! takes the command, args and env the harness would be handed, and launches
 //! that as a process. It then speaks MCP over the child's stdin/stdout:
@@ -11,7 +11,7 @@
 //!
 //! - Claude Code: the `--mcp-config` value from `build_claude_args` (the
 //!   persistent path passes the same value; see `agent::session` tests).
-//! - Codex: `mcp_servers.claudette` from `build_thread_start_request`.
+//! - Codex: `mcp_servers.owlroom` from `build_thread_start_request`.
 //! - Antigravity (and custom ACP agents): the `mcpServers` entry from
 //!   `acp_mcp_servers_from_claude_config`, which `AcpSession` sends in
 //!   `session/new`, `session/resume` and `session/load`.
@@ -34,17 +34,17 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use claudette::agent::acp::acp_mcp_servers_from_claude_config;
-use claudette::agent::codex_app_server::{CodexThreadRequestParams, build_thread_start_request};
-use claudette::agent::{AgentSettings, CodexPermissionLevel, build_claude_args};
-use claudette::agent_mcp::bridge::{BridgeHandle, McpBridgeSession, Sink};
-use claudette::agent_mcp::documents::{DocCallContext, handle};
-use claudette::agent_mcp::launch::{ServerFeatures, merge_into_mcp_config, server_entry};
-use claudette::agent_mcp::protocol::{BridgePayload, BridgeResponse};
-use claudette::agent_mcp::server::{
+use owlroom::agent::acp::acp_mcp_servers_from_claude_config;
+use owlroom::agent::codex_app_server::{CodexThreadRequestParams, build_thread_start_request};
+use owlroom::agent::{AgentSettings, CodexPermissionLevel, build_claude_args};
+use owlroom::agent_mcp::bridge::{BridgeHandle, McpBridgeSession, Sink};
+use owlroom::agent_mcp::documents::{DocCallContext, handle};
+use owlroom::agent_mcp::launch::{ServerFeatures, merge_into_mcp_config, server_entry};
+use owlroom::agent_mcp::protocol::{BridgePayload, BridgeResponse};
+use owlroom::agent_mcp::server::{
     ENV_DOCUMENTS_ENABLED, ENV_INTERACTION_ENABLED, ENV_SOCKET_ADDR, ENV_TOKEN,
 };
-use claudette::db::Database;
+use owlroom::db::Database;
 use serde_json::{Value, json};
 
 const TESTS: [(&str, fn()); 3] = [
@@ -68,7 +68,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--agent-mcp") {
         let rt = tokio::runtime::Runtime::new().expect("runtime");
-        if let Err(e) = rt.block_on(claudette::agent_mcp::server::run_stdio()) {
+        if let Err(e) = rt.block_on(owlroom::agent_mcp::server::run_stdio()) {
             eprintln!("agent-mcp child exited with error: {e}");
             std::process::exit(1);
         }
@@ -136,7 +136,7 @@ fn claude_code() {
     let args = build_claude_args("s", "hi", false, &[], None, &settings, false);
     let at = args.iter().position(|a| a == "--mcp-config").unwrap();
     let handed: Value = serde_json::from_str(&args[at + 1]).unwrap();
-    let entry = &handed["mcpServers"]["claudette"];
+    let entry = &handed["mcpServers"]["owlroom"];
     assert_eq!(entry["type"], "stdio");
     rig.drive(Launch {
         command: entry["command"].as_str().unwrap().into(),
@@ -166,7 +166,7 @@ fn codex() {
         },
     );
     let value = serde_json::to_value(request).unwrap();
-    let entry = &value["params"]["config"]["mcp_servers"]["claudette"];
+    let entry = &value["params"]["config"]["mcp_servers"]["owlroom"];
     rig.drive(Launch {
         command: entry["command"].as_str().unwrap().into(),
         args: string_array(&entry["args"]),
@@ -184,8 +184,8 @@ fn antigravity() {
     let servers = acp_mcp_servers_from_claude_config(Some(&rig.mcp_config));
     let entry = servers
         .iter()
-        .find(|s| s["name"] == "claudette")
-        .expect("claudette in mcpServers");
+        .find(|s| s["name"] == "owlroom")
+        .expect("owlroom in mcpServers");
     rig.drive(Launch {
         command: entry["command"].as_str().unwrap().into(),
         args: string_array(&entry["args"]),
@@ -260,10 +260,10 @@ impl Rig {
             .build()
             .unwrap();
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let db = Database::open(&db_path).unwrap();
         // The gate as the app computes it at launch.
-        let documents = claudette::documents::settings::documents_enabled(&db);
+        let documents = owlroom::documents::settings::documents_enabled(&db);
         let sink = Arc::new(DocSink {
             db_path,
             root: dir.path().join("documents"),
@@ -314,7 +314,7 @@ impl Rig {
             "initialize",
             json!({ "protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": { "name": "test", "version": "0" } }),
         );
-        assert_eq!(init["result"]["serverInfo"]["name"], "claudette");
+        assert_eq!(init["result"]["serverInfo"]["name"], "owlroom");
         child.notify("notifications/initialized");
 
         let list = child.request("tools/list", json!({}));
@@ -374,7 +374,7 @@ struct Mcp {
 
 impl Mcp {
     fn spawn(launch: &Launch) -> Self {
-        let mut cmd = claudette::process::std_command(&launch.command);
+        let mut cmd = owlroom::process::std_command(&launch.command);
         cmd.args(&launch.args);
         // Only the translated env, to prove it is enough. Coverage builds
         // need their profile path; Windows needs SystemRoot to start a

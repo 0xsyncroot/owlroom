@@ -14,8 +14,8 @@
 
 use std::collections::HashMap;
 
-use claudette::db::Database;
-use claudette::model::{
+use owlroom::db::Database;
+use owlroom::model::{
     AgentStatus, Attachment, AttachmentOrigin, AttentionKind, ChatMessage, ChatRole, ChatSession,
     CompletedTurnData,
 };
@@ -253,7 +253,7 @@ fn load_safe_attachments_for_messages(
     // fetch for inlineable candidates would avoid materializing large
     // images/PDFs in server memory on every recovery call. Same shape
     // applies to the desktop IPC path — should land as a shared
-    // `claudette::db` change in a follow-up.
+    // `owlroom::db` change in a follow-up.
     let att_map = db
         .list_attachments_for_messages(&message_ids)
         .map_err(|e| e.to_string())?;

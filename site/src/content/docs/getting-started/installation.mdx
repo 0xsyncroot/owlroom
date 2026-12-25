@@ -7,7 +7,9 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 Download the file for your system from the [Releases page](https://github.com/0xsyncroot/owlroom/releases), or build Owlroom from source with the steps below. The files are not signed, so your system warns when you open them; the release notes say what to click.
 
-The app does not update itself. Install the new version over the old one, or pull the new code and build again.
+On Windows there is nothing to install. Extract the zip to a folder that you keep, for example in your user folder, and open `Owlroom.exe`. The `owlroom` command is in the folder `cli`; [Settings can install it](/owlroom/features/cli-client/).
+
+The app does not update itself. See [Update](#update).
 
 ## What you need
 
@@ -81,11 +83,18 @@ make build
 
 On Windows, run these in Git Bash. If you do not have `make`, run `bun install` in `src/ui` instead of `make setup`, and `scripts/stage-cli-sidecar.sh && cargo tauri build` instead of `make build`.
 
-The first build takes a while. The program is in `target/release/`, and the installers for your system are in `target/release/bundle/`.
+The first build takes a while. The program is in `target/release/`, and on Linux and macOS the installers are in `target/release/bundle/`.
 
 Your build is not signed. **Microsoft Defender SmartScreen** may warn the first time you run it on Windows: click **More info → Run anyway**.
 
 ## Update
+
+Quit Owlroom first, also from the tray.
+
+- **Windows:** extract the new zip over the old folder.
+- **Linux and macOS:** install the new file over the old one.
+
+If you build it yourself:
 
 ```bash
 git pull
@@ -93,7 +102,16 @@ make setup
 make build
 ```
 
-Install the new build over the old one. Your projects, sessions and settings are kept in the data folder, not in the app. See [Privacy](/owlroom/privacy/) for where that is.
+Your projects, sessions and settings are kept in the data folder, not in the app. See [Privacy](/owlroom/privacy/) for where that is.
+
+### From Coclaude or Claudette
+
+The app was called Coclaude before, and it is based on Claudette. If one of them was on this machine, Owlroom goes on with its data and leaves it where it is, in `~/.claudette/` and in the data folder `claudette` with the file `claudette.db`. Where these pages say `~/.owlroom/` or `owlroom.db`, look there.
+
+- Close the old app before you open Owlroom, and do not go back and forth between them. Both would use the same database.
+- On Windows, uninstall the old app. Leave **Delete the application data** off.
+- The commands are now called `owlroom` and `owlroom-server`. Install `owlroom` again under **Settings > General > Command line**.
+- `.claudette.json`, `claudette://` links and the `CLAUDETTE_*` variables in your scripts keep working. New ones are called `.owlroom.json`, `owlroom://` and `OWLROOM_*`.
 
 ## Linux: native file dialogs
 
@@ -115,7 +133,7 @@ macOS asks before an app uses some features. Two prompts, **Local Network** and 
 
 ### "Owlroom would like to find and connect to devices on your local network."
 
-This is macOS's **Local Network** prompt (Sonoma 14+). It appears shortly after first launch because Owlroom runs an mDNS browser that discovers other Owlroom instances on your LAN to populate the **Nearby** section of the sidebar (used by [remote machines](/owlroom/features/remote-workspaces/)). The app only listens for others at this point. It announces itself when you click **Share this machine** or run `claudette-server`.
+This is macOS's **Local Network** prompt (Sonoma 14+). It appears shortly after first launch because Owlroom runs an mDNS browser that discovers other Owlroom instances on your LAN to populate the **Nearby** section of the sidebar (used by [remote machines](/owlroom/features/remote-workspaces/)). The app only listens for others at this point. It announces itself when you click **Share this machine** or run `owlroom-server`.
 
 - **Grant it** to see nearby Owlroom machines in the sidebar.
 - **Deny it** and the app keeps working — the Nearby list just stays empty. Direct connections to a server by IP/hostname still work, since those don't need mDNS.
@@ -141,7 +159,7 @@ All of these can be reviewed or changed later in **System Settings → Privacy &
 
 ## Windows network prompt
 
-When you click **Share this machine**, or run `claudette-server`, Owlroom accepts connections from other machines on port 7683. Windows Defender Firewall may then ask whether to allow it. Until you share, the app accepts no connections from the network.
+When you click **Share this machine**, or run `owlroom-server`, Owlroom accepts connections from other machines on port 7683. Windows Defender Firewall may then ask whether to allow it. Until you share, the app accepts no connections from the network.
 
 - Choose **Private networks**, unless you want to be reachable on a public network.
 - Change it later in **Windows Security → Firewall & network protection → Allow an app through firewall**.
@@ -202,16 +220,16 @@ Pick the launcher that matches your platform — `--new`, `--clean`, and `-h`/`-
 
 Both launchers do a few things `cargo tauri dev` doesn't:
 
-- **macOS only**: wraps the binary in a signed `Claudette Dev.app` bundle so macOS's privacy system (TCC) grants Microphone and Speech Recognition permissions. A bare Mach-O binary will be killed by TCC the moment the prompt appears.
+- **macOS only**: wraps the binary in a signed `Owlroom Dev.app` bundle so macOS's privacy system (TCC) grants Microphone and Speech Recognition permissions. A bare Mach-O binary will be killed by TCC the moment the prompt appears.
 - Probes free Vite + debug-eval ports so multiple dev instances can run side by side.
-- Stages the `claudette-cli` sidecar binary so the in-app CLI install path works in dev.
+- Stages the `owlroom-cli` sidecar binary so the in-app CLI install path works in dev.
 
 **Windows-only details** the PowerShell launcher handles for you:
 
 - Forces Vite to bind on `127.0.0.1` (IPv4). The default `localhost` resolves to `::1` first on Windows, but WebView2 navigates IPv4-first, so a mismatch surfaces as a blank webview with `HRESULT 0x80070057`.
 - Defaults to the same feature set as `scripts/dev.sh` — `devtools,server,voice,alternative-backends`. On `aarch64-pc-windows-msvc` the launcher appends `-C target-feature=+fullfp16` to `$env:RUSTFLAGS` so the `gemm-f16` ARMv8.2 inline asm in the `voice` feature compiles. Existing `RUSTFLAGS` are kept (rustc concatenates `-C target-feature` directives), so any flags you already set continue to apply.
-- Skips `tauri/custom-protocol`. With it on, `import.meta.env.DEV` is false in the webview, which leaves `window.__CLAUDETTE_INVOKE__` unset and breaks the debug eval server.
-- Stages the `claudette-cli` sidecar at the path Tauri's `bundle.externalBin` expects — `tauri.conf.json`'s `beforeDevCommand` shell script can't run on Windows.
+- Skips `tauri/custom-protocol`. With it on, `import.meta.env.DEV` is false in the webview, which leaves `window.__OWLROOM_INVOKE__` unset and breaks the debug eval server.
+- Stages the `owlroom-cli` sidecar at the path Tauri's `bundle.externalBin` expects — `tauri.conf.json`'s `beforeDevCommand` shell script can't run on Windows.
 
 ## Headless / sandboxed Linux
 

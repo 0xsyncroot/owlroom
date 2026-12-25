@@ -236,14 +236,14 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
     tauriMocks.openInEditor.mockClear();
   });
 
-  it("routes claudettepath links through the Monaco file opener context", async () => {
+  it("routes owlroompath links through the Monaco file opener context", async () => {
     const openFile = vi.fn(() => true);
     const container = await render(
       createElement(
         MarkdownFileOpenContext.Provider,
         { value: { openFile } },
         createElement(LinkOverride, {
-          href: "claudettepath:README.md",
+          href: "owlroompath:README.md",
           children: "README.md",
         }),
       ),
@@ -269,7 +269,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile, resolveFilePath } },
         createElement(LinkOverride, {
-          href: "claudettepath:Cargo.toml",
+          href: "owlroompath:Cargo.toml",
           children: createElement(HighlightedCode, { children: "Cargo.toml" }),
         }),
       ),
@@ -297,7 +297,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile, resolveFilePath } },
         createElement(LinkOverride, {
-          href: "claudettepath:README.md",
+          href: "owlroompath:README.md",
           children: "@README.md",
         }),
       ),
@@ -323,7 +323,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile, resolveFilePath } },
         createElement(LinkOverride, {
-          href: "claudettepath:README.md",
+          href: "owlroompath:README.md",
           children: "README.md",
         }),
       ),
@@ -346,7 +346,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile, resolveFilePath: () => null } },
         createElement(LinkOverride, {
-          href: "claudettepath:README.md",
+          href: "owlroompath:README.md",
           children: "@README.md",
         }),
       ),
@@ -364,7 +364,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile, resolveFilePath: () => null } },
         createElement(LinkOverride, {
-          href: "claudettepath:README.md",
+          href: "owlroompath:README.md",
           children: "README.md",
         }),
       ),
@@ -382,7 +382,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile, resolveFilePath: () => null } },
         createElement(LinkOverride, {
-          href: "claudettepath:./tmp/report.csv",
+          href: "owlroompath:./tmp/report.csv",
           children: createElement(HighlightedCode, { children: "./tmp/report.csv" }),
         }),
       ),
@@ -407,7 +407,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile, resolveFilePath: () => null } },
         createElement(LinkOverride, {
-          href: "claudettepath:~/Downloads/report.md",
+          href: "owlroompath:~/Downloads/report.md",
           children: "~/Downloads/report.md",
         }),
       ),
@@ -427,7 +427,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile } },
         createElement(LinkOverride, {
-          href: "claudettepath:/tmp/report.md",
+          href: "owlroompath:/tmp/report.md",
           children: "/tmp/report.md",
         }),
       ),
@@ -454,7 +454,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile } },
         createElement(LinkOverride, {
-          href: "claudettepath:/tmp/report.md",
+          href: "owlroompath:/tmp/report.md",
           children: "/tmp/report.md",
         }),
       ),
@@ -472,7 +472,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
   it("does not open localhost file URLs in the browser when Monaco cannot handle them", async () => {
     const openFile = vi.fn(() => false);
     const href =
-      "http://localhost:14255/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6";
+      "http://localhost:14255/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6";
     const container = await render(
       createElement(
         MarkdownFileOpenContext.Provider,
@@ -492,7 +492,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
     );
 
     expect(openFile).toHaveBeenCalledWith(
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6",
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6",
     );
     expect(tauriMocks.openUrl).not.toHaveBeenCalled();
   });
@@ -504,21 +504,21 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         MarkdownFileOpenContext.Provider,
         { value: { openFile } },
         createElement(LinkOverride, {
-          href: "http://localhost:14254/Users/me/project/CLAUDETTE_TEST.md:1",
-          children: "http://localhost:14254/Users/me/project/CLAUDETTE_TEST.md:1",
+          href: "http://localhost:14254/Users/me/project/OWLROOM_TEST.md:1",
+          children: "http://localhost:14254/Users/me/project/OWLROOM_TEST.md:1",
         }),
       ),
     );
 
     const button = container.querySelector("button");
     expect(button).toBeTruthy();
-    expect(button?.textContent).toBe("CLAUDETTE_TEST.md:1");
+    expect(button?.textContent).toBe("OWLROOM_TEST.md:1");
     expect(container.querySelector("a")).toBeNull();
     button?.dispatchEvent(
       new MouseEvent("click", { bubbles: true, cancelable: true }),
     );
 
-    expect(openFile).toHaveBeenCalledWith("/Users/me/project/CLAUDETTE_TEST.md:1");
+    expect(openFile).toHaveBeenCalledWith("/Users/me/project/OWLROOM_TEST.md:1");
   });
 
   it("routes localhost file URLs through the workspace-resolved display path when available", async () => {
@@ -529,7 +529,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
         : null,
     );
     const href =
-      "http://localhost:14255/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6";
+      "http://localhost:14255/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6";
     const container = await render(
       createElement(
         MarkdownFileOpenContext.Provider,
@@ -549,7 +549,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
     );
 
     expect(resolveFilePath).toHaveBeenCalledWith(
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6",
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/website/guide/quickstart.md:6",
     );
     expect(resolveFilePath).toHaveBeenCalledWith("website/guide/quickstart.md:6");
     expect(openFile).toHaveBeenCalledWith("website/guide/quickstart.md:6");
@@ -559,7 +559,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
   it("routes localhost SVG file URLs through the Monaco file opener", async () => {
     const openFile = vi.fn(() => true);
     const href =
-      "http://localhost:14254/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/simple-wave.svg:1";
+      "http://localhost:14254/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/simple-wave.svg:1";
     const container = await render(
       createElement(
         MarkdownFileOpenContext.Provider,
@@ -580,7 +580,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
     );
 
     expect(openFile).toHaveBeenCalledWith(
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/simple-wave.svg:1",
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/simple-wave.svg:1",
     );
     expect(tauriMocks.openUrl).not.toHaveBeenCalled();
   });
@@ -588,7 +588,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
   it("routes same-origin absolute file hrefs through Monaco instead of rendering an app-route anchor", async () => {
     const openFile = vi.fn(() => true);
     const href =
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/README.md:8";
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/README.md:8";
     const container = await render(
       createElement(
         MarkdownFileOpenContext.Provider,
@@ -615,7 +615,7 @@ describe("MARKDOWN_COMPONENTS.a click handling", () => {
   it("routes same-origin absolute file hrefs with unknown extensions through Monaco", async () => {
     const openFile = vi.fn(() => true);
     const href =
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger/generated.assetbundle:12";
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger/generated.assetbundle:12";
     const container = await render(
       createElement(
         MarkdownFileOpenContext.Provider,

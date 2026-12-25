@@ -37,7 +37,7 @@ pub(crate) fn tighten(path: &Path) {
             std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode & !0o077))
         });
         if let Err(e) = changed {
-            tracing::warn!(target: "claudette::ws", path = %path.display(), error = %e, "others may be able to read this");
+            tracing::warn!(target: "owlroom::ws", path = %path.display(), error = %e, "others may be able to read this");
         }
     }
     #[cfg(not(unix))]

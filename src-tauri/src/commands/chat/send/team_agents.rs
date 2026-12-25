@@ -7,8 +7,8 @@ use std::os::unix::fs::OpenOptionsExt as _;
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use claudette::agent::{AgentEvent, Delta, InnerStreamEvent, StartContentBlock, StreamEvent};
-use claudette::db::Database;
+use owlroom::agent::{AgentEvent, Delta, InnerStreamEvent, StartContentBlock, StreamEvent};
+use owlroom::db::Database;
 
 use crate::state::AppState;
 
@@ -78,7 +78,7 @@ impl TeamAgentInputTracker {
             let app_for_team_agent = app.clone();
             let parent_session_id = parent_session_id.to_owned();
             tokio::spawn(async move {
-                if let Err(err) = open_claudette_session_for_team_agent(
+                if let Err(err) = open_owlroom_session_for_team_agent(
                     app_for_team_agent,
                     parent_session_id,
                     tool_use_id,
@@ -86,7 +86,7 @@ impl TeamAgentInputTracker {
                 )
                 .await
                 {
-                    tracing::warn!(target: "claudette::chat", error = %err, "failed to open Owlroom session for Claude Code team Agent tool");
+                    tracing::warn!(target: "owlroom::chat", error = %err, "failed to open Owlroom session for Claude Code team Agent tool");
                 }
             });
         }
@@ -111,7 +111,7 @@ struct ClaudeTeamAgentDispatch {
     plan_mode: bool,
 }
 
-fn build_claudette_dispatch_for_team_agent(
+fn build_owlroom_dispatch_for_team_agent(
     input_json: &str,
 ) -> Result<Option<ClaudeTeamAgentDispatch>, String> {
     let input: ClaudeTeamAgentInput = serde_json::from_str(input_json)
@@ -164,7 +164,7 @@ This teammate was redirected into an Owlroom session tab. Report progress and fi
 
 fn write_secure_prompt_file(content: &str) -> Result<std::path::PathBuf, String> {
     let prompt_file =
-        std::env::temp_dir().join(format!("claudette-team-agent-{}.txt", uuid::Uuid::new_v4()));
+        std::env::temp_dir().join(format!("owlroom-team-agent-{}.txt", uuid::Uuid::new_v4()));
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -180,7 +180,7 @@ fn write_secure_prompt_file(content: &str) -> Result<std::path::PathBuf, String>
     Ok(prompt_file)
 }
 
-fn spawn_claudette_send_chat_child(
+fn spawn_owlroom_send_chat_child(
     session_id: &str,
     content: &str,
     model: Option<&str>,
@@ -189,8 +189,8 @@ fn spawn_claudette_send_chat_child(
     let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
     let prompt_file = write_secure_prompt_file(content)?;
 
-    let mut cmd = claudette::process::std_command(exe);
-    cmd.arg("--claudette-send-chat")
+    let mut cmd = owlroom::process::std_command(exe);
+    cmd.arg("--owlroom-send-chat")
         .arg("--session-id")
         .arg(session_id)
         .arg("--prompt-file")
@@ -205,17 +205,17 @@ fn spawn_claudette_send_chat_child(
         .map(crate::commands::settings::spawn_and_reap)
         .map_err(|e| {
             let _ = std::fs::remove_file(&prompt_file);
-            format!("spawn claudette send-chat child: {e}")
+            format!("spawn owlroom send-chat child: {e}")
         })
 }
 
-async fn open_claudette_session_for_team_agent(
+async fn open_owlroom_session_for_team_agent(
     app: AppHandle,
     parent_session_id: String,
     tool_use_id: String,
     input_json: String,
 ) -> Result<(), String> {
-    let Some(dispatch) = build_claudette_dispatch_for_team_agent(&input_json)? else {
+    let Some(dispatch) = build_owlroom_dispatch_for_team_agent(&input_json)? else {
         return Ok(());
     };
 
@@ -249,7 +249,7 @@ async fn open_claudette_session_for_team_agent(
         );
     }
 
-    spawn_claudette_send_chat_child(
+    spawn_owlroom_send_chat_child(
         &session.id,
         &dispatch.content,
         dispatch.model.as_deref(),
@@ -260,10 +260,10 @@ async fn open_claudette_session_for_team_agent(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_claudette_dispatch_for_team_agent, team_agent_session_tabs_enabled,
+        build_owlroom_dispatch_for_team_agent, team_agent_session_tabs_enabled,
         write_secure_prompt_file,
     };
-    use claudette::db::Database;
+    use owlroom::db::Database;
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt as _;
 
@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn team_agent_dispatch_builds_session_tab_prompt() {
-        let dispatch = build_claudette_dispatch_for_team_agent(
+        let dispatch = build_owlroom_dispatch_for_team_agent(
             r#"{
                 "description": "Read files",
                 "team_name": "haiku-readers",
@@ -320,14 +320,14 @@ mod tests {
     #[test]
     fn team_agent_dispatch_ignores_plain_subagents() {
         assert!(
-            build_claudette_dispatch_for_team_agent(
+            build_owlroom_dispatch_for_team_agent(
                 r#"{"description":"plain subagent","prompt":"do work"}"#,
             )
             .unwrap()
             .is_none()
         );
         assert!(
-            build_claudette_dispatch_for_team_agent(
+            build_owlroom_dispatch_for_team_agent(
                 r#"{"team_name":"team","name":"worker","prompt":"   "}"#,
             )
             .unwrap()

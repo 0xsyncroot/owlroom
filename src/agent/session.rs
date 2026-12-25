@@ -122,7 +122,7 @@ impl EventRouter {
         }) = &event
         {
             tracing::warn!(
-                target: "claudette::agent",
+                target: "owlroom::agent",
                 request_id = %request_id,
                 "ignoring unsupported control_request subtype"
             );
@@ -182,7 +182,7 @@ impl EventRouter {
             .and_then(ClaudeControlAttribution::status_run_id);
         if self.event_tx.receiver_count() == 0 {
             tracing::warn!(
-                target: "claudette::agent",
+                target: "owlroom::agent",
                 request_id = %request_id,
                 tool_name = %tool_name,
                 subagent_run_id = label_child,
@@ -262,7 +262,7 @@ impl PersistentSession {
     #[allow(clippy::too_many_arguments)]
     #[tracing::instrument(
         level = "debug",
-        target = "claudette::agent",
+        target = "owlroom::agent",
         skip_all,
         fields(
             working_dir = %working_dir.display(),
@@ -342,7 +342,7 @@ impl PersistentSession {
         crate::child_run::apply_agent_identity(&mut cmd, agent_identity);
 
         // Claude Code's headless SDK path can otherwise let the process exit
-        // after a Remote Control-origin turn leaves stdin idle. Claudette owns
+        // after a Remote Control-origin turn leaves stdin idle. Owlroom owns
         // process lifetime for PersistentSession, so keep the child alive.
         apply_persistent_session_idle_keepalive(&mut cmd);
 
@@ -400,7 +400,7 @@ impl PersistentSession {
                         // sessions in a multi-instance dev run can be
                         // demuxed in the log file.
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem = "persistent",
                             pid = reader_pid,
                             error = %e,
@@ -423,7 +423,7 @@ impl PersistentSession {
             while let Ok(Some(line)) = lines.next_line().await {
                 if !line.trim().is_empty() {
                     tracing::warn!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         subsystem = "persistent",
                         pid = stderr_pid,
                         line = %line,
@@ -478,7 +478,7 @@ impl PersistentSession {
 
     /// Send a turn with a caller-provided user-message UUID.
     ///
-    /// Claudette uses this when Remote Control is enabled so its raw monitor
+    /// Owlroom uses this when Remote Control is enabled so its raw monitor
     /// can ignore `--replay-user-messages` echoes for local stdin turns.
     pub async fn send_turn_with_uuid(
         &self,
@@ -629,7 +629,7 @@ impl PersistentSession {
     }
 
     /// Build an in-memory `PersistentSession` for integration tests in sibling
-    /// crates (`claudette-tauri`, `claudette-server`). Events sent on the
+    /// crates (`owlroom-tauri`, `owlroom-server`). Events sent on the
     /// returned sender flow through the real [`EventRouter`], and every line
     /// written to the session's stdin (`control_response`, user messages) can
     /// be read from the returned duplex stream.
@@ -708,7 +708,7 @@ impl PersistentSession {
     /// the same stream-json stdin used for user turns and permission responses.
     pub async fn send_task_stop(&self, task_id: &str) -> Result<(), String> {
         use tokio::io::AsyncWriteExt;
-        let request_id = format!("claudette-stop-task-{}", uuid::Uuid::new_v4());
+        let request_id = format!("owlroom-stop-task-{}", uuid::Uuid::new_v4());
         let message = build_task_stop_message(&request_id, task_id);
         let mut stdin = self.stdin.lock().await;
         stdin
@@ -727,7 +727,7 @@ impl PersistentSession {
     }
 
     /// Enable or disable Claude Code Remote Control for this persistent
-    /// stream-json session. The Claude CLI owns the actual bridge; Claudette
+    /// stream-json session. The Claude CLI owns the actual bridge; Owlroom
     /// only sends the control request and waits for the matching response.
     pub async fn set_remote_control(
         &self,
@@ -735,7 +735,7 @@ impl PersistentSession {
     ) -> Result<ControlResponsePayload, String> {
         use tokio::io::AsyncWriteExt;
 
-        let request_id = format!("claudette-remote-control-{}", uuid::Uuid::new_v4());
+        let request_id = format!("owlroom-remote-control-{}", uuid::Uuid::new_v4());
         let mut broadcast_rx = self.router.event_tx.subscribe();
         let message = build_remote_control_message(&request_id, enabled);
 
@@ -888,7 +888,7 @@ fn build_persistent_args(
         "--input-format".to_string(),
         "stream-json".to_string(),
         // Claude Remote Control's bridge runner uses this flag so inbound
-        // remote prompts are echoed back on stdout with their UUID. Claudette's
+        // remote prompts are echoed back on stdout with their UUID. Owlroom's
         // monitor relies on that replay to persist remote-origin user turns
         // into the local chat instead of letting the browser side fork ahead.
         "--replay-user-messages".to_string(),
@@ -912,7 +912,7 @@ fn build_persistent_args(
 
     // The Claude CLI accepts --model during --resume startup and applies it
     // before loading the transcript. Keep passing the UI-selected model so
-    // restored Claudette sessions do not silently fall back to Claude Code's
+    // restored Owlroom sessions do not silently fall back to Claude Code's
     // saved/default model, especially for custom backend model IDs.
     if let Some(ref model) = settings.model {
         args.push("--model".to_string());
@@ -1085,10 +1085,10 @@ mod tests {
     }
 
     #[test]
-    fn persistent_args_hide_native_scheduling_only_with_claudette_server() {
+    fn persistent_args_hide_native_scheduling_only_with_owlroom_server() {
         let with_server = AgentSettings {
             mcp_config: Some(
-                r#"{"mcpServers":{"claudette":{"type":"stdio","command":"x"}}}"#.to_string(),
+                r#"{"mcpServers":{"owlroom":{"type":"stdio","command":"x"}}}"#.to_string(),
             ),
             ..Default::default()
         };
@@ -1532,7 +1532,7 @@ mod tests {
             format!(
                 "{PERSISTENT_PREFIX} --permission-mode default --settings {ASK_ALL} \
                  --allowedTools Read,Glob,Grep,WebSearch,WebFetch,AskUserQuestion,ExitPlanMode,\
-                 mcp__claudette__report_submit"
+                 mcp__owlroom__report_submit"
             )
         );
         assert_eq!(
@@ -1540,7 +1540,7 @@ mod tests {
             format!(
                 "{PERSISTENT_PREFIX} --permission-mode default --settings {ASK_STANDARD} \
                  --allowedTools Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,AskUserQuestion,\
-                 ExitPlanMode,mcp__claudette__report_submit"
+                 ExitPlanMode,mcp__owlroom__report_submit"
             )
         );
         assert_eq!(
@@ -1551,7 +1551,7 @@ mod tests {
 
     /// End to end from the level name to the argv a `review` session spawns
     /// with: an explicit allowlist, the stdio prompt (so off-list tools reach
-    /// Claudette's deny), and never bypass mode.
+    /// Owlroom's deny), and never bypass mode.
     #[test]
     fn review_level_spawns_with_allowlist_and_without_bypass() {
         let tools = crate::permissions::tools_for_level("review");
@@ -1564,7 +1564,7 @@ mod tests {
             args[idx + 1],
             "Read,Glob,Grep,WebSearch,WebFetch,AskUserQuestion,ExitPlanMode,\
              Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),\
-             Bash(gh issue view:*),mcp__claudette__report_submit"
+             Bash(gh issue view:*),mcp__owlroom__report_submit"
         );
         assert!(!args.iter().any(|a| a == "bypassPermissions"));
         assert!(args.iter().any(|a| a == "--permission-prompt-tool"));
@@ -1580,7 +1580,7 @@ mod tests {
     #[test]
     fn review_session_flag_alone_keeps_persistent_protections() {
         for tools in [
-            vec!["Read".to_string(), "mcp__claudette__extra".to_string()],
+            vec!["Read".to_string(), "mcp__owlroom__extra".to_string()],
             vec!["*".to_string()],
         ] {
             let settings = AgentSettings {
@@ -1644,7 +1644,7 @@ mod tests {
                 "{PERSISTENT_PREFIX} --permission-mode default --settings {ASK_ALL} \
                  --allowedTools Read,Glob,Grep,WebSearch,WebFetch,AskUserQuestion,ExitPlanMode,\
                  Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),\
-                 Bash(gh issue view:*),mcp__claudette__report_submit"
+                 Bash(gh issue view:*),mcp__owlroom__report_submit"
             )
         );
         let full = build("full");

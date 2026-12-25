@@ -1,4 +1,4 @@
-//! Structured logging for Claudette.
+//! Structured logging for Owlroom.
 //!
 //! Wires `tracing-subscriber` with two layers:
 //!
@@ -6,7 +6,7 @@
 //!    Replaces the existing scattered `eprintln!` output with
 //!    timestamped, leveled, PID-stamped lines.
 //! 2. **rolling file (compact, structured)** — daily-rotated logs at
-//!    `~/.claudette/logs/claudette.<YYYY-MM-DD>.log` (the
+//!    `~/.owlroom/logs/owlroom.<YYYY-MM-DD>.log` (the
 //!    `tracing-appender` filename layout is `<prefix>.<date>.<suffix>`),
 //!    written via `tracing-appender::non_blocking` so the runtime
 //!    never blocks on disk I/O. A startup sweep deletes files older
@@ -14,10 +14,10 @@
 //!
 //! ## Multiple instances
 //!
-//! Claudette has no single-instance lock — the user explicitly runs
+//! Owlroom has no single-instance lock — the user explicitly runs
 //! multiple dev builds in parallel for testing. Each instance's log
 //! lines carry the process PID so post-hoc you can demux who did what.
-//! If `CLAUDETTE_LOG_DIR` is set, that path overrides the default — set
+//! If `OWLROOM_LOG_DIR` is set, that path overrides the default — set
 //! it per-instance in `scripts/dev.sh` if you want isolated log files
 //! per dev process instead of interleaved writes to the same daily file.
 //!
@@ -26,11 +26,11 @@
 //! Defaults to:
 //!
 //! ```text
-//! info,claudette=debug,claudette_tauri=debug,claudette_server=debug,mdns_sd=warn
+//! info,owlroom=debug,owlroom_tauri=debug,owlroom_server=debug,mdns_sd=warn
 //! ```
 //! (see [`DEFAULT_FILTER`]). Override with the standard `RUST_LOG` env
 //! var (e.g.
-//! `RUST_LOG=claudette::commands::chat=trace`). For users who don't
+//! `RUST_LOG=owlroom::commands::chat=trace`). For users who don't
 //! want to set env vars, [`init`] also accepts an optional persisted
 //! override that maps to `EnvFilter` — Settings → Diagnostics writes
 //! `app_settings["diagnostics.log_level"]`, the GUI reads it on startup
@@ -38,33 +38,33 @@
 //!
 //! ## JSON output
 //!
-//! Set `CLAUDETTE_LOG_FORMAT=json` for machine-parseable file output —
+//! Set `OWLROOM_LOG_FORMAT=json` for machine-parseable file output —
 //! useful when grep / jq is more convenient than tailing the pretty
 //! file. Defaults to compact (one line per event with a tab-separated
 //! "key=value" tail of structured fields).
 //!
 //! ## Target conventions
 //!
-//! Every event uses a target of the form `claudette::<domain>` so a
-//! single `RUST_LOG=claudette::chat=trace` filter targets one
+//! Every event uses a target of the form `owlroom::<domain>` so a
+//! single `RUST_LOG=owlroom::chat=trace` filter targets one
 //! cross-cutting concern without grepping. Established domains:
 //!
-//! - `claudette::startup`  — process boot, paths, multi-instance warning
-//! - `claudette::panic`    — panic hook output
-//! - `claudette::chat`     — turn lifecycle, persistent session reuse
-//! - `claudette::agent`    — claude CLI subprocess events
-//! - `claudette::backend`  — alt-provider gateway listeners
-//! - `claudette::mcp`      — MCP supervisor and registration
-//! - `claudette::plugin`   — Lua plugin runtime + Claude-Code marketplace
-//! - `claudette::git`      — git CLI shellouts
-//! - `claudette::scm`      — PR / CI provider plugin invocations
-//! - `claudette::pty`      — portable-pty spawn / exit
-//! - `claudette::voice`    — Whisper / Speech.framework
-//! - `claudette::ws`       — claudette-server WebSocket
-//! - `claudette::ipc`      — local CLI ↔ GUI socket
-//! - `claudette::remote`   — remote-control commands
-//! - `claudette::ui`       — theme / settings persistence
-//! - `claudette::frontend` — events forwarded from the React webview
+//! - `owlroom::startup`  — process boot, paths, multi-instance warning
+//! - `owlroom::panic`    — panic hook output
+//! - `owlroom::chat`     — turn lifecycle, persistent session reuse
+//! - `owlroom::agent`    — claude CLI subprocess events
+//! - `owlroom::backend`  — alt-provider gateway listeners
+//! - `owlroom::mcp`      — MCP supervisor and registration
+//! - `owlroom::plugin`   — Lua plugin runtime + Claude-Code marketplace
+//! - `owlroom::git`      — git CLI shellouts
+//! - `owlroom::scm`      — PR / CI provider plugin invocations
+//! - `owlroom::pty`      — portable-pty spawn / exit
+//! - `owlroom::voice`    — Whisper / Speech.framework
+//! - `owlroom::ws`       — owlroom-server WebSocket
+//! - `owlroom::ipc`      — local CLI ↔ GUI socket
+//! - `owlroom::remote`   — remote-control commands
+//! - `owlroom::ui`       — theme / settings persistence
+//! - `owlroom::frontend` — events forwarded from the React webview
 //!
 //! Use these targets verbatim; new domains are added here first so the
 //! convention stays one filterable axis.
@@ -88,7 +88,7 @@ const RETAIN_DAYS: u64 = 14;
 
 /// Filename prefix for rolled log files. `tracing-appender` rolls daily
 /// and appends `.YYYY-MM-DD` to this prefix.
-const LOG_FILE_PREFIX: &str = "claudette";
+const LOG_FILE_PREFIX: &str = "owlroom";
 
 /// Default subscriber filter when `RUST_LOG` is unset. Library and
 /// binary crate names go to `debug`; the rest of the dep tree stays
@@ -96,13 +96,13 @@ const LOG_FILE_PREFIX: &str = "claudette";
 /// own events. `mdns_sd` is capped further because it can log one
 /// event per mDNS packet observed on the LAN.
 const DEFAULT_FILTER: &str =
-    "info,claudette=debug,claudette_tauri=debug,claudette_server=debug,mdns_sd=warn";
+    "info,owlroom=debug,owlroom_tauri=debug,owlroom_server=debug,mdns_sd=warn";
 
 /// Coarse levels selected in Settings are scoped to our crates instead
 /// of applied globally. A bare `debug`/`trace` would also raise noisy
 /// dependencies such as `mdns_sd`, which logs every LAN mDNS packet at
 /// debug level and can grow the daily log by hundreds of MB.
-const CLAUDETTE_CRATES: &[&str] = &["claudette", "claudette_tauri", "claudette_server"];
+const OWLROOM_CRATES: &[&str] = &["owlroom", "owlroom_tauri", "owlroom_server"];
 
 /// Dependencies that are too noisy for coarse in-app levels. `RUST_LOG`
 /// remains the escape hatch for deliberately enabling these targets.
@@ -135,7 +135,7 @@ pub fn init() -> Option<LogHandle> {
 
 /// Initialize a **stderr-only** subscriber — no log directory, no
 /// retention sweep, no rolling file. Intended for short-lived child
-/// processes (`claudette-app --server`, `--agent-mcp`, `--agent-hook`)
+/// processes (`owlroom-app --server`, `--agent-mcp`, `--agent-hook`)
 /// where the parent already captures stderr and writing to the same
 /// daily file from N children would just contend on the appender's
 /// internal lock and bloat the log with dispatch noise.
@@ -180,9 +180,9 @@ pub fn init_stderr_only() -> Option<LogHandle> {
 /// helper guard, but `main` should hold onto the returned handle.
 ///
 /// `runtime_override` is parsed as an `EnvFilter` directive (e.g.
-/// `info`, `debug`, `claudette::chat=trace,info`). It is used **only**
+/// `info`, `debug`, `owlroom::chat=trace,info`). It is used **only**
 /// when `RUST_LOG` is unset, so an explicit env var still wins. Bare
-/// coarse levels from Settings are scoped to Claudette's crates before
+/// coarse levels from Settings are scoped to Owlroom's crates before
 /// parsing so dependencies stay below debug/trace unless the user opts
 /// into a custom directive.
 ///
@@ -251,7 +251,7 @@ pub fn init_with_override(runtime_override: Option<&str>) -> Option<LogHandle> {
         }
     };
 
-    let json_format = std::env::var("CLAUDETTE_LOG_FORMAT")
+    let json_format = std::env::var("OWLROOM_LOG_FORMAT")
         .map(|v| v.eq_ignore_ascii_case("json"))
         .unwrap_or(false);
 
@@ -299,7 +299,7 @@ pub fn init_with_override(runtime_override: Option<&str>) -> Option<LogHandle> {
 }
 
 /// Convert simple Settings selections (`debug`, `trace`, etc.) into a
-/// scoped filter that changes Claudette's own crates without raising
+/// scoped filter that changes Owlroom's own crates without raising
 /// the whole dependency tree. Custom `EnvFilter` directives are returned
 /// verbatim so power users can persist targeted filters if needed.
 fn normalize_runtime_override(directive: &str) -> Cow<'_, str> {
@@ -311,7 +311,7 @@ fn normalize_runtime_override(directive: &str) -> Cow<'_, str> {
             trimmed
         };
         let mut scoped = String::from(dependency_floor);
-        for target in CLAUDETTE_CRATES {
+        for target in OWLROOM_CRATES {
             scoped.push(',');
             scoped.push_str(target);
             scoped.push('=');
@@ -350,21 +350,21 @@ fn level_severity_rank(level: &str) -> u8 {
 
 /// Resolve the directory rolled log files are written to. Order:
 ///
-/// 1. `CLAUDETTE_LOG_DIR` env var (used by `scripts/dev.sh` to give
+/// 1. `OWLROOM_LOG_DIR` env var (used by `scripts/dev.sh` to give
 ///    parallel dev instances isolated log files when desired).
-/// 2. `<claudette_home>/logs` — sibling to the existing `workspaces`
+/// 2. `<owlroom_home>/logs` — sibling to the existing `workspaces`
 ///    and `plugins` directories so users have one tree to inspect when
-///    debugging. `claudette_home` honors `$CLAUDETTE_HOME`, so a
+///    debugging. `owlroom_home` honors `$OWLROOM_HOME`, so a
 ///    `dev --new` or `dev --clone` session naturally lands its logs under
 ///    the same sandbox as its workspaces and plugins.
 fn resolve_log_dir() -> PathBuf {
-    if let Ok(custom) = std::env::var("CLAUDETTE_LOG_DIR") {
+    if let Ok(custom) = std::env::var("OWLROOM_LOG_DIR") {
         let path = PathBuf::from(custom);
         if !path.as_os_str().is_empty() {
             return path;
         }
     }
-    crate::path::claudette_home().join("logs")
+    crate::path::owlroom_home().join("logs")
 }
 
 /// Get the resolved log directory, if `init` has been called. Used by
@@ -383,12 +383,12 @@ fn log_startup_banner(log_dir: &Path) {
         "release"
     };
     tracing::info!(
-        target: "claudette::startup",
+        target: "owlroom::startup",
         pid,
         version,
         profile,
         log_dir = %log_dir.display(),
-        "claudette logging initialized"
+        "owlroom logging initialized"
     );
 }
 
@@ -412,9 +412,9 @@ fn sweep_old_logs(dir: &Path, retain_days: u64) {
         };
         // Only consider files that match our rolled-log shape.
         // `tracing-appender` writes `<prefix>.<YYYY-MM-DD>.<suffix>`
-        // (e.g. `claudette.2026-05-08.log`); a previous iteration of
+        // (e.g. `owlroom.2026-05-08.log`); a previous iteration of
         // this code matched only the prefix and could have nuked a
-        // user's `claudette-notes.txt` parked in the same dir. We
+        // user's `owlroom-notes.txt` parked in the same dir. We
         // require the prefix-with-dot AND the trailing `.log` AND a
         // 10-character `YYYY-MM-DD` chunk in between so the match is
         // both narrow and stable across our two known historical
@@ -437,14 +437,14 @@ fn sweep_old_logs(dir: &Path, retain_days: u64) {
 
 /// True iff `name` looks like one of our rolled log files. Tightened
 /// from a bare `starts_with(LOG_FILE_PREFIX)` so unrelated files like
-/// `claudette-notes.txt` (or anything else a user parked in the log
+/// `owlroom-notes.txt` (or anything else a user parked in the log
 /// dir) are never targeted by the retention sweep. Matches both the
 /// current `<prefix>.<YYYY-MM-DD>.log` layout and the legacy
 /// `<prefix>.log.<YYYY-MM-DD>` shape from older builds, so existing
 /// directories don't suddenly grow stale files after upgrade.
 fn is_rolled_log_filename(name: &str) -> bool {
     // Common gate: must start with `<prefix>.` (extra dot rejects
-    // names like `claudette-notes.txt`).
+    // names like `owlroom-notes.txt`).
     let Some(rest) = name.strip_prefix(&format!("{LOG_FILE_PREFIX}.")) else {
         return false;
     };
@@ -495,8 +495,8 @@ mod tests {
     #[test]
     fn sweep_old_logs_removes_rolled_files_when_retain_is_zero() {
         let dir = tempdir().unwrap();
-        let current_layout = dir.path().join("claudette.2025-01-01.log");
-        let legacy_layout = dir.path().join("claudette.log.2025-01-01");
+        let current_layout = dir.path().join("owlroom.2025-01-01.log");
+        let legacy_layout = dir.path().join("owlroom.log.2025-01-01");
         let unrelated = dir.path().join("user-notes.txt");
         fs::write(&current_layout, b"old").unwrap();
         fs::write(&legacy_layout, b"old").unwrap();
@@ -510,13 +510,13 @@ mod tests {
             "current-layout files must be swept"
         );
         assert!(!legacy_layout.exists(), "legacy-layout files must be swept");
-        assert!(unrelated.exists(), "non-claudette files must be left alone");
+        assert!(unrelated.exists(), "non-owlroom files must be left alone");
     }
 
     #[test]
     fn sweep_old_logs_keeps_files_within_retention() {
         let dir = tempdir().unwrap();
-        let recent = dir.path().join("claudette.2026-05-08.log");
+        let recent = dir.path().join("owlroom.2026-05-08.log");
         fs::write(&recent, b"recent").unwrap();
 
         sweep_old_logs(dir.path(), 14);
@@ -525,7 +525,7 @@ mod tests {
     }
 
     /// Regression: prefix-only matching used to allow
-    /// `claudette-notes.txt` (or anything else a user parked in the
+    /// `owlroom-notes.txt` (or anything else a user parked in the
     /// log dir) to be deleted by the retention sweep. The tightened
     /// `is_rolled_log_filename` check now requires the prefix-with-dot,
     /// the trailing `.log`, and a real-shaped date — verify the
@@ -534,11 +534,11 @@ mod tests {
     fn sweep_old_logs_ignores_prefix_overlap_files() {
         let dir = tempdir().unwrap();
         let near_misses = [
-            "claudette-notes.txt",      // dash, not dot, after prefix
-            "claudette.notes.log",      // looks like ours but no date
-            "claudette.2026-05-08.bak", // wrong suffix
-            "claudettelog.2026-05-08",  // missing dot after prefix
-            "claudette.YYYY-MM-DD.log", // date placeholder, not real
+            "owlroom-notes.txt",      // dash, not dot, after prefix
+            "owlroom.notes.log",      // looks like ours but no date
+            "owlroom.2026-05-08.bak", // wrong suffix
+            "owlroomlog.2026-05-08",  // missing dot after prefix
+            "owlroom.YYYY-MM-DD.log", // date placeholder, not real
         ];
         for name in near_misses {
             fs::write(dir.path().join(name), b"x").unwrap();
@@ -558,7 +558,7 @@ mod tests {
     /// The Settings UI writes one of these strings into
     /// `app_settings["diagnostics.log_level"]` and we thread it into
     /// `init_with_override`. Verify each parses after the runtime
-    /// normalization that keeps coarse selections scoped to Claudette's
+    /// normalization that keeps coarse selections scoped to Owlroom's
     /// own crates. We can't easily install a global subscriber from a
     /// test (it's process-wide and other tests may have set it), so we
     /// exercise the parsing path directly — the same call
@@ -571,7 +571,7 @@ mod tests {
             "trace",
             "warn",
             "error",
-            "claudette::chat=trace",
+            "owlroom::chat=trace",
             DEFAULT_FILTER,
         ] {
             let normalized = normalize_runtime_override(ok);
@@ -583,30 +583,30 @@ mod tests {
     }
 
     #[test]
-    fn coarse_runtime_overrides_scope_claudette_crates_only() {
+    fn coarse_runtime_overrides_scope_owlroom_crates_only() {
         assert_eq!(
             normalize_runtime_override("debug"),
-            "info,claudette=debug,claudette_tauri=debug,claudette_server=debug,mdns_sd=warn"
+            "info,owlroom=debug,owlroom_tauri=debug,owlroom_server=debug,mdns_sd=warn"
         );
         assert_eq!(
             normalize_runtime_override("trace"),
-            "info,claudette=trace,claudette_tauri=trace,claudette_server=trace,mdns_sd=warn"
+            "info,owlroom=trace,owlroom_tauri=trace,owlroom_server=trace,mdns_sd=warn"
         );
         assert_eq!(
             normalize_runtime_override("warn"),
-            "warn,claudette=warn,claudette_tauri=warn,claudette_server=warn,mdns_sd=warn"
+            "warn,owlroom=warn,owlroom_tauri=warn,owlroom_server=warn,mdns_sd=warn"
         );
         assert_eq!(
             normalize_runtime_override("error"),
-            "error,claudette=error,claudette_tauri=error,claudette_server=error,mdns_sd=error"
+            "error,owlroom=error,owlroom_tauri=error,owlroom_server=error,mdns_sd=error"
         );
     }
 
     #[test]
     fn targeted_runtime_overrides_remain_verbatim() {
         assert_eq!(
-            normalize_runtime_override("claudette::chat=trace,mdns_sd=debug"),
-            "claudette::chat=trace,mdns_sd=debug"
+            normalize_runtime_override("owlroom::chat=trace,mdns_sd=debug"),
+            "owlroom::chat=trace,mdns_sd=debug"
         );
     }
 
@@ -617,19 +617,19 @@ mod tests {
     /// case (cargo test runs each test on its own task).
     #[test]
     fn resolve_log_dir_honors_env_override() {
-        let prev = std::env::var("CLAUDETTE_LOG_DIR").ok();
+        let prev = std::env::var("OWLROOM_LOG_DIR").ok();
         let dir = tempdir().unwrap();
         // SAFETY: this test does not spawn threads that touch env.
         unsafe {
-            std::env::set_var("CLAUDETTE_LOG_DIR", dir.path());
+            std::env::set_var("OWLROOM_LOG_DIR", dir.path());
         }
         let resolved = resolve_log_dir();
         assert_eq!(resolved, dir.path());
         // SAFETY: same scope as the set above.
         unsafe {
             match prev {
-                Some(v) => std::env::set_var("CLAUDETTE_LOG_DIR", v),
-                None => std::env::remove_var("CLAUDETTE_LOG_DIR"),
+                Some(v) => std::env::set_var("OWLROOM_LOG_DIR", v),
+                None => std::env::remove_var("OWLROOM_LOG_DIR"),
             }
         }
     }

@@ -6,7 +6,7 @@
 //! A review role with several agents fans out: one reviewer per agent. The
 //! round's gates (no worker run on the task, stage, factory status, budget)
 //! are checked first; then the members are named and the review group is
-//! sealed (`claudette::factory::review_merge`) BEFORE any is planned, so
+//! sealed (`owlroom::factory::review_merge`) BEFORE any is planned, so
 //! the group always has its full size. A member that cannot be planned is
 //! recorded and counts as failed; if none can, the group is abandoned
 //! silently. A reviewer that fails to spawn is settled failed and the
@@ -30,17 +30,15 @@ use std::path::Path;
 use serde::Deserialize;
 use tauri::AppHandle;
 
-use claudette::factory::command_prompts;
-use claudette::factory::recipe::{
-    self, PromptVars, ResolvedRole, describe_standing_permissions_for,
-};
-use claudette::factory::review_merge::{
+use owlroom::factory::command_prompts;
+use owlroom::factory::recipe::{self, PromptVars, ResolvedRole, describe_standing_permissions_for};
+use owlroom::factory::review_merge::{
     self as groups, GroupOutcome, GroupState, MergeStart, ReviewGroup,
 };
-use claudette::factory::review_rounds::{self as rounds, RoundOpened};
-use claudette::factory::runs::PlanRun;
-use claudette::factory::{FactoryError, orchestration, state as fstate};
-use claudette::model::{Factory, FactoryRun, FactoryTask, RecipeAgent, RoleKind, Workspace};
+use owlroom::factory::review_rounds::{self as rounds, RoundOpened};
+use owlroom::factory::runs::PlanRun;
+use owlroom::factory::{FactoryError, orchestration, state as fstate};
+use owlroom::model::{Factory, FactoryRun, FactoryTask, RecipeAgent, RoleKind, Workspace};
 
 use super::host::BackendCheck;
 use super::host::{Host, TauriHost};
@@ -182,13 +180,13 @@ fn note_fallback(
             abandoned_session,
         )?)
     }) {
-        tracing::warn!(target: "claudette::factory", run_id = %run.id, error = %e, "could not record the fallback");
+        tracing::warn!(target: "owlroom::factory", run_id = %run.id, error = %e, "could not record the fallback");
     }
 }
 
 /// The tab name of a review session.
 pub(crate) fn review_session_name(host: &Host, role: &ResolvedRole, agent: &RecipeAgent) -> String {
-    claudette::factory::session_identity::review_session_name(
+    owlroom::factory::session_identity::review_session_name(
         role,
         &super::run_identity::agent_name(host, agent),
     )
@@ -409,7 +407,7 @@ async fn review_in(
                 &reason,
             )?)
         }) {
-            tracing::warn!(target: "claudette::factory", error = %e, "could not close an abandoned review round");
+            tracing::warn!(target: "owlroom::factory", error = %e, "could not close an abandoned review round");
         }
     }
     result
@@ -544,7 +542,7 @@ async fn review_round(
             if let Err(e) =
                 open(host).and_then(|db| Ok(groups::record_outcome(&db, group, &abandoned)?))
             {
-                tracing::warn!(target: "claudette::factory", error = %e, "could not abandon a review group");
+                tracing::warn!(target: "owlroom::factory", error = %e, "could not abandon a review group");
             }
         }
         return Err(err);
@@ -601,7 +599,7 @@ fn record_unplanned(
             &db, group, member_id, agent, reason,
         )?)
     }) {
-        tracing::warn!(target: "claudette::factory", error = %e, "could not record an unplanned reviewer");
+        tracing::warn!(target: "owlroom::factory", error = %e, "could not record an unplanned reviewer");
     }
 }
 
@@ -678,7 +676,7 @@ async fn spawn_member(
     taken: &mut HashSet<String>,
 ) -> OrchResult<SpawnedRun> {
     let name = if run.role_kind == RoleKind::MergeReview {
-        claudette::factory::session_identity::merge_session_name(role)
+        owlroom::factory::session_identity::merge_session_name(role)
     } else {
         review_session_name(host, role, agent)
     };
@@ -723,7 +721,7 @@ async fn spawn_member(
                 // capped through the note, and is archived.
                 note_fallback(host, &rebound, agent, &e.message, Some(&session));
                 if let Err(err) = host.archive_session(&session).await {
-                    tracing::warn!(target: "claudette::factory", error = %err, "could not archive the abandoned review tab");
+                    tracing::warn!(target: "owlroom::factory", error = %err, "could not archive the abandoned review tab");
                 }
                 let spec = send_spec(&fallback, permission_for(role));
                 send_checked(host, &rebound, &retry, prompt.for_agent(host, &fallback), &spec).await?;
@@ -757,7 +755,7 @@ pub(crate) async fn resolve_all_groups(host: &Host, include_ended: bool) {
     let factories = match open(host).and_then(|db| db_ok(db.list_factories())) {
         Ok(all) => all,
         Err(e) => {
-            tracing::warn!(target: "claudette::factory", error = %e, "could not list factories to resolve review groups");
+            tracing::warn!(target: "owlroom::factory", error = %e, "could not list factories to resolve review groups");
             return;
         }
     };
@@ -765,7 +763,7 @@ pub(crate) async fn resolve_all_groups(host: &Host, include_ended: bool) {
         if include_ended
             || matches!(
                 factory.status,
-                claudette::model::FactoryStatus::Active | claudette::model::FactoryStatus::Paused
+                owlroom::model::FactoryStatus::Active | owlroom::model::FactoryStatus::Paused
             )
         {
             resolve_groups_with(host, &factory.id).await;
@@ -780,14 +778,14 @@ pub(crate) async fn resolve_groups_with(host: &Host, factory_id: &str) {
     {
         Ok(g) => g,
         Err(e) => {
-            tracing::warn!(target: "claudette::factory", factory_id = %factory_id, error = %e, "could not read review groups");
+            tracing::warn!(target: "owlroom::factory", factory_id = %factory_id, error = %e, "could not read review groups");
             return;
         }
     };
     for group in unresolved {
         if let Err(e) = resolve_group(host, &group).await {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 group_id = %group.group_id,
                 error = %e,
                 "could not resolve a review group; retrying on the next trigger"
@@ -819,7 +817,7 @@ pub(crate) async fn resolve_rounds(host: &Host, factory_id: &str) {
         }
         Ok(_) => {}
         Err(e) => tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             factory_id = %factory_id,
             error = %e,
             "could not resolve review rounds; retrying on the next trigger"

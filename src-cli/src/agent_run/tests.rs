@@ -1,4 +1,4 @@
-//! Unit tests for `claudette agent …`: argument parsing, the fields sent to
+//! Unit tests for `owlroom agent …`: argument parsing, the fields sent to
 //! `child_run.*`, and the capped log. End-to-end behaviour (passthrough,
 //! degrade, exit codes, signals, stop, the IPC contract) is in
 //! `src-cli/tests/agent_run.rs`, which drives the real binary.
@@ -12,7 +12,7 @@ use crate::commands::agent::Action;
 use crate::{Cli, Command};
 
 fn parse(args: &[&str]) -> Result<Action, clap::Error> {
-    let cli = Cli::try_parse_from(std::iter::once("claudette").chain(args.iter().copied()))?;
+    let cli = Cli::try_parse_from(std::iter::once("owlroom").chain(args.iter().copied()))?;
     match cli.command {
         Command::Agent { action } => Ok(action),
         _ => panic!("not an agent command"),
@@ -41,7 +41,7 @@ fn agent_run_parses_name_and_command_after_double_dash() {
 #[test]
 fn agent_run_parses_command_without_double_dash_and_keeps_its_flags() {
     // Everything from the first positional on belongs to the command, even
-    // flags `claudette` itself knows (`--name`, the global `--json`).
+    // flags `owlroom` itself knows (`--name`, the global `--json`).
     let action = parse(&["agent", "run", "make", "review", "--name", "n", "--json"]).unwrap();
     assert_eq!(
         action,
@@ -124,7 +124,7 @@ fn agent_run_redacts_the_credential_before_truncating() {
     let argv = vec![
         "env".to_string(),
         format!("{prefix}{auth}"),
-        format!("CLAUDETTE_CHILD_AUTH={auth}"),
+        format!("OWLROOM_CHILD_AUTH={auth}"),
     ];
     let p = start_params(&auth, Some(&format!("n {auth}")), &argv, 1);
     for field in ["command", "name"] {
@@ -136,7 +136,7 @@ fn agent_run_redacts_the_credential_before_truncating() {
     }
     let s = scrub_and_truncate(&format!("done {auth}"), &auth, MAX_SUMMARY_CHARS);
     assert!(!s.contains(&auth[..16]));
-    let u = update_params(&auth, "r", &format!("CLAUDETTE_CHILD_AUTH={auth}"));
+    let u = update_params(&auth, "r", &format!("OWLROOM_CHILD_AUTH={auth}"));
     assert!(!u["summary"].as_str().unwrap().contains(&auth[..16]));
 }
 
@@ -294,7 +294,7 @@ fn agent_run_program_for_leaves_lookup_to_the_os_off_windows() {
 
 fn scratch(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "claudette-agent-run-unit-{}-{name}",
+        "owlroom-agent-run-unit-{}-{name}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -497,7 +497,7 @@ fn agent_run_summary_redacts_the_credential_before_any_truncation() {
     let auth = "f00dfeed".repeat(8);
     // The credential starts just before char 400, where a pre-redaction
     // cap would cut it and leave a prefix no exact-match scrub finds.
-    for secret in [auth.clone(), format!("CLAUDETTE_CHILD_AUTH={auth}")] {
+    for secret in [auth.clone(), format!("OWLROOM_CHILD_AUTH={auth}")] {
         let text = format!("{}{secret} trailing", "y".repeat(390));
         let line = json!({
             "type": "result",

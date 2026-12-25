@@ -5,7 +5,7 @@ import { useAppStore } from "../../stores/useAppStore";
 // but keeps the filename portion on a single path segment — otherwise a
 // stretch of prose like "see /a/.claude/plans/x.txt or /b/y.md" would match
 // across the intermediate directory boundary. Windows-style drive paths are
-// intentionally not matched — Claudette only targets macOS and Linux (see
+// intentionally not matched — Owlroom only targets macOS and Linux (see
 // CLAUDE.md).
 const PLAN_PATH_RE =
   /(\/[^\r\n)"`]*?\/\.claude\/plans\/[^\r\n/)"`]+?\.md)(?=$|[\s)"'`.,:;!?])/;

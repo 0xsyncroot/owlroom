@@ -2,9 +2,9 @@ use std::path::Path;
 
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::diff;
-use claudette::model::diff::{CommitEntry, DiffFile, FileDiff, StagedDiffFiles};
+use owlroom::db::Database;
+use owlroom::diff;
+use owlroom::model::diff::{CommitEntry, DiffFile, FileDiff, StagedDiffFiles};
 
 use crate::state::{
     AppState, AsyncGateEntry, MERGE_BASE_CACHE_TTL, MergeBaseCache, MergeBaseCacheEntry,
@@ -171,9 +171,9 @@ pub async fn revert_file(
     status: String,
 ) -> Result<(), String> {
     let file_status = match status.as_str() {
-        "Added" => claudette::model::diff::FileStatus::Added,
-        "Deleted" => claudette::model::diff::FileStatus::Deleted,
-        _ => claudette::model::diff::FileStatus::Modified,
+        "Added" => owlroom::model::diff::FileStatus::Added,
+        "Deleted" => owlroom::model::diff::FileStatus::Deleted,
+        _ => owlroom::model::diff::FileStatus::Modified,
     };
 
     diff::revert_file(&worktree_path, &merge_base, &file_path, &file_status)
@@ -261,13 +261,13 @@ mod tests {
     //! proving the path through `Database::open()` was not taken — and
     //! must return the same SHA it stored on the first miss.
     use super::*;
-    use claudette::db::Database;
-    use claudette::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
-    use claudette::plugin_runtime::PluginRegistry;
+    use owlroom::db::Database;
+    use owlroom::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
+    use owlroom::plugin_runtime::PluginRegistry;
     use std::path::PathBuf;
 
     fn git(dir: &std::path::Path, args: &[&str]) {
-        let out = claudette::process::std_command("git")
+        let out = owlroom::process::std_command("git")
             .args(args)
             .current_dir(dir)
             .output()
@@ -319,7 +319,7 @@ mod tests {
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         }
     }
 

@@ -6,17 +6,17 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use claudette::db::Database;
-use claudette::factory::recipe::{RecipeTemplate, default_recipe, save_recipe_templates};
-use claudette::factory::runs::{RunOutcome, list_runs, settle_run};
-use claudette::factory::{FactoryError, journal, orchestration};
-use claudette::git;
-use claudette::model::{
+use owlroom::db::Database;
+use owlroom::factory::recipe::{RecipeTemplate, default_recipe, save_recipe_templates};
+use owlroom::factory::runs::{RunOutcome, list_runs, settle_run};
+use owlroom::factory::{FactoryError, journal, orchestration};
+use owlroom::git;
+use owlroom::model::{
     FactoryEventKind, FactoryStatus, MembershipRole, Recipe, RecipeRole, Repository,
     RepositoryInputField, RoleKind, RunStatus, TaskStage, WorkspaceStatus,
 };
-use claudette::ops::NoopHooks;
-use claudette::ops::workspace::{self as ops_workspace, ArchiveParams, CreateParams};
+use owlroom::ops::NoopHooks;
+use owlroom::ops::workspace::{self as ops_workspace, ArchiveParams, CreateParams};
 
 use super::*;
 
@@ -58,7 +58,7 @@ impl Fixture {
 }
 
 async fn git_in(dir: &std::path::Path, args: &[&str]) {
-    let status = claudette::process::command("git")
+    let status = owlroom::process::command("git")
         .args(args)
         .current_dir(dir)
         .status()
@@ -77,7 +77,7 @@ async fn fixture() -> Fixture {
     git_in(path, &["add", "-A"]).await;
     git_in(path, &["commit", "-m", "init"]).await;
     let db_dir = tempfile::tempdir().unwrap();
-    let db_path = db_dir.path().join("claudette.db");
+    let db_path = db_dir.path().join("owlroom.db");
     let repo = Repository {
         id: "r1".into(),
         name: "r1".into(),
@@ -130,7 +130,7 @@ struct TestHost {
     sent: Mutex<Vec<(String, String, RecipeAgent, String)>>,
     archived: Mutex<Vec<String>>,
     /// Kept only when a test asks for it, like the app's.
-    membership: Option<claudette::factory::membership::Membership>,
+    membership: Option<owlroom::factory::membership::Membership>,
 }
 
 impl TestHost {
@@ -162,8 +162,8 @@ impl FactoryHost for TestHost {
                 input_values: None,
                 base_branch_override: None,
                 branch_name_override,
-                code_trust: claudette::model::CodeTrust::Trusted,
-                place: claudette::ops::project_folder::Place::OwnCopy,
+                code_trust: owlroom::model::CodeTrust::Trusted,
+                place: owlroom::ops::project_folder::Place::OwnCopy,
             },
         )
         .await
@@ -275,7 +275,7 @@ impl FactoryHost for TestHost {
         }
     }
 
-    fn membership(&self) -> Option<&claudette::factory::membership::Membership> {
+    fn membership(&self) -> Option<&owlroom::factory::membership::Membership> {
         self.membership.as_ref()
     }
 }
@@ -319,7 +319,7 @@ async fn created(fx: &Fixture, name: &str, tasks: &[&str]) -> (TestHost, Factory
     (host, factory)
 }
 
-fn lead_run(db: &Database, factory: &Factory) -> claudette::model::FactoryRun {
+fn lead_run(db: &Database, factory: &Factory) -> owlroom::model::FactoryRun {
     list_runs(db, &factory.id)
         .unwrap()
         .into_iter()
@@ -476,7 +476,7 @@ async fn an_invalid_request_is_refused_before_any_workspace_exists() {
         .iter_mut()
         .find(|r| r.kind == RoleKind::Lead)
         .unwrap()
-        .prompt = claudette::model::PromptSource {
+        .prompt = owlroom::model::PromptSource {
         skill: Some("no-such-skill".into()),
         ..Default::default()
     };
@@ -630,7 +630,7 @@ async fn the_recipe_for_a_new_factory_names_its_source() {
     let mut from_repo = default_recipe();
     from_repo.guidance = "from repo".into();
     std::fs::write(
-        std::path::Path::new(&fx.repo.path).join(".claudette.json"),
+        std::path::Path::new(&fx.repo.path).join(".owlroom.json"),
         serde_json::json!({"factory": {"recipe": from_repo, "max_workers": 6}}).to_string(),
     )
     .unwrap();
@@ -745,9 +745,9 @@ async fn lifecycle_commands_change_status_and_refuse_what_core_refuses() {
 /// Plan an implement run on the factory's first task; returns its id.
 fn start_worker(db: &Database, factory: &Factory) -> String {
     let task = &state::list_tasks(db, &factory.id).unwrap()[0];
-    claudette::factory::runs::plan_run(
+    owlroom::factory::runs::plan_run(
         db,
-        claudette::factory::runs::PlanRun {
+        owlroom::factory::runs::PlanRun {
             factory_id: factory.id.clone(),
             task_id: Some(task.id.clone()),
             role_kind: RoleKind::Implement,
@@ -1039,7 +1039,7 @@ async fn owner_actions_complete_once() {
 #[tokio::test]
 async fn approving_a_task_or_asking_for_changes_wakes_the_lead_and_untagged_actions_do_not() {
     use super::super::insights::request_factory_task_changes_with;
-    use claudette::model::TaskStage;
+    use owlroom::model::TaskStage;
     let fx = fixture().await;
     let (host, factory) = created(&fx, "F", &["a"]).await;
     let db = fx.db();
@@ -1199,7 +1199,7 @@ async fn a_failed_setup_script_still_creates_the_factory_and_opens_an_owner_acti
 async fn an_unreadable_repo_config_is_refused_before_any_workspace_exists() {
     let fx = fixture().await;
     std::fs::write(
-        std::path::Path::new(&fx.repo.path).join(".claudette.json"),
+        std::path::Path::new(&fx.repo.path).join(".owlroom.json"),
         "{ not json",
     )
     .unwrap();
@@ -1334,7 +1334,7 @@ async fn events_page_by_cursor_and_clamp_the_limit() {
 
 /// A host whose membership is loaded from the (factory-less) database.
 fn host_with_membership(fx: &Fixture) -> TestHost {
-    let m = claudette::factory::membership::Membership::default();
+    let m = owlroom::factory::membership::Membership::default();
     m.load(&fx.db()).unwrap();
     assert!(!m.may_be_open() && !m.may_have_any_run());
     TestHost {
@@ -1461,7 +1461,7 @@ fn recipe_with_lead_permission(permission: &str) -> Recipe {
 }
 
 /// D40: a recipe that gives the lead less than `full` never creates a
-/// workspace, and one in `.claudette.json` is dropped with a warning.
+/// workspace, and one in `.owlroom.json` is dropped with a warning.
 #[tokio::test]
 async fn a_lead_below_full_is_refused_at_creation_and_dropped_from_the_repo_config() {
     let fx = fixture().await;
@@ -1488,12 +1488,12 @@ async fn a_lead_below_full_is_refused_at_creation_and_dropped_from_the_repo_conf
     );
 
     std::fs::write(
-        std::path::Path::new(&fx.repo.path).join(".claudette.json"),
+        std::path::Path::new(&fx.repo.path).join(".owlroom.json"),
         serde_json::json!({"factory": {"recipe": recipe_with_lead_permission("readonly")}})
             .to_string(),
     )
     .unwrap();
-    let config = claudette::config::load_config(std::path::Path::new(&fx.repo.path))
+    let config = owlroom::config::load_config(std::path::Path::new(&fx.repo.path))
         .unwrap()
         .unwrap();
     assert!(
@@ -1535,7 +1535,7 @@ async fn a_tasks_events_page_survives_a_long_log_of_other_tasks() {
     let (mine, other) = (&tasks[0], &tasks[1]);
     let decision =
         journal::record_decision(&db, &factory.id, Some(&mine.id), "Use commas").unwrap();
-    let group = claudette::factory::review_merge::ReviewGroup {
+    let group = owlroom::factory::review_merge::ReviewGroup {
         group_id: "g1".into(),
         factory_id: factory.id.clone(),
         task_id: Some(mine.id.clone()),
@@ -1543,7 +1543,7 @@ async fn a_tasks_events_page_survives_a_long_log_of_other_tasks() {
         members: vec!["m1".into(), "m2".into()],
         sealed_at: String::new(),
     };
-    claudette::factory::review_merge::seal_group(&db, &group).unwrap();
+    owlroom::factory::review_merge::seal_group(&db, &group).unwrap();
     for i in 0..600 {
         journal::record_lesson(&db, &factory.id, Some(&other.id), &format!("l{i}")).unwrap();
     }
@@ -1558,7 +1558,7 @@ async fn a_tasks_events_page_survives_a_long_log_of_other_tasks() {
         page.iter().any(|e| e
             .data
             .as_ref()
-            .is_some_and(|d| d["event"] == claudette::factory::review_merge::REVIEW_GROUP)),
+            .is_some_and(|d| d["event"] == owlroom::factory::review_merge::REVIEW_GROUP)),
         "{page:?}"
     );
     assert!(
@@ -1569,7 +1569,7 @@ async fn a_tasks_events_page_survives_a_long_log_of_other_tasks() {
     // with `task_id`.
     let all = super::super::list_factory_events_in(&db, &factory.id, None).unwrap();
     assert!(all.iter().all(|e| e.id != decision.id));
-    let ids = |events: &[claudette::model::FactoryEvent]| -> Vec<i64> {
+    let ids = |events: &[owlroom::model::FactoryEvent]| -> Vec<i64> {
         events.iter().map(|e| e.id).collect()
     };
     assert_eq!(
@@ -1588,10 +1588,10 @@ async fn a_tasks_events_page_survives_a_long_log_of_other_tasks() {
 
 mod start {
     use super::*;
-    use claudette::factory::lead::never_started;
-    use claudette::factory::proposal;
-    use claudette::model::factory_proposal::{ProposalPayload, ProposalStatus, ProposedTask};
-    use claudette::model::{ChatMessage, ChatRole};
+    use owlroom::factory::lead::never_started;
+    use owlroom::factory::proposal;
+    use owlroom::model::factory_proposal::{ProposalPayload, ProposalStatus, ProposedTask};
+    use owlroom::model::{ChatMessage, ChatRole};
 
     use crate::commands::factory::start::{
         AGENT_CANNOT_START, resume_or_start_factory_with, validate_factory_setup_in,
@@ -1844,21 +1844,21 @@ mod start {
             .to_string_lossy()
             .to_string();
         db.insert_repository(&other).unwrap();
-        db.insert_workspace(&claudette::model::Workspace {
+        db.insert_workspace(&owlroom::model::Workspace {
             id: "w-other".into(),
             repository_id: "r2".into(),
             name: "w-other".into(),
             branch_name: "x".into(),
             worktree_path: None,
             status: WorkspaceStatus::Active,
-            agent_status: claudette::model::AgentStatus::Idle,
+            agent_status: owlroom::model::AgentStatus::Idle,
             status_line: String::new(),
             created_at: String::new(),
             sort_order: 0,
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         })
         .unwrap();
         let foreign = db
@@ -2037,7 +2037,7 @@ mod start {
 /// loop's ask on it is closed then, not at the next launch.
 #[tokio::test]
 async fn ending_a_factory_closes_its_review_loop_asks() {
-    use claudette::factory::review_rounds::{
+    use owlroom::factory::review_rounds::{
         self as rounds, REVIEW_LOOP_ASK, REVIEW_ROUND_RESOLVED, RoundOpened,
     };
     let fx = fixture().await;
@@ -2054,9 +2054,9 @@ async fn ending_a_factory_closes_its_review_loop_asks() {
         }
     }
     db.update_factory(&with_loop).unwrap();
-    let task = claudette::factory::state::create_task(
+    let task = owlroom::factory::state::create_task(
         &db,
-        claudette::factory::state::NewTask {
+        owlroom::factory::state::NewTask {
             factory_id: factory.id.clone(),
             title: "t".into(),
             ..Default::default()
@@ -2149,10 +2149,10 @@ async fn create_factory_integration_branch_supports_custom_auto_derived_and_repo
     assert_eq!(f2.delivery_mode, DeliveryMode::IntegrationBranch);
     assert_eq!(f2.integration_branch.as_deref(), Some("test/release-train"));
 
-    // 4. Repo `.claudette.json` default `factory.delivery_mode: "integration_branch"`
+    // 4. Repo `.owlroom.json` default `factory.delivery_mode: "integration_branch"`
     //    is surfaced by `recipe_for_new_factory_in` and inherited when input omits it.
     std::fs::write(
-        Path::new(&fx.repo.path).join(".claudette.json"),
+        Path::new(&fx.repo.path).join(".owlroom.json"),
         r#"{"factory": {"delivery_mode": "integration_branch"}}"#,
     )
     .unwrap();

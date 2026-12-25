@@ -1,7 +1,7 @@
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::model::{PinnedPrompt, PinnedPromptLaunch};
+use owlroom::db::Database;
+use owlroom::model::{PinnedPrompt, PinnedPromptLaunch};
 
 use crate::state::AppState;
 

@@ -6,13 +6,21 @@ use tauri::{AppHandle, Manager};
 use crate::remote::DiscoveredServer;
 use crate::state::AppState;
 
-const SERVICE_TYPE: &str = "_claudette._tcp.local.";
+const SERVICE_TYPE: &str = "_owlroom._tcp.local.";
 
-/// Start an mDNS browser that discovers claudette-server instances on the LAN.
+/// Start an mDNS browser that discovers owlroom-server instances on the LAN.
 pub fn start_mdns_browser(app: &AppHandle) -> Result<(), String> {
     let mdns = ServiceDaemon::new().map_err(|e| format!("Failed to start mDNS daemon: {e}"))?;
+    for service in [SERVICE_TYPE, owlroom::old_names::MDNS_SERVICE] {
+        browse(app, mdns.clone(), service)?;
+    }
+    Ok(())
+}
+
+/// Keep the list of servers right for one name of the service.
+fn browse(app: &AppHandle, mdns: ServiceDaemon, service: &str) -> Result<(), String> {
     let receiver = mdns
-        .browse(SERVICE_TYPE)
+        .browse(service)
         .map_err(|e| format!("Failed to browse mDNS: {e}"))?;
 
     let app_handle = app.clone();

@@ -14,8 +14,8 @@ interface TerminalStripTabProps extends TabShellBaseProps {
 
 /**
  * A terminal in the workspace tab strip: a shell the user opened, or the
- * read-only Claudette terminal (setup, environment and agent shell output).
- * A running background task in the Claudette terminal shows its status and
+ * read-only Owlroom terminal (setup, environment and agent shell output).
+ * A running background task in the Owlroom terminal shows its status and
  * a stop button, as the old bottom panel's tab did.
  */
 export function TerminalStripTab({ tab, ...shell }: TerminalStripTabProps) {

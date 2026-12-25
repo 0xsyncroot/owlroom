@@ -663,7 +663,7 @@ fn tool_names_match_the_review_allow_list_and_the_briefs() {
     let review = crate::permissions::tools_for_level("review");
     assert!(review.contains(&qualified), "{review:?}");
     for tool in LEAD_TOOLS {
-        let lead_tool = format!("mcp__claudette__{tool}");
+        let lead_tool = format!("mcp__owlroom__{tool}");
         assert!(
             !review.contains(&lead_tool),
             "{tool} is not a reviewer tool"

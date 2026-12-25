@@ -3,14 +3,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ClaudettePluginInfo } from "../../../types/claudettePlugins";
+import type { OwlroomPluginInfo } from "../../../types/owlroomPlugins";
 import type { VoiceProviderInfo } from "../../../types/voice";
 
-const claudettePluginServices = vi.hoisted(() => ({
-  listClaudettePlugins: vi.fn(),
+const owlroomPluginServices = vi.hoisted(() => ({
+  listOwlroomPlugins: vi.fn(),
   reseedBundledPlugins: vi.fn(),
-  setClaudettePluginEnabled: vi.fn(),
-  setClaudettePluginSetting: vi.fn(),
+  setOwlroomPluginEnabled: vi.fn(),
+  setOwlroomPluginSetting: vi.fn(),
 }));
 
 const voiceServices = vi.hoisted(() => ({
@@ -30,7 +30,7 @@ const store = vi.hoisted(() => ({
   voiceProviderFocus: null as string | null,
 }));
 
-vi.mock("../../../services/claudettePlugins", () => claudettePluginServices);
+vi.mock("../../../services/owlroomPlugins", () => owlroomPluginServices);
 
 vi.mock("../../../services/voice", () => voiceServices);
 
@@ -63,7 +63,7 @@ import { PluginsSettings } from "./PluginsSettings";
 const mountedRoots: Root[] = [];
 const mountedContainers: HTMLElement[] = [];
 
-function luaPlugin(overrides: Partial<ClaudettePluginInfo> = {}): ClaudettePluginInfo {
+function luaPlugin(overrides: Partial<OwlroomPluginInfo> = {}): OwlroomPluginInfo {
   return {
     name: "scm-github",
     display_name: "GitHub",
@@ -123,11 +123,11 @@ describe("PluginsSettings", () => {
     document.body.innerHTML = "";
     store.voiceProviderFocus = null;
     store.focusVoiceProvider.mockReset();
-    Object.values(claudettePluginServices).forEach((mock) => mock.mockReset());
+    Object.values(owlroomPluginServices).forEach((mock) => mock.mockReset());
     Object.values(voiceServices).forEach((mock) => mock.mockReset());
     grammarServices.listLanguageGrammars.mockReset();
 
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       luaPlugin(),
     ]);
     voiceServices.listVoiceProviders.mockResolvedValue([voiceProvider()]);

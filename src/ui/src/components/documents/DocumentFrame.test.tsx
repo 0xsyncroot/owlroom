@@ -19,7 +19,7 @@ async function post(source: unknown, data: Record<string, unknown>) {
   await actUi(() => {
     window.dispatchEvent(
       new MessageEvent("message", {
-        data: { claudetteDoc: 1, documentId: ID, version: 2, ...data },
+        data: { owlroomDoc: 1, documentId: ID, version: 2, ...data },
         source: source as MessageEventSource,
         origin: "null",
       }),
@@ -100,7 +100,7 @@ describe("DocumentFrame", () => {
     const frame = frameOf(container);
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-popups");
     expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
-    expect(frame.getAttribute("src")).toMatch(new RegExp(`^(claudette-doc://|http://claudette-doc\\.localhost/)${ID}/v2$`));
+    expect(frame.getAttribute("src")).toMatch(new RegExp(`^(owlroom-doc://|http://owlroom-doc\\.localhost/)${ID}/v2$`));
     expect(frame.getAttribute("title")).toBe("Report");
   });
 
@@ -296,7 +296,7 @@ describe("DocumentFrame", () => {
       for (let i = 0; i < 1000; i++) {
         window.dispatchEvent(
           new MessageEvent("message", {
-            data: { claudetteDoc: 1, documentId: ID, version: 2, kind: "selection", quote: `q${i}` },
+            data: { owlroomDoc: 1, documentId: ID, version: 2, kind: "selection", quote: `q${i}` },
             source: source as MessageEventSource,
           }),
         );

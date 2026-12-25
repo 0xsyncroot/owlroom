@@ -14,10 +14,10 @@ use rand::RngCore;
 
 use crate::env::WorkspaceEnv;
 
-pub const ENV_CHAT_SESSION_ID: &str = "CLAUDETTE_CHAT_SESSION_ID";
+pub const ENV_CHAT_SESSION_ID: &str = "OWLROOM_CHAT_SESSION_ID";
 /// Deliberately free of KEY/SECRET/TOKEN: Codex's default shell env policy
 /// strips variables whose names contain those words.
-pub const ENV_CHILD_AUTH: &str = "CLAUDETTE_CHILD_AUTH";
+pub const ENV_CHILD_AUTH: &str = "OWLROOM_CHILD_AUTH";
 
 /// Replacement text for a redacted credential.
 pub const REDACTED: &str = "<redacted>";
@@ -63,7 +63,7 @@ impl AgentIdentity {
 
 /// The one place agent spawns set (or clear) the identity vars. Clearing
 /// when there is no identity stops a GUI that was itself launched from a
-/// Claudette chat from passing that chat's identity to unrelated agents.
+/// Owlroom chat from passing that chat's identity to unrelated agents.
 pub fn apply_agent_identity(cmd: &mut tokio::process::Command, identity: Option<&AgentIdentity>) {
     match identity {
         Some(identity) => {
@@ -144,12 +144,12 @@ fn toml_string(value: &str) -> String {
 }
 
 /// Remove credentials from free text: every exact occurrence of `secret`
-/// (when given), and the value of any `CLAUDETTE_CHILD_AUTH=` assignment,
-/// which also covers Codex's `shell_environment_policy.set.CLAUDETTE_CHILD_AUTH='…'`
+/// (when given), and the value of any `OWLROOM_CHILD_AUTH=` assignment,
+/// which also covers Codex's `shell_environment_policy.set.OWLROOM_CHILD_AUTH='…'`
 /// override. A quoted value runs to its closing quote; a bare one to the
 /// next whitespace.
 pub fn redact_child_auth_text<'a>(text: &'a str, secret: Option<&str>) -> Cow<'a, str> {
-    let marker = "CLAUDETTE_CHILD_AUTH=";
+    let marker = "OWLROOM_CHILD_AUTH=";
     let secret = secret.filter(|s| !s.is_empty());
     if !text.contains(marker) && !secret.is_some_and(|s| text.contains(s)) {
         return Cow::Borrowed(text);
@@ -173,8 +173,8 @@ pub fn redact_child_auth_text<'a>(text: &'a str, secret: Option<&str>) -> Cow<'a
 }
 
 /// [`redact_child_auth_text`] over an argv, for process listings: the
-/// `-c shell_environment_policy.set.CLAUDETTE_CHILD_AUTH=…` value Codex is
-/// launched with, or an `env CLAUDETTE_CHILD_AUTH=…` prefix.
+/// `-c shell_environment_policy.set.OWLROOM_CHILD_AUTH=…` value Codex is
+/// launched with, or an `env OWLROOM_CHILD_AUTH=…` prefix.
 pub fn redact_child_auth_args(argv: &[String]) -> Vec<String> {
     argv.iter()
         .map(|arg| redact_child_auth_text(arg, None).into_owned())
@@ -346,19 +346,16 @@ mod tests {
             session_vars: Vec::new(),
         };
         let args = codex_shell_env_config_args(Some(&ws));
-        assert_eq!(args.len(), 12);
+        assert_eq!(args.len(), 24);
         assert!(args.iter().step_by(2).all(|a| a == "-c"));
         let values: Vec<&str> = args.iter().skip(1).step_by(2).map(String::as_str).collect();
         // Backslashes survive a literal string untouched.
         assert!(
-            values.contains(
-                &r"shell_environment_policy.set.CLAUDETTE_WORKSPACE_PATH='C:\Users\me\wt'"
-            )
+            values
+                .contains(&r"shell_environment_policy.set.OWLROOM_WORKSPACE_PATH='C:\Users\me\wt'")
         );
         // A single quote forces a basic (escaped) string.
-        assert!(
-            values.contains(&r#"shell_environment_policy.set.CLAUDETTE_WORKSPACE_NAME="it's""#)
-        );
+        assert!(values.contains(&r#"shell_environment_policy.set.OWLROOM_WORKSPACE_NAME="it's""#));
         // The identity vars never reach argv.
         assert!(
             values
@@ -401,24 +398,24 @@ mod tests {
         );
         assert_eq!(
             redact_child_auth_text(
-                "env CLAUDETTE_CHILD_AUTH=zzz9 CLAUDETTE_CHILD_AUTH=\"q q\" run",
+                "env OWLROOM_CHILD_AUTH=zzz9 OWLROOM_CHILD_AUTH=\"q q\" run",
                 None
             ),
-            "env CLAUDETTE_CHILD_AUTH=<redacted> CLAUDETTE_CHILD_AUTH=<redacted> run"
+            "env OWLROOM_CHILD_AUTH=<redacted> OWLROOM_CHILD_AUTH=<redacted> run"
         );
         // An empty secret redacts nothing extra.
         assert_eq!(redact_child_auth_text("a", Some("")), "a");
 
         // Codex argv no longer carries the credential, but an older
-        // Claudette (or a user's own wrapper) may still launch it this way.
+        // Owlroom (or a user's own wrapper) may still launch it this way.
         let identity = ChildAuthRegistry::new().identity_for("chat-a");
         let argv: Vec<String> = vec![
             "codex".into(),
             "-c".into(),
-            "shell_environment_policy.set.CLAUDETTE_CHAT_SESSION_ID='chat-a'".into(),
+            "shell_environment_policy.set.OWLROOM_CHAT_SESSION_ID='chat-a'".into(),
             "-c".into(),
             format!(
-                "shell_environment_policy.set.CLAUDETTE_CHILD_AUTH='{}'",
+                "shell_environment_policy.set.OWLROOM_CHILD_AUTH='{}'",
                 identity.child_auth()
             ),
             "app-server".into(),
@@ -427,11 +424,11 @@ mod tests {
         assert!(redacted.iter().all(|a| !a.contains(identity.child_auth())));
         assert!(
             redacted.contains(
-                &"shell_environment_policy.set.CLAUDETTE_CHILD_AUTH=<redacted>".to_string()
+                &"shell_environment_policy.set.OWLROOM_CHILD_AUTH=<redacted>".to_string()
             )
         );
         assert!(redacted.contains(
-            &"shell_environment_policy.set.CLAUDETTE_CHAT_SESSION_ID='chat-a'".to_string()
+            &"shell_environment_policy.set.OWLROOM_CHAT_SESSION_ID='chat-a'".to_string()
         ));
         assert_eq!(redacted.len(), argv.len());
     }

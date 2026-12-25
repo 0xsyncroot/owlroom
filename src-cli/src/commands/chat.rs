@@ -1,7 +1,7 @@
-//! `claudette chat …` — chat session subcommands.
+//! `owlroom chat …` — chat session subcommands.
 //!
 //! `chat send` is the primary command for the batch-fan-out use case:
-//! `claudette workspace create` returns a `default_session_id`, which
+//! `owlroom workspace create` returns a `default_session_id`, which
 //! `chat send` then targets to dispatch the initial prompt. The agent
 //! runs inside the GUI process, so its output appears in the GUI's
 //! workspace tab; the CLI exits as soon as the message is enqueued.
@@ -23,7 +23,7 @@ pub(crate) fn agent_hint(params: serde_json::Value) -> serde_json::Value {
 pub enum Action {
     /// List chat sessions for a workspace.
     List {
-        /// Workspace ID. Get one from `claudette workspace list`.
+        /// Workspace ID. Get one from `owlroom workspace list`.
         workspace: String,
         /// Include archived sessions in the output.
         #[arg(long)]
@@ -551,7 +551,7 @@ mod tests {
     #[test]
     fn build_answer_params_reads_json_from_file() {
         let path = std::env::temp_dir().join(format!(
-            "claudette-cli-chat-test-{}-answers.json",
+            "owlroom-cli-chat-test-{}-answers.json",
             std::process::id()
         ));
         let mut file = std::fs::File::create(&path).unwrap();
@@ -565,7 +565,7 @@ mod tests {
     #[test]
     fn resolve_prompt_reads_literal_and_file() {
         let path = std::env::temp_dir().join(format!(
-            "claudette-cli-chat-test-{}-prompt.md",
+            "owlroom-cli-chat-test-{}-prompt.md",
             std::process::id()
         ));
         let mut file = std::fs::File::create(&path).unwrap();

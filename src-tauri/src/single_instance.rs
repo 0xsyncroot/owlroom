@@ -65,7 +65,7 @@ fn another_answers(
         match listen(address, asked.is_err(), show.clone()) {
             Ok(()) => return false,
             Err(e) if Instant::now() >= until => {
-                tracing::warn!(target: "claudette::startup", error = %e, "cannot tell whether another app is open");
+                tracing::warn!(target: "owlroom::startup", error = %e, "cannot tell whether another app is open");
                 return false;
             }
             Err(_) => std::thread::sleep(Duration::from_millis(100)),
@@ -117,7 +117,14 @@ fn address(data_dir: &Path) -> String {
     let path = data_dir.to_string_lossy().to_lowercase();
     let plain = path.replace(|c: char| !c.is_alphanumeric(), "-");
     let skip = plain.chars().count().saturating_sub(200);
-    format!("coclaude-{}", plain.chars().skip(skip).collect::<String>())
+    // Coclaude answers here for a folder that both can have open: only one
+    // app may use a database.
+    let app = if owlroom::old_names::is_old_data_dir(data_dir) {
+        "coclaude"
+    } else {
+        "owlroom"
+    };
+    format!("{app}-{}", plain.chars().skip(skip).collect::<String>())
 }
 
 #[cfg(windows)]

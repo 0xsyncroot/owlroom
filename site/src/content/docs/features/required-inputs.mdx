@@ -38,7 +38,7 @@ Once supplied, the values are persisted on the workspace row and merged into the
 - **The setup script** that runs on workspace creation, and any later re-run.
 - **The archive script** that runs when a workspace is archived.
 
-They sit at "after env-provider plugins (direnv, mise, dotenv, nix-devshell), before `CLAUDETTE_*` workspace-context vars" in the precedence stack. So a declared `PATH` would override what direnv exported, but no value can override `$CLAUDETTE_WORKSPACE_NAME` and friends.
+They sit at "after env-provider plugins (direnv, mise, dotenv, nix-devshell), before `OWLROOM_*` workspace-context vars" in the precedence stack. So a declared `PATH` would override what direnv exported, but no value can override `$OWLROOM_WORKSPACE_NAME` and friends.
 
 ## Limits
 

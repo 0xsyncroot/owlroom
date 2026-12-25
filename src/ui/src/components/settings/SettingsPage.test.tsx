@@ -162,7 +162,7 @@ describe("SettingsPage", () => {
     ["help", "nav_general", "section-help"],
     ["claude-flags", "nav_claude", "section-claude-flags"],
     ["new-chat-defaults", "nav_agents_providers", "default-model"],
-    ["experimental", "nav_other_agents", "claudette-mcp"],
+    ["experimental", "nav_other_agents", "owlroom-mcp"],
     ["documents", "nav_other_agents", "documents-enabled"],
     ["plugins", "nav_advanced", "part-plugins"],
     ["diagnostics", "nav_advanced", "part-diagnostics"],

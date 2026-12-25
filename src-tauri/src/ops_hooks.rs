@@ -1,6 +1,6 @@
-//! GUI implementation of [`claudette::ops::OpsHooks`].
+//! GUI implementation of [`owlroom::ops::OpsHooks`].
 //!
-//! Every Tauri command that calls into `claudette::ops::*` constructs a
+//! Every Tauri command that calls into `owlroom::ops::*` constructs a
 //! `TauriHooks` and passes it to the op so workspace lifecycle events
 //! produce the same tray rebuilds and notification sounds users see in
 //! the rest of the app — regardless of whether the change came from the
@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use claudette::ops::{NotificationEvent as OpsNotificationEvent, OpsHooks, WorkspaceChangeKind};
+use owlroom::ops::{NotificationEvent as OpsNotificationEvent, OpsHooks, WorkspaceChangeKind};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -24,7 +24,7 @@ use crate::tray::{NotificationEvent as TrayNotificationEvent, rebuild_tray, reso
 struct WorkspacesChangedEvent {
     kind: &'static str,
     workspace_id: String,
-    workspace: Option<claudette::model::Workspace>,
+    workspace: Option<owlroom::model::Workspace>,
 }
 
 /// Hooks impl backed by the running Tauri app. Cheap to construct and clone
@@ -53,13 +53,13 @@ impl OpsHooks for TauriHooks {
             .app
             .try_state::<AppState>()
             .and_then(|state| {
-                claudette::db::Database::open(&state.db_path)
+                owlroom::db::Database::open(&state.db_path)
                     .ok()
                     .and_then(|db| db.list_workspaces().ok())
             })
             .and_then(|all| all.into_iter().find(|w| w.id == workspace_id))
             .map(|mut ws| {
-                claudette::workspace_sync::show_branch(&mut ws);
+                owlroom::workspace_sync::show_branch(&mut ws);
                 ws
             });
 
@@ -112,7 +112,7 @@ impl OpsHooks for TauriHooks {
             self.app
                 .try_state::<AppState>()
                 .and_then(|state| {
-                    claudette::db::Database::open(&state.db_path)
+                    owlroom::db::Database::open(&state.db_path)
                         .ok()
                         .and_then(|db| db.list_workspaces().ok())
                 })
@@ -120,7 +120,7 @@ impl OpsHooks for TauriHooks {
                     all.into_iter()
                         .filter(|w| workspace_ids.contains(&w.id))
                         .map(|mut w| {
-                            claudette::workspace_sync::show_branch(&mut w);
+                            owlroom::workspace_sync::show_branch(&mut w);
                             (w.id.clone(), w)
                         })
                         .collect::<std::collections::HashMap<_, _>>()
@@ -156,7 +156,7 @@ impl OpsHooks for TauriHooks {
             // Re-open the DB instead of holding a long-lived handle: a
             // fresh `Connection` per call keeps `Send` happy and matches
             // the convention used elsewhere in `commands/`.
-            let Ok(db) = claudette::db::Database::open(&state.db_path) else {
+            let Ok(db) = owlroom::db::Database::open(&state.db_path) else {
                 return;
             };
             let resolved = resolve_notification(&db, &state.cesp_playback, map_event(event));

@@ -116,7 +116,7 @@ describe("focusProcessRows", () => {
     proc(10, 1, "node mcp-server"),
     proc(20, 1, "zsh"),
     proc(21, 20, "make"),
-    proc(22, 21, "claudette"),
+    proc(22, 21, "owlroom"),
     proc(23, 22, "claude", { agent_cli: "claude" }),
     proc(24, 23, "rg"),
     proc(30, 1, "sleep"),
@@ -125,14 +125,14 @@ describe("focusProcessRows", () => {
 
   it("keeps agents with their ancestors and descendants and hides other processes", () => {
     const { rows, hiddenCount } = focusProcessRows(tree, new Set());
-    expect(names(rows)).toEqual(["zsh", "make", "claudette", "claude", "rg"]);
+    expect(names(rows)).toEqual(["zsh", "make", "owlroom", "claude", "rg"]);
     expect(hiddenCount).toBe(2);
   });
 
   it("keeps launcher processes of running runs and what they started", () => {
-    const plain = buildProcessTree([proc(10, 1, "node mcp-server"), proc(22, 1, "claudette"), proc(25, 22, "sleep")]);
+    const plain = buildProcessTree([proc(10, 1, "node mcp-server"), proc(22, 1, "owlroom"), proc(25, 22, "sleep")]);
     const { rows, hiddenCount } = focusProcessRows(plain, new Set([22]));
-    expect(names(rows)).toEqual(["claudette", "sleep"]);
+    expect(names(rows)).toEqual(["owlroom", "sleep"]);
     expect(hiddenCount).toBe(1);
   });
 
@@ -195,9 +195,9 @@ describe("processRowView", () => {
       agent: "Codex",
     });
     const run = makeRun({ pid: 22 });
-    expect(processRowView({ process: proc(22, 1, "claudette", { argv_summary: "claudette agent run" }), depth: 0 }, run)).toMatchObject({
+    expect(processRowView({ process: proc(22, 1, "owlroom", { argv_summary: "owlroom agent run" }), depth: 0 }, run)).toMatchObject({
       command: "claude review",
-      name: "claudette",
+      name: "owlroom",
       run,
     });
   });

@@ -1,6 +1,6 @@
 //! The decisions index (#1221): the valid `cd-decision` blocks of every
 //! document's current version, for the Decisions view, `doc_search` with
-//! `kind: "decisions"` and `claudette doc search --decisions`.
+//! `kind: "decisions"` and `owlroom doc search --decisions`.
 //!
 //! **What is stored.** `document_decisions` holds only the block's own
 //! fields. The document's title, status, author, `superseded_by` and the
@@ -242,7 +242,7 @@ impl DocumentStore<'_> {
             Ok(outcome) => outcome.failed,
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::documents",
+                    target: "owlroom::documents",
                     error = %e,
                     "could not index pending document decisions"
                 );
@@ -341,7 +341,7 @@ impl DocumentStore<'_> {
                 Ok(false) => {}
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::documents",
+                        target: "owlroom::documents",
                         document_id = %id,
                         error = %e,
                         "could not write a document's decisions index; will retry"
@@ -360,7 +360,7 @@ impl DocumentStore<'_> {
     fn read_decisions(&self, id: &str, number: u32) -> HtmlRead {
         let warn = |e: &dyn std::fmt::Display, what: &str| {
             tracing::warn!(
-                target: "claudette::documents",
+                target: "owlroom::documents",
                 document_id = id,
                 version = number,
                 error = %e,
@@ -443,7 +443,7 @@ impl DocumentStore<'_> {
 }
 
 /// The `{count, kind, scope, results, warnings}` object `doc_search` with
-/// `kind: "decisions"` and `claudette doc search --decisions --json`
+/// `kind: "decisions"` and `owlroom doc search --decisions --json`
 /// return. Each result is a [`DocumentDecision`] plus the document's `url`;
 /// each warning is `{code: "decisions_incomplete", message}`.
 pub fn results_json(list: DecisionList, scope: impl serde::Serialize) -> Value {

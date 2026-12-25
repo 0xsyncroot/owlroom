@@ -1,4 +1,4 @@
-//! In-process MCP server that exposes Claudette-provided tools to the Claude
+//! In-process MCP server that exposes Owlroom-provided tools to the Claude
 //! CLI. Lives as a stdio child of the CLI subprocess (spawned by the Tauri
 //! parent via the `--agent-mcp` flag on its own binary) and forwards tool
 //! invocations back to the parent over a token-authenticated socket.
@@ -20,7 +20,7 @@ pub mod tools;
 
 use serde::Serialize;
 
-/// A built-in Claudette plugin — a Rust-implemented agent-callable surface
+/// A built-in Owlroom plugin — a Rust-implemented agent-callable surface
 /// exposed via the in-process MCP bridge. Registered statically (no dynamic
 /// discovery) so the settings UI has a stable, hand-curated list.
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -34,15 +34,15 @@ pub struct BuiltinPlugin {
     pub description: &'static str,
 }
 
-/// `app_settings` key for the experimental "Claudette MCP" feature, which gates
+/// `app_settings` key for the experimental "Owlroom MCP" feature, which gates
 /// the agent-initiated interaction tools (`ask_user`, `request_review`,
 /// `present_conclusion`) plus the system-prompt steering toward them. **Off by
 /// default** — only the literal string `"true"` enables it — so the feature can
 /// ship without changing behavior for anyone who hasn't opted in. Lives in the
 /// Experimental settings section (not Plugins).
-pub const CLAUDETTE_MCP_SETTING: &str = "claudette_mcp_enabled";
+pub const OWLROOM_MCP_SETTING: &str = "owlroom_mcp_enabled";
 
-/// All built-in plugins shipped with Claudette. Add new ones here as the
+/// All built-in plugins shipped with Owlroom. Add new ones here as the
 /// agent-tool surface grows.
 pub const BUILTIN_PLUGINS: &[BuiltinPlugin] = &[BuiltinPlugin {
     name: "send_to_user",
@@ -56,12 +56,12 @@ pub const BUILTIN_PLUGINS: &[BuiltinPlugin] = &[BuiltinPlugin {
                   nudging the agent to use it.",
 }];
 
-/// Whether the experimental "Claudette MCP" feature is enabled. **Off by
+/// Whether the experimental "Owlroom MCP" feature is enabled. **Off by
 /// default**: absent or any value other than `"true"` reads as disabled, so the
 /// agent-interaction tools and their prompt steering stay dark until the user
 /// opts in via Settings → Experimental.
-pub fn claudette_mcp_enabled(db: &crate::db::Database) -> bool {
-    matches!(db.get_app_setting(CLAUDETTE_MCP_SETTING), Ok(Some(v)) if v == "true")
+pub fn owlroom_mcp_enabled(db: &crate::db::Database) -> bool {
+    matches!(db.get_app_setting(OWLROOM_MCP_SETTING), Ok(Some(v)) if v == "true")
 }
 
 /// Settings key pattern: `builtin_plugin:{name}:enabled`. Absent key = enabled
@@ -107,7 +107,7 @@ pub fn rich_blocks_enabled(db: &crate::db::Database) -> bool {
 /// it can't deliver.
 pub const SEND_TO_USER_NUDGE: &str = "\
 Inline file delivery: this Owlroom workspace exposes the MCP tool \
-`mcp__claudette__send_to_user` (server `claudette`, tool `send_to_user`). \
+`mcp__owlroom__send_to_user` (server `owlroom`, tool `send_to_user`). \
 When the user asks you to send / share / show them a file, call this tool \
 with the absolute file path AFTER the file exists on disk. Saving a file \
 to disk alone does NOT surface it to the user — the file only appears \
@@ -138,22 +138,22 @@ background Bash task instead of polling.";
 ///
 /// Deliberately reiterates the mandate that [`claude_code_mcp_rules`] also
 /// states: the model strongly defaults to its native `AskUserQuestion`, so the
-/// steering toward our look-alike `mcp__claudette__ask_user` has to be repeated
+/// steering toward our look-alike `mcp__owlroom__ask_user` has to be repeated
 /// and explicit to win.
 pub const INTERACTION_PROMPT_NUDGE: &str = "\
 Interactive user prompts (REQUIRED tools): this Owlroom workspace exposes \
-the MCP tools `mcp__claudette__ask_user`, `mcp__claudette__request_review`, \
-and `mcp__claudette__present_conclusion` (server `claudette`). These are the \
+the MCP tools `mcp__owlroom__ask_user`, `mcp__owlroom__request_review`, \
+and `mcp__owlroom__present_conclusion` (server `owlroom`). These are the \
 required way to interact with the user in Owlroom — use them in preference \
 to plain chat text and in preference to any similarly-named built-in tool. \
 - When you need the user to answer a question or choose between options, you \
-MUST call `mcp__claudette__ask_user` (NOT the native `AskUserQuestion`) and \
+MUST call `mcp__owlroom__ask_user` (NOT the native `AskUserQuestion`) and \
 wait for the answer; it renders interactive options and blocks until they \
 respond. \
 - Before acting on a plan or a consequential, hard-to-reverse decision, you \
-MUST call `mcp__claudette__request_review` and wait for the user's verdict \
+MUST call `mcp__owlroom__request_review` and wait for the user's verdict \
 (approve / deny / suggest). \
-- When you finish a unit of work, call `mcp__claudette__present_conclusion` \
+- When you finish a unit of work, call `mcp__owlroom__present_conclusion` \
 with a concise summary of what you did — it is recorded in the transcript and \
 shown to the user as a conclusion card. \
 `ask_user` and `request_review` block on the user, so only call them when you \
@@ -168,7 +168,7 @@ genuinely need input — do not call them to narrate progress.";
 /// tight; `rich_blocks_nudge_text_is_pinned` fails on any edit. Gated on
 /// [`rich_blocks_enabled`], like the resource.
 pub const RICH_BLOCKS_NUDGE: &str = r#"Rich blocks: you MAY draw part of an answer as a fenced block tagged with a block name below, holding JSON; chat draws it. Prose stays the answer: put a sentence before each block saying what it shows (a decision answer may open with its callout). One block per answer is the default; a decision answer may carry a callout, a choice and one supporting block; four is the ceiling, reports included. Apart from a callout, never use a block for what one sentence says. `series` and `values` hold JSON numbers, not formatted strings.
-When the user has a decision to make in their own time, use these instead of the question tool: open with one ```callout (kind ask), then a ```choice with the options on the same criteria, and say which you recommend in prose; their pick arrives as a quoted reply. Cite code with ```code and a commit instead of pasting it. Schema: claudette://rich-blocks
+When the user has a decision to make in their own time, use these instead of the question tool: open with one ```callout (kind ask), then a ```choice with the options on the same criteria, and say which you recommend in prose; their pick arrives as a quoted reply. Cite code with ```code and a commit instead of pasting it. Schema: owlroom://rich-blocks
 - metrics: array of 1-4 {"label","value","delta"?,"tone"?:"better"|"worse"|"neutral","series"?:[numbers]}, or {"tiles":[...],"source"?:"label, never a URL","as_of"?}
 - chart: {"type":"bar"|"line","title"?,"x":[...],"series":[{"name","values":[numbers],"unit"?}] (max 3),"highlight"?:{"x","label"?},"source"?:"label"}; the title states the finding.
 - table: {"caption"?,"columns":[{"key","label","unit"?,"mono"?,"tone"?:"higher-is-better"|"lower-is-better" (delta cols only)}],"rows":[{...}] or "source":"workspace .csv/.json path to load rows from","sort"?:{"key","dir":"asc"|"desc"},"limit"?}; prefer a path past ~30 rows; with inline rows cite as "source":{"label"}.
@@ -177,9 +177,9 @@ When the user has a decision to make in their own time, use these instead of the
 - choice: {"caption","criteria":[1-8],"options":[2-4 {"id" (max 8 chars),"name","cells":[one non-blank per criterion, "-" if none],"recommended"?:true}]}; at most one recommended.
 - code: {"path","commit"?:"7-40 hex","lines":[from,to] (max 200 lines),"highlight"?:[from,to]}
 - plan: {"caption","unit":"day"|"week","steps":[1-12 {"name","start":offset from today (0) or "Mon".."Sun" (unit day),"days":1-14 or "weeks":1-12 (per unit),"visible"?:true}]}; at most one visible.
-- decision, compare, annotate: see claudette://rich-blocks."#;
+- decision, compare, annotate: see owlroom://rich-blocks."#;
 
-/// System-prompt nudge for Claudette documents: what they are for, how they
+/// System-prompt nudge for Owlroom documents: what they are for, how they
 /// differ from a rich block and from `send_to_user`, and the search, guide and
 /// revise habits. The guide itself is a tool (`doc_guide`), not prompt text.
 /// Tool names are the bare ones; present only when
@@ -236,7 +236,7 @@ impl DocumentsNudge {
 pub struct McpNudgeOptions {
     /// The `send_to_user` builtin toggle.
     pub send_to_user: bool,
-    /// The experimental `claudette_mcp_enabled` flag.
+    /// The experimental `owlroom_mcp_enabled` flag.
     pub interaction: bool,
     /// [`rich_blocks_enabled`].
     pub rich_blocks: bool,
@@ -292,7 +292,7 @@ fn rich_blocks_nudge_for_subagent() -> String {
 }
 
 /// Harness-aware [`compose_factory_subagent_mcp_nudge`]. Antigravity registers
-/// MCP tools with single underscores (`mcp_claudette_*`), mirroring
+/// MCP tools with single underscores (`mcp_owlroom_*`), mirroring
 /// [`compose_mcp_nudge_for_harness`]; every other harness is unchanged.
 #[must_use]
 pub fn compose_factory_subagent_mcp_nudge_for_harness(
@@ -302,7 +302,7 @@ pub fn compose_factory_subagent_mcp_nudge_for_harness(
 ) -> String {
     let base = compose_factory_subagent_mcp_nudge(send_to_user_enabled, rich_blocks_enabled);
     if harness == crate::agent_backend::AgentBackendRuntimeHarness::AntigravityAcp {
-        base.replace("mcp__claudette__", "mcp_claudette_")
+        base.replace("mcp__owlroom__", "mcp_owlroom_")
     } else {
         base
     }
@@ -341,11 +341,11 @@ pub fn claude_code_factory_subagent_rules() -> String {
         .to_string()
 }
 
-/// Build the combined system-prompt nudge for the Claudette MCP tools.
+/// Build the combined system-prompt nudge for the Owlroom MCP tools.
 /// [`MCP_SCHEDULING_NUDGE`] is always included — the server is injected
 /// unconditionally so scheduling stays discoverable regardless of toggles.
 /// The attachment section is gated on the `send_to_user` builtin toggle and
-/// the interaction section on the experimental `claudette_mcp_enabled` flag,
+/// the interaction section on the experimental `owlroom_mcp_enabled` flag,
 /// so each is steered only when actually available. [`RICH_BLOCKS_NUDGE`] is
 /// plain Markdown in the reply, not an MCP tool, but rides along here so every
 /// harness that receives the composed nudge gets it; it is gated on
@@ -381,8 +381,8 @@ pub fn compose_mcp_nudge(opts: McpNudgeOptions) -> String {
 }
 
 /// Build the combined system-prompt nudge for a specific agent harness.
-/// Antigravity registers MCP tools with single underscores (`mcp_claudette_*`)
-/// rather than Claude's double underscores (`mcp__claudette__*`).
+/// Antigravity registers MCP tools with single underscores (`mcp_owlroom_*`)
+/// rather than Claude's double underscores (`mcp__owlroom__*`).
 #[must_use]
 pub fn compose_mcp_nudge_for_harness(
     harness: crate::agent_backend::AgentBackendRuntimeHarness,
@@ -390,7 +390,7 @@ pub fn compose_mcp_nudge_for_harness(
 ) -> String {
     let base = compose_mcp_nudge(opts);
     if harness == crate::agent_backend::AgentBackendRuntimeHarness::AntigravityAcp {
-        base.replace("mcp__claudette__", "mcp_claudette_")
+        base.replace("mcp__owlroom__", "mcp_owlroom_")
     } else {
         base
     }
@@ -398,9 +398,9 @@ pub fn compose_mcp_nudge_for_harness(
 
 /// Harness-appropriate system-prompt rules:
 /// - Claude Code gets `claude_code_mcp_rules` (`AskUserQuestion` / `ExitPlanMode`
-///   or `mcp__claudette__*`).
+///   or `mcp__owlroom__*`).
 /// - Antigravity ACP gets `antigravity_mcp_rules` (`ask_question` / `update_steps`
-///   or `mcp_claudette_*`), without referencing non-existent Claude tools.
+///   or `mcp_owlroom_*`), without referencing non-existent Claude tools.
 /// - Other harnesses (Codex, generic ACP) get `None`.
 #[must_use]
 pub fn harness_mcp_rules(
@@ -435,11 +435,11 @@ pub fn harness_mcp_rules_with_blocks(
 }
 
 /// [`INTERACTION_PROMPT_NUDGE`] followed by the same carve-out as the rules
-/// ([`RICH_BLOCKS_DECISION_RULE`], naming `mcp__claudette__ask_user`), for a
+/// ([`RICH_BLOCKS_DECISION_RULE`], naming `mcp__owlroom__ask_user`), for a
 /// session that has both the interaction tools and rich blocks. With rich
 /// blocks off the interaction nudge is used unchanged.
 fn interaction_nudge_with_blocks() -> String {
-    let rule = RICH_BLOCKS_DECISION_RULE.replace("{tool}", "`mcp__claudette__ask_user`");
+    let rule = RICH_BLOCKS_DECISION_RULE.replace("{tool}", "`mcp__owlroom__ask_user`");
     let sentence = rule.strip_prefix("- ").unwrap_or(&rule);
     format!("{INTERACTION_PROMPT_NUDGE} {sentence}")
 }
@@ -474,7 +474,7 @@ pub fn antigravity_mcp_rules_with_blocks(
         return rules;
     }
     let tool = if agent_interaction_enabled {
-        "`mcp_claudette_ask_user`"
+        "`mcp_owlroom_ask_user`"
     } else {
         "`ask_question`"
     };
@@ -493,7 +493,7 @@ pub fn claude_code_mcp_rules_with_blocks(
         return rules;
     }
     let tool = if agent_interaction_enabled {
-        "`mcp__claudette__ask_user`"
+        "`mcp__owlroom__ask_user`"
     } else {
         "`AskUserQuestion`"
     };
@@ -501,12 +501,12 @@ pub fn claude_code_mcp_rules_with_blocks(
 }
 
 /// Antigravity-specific prompt rules aligned with `agy`'s actual tool surface
-/// (`ask_question`, `update_steps`, and `mcp_claudette_*`).
+/// (`ask_question`, `update_steps`, and `mcp_owlroom_*`).
 pub fn antigravity_mcp_rules(agent_interaction_enabled: bool) -> String {
     let interaction_rules = if agent_interaction_enabled {
-        "- Whenever you need the user to answer a question or choose between options — no matter how minor — call `mcp_claudette_ask_user` and wait for the answer rather than asking in plain text.\n\
-- Before acting on a plan or any consequential, hard-to-reverse decision, call `mcp_claudette_request_review` and wait for the user's verdict (approve / deny / suggest).\n\
-- When you finish a unit of work, call `mcp_claudette_present_conclusion` with a concise summary so it is recorded for the user."
+        "- Whenever you need the user to answer a question or choose between options — no matter how minor — call `mcp_owlroom_ask_user` and wait for the answer rather than asking in plain text.\n\
+- Before acting on a plan or any consequential, hard-to-reverse decision, call `mcp_owlroom_request_review` and wait for the user's verdict (approve / deny / suggest).\n\
+- When you finish a unit of work, call `mcp_owlroom_present_conclusion` with a concise summary so it is recorded for the user."
     } else {
         "- Whenever you have a clarifying question for the user, use the `ask_question` tool rather than asking in plain text."
     };
@@ -520,9 +520,9 @@ pub fn antigravity_mcp_rules(agent_interaction_enabled: bool) -> String {
 /// model at tools that aren't registered confuses its capability self-model).
 ///
 /// The question / decision mandate is gated on `agent_interaction_enabled`
-/// (sourced from the experimental [`CLAUDETTE_MCP_SETTING`], **off by default**):
+/// (sourced from the experimental [`OWLROOM_MCP_SETTING`], **off by default**):
 /// - **enabled** (opt-in): the model is told to use *our* tools
-///   (`mcp__claudette__ask_user` / `request_review` / `present_conclusion`) and
+///   (`mcp__owlroom__ask_user` / `request_review` / `present_conclusion`) and
 ///   explicitly NOT the look-alike native `AskUserQuestion`. The model defaults
 ///   hard to its native tool, so we both amend the old native mandate and state
 ///   the new one imperatively here (and again in [`INTERACTION_PROMPT_NUDGE`]).
@@ -535,9 +535,9 @@ pub fn antigravity_mcp_rules(agent_interaction_enabled: bool) -> String {
 /// replaced by) our `request_review` tool.
 pub fn claude_code_mcp_rules(agent_interaction_enabled: bool) -> String {
     let interaction_rules = if agent_interaction_enabled {
-        "- Whenever you need the user to answer a question or choose between options — no matter how minor — you MUST call the `mcp__claudette__ask_user` tool and wait for the answer. Do NOT ask in plain text, and do NOT use the native `AskUserQuestion` tool — `mcp__claudette__ask_user` is the required path.\n\
-- Before acting on a plan or any consequential, hard-to-reverse decision, you MUST call `mcp__claudette__request_review` and wait for the user's verdict (approve / deny / suggest).\n\
-- When you finish a unit of work, call `mcp__claudette__present_conclusion` with a concise summary so it is recorded for the user."
+        "- Whenever you need the user to answer a question or choose between options — no matter how minor — you MUST call the `mcp__owlroom__ask_user` tool and wait for the answer. Do NOT ask in plain text, and do NOT use the native `AskUserQuestion` tool — `mcp__owlroom__ask_user` is the required path.\n\
+- Before acting on a plan or any consequential, hard-to-reverse decision, you MUST call `mcp__owlroom__request_review` and wait for the user's verdict (approve / deny / suggest).\n\
+- When you finish a unit of work, call `mcp__owlroom__present_conclusion` with a concise summary so it is recorded for the user."
     } else {
         "- Whenever you have a question for the user — no matter how minor — you MUST use the `AskUserQuestion` tool. No exceptions: do not ask questions in plain text output."
     };
@@ -634,15 +634,15 @@ mod builtin_tests {
     }
 
     #[test]
-    fn claudette_mcp_experimental_flag_defaults_off() {
+    fn owlroom_mcp_experimental_flag_defaults_off() {
         let db = Database::open_in_memory().unwrap();
         // Absent setting → feature is OFF (the whole point of the experimental gate).
-        assert!(!claudette_mcp_enabled(&db));
+        assert!(!owlroom_mcp_enabled(&db));
         // Only the literal "true" turns it on.
-        db.set_app_setting(CLAUDETTE_MCP_SETTING, "false").unwrap();
-        assert!(!claudette_mcp_enabled(&db));
-        db.set_app_setting(CLAUDETTE_MCP_SETTING, "true").unwrap();
-        assert!(claudette_mcp_enabled(&db));
+        db.set_app_setting(OWLROOM_MCP_SETTING, "false").unwrap();
+        assert!(!owlroom_mcp_enabled(&db));
+        db.set_app_setting(OWLROOM_MCP_SETTING, "true").unwrap();
+        assert!(owlroom_mcp_enabled(&db));
     }
 
     #[test]
@@ -773,7 +773,7 @@ mod builtin_tests {
         .unwrap();
         assert!(!off.contains(RICH_BLOCKS_NUDGE));
         assert!(!off.contains("Rich blocks:"));
-        assert!(!off.contains("claudette://rich-blocks"));
+        assert!(!off.contains("owlroom://rich-blocks"));
     }
 
     #[test]
@@ -791,7 +791,7 @@ mod builtin_tests {
         // The rest are named with a pointer to the resource.
         assert!(
             RICH_BLOCKS_NUDGE
-                .contains("\n- decision, compare, annotate: see claudette://rich-blocks.")
+                .contains("\n- decision, compare, annotate: see owlroom://rich-blocks.")
         );
         // Every block kind is named, so none is only discoverable by resource.
         for kind in crate::documents::blocks::BlockKind::ALL {
@@ -822,7 +822,7 @@ mod builtin_tests {
             "One block per answer is the default; a decision answer may carry a callout, a choice and one supporting block; four is the ceiling, reports included. ",
             "Apart from a callout, never use a block for what one sentence says. ",
             "`series` and `values` hold JSON numbers, not formatted strings.\n",
-            "When the user has a decision to make in their own time, use these instead of the question tool: open with one ```callout (kind ask), then a ```choice with the options on the same criteria, and say which you recommend in prose; their pick arrives as a quoted reply. Cite code with ```code and a commit instead of pasting it. Schema: claudette://rich-blocks\n",
+            "When the user has a decision to make in their own time, use these instead of the question tool: open with one ```callout (kind ask), then a ```choice with the options on the same criteria, and say which you recommend in prose; their pick arrives as a quoted reply. Cite code with ```code and a commit instead of pasting it. Schema: owlroom://rich-blocks\n",
             "- metrics: array of 1-4 {\"label\",\"value\",\"delta\"?,\"tone\"?:\"better\"|\"worse\"|\"neutral\",\"series\"?:[numbers]}, or {\"tiles\":[...],\"source\"?:\"label, never a URL\",\"as_of\"?}\n",
             "- chart: {\"type\":\"bar\"|\"line\",\"title\"?,\"x\":[...],\"series\":[{\"name\",\"values\":[numbers],\"unit\"?}] (max 3),\"highlight\"?:{\"x\",\"label\"?},\"source\"?:\"label\"}; the title states the finding.\n",
             "- table: {\"caption\"?,\"columns\":[{\"key\",\"label\",\"unit\"?,\"mono\"?,\"tone\"?:\"higher-is-better\"|\"lower-is-better\" (delta cols only)}],\"rows\":[{...}] or \"source\":\"workspace .csv/.json path to load rows from\",\"sort\"?:{\"key\",\"dir\":\"asc\"|\"desc\"},\"limit\"?}; prefer a path past ~30 rows; with inline rows cite as \"source\":{\"label\"}.\n",
@@ -831,7 +831,7 @@ mod builtin_tests {
             "- choice: {\"caption\",\"criteria\":[1-8],\"options\":[2-4 {\"id\" (max 8 chars),\"name\",\"cells\":[one non-blank per criterion, \"-\" if none],\"recommended\"?:true}]}; at most one recommended.\n",
             "- code: {\"path\",\"commit\"?:\"7-40 hex\",\"lines\":[from,to] (max 200 lines),\"highlight\"?:[from,to]}\n",
             "- plan: {\"caption\",\"unit\":\"day\"|\"week\",\"steps\":[1-12 {\"name\",\"start\":offset from today (0) or \"Mon\"..\"Sun\" (unit day),\"days\":1-14 or \"weeks\":1-12 (per unit),\"visible\"?:true}]}; at most one visible.\n",
-            "- decision, compare, annotate: see claudette://rich-blocks.",
+            "- decision, compare, annotate: see owlroom://rich-blocks.",
         );
         assert_eq!(RICH_BLOCKS_NUDGE, PINNED);
     }
@@ -842,7 +842,7 @@ mod builtin_tests {
             "When the user has a decision to make in their own time, use these instead of the question \
              tool: open with one ```callout (kind ask), then a ```choice with the options on the same \
              criteria, and say which you recommend in prose; their pick arrives as a quoted reply. \
-             Cite code with ```code and a commit instead of pasting it. Schema: claudette://rich-blocks"
+             Cite code with ```code and a commit instead of pasting it. Schema: owlroom://rich-blocks"
         ));
         assert!(RICH_BLOCKS_NUDGE.contains(
             "One block per answer is the default; a decision answer may carry a callout, a choice \
@@ -888,7 +888,7 @@ mod builtin_tests {
                 );
                 for text in [&nudge, &factory] {
                     assert_eq!(
-                        text.contains("claudette://rich-blocks"),
+                        text.contains("owlroom://rich-blocks"),
                         on,
                         "{harness:?} on={on}"
                     );
@@ -913,7 +913,7 @@ mod builtin_tests {
         assert!(!sub.contains("When you need the user to decide"));
         assert!(sub.contains("four is the ceiling"));
         assert!(sub.contains(
-            "\nCite code with ```code and a commit instead of pasting it. Schema: claudette://rich-blocks\n"
+            "\nCite code with ```code and a commit instead of pasting it. Schema: owlroom://rich-blocks\n"
         ));
         for line in RICH_BLOCKS_NUDGE.lines().filter(|l| l.starts_with("- ")) {
             assert!(sub.contains(line), "{line}");
@@ -1072,9 +1072,9 @@ mod builtin_tests {
                 ..Default::default()
             },
         );
-        assert!(nudge.contains("mcp_claudette_send_to_user"));
-        assert!(nudge.contains("mcp_claudette_ask_user"));
-        assert!(!nudge.contains("mcp__claudette__"));
+        assert!(nudge.contains("mcp_owlroom_send_to_user"));
+        assert!(nudge.contains("mcp_owlroom_ask_user"));
+        assert!(!nudge.contains("mcp__owlroom__"));
     }
 
     #[test]
@@ -1082,14 +1082,14 @@ mod builtin_tests {
         let nudge = compose_factory_subagent_mcp_nudge(true, false);
         assert!(nudge.contains("factory lead"));
         assert!(!nudge.contains("Interactive user prompts"));
-        assert!(!nudge.contains("mcp__claudette__ask_user"));
-        assert!(!nudge.contains("mcp__claudette__request_review"));
+        assert!(!nudge.contains("mcp__owlroom__ask_user"));
+        assert!(!nudge.contains("mcp__owlroom__request_review"));
         assert!(nudge.contains("send_to_user"));
 
         let rules = claude_code_factory_subagent_rules();
         assert!(rules.contains("factory lead"));
         assert!(!rules.contains("MUST use the `AskUserQuestion`"));
-        assert!(!rules.contains("mcp__claudette__ask_user"));
+        assert!(!rules.contains("mcp__owlroom__ask_user"));
         assert!(rules.contains("ExitPlanMode"));
     }
 
@@ -1161,13 +1161,13 @@ mod builtin_tests {
 
         // Each harness names its own question tool, and nothing else.
         let interaction = claude_code_mcp_rules_with_blocks(true, true);
-        assert!(interaction.contains("not a question for `mcp__claudette__ask_user`"));
+        assert!(interaction.contains("not a question for `mcp__owlroom__ask_user`"));
         assert!(!interaction.contains("AskUserQuestion` only"));
         let agy = antigravity_mcp_rules_with_blocks(false, true);
         assert!(agy.contains("not a question for `ask_question`"));
         assert!(!agy.contains("mcp__") && !agy.contains("AskUserQuestion"));
         let agy_mcp = antigravity_mcp_rules_with_blocks(true, true);
-        assert!(agy_mcp.contains("not a question for `mcp_claudette_ask_user`"));
+        assert!(agy_mcp.contains("not a question for `mcp_owlroom_ask_user`"));
         for interaction in [true, false] {
             // Removing the one added line gives back the old rules.
             for (with, without) in [
@@ -1200,9 +1200,9 @@ mod builtin_tests {
             claude_code_mcp_rules_with_blocks(true, false),
             concat!(
                 "## Rules\n\n",
-                "- Whenever you need the user to answer a question or choose between options — no matter how minor — you MUST call the `mcp__claudette__ask_user` tool and wait for the answer. Do NOT ask in plain text, and do NOT use the native `AskUserQuestion` tool — `mcp__claudette__ask_user` is the required path.\n",
-                "- Before acting on a plan or any consequential, hard-to-reverse decision, you MUST call `mcp__claudette__request_review` and wait for the user's verdict (approve / deny / suggest).\n",
-                "- When you finish a unit of work, call `mcp__claudette__present_conclusion` with a concise summary so it is recorded for the user.\n",
+                "- Whenever you need the user to answer a question or choose between options — no matter how minor — you MUST call the `mcp__owlroom__ask_user` tool and wait for the answer. Do NOT ask in plain text, and do NOT use the native `AskUserQuestion` tool — `mcp__owlroom__ask_user` is the required path.\n",
+                "- Before acting on a plan or any consequential, hard-to-reverse decision, you MUST call `mcp__owlroom__request_review` and wait for the user's verdict (approve / deny / suggest).\n",
+                "- When you finish a unit of work, call `mcp__owlroom__present_conclusion` with a concise summary so it is recorded for the user.\n",
                 "- Before complaining about a permissions error or denied tool call, check whether you are in plan mode. If you are in plan mode, you must exit plan mode (via `ExitPlanMode`) before retrying — many tools are intentionally blocked while planning.",
             )
         );
@@ -1218,9 +1218,9 @@ mod builtin_tests {
             antigravity_mcp_rules_with_blocks(true, false),
             concat!(
                 "## Rules\n\n",
-                "- Whenever you need the user to answer a question or choose between options — no matter how minor — call `mcp_claudette_ask_user` and wait for the answer rather than asking in plain text.\n",
-                "- Before acting on a plan or any consequential, hard-to-reverse decision, call `mcp_claudette_request_review` and wait for the user's verdict (approve / deny / suggest).\n",
-                "- When you finish a unit of work, call `mcp_claudette_present_conclusion` with a concise summary so it is recorded for the user.\n",
+                "- Whenever you need the user to answer a question or choose between options — no matter how minor — call `mcp_owlroom_ask_user` and wait for the answer rather than asking in plain text.\n",
+                "- Before acting on a plan or any consequential, hard-to-reverse decision, call `mcp_owlroom_request_review` and wait for the user's verdict (approve / deny / suggest).\n",
+                "- When you finish a unit of work, call `mcp_owlroom_present_conclusion` with a concise summary so it is recorded for the user.\n",
                 "- For multi-step tasks, keep your progress visible using `update_steps` and share brief, one-sentence updates between major phases so the user can follow along in chat.",
             )
         );
@@ -1248,12 +1248,12 @@ mod builtin_tests {
             .unwrap()
             .trim_start_matches("- ");
         assert!(on.contains(&format!("{INTERACTION_PROMPT_NUDGE} {exception}")));
-        assert!(exception.contains("not a question for `mcp__claudette__ask_user`"));
-        assert!(exception.contains("every other question, approval or confirmation still goes through `mcp__claudette__ask_user`."));
+        assert!(exception.contains("not a question for `mcp__owlroom__ask_user`"));
+        assert!(exception.contains("every other question, approval or confirmation still goes through `mcp__owlroom__ask_user`."));
         // Antigravity gets its own tool names through the usual rewrite.
         let agy = compose_mcp_nudge_for_harness(H::AntigravityAcp, opts(true));
-        assert!(agy.contains("not a question for `mcp_claudette_ask_user`"));
-        assert!(!agy.contains("mcp__claudette__"));
+        assert!(agy.contains("not a question for `mcp_owlroom_ask_user`"));
+        assert!(!agy.contains("mcp__owlroom__"));
     }
 
     /// The resource and the nudge describe the same carve-out.
@@ -1293,8 +1293,8 @@ mod builtin_tests {
         );
         // Antigravity: single-underscore tools, no Claude-only plan mode.
         let nudge = compose_factory_subagent_mcp_nudge_for_harness(H::AntigravityAcp, true, true);
-        assert!(nudge.contains("mcp_claudette_send_to_user"));
-        assert!(!nudge.contains("mcp__claudette__"));
+        assert!(nudge.contains("mcp_owlroom_send_to_user"));
+        assert!(!nudge.contains("mcp__owlroom__"));
         assert!(!nudge.contains("ExitPlanMode"));
         // The Claude rules open with the shared routing rule, so the two
         // copies of that sentence cannot drift apart.
@@ -1305,7 +1305,7 @@ mod builtin_tests {
         let rules = factory_subagent_rules(H::AntigravityAcp).expect("antigravity rules");
         assert!(rules.contains("factory lead"));
         assert!(!rules.contains("ExitPlanMode"));
-        assert!(!rules.contains("mcp__claudette__"));
+        assert!(!rules.contains("mcp__owlroom__"));
         // Same None policy as harness_mcp_rules.
         assert!(factory_subagent_rules(H::CodexAppServer).is_none());
         assert!(factory_subagent_rules(H::Acp).is_none());

@@ -1,4 +1,4 @@
--- env-direnv plugin for Claudette.
+-- env-direnv plugin for Owlroom.
 --
 -- Activates direnv-managed environment for workspace subprocesses.
 -- Detects when a `.envrc` file exists in the worktree root. On export,
@@ -18,7 +18,7 @@ local function join(dir, name)
 end
 
 -- The env-provider dispatcher historically injects `args.worktree`
--- into every call. Other callers (e.g. `claudette plugin invoke`)
+-- into every call. Other callers (e.g. `owlroom plugin invoke`)
 -- don't, so prefer the always-populated `host.workspace()` and only
 -- fall back to `args.worktree` for backwards compat.
 local function worktree_of(args)
@@ -72,7 +72,7 @@ function M.export(args)
         -- Surface just that one canonical line so the upstream display
         -- (toast or trust modal) doesn't have to parse around the
         -- noise. Rust's `clean_trust_error_excerpt` still handles
-        -- third-party plugins; this is a Claudette-bundled-plugin
+        -- third-party plugins; this is an Owlroom-bundled-plugin
         -- presentation tightening.
         local stderr = result.stderr or result.stdout or "unknown error"
         local blocked_line = stderr:match("direnv: error [^\n]+ is blocked[^\n]*")
@@ -196,7 +196,7 @@ function M.export(args)
     -- subprocess, which doesn't run a direnv hook.
     --
     -- Worse: when `direnv export json` fails to load the .envrc body
-    -- (e.g. `use flake` couldn't find `nix` because Claudette was
+    -- (e.g. `use flake` couldn't find `nix` because Owlroom was
     -- launched from Finder with launchd's stripped PATH and the env-
     -- provider host_exec couldn't recover it), direnv STILL emits the
     -- four markers as a "you tried to load" memo. Without this strip

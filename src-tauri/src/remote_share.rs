@@ -7,9 +7,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use claudette::claude_sessions::ClaudeSessions;
-use claudette::db::Database;
-use claudette::rpc::RpcError;
+use owlroom::claude_sessions::ClaudeSessions;
+use owlroom::db::Database;
+use owlroom::rpc::RpcError;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
@@ -235,7 +235,7 @@ fn names_in(rule: MethodRule, params: &Value) -> Option<Value> {
 /// Say which machine lacks Claude Code: "not installed" alone would read as
 /// the client's own.
 pub(crate) fn for_paired_machine(message: String) -> String {
-    let is_claude = claudette::missing_cli::parse_err(&message) == Some("claude")
+    let is_claude = owlroom::missing_cli::parse_err(&message) == Some("claude")
         || message == "Claude CLI is not installed.";
     if is_claude {
         return format!("Claude Code is not installed on {}", machine_name());
@@ -492,7 +492,7 @@ mod tests {
     fn a_missing_claude_names_the_machine_that_lacks_it() {
         let named = format!("Claude Code is not installed on {}", machine_name());
         for raw in [
-            claudette::missing_cli::format_err("claude"),
+            owlroom::missing_cli::format_err("claude"),
             "Claude CLI is not installed.".to_string(),
         ] {
             assert_eq!(for_paired_machine(raw), named);

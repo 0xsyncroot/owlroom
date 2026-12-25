@@ -1,13 +1,13 @@
 //! Thin Tauri command wrappers for per-session additional directories
 //! (`/add-dir` / `@add-dir`). All validation and persistence live in
-//! [`claudette::session_dirs`].
+//! [`owlroom::session_dirs`].
 
 use std::path::PathBuf;
 
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::session_dirs::{self, AddSessionDirResult, RemoveSessionDirResult};
+use owlroom::db::Database;
+use owlroom::session_dirs::{self, AddSessionDirResult, RemoveSessionDirResult};
 
 use crate::state::AppState;
 

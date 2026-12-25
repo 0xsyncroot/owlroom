@@ -75,7 +75,7 @@ pub(crate) fn retry_on_busy<T>(
             Err(e) if is_busy_error(&e) && attempt + 1 < BUSY_RETRY_ATTEMPTS => {
                 let delay = BUSY_RETRY_BASE_DELAY * 2u32.pow(attempt);
                 tracing::debug!(
-                    target: "claudette::db",
+                    target: "owlroom::db",
                     attempt = attempt + 1,
                     delay_ms = delay.as_millis() as u64,
                     error = %e,
@@ -108,7 +108,7 @@ pub use scm::{RepoScmListCacheRow, ScmStatusCacheRow, WorkspaceScmLinkRow, work_
 mod scheduling;
 
 mod terminal;
-pub use terminal::CLAUDETTE_TERMINAL_TITLE;
+pub use terminal::OWLROOM_TERMINAL_TITLE;
 
 mod remote;
 
@@ -177,12 +177,12 @@ impl PostDeleteHousekeeping {
 
 impl Database {
     /// Open (or create) the SQLite database at `path` and run any
-    /// pending migrations. Wrapped in a `claudette::db` span at TRACE
+    /// pending migrations. Wrapped in an `owlroom::db` span at TRACE
     /// because Tauri commands open a fresh `Connection` per call —
     /// at INFO/DEBUG this would dominate the file log. Migrations get
     /// their own DEBUG span ([`Database::migrate`]) since they only
     /// fire on first call.
-    #[tracing::instrument(level = "trace", target = "claudette::db", skip_all, fields(path = %path.display()))]
+    #[tracing::instrument(level = "trace", target = "owlroom::db", skip_all, fields(path = %path.display()))]
     ///
     /// Uses a connection again that [`Database::keep_open`] kept.
     pub fn open(path: &Path) -> Result<Self, rusqlite::Error> {
@@ -271,7 +271,7 @@ impl Database {
 
     #[tracing::instrument(
         level = "debug",
-        target = "claudette::db",
+        target = "owlroom::db",
         skip_all,
         fields(migration_count = MIGRATIONS.len()),
     )]
@@ -301,7 +301,7 @@ impl Database {
 
         self.conn.execute_batch("PRAGMA auto_vacuum=INCREMENTAL;")?;
         tracing::info!(
-            target: "claudette::db",
+            target: "owlroom::db",
             "converting database to incremental auto-vacuum; running one-time VACUUM"
         );
         self.conn.execute_batch("VACUUM;")?;
@@ -358,7 +358,7 @@ impl Database {
             Ok(_) => {}
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::db",
+                    target: "owlroom::db",
                     error = %e,
                     "freelist probe failed; skipping opportunistic reclaim"
                 );
@@ -403,7 +403,7 @@ impl Database {
             [],
         ) {
             tracing::warn!(
-                target: "claudette::db",
+                target: "owlroom::db",
                 error = %e,
                 "orphan checkpoint blob GC skipped"
             );
@@ -413,7 +413,7 @@ impl Database {
     fn best_effort_incremental_vacuum(&self, max_pages: i64) {
         if let Err(e) = self.incremental_vacuum(max_pages) {
             tracing::warn!(
-                target: "claudette::db",
+                target: "owlroom::db",
                 max_pages,
                 error = %e,
                 "incremental vacuum skipped"
@@ -520,7 +520,7 @@ impl Database {
                     // subsequent boot.
                     drop(tx);
                     tracing::warn!(
-                        target: "claudette::db",
+                        target: "owlroom::db",
                         migration_id = m.id,
                         error = %e,
                         "migration skipped: schema object already present; marking applied"
@@ -971,7 +971,7 @@ mod tests {
     #[test]
     fn test_fresh_file_db_uses_incremental_auto_vacuum() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
 
         let db = Database::open(&path).unwrap();
 
@@ -987,7 +987,7 @@ mod tests {
     #[test]
     fn test_existing_file_db_defers_auto_vacuum_conversion_until_maintenance() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         {
             let conn = Connection::open(&path).unwrap();
             conn.execute_batch(
@@ -1016,7 +1016,7 @@ mod tests {
     #[test]
     fn test_explicit_maintenance_converts_existing_file_db_to_incremental_auto_vacuum() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         {
             let conn = Connection::open(&path).unwrap();
             conn.execute_batch(
@@ -1042,7 +1042,7 @@ mod tests {
     #[test]
     fn test_open_does_not_incrementally_vacuum_converted_db() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         let freelist_before = {
             let db = Database::open(&path).unwrap();
             db.conn()
@@ -1068,7 +1068,7 @@ mod tests {
     #[test]
     fn test_full_auto_vacuum_db_is_left_unchanged() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         {
             let conn = Connection::open(&path).unwrap();
             conn.execute_batch(
@@ -1171,6 +1171,24 @@ mod tests {
             new_value, "new-value",
             "explicit new-id override must not be clobbered by INSERT OR IGNORE",
         );
+    }
+
+    #[test]
+    fn settings_under_the_old_name_of_the_app_are_kept() {
+        let db = Database::open_in_memory().unwrap();
+        db.conn()
+            .execute_batch(
+                "INSERT INTO app_settings (key, value) VALUES \
+                 ('claudette_mcp_enabled', 'true'), \
+                 ('claudette_terminal_enabled', 'false');",
+            )
+            .unwrap();
+        let sql = include_str!("../migrations/20261225032101_owlroom_setting_names.sql");
+        db.conn().execute_batch(sql).unwrap();
+        let read = |key: &str| db.get_app_setting(key).unwrap();
+        assert_eq!(read("owlroom_mcp_enabled").as_deref(), Some("true"));
+        assert_eq!(read("owlroom_terminal_enabled").as_deref(), Some("false"));
+        assert_eq!(read("claudette_mcp_enabled"), None);
     }
 
     const END_REASON_MIGRATION: &str = "20261208143541_agent_session_end_reason";

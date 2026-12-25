@@ -1,7 +1,7 @@
 /**
  * Detect file paths inside a plain-text string so a markdown
  * post-processor can wrap them in clickable links. The link target uses
- * a custom `claudettepath:` URI so the markdown `<a>` override knows to
+ * a custom `owlroompath:` URI so the markdown `<a>` override knows to
  * route the click into the workspace file opener instead of treating it as
  * a web URL — and so rehype-sanitize doesn't strip it as an unsafe protocol
  * (we extend the allowed-scheme list in `markdown.ts`).
@@ -276,32 +276,32 @@ export function stripFileLineSuffix(path: string): string {
 }
 
 /**
- * Match an absolute path that sits under a Claudette-managed git worktree
- * directory (`~/.claudette/workspaces/<project>/<workspace>/<rest>`) and
+ * Match an absolute path that sits under an Owlroom-managed git worktree
+ * directory (`~/.owlroom/workspaces/<project>/<workspace>/<rest>`) and
  * capture the `<rest>` portion — the file's path relative to its worktree
  * root. Used to recognize cross-worktree references: a plan or chat message
  * authored in one workspace that mentions paths under a sibling workspace
  * of the same repository.
  */
-const CLAUDETTE_WORKTREE_RELATIVE_REGEX =
-  /\/\.claudette\/workspaces\/[^/]+\/[^/]+\/(.+)$/;
+const OWLROOM_WORKTREE_RELATIVE_REGEX =
+  /\/\.(?:owlroom|claudette)\/workspaces\/[^/]+\/[^/]+\/(.+)$/;
 
 /**
- * If `path` points inside a Claudette-managed worktree directory, return
+ * If `path` points inside an Owlroom-managed worktree directory, return
  * the workspace-relative file path; otherwise return `null`. Because every
  * worktree of a given repo shares the same file structure, the returned
  * relative path is also the equivalent file in any other worktree of that
  * repo — including the one the user is currently viewing.
  *
  * Captures containing `..` traversal segments are rejected so a path like
- * `~/.claudette/workspaces/proj/ws/../other` doesn't slip past callers'
+ * `~/.owlroom/workspaces/proj/ws/../other` doesn't slip past callers'
  * parent-traversal guards as a bare `../other` workspace-relative path.
  */
-export function extractClaudetteWorktreeRelativePath(
+export function extractOwlroomWorktreeRelativePath(
   path: string,
 ): string | null {
   const normalized = path.replace(/\\/g, "/");
-  const captured = normalized.match(CLAUDETTE_WORKTREE_RELATIVE_REGEX)?.[1];
+  const captured = normalized.match(OWLROOM_WORKTREE_RELATIVE_REGEX)?.[1];
   if (!captured) return null;
   if (
     captured === ".." ||
@@ -318,7 +318,7 @@ export function formatFilePathDisplayLabel(path: string): string {
   const target = parseFilePathTarget(path);
   const normalizedPath = target.path.replace(/\\/g, "/");
   const displayPath =
-    extractClaudetteWorktreeRelativePath(normalizedPath) ??
+    extractOwlroomWorktreeRelativePath(normalizedPath) ??
     normalizedPath.split("/").filter(Boolean).pop() ??
     normalizedPath;
   const rangeSuffix = formatFilePathRangeSuffix(target);
@@ -461,11 +461,11 @@ export function detectFileReferences(text: string): FilePathMatch[] {
  *  to route clicks into the Tauri `open_in_editor` command.
  *
  *  No hyphen on purpose — hast-util-sanitize's URL parser scans the
- *  scheme portion strictly and a `claudette-path:foo` URL was being
+ *  scheme portion strictly and an `owlroom-path:foo` URL was being
  *  emitted with an empty href in practice. A single-token scheme name
  *  matches the ABNF for `URI-scheme` and survives sanitization
  *  unconditionally once added to `protocols.href`. */
-export const FILE_PATH_SCHEME = "claudettepath:";
+export const FILE_PATH_SCHEME = "owlroompath:";
 
 export function encodeFilePathHref(path: string): string {
   // encodeURI keeps slashes/backslashes legible in the DOM (helpful for
@@ -478,7 +478,7 @@ export function decodeFilePathHref(href: string): string | null {
   if (!href.startsWith(FILE_PATH_SCHEME)) return null;
   const tail = href.slice(FILE_PATH_SCHEME.length);
   // `decodeURI` throws `URIError` on malformed percent-encoding (e.g. a
-  // dangling `%` or invalid `%x` pair). A bad `claudettepath:` link in
+  // dangling `%` or invalid `%x` pair). A bad `owlroompath:` link in
   // assistant markdown shouldn't be able to crash the click handler or
   // the markdown render — fall back to the raw, undecoded tail so the
   // caller still has *something* to pass to `open_in_editor`. The

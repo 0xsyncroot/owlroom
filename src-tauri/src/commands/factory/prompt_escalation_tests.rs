@@ -5,15 +5,15 @@ use std::sync::Arc;
 
 use chrono::Duration as Span;
 
-use claudette::db::Database;
-use claudette::factory::orchestration as orch;
-use claudette::factory::prompt_escalation::{
+use owlroom::db::Database;
+use owlroom::factory::orchestration as orch;
+use owlroom::factory::prompt_escalation::{
     DEFAULT_PROMPT_ESCALATION_SECONDS, PROMPT_ESCALATED, PROMPT_ESCALATION_SETTING,
 };
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::runs::{self, PlanRun, plan_run};
-use claudette::factory::state::{self as fstate, NewFactory, NewTask};
-use claudette::model::{
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::runs::{self, PlanRun, plan_run};
+use owlroom::factory::state::{self as fstate, NewFactory, NewTask};
+use owlroom::model::{
     AgentStatus, Factory, FactoryEvent, FactoryPermissions, FactoryRun, Repository, RoleKind,
     RunStatus, Workspace, WorkspaceStatus,
 };
@@ -40,7 +40,7 @@ fn workspace(id: &str) -> Workspace {
         id: id.into(),
         repository_id: "r1".into(),
         name: id.into(),
-        branch_name: format!("claudette/{id}"),
+        branch_name: format!("owlroom/{id}"),
         worktree_path: Some(format!("/tmp/{id}")),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -50,13 +50,13 @@ fn workspace(id: &str) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&Repository {
         id: "r1".into(),
@@ -155,9 +155,7 @@ impl Fx {
                 role_id: "implement-routine".into(),
                 agent: Default::default(),
                 permission: Some("full".into()),
-                deadline_at: Some(claudette::factory::stall::stamp(
-                    Utc::now() + Span::hours(3),
-                )),
+                deadline_at: Some(owlroom::factory::stall::stamp(Utc::now() + Span::hours(3))),
                 choice_reason: None,
                 parent_run_id: None,
                 case_insensitive_paths: false,
@@ -315,7 +313,7 @@ async fn a_prompt_the_lead_answered_is_not_escalated() {
             &f.factory.id,
             run.task_id.as_deref(),
             Some(&run.id),
-            claudette::model::FactoryEventKind::Note,
+            owlroom::model::FactoryEventKind::Note,
             "Lead answered question",
             Some(&serde_json::json!({
                 "event": orch::LEAD_RESPONDED, "run_id": run.id, "request_id": "req-1",

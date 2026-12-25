@@ -14,7 +14,7 @@
  * wrong column. Subsequent CUP-positioned writes from PSReadLine land at
  * the correct column, leaving the off-by-one character as a "ghost" copy.
  *
- * The fix is to load `@xterm/addon-unicode11` on every Terminal Claudette
+ * The fix is to load `@xterm/addon-unicode11` on every Terminal Owlroom
  * creates and switch `term.unicode.activeVersion` to `"11"`, which makes
  * xterm.js's width tables agree with PSReadLine. The addon requires the
  * proposed-API channel, which means `allowProposedApi: true` must also be

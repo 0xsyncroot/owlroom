@@ -36,7 +36,7 @@ export interface ClaudeCodeUsage {
 // -----------------------------------------------------------------------------
 // Multi-provider snapshot shape (returned by `get_session_usage`).
 //
-// Mirrors `claudette::usage::{UsageSnapshot, UsageBucket}` on the Rust side.
+// Mirrors `owlroom::usage::{UsageSnapshot, UsageBucket}` on the Rust side.
 // One snapshot per chat session, with the data source chosen by backend kind:
 //  - Anthropic family → OAuth subscription buckets (local-aggregate when the
 //    session has no Pro/Max OAuth login, e.g. API-key auth)
@@ -82,7 +82,7 @@ export interface UsageSnapshot {
 }
 
 /** Account-level sources the Usage panel queries through
- *  `get_account_usage`. Mirrors `claudette::usage::AccountUsageProvider`.
+ *  `get_account_usage`. Mirrors `owlroom::usage::AccountUsageProvider`.
  *  Claude is read separately through `get_claude_code_usage`. */
 export type AccountUsageProvider = "codex" | "antigravity";
 

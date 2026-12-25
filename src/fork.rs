@@ -433,7 +433,7 @@ fn copy_history(
 
         // Copy snapshot files so rollback in the fork can restore to this
         // checkpoint. Without this, snapshot-only checkpoints (the norm
-        // since Claudette migrated away from git-commit checkpoints) would
+        // since Owlroom migrated away from git-commit checkpoints) would
         // have neither a commit nor file data to restore from in the fork.
         //
         // Dedupe-aware fork: when the source row already has a
@@ -630,8 +630,8 @@ fn resolve_claude_projects_dir(
 /// convention (used as the directory name under `~/.claude/projects/`).
 ///
 /// Claude CLI replaces both path separators (`/`, `\`) AND `.` with `-`
-/// when building the slug, so a worktree under `~/.claudette/...`
-/// produces a directory like `-Users-...--claudette-...` (note the double
+/// when building the slug, so a worktree under `~/.owlroom/...`
+/// produces a directory like `-Users-...--owlroom-...` (note the double
 /// dash from `/.`). Missing the `.` — as this function did originally —
 /// silently routes the JSONL copy at a non-existent directory and turns
 /// every fork into a fresh Claude session.
@@ -868,7 +868,7 @@ mod tests {
     }
 
     // Fork's name/branch/path allocator now delegates to
-    // `claudette::workspace_alloc::allocate_workspace_name`, which has its
+    // `owlroom::workspace_alloc::allocate_workspace_name`, which has its
     // own comprehensive collision tests in `workspace_alloc::tests`:
     //
     //   - `allocation_uses_base_name_when_available`        (no-collision)
@@ -894,13 +894,13 @@ mod tests {
     fn claude_project_slug_replaces_dots() {
         // Regression pin for the second-order bug discovered during
         // post-fix UAT: Claude CLI's slug replaces `.` with `-` too,
-        // which Claudette worktrees (under `~/.claudette/...`) hit
-        // unconditionally because of the leading dot in `.claudette`.
-        // Previously slugged to `-Users-alice-.claudette-...` which
+        // which Owlroom worktrees (under `~/.owlroom/...`) hit
+        // unconditionally because of the leading dot in `.owlroom`.
+        // Previously slugged to `-Users-alice-.owlroom-...` which
         // did not match the on-disk dir Claude CLI actually created.
         assert_eq!(
-            claude_project_slug("/Users/alice/.claudette/workspaces/repo/ws"),
-            "-Users-alice--claudette-workspaces-repo-ws"
+            claude_project_slug("/Users/alice/.owlroom/workspaces/repo/ws"),
+            "-Users-alice--owlroom-workspaces-repo-ws"
         );
         // Multiple dots collapse independently — `.local/.config/file`
         // becomes `-local--config-file`. Mirrors Claude CLI behaviour
@@ -1032,9 +1032,9 @@ mod tests {
 
     #[test]
     fn copy_claude_session_handles_dot_dir_paths() {
-        // Regression pin: Claudette stores every worktree under
-        // `~/.claudette/...`. Pre-fix, the slug function only replaced
-        // path separators — so the `.` in `.claudette` survived and the
+        // Regression pin: Owlroom stores every worktree under
+        // `~/.owlroom/...`. Pre-fix, the slug function only replaced
+        // path separators — so the `.` in `.owlroom` survived and the
         // computed source/dest paths missed the on-disk directory Claude
         // CLI actually wrote, returning `Ok(false)` even when the
         // transcript existed. End-to-end UAT caught this; that's exactly
@@ -1057,28 +1057,28 @@ mod tests {
             .unwrap();
 
         let projects = tempfile::tempdir().unwrap();
-        let src_wt = "/Users/alice/.claudette/workspaces/repo/src";
-        let new_wt = "/Users/alice/.claudette/workspaces/repo/src-fork";
+        let src_wt = "/Users/alice/.owlroom/workspaces/repo/src";
+        let new_wt = "/Users/alice/.owlroom/workspaces/repo/src-fork";
         write_fake_jsonl(projects.path(), src_wt, "claude-sid-DOTS", "X");
 
         let resumed =
             copy_claude_session(&db, &src_sid, &dst_sid, src_wt, new_wt, projects.path()).unwrap();
         assert!(
             resumed,
-            "fork must resume sessions for .claudette-style paths — slug must replace '.'"
+            "fork must resume sessions for .owlroom-style paths — slug must replace '.'"
         );
         let copied = projects
             .path()
             .join(claude_project_slug(new_wt))
             .join("claude-sid-DOTS.jsonl");
         assert!(copied.exists());
-        // The slug must have collapsed `/.claudette` → `--claudette`,
+        // The slug must have collapsed `/.owlroom` → `--owlroom`,
         // matching Claude CLI's on-disk layout.
         assert!(
             copied
                 .to_string_lossy()
-                .contains("-Users-alice--claudette-workspaces-repo-src-fork"),
-            "slug missing `--claudette` collapse: {}",
+                .contains("-Users-alice--owlroom-workspaces-repo-src-fork"),
+            "slug missing `--owlroom` collapse: {}",
             copied.display()
         );
     }
@@ -1370,8 +1370,8 @@ mod tests {
     //
     // These cover the CLAUDE_CONFIG_DIR-aware-lookup bug. Pre-fix,
     // `claude_projects_dir` hardcoded `~/.claude/projects`, so every fork
-    // launched from a Claudette dev instance (which sets
-    // `CLAUDE_CONFIG_DIR=/tmp/claudette-dev/<run>/claude-config` to
+    // launched from an Owlroom dev instance (which sets
+    // `CLAUDE_CONFIG_DIR=/tmp/owlroom-dev/<run>/claude-config` to
     // isolate transcripts) silently found no JSONL at the home-dir
     // location and degraded to "fresh session" — losing the parent's
     // conversation. The bug shipped to prod too: any user who sets

@@ -68,7 +68,7 @@
     "error": "Lecture impossible : {{message}}"
   },
   "copy": {
-    "label": "Copier au format .claudette.json",
+    "label": "Copier au format .owlroom.json",
     "hint": "Validez-le et chaque fabrique du projet démarre avec cette revue.",
     "done": "Bloc de revue copié.",
     "failed": "Copie impossible : {{message}}"

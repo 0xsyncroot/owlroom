@@ -1,11 +1,11 @@
-//! Wire types for Claudette's request/response protocols.
+//! Wire types for Owlroom's request/response protocols.
 //!
 //! Both the local-IPC channel (`src-tauri/src/ipc.rs`) and the existing
-//! WebSocket server (`claudette-server`) speak a line-delimited
+//! WebSocket server (`owlroom-server`) speak a line-delimited
 //! JSON-RPC-inspired envelope: a request `{"id", "method", "params"}` and
 //! a response `{"id", "result"}` or `{"id", "error": {"code", "message"}}`.
 //! The shapes match JSON-RPC 2.0 layout but intentionally omit the
-//! `"jsonrpc": "2.0"` discriminator field — every Claudette client
+//! `"jsonrpc": "2.0"` discriminator field — every Owlroom client
 //! already knows which surface it dialed, and skipping the field keeps
 //! payloads compact for the local socket use case. Strict JSON-RPC 2.0
 //! servers won't be drop-in compatible without that field; if you need
@@ -114,8 +114,8 @@ impl RpcResponse {
 /// out-of-band documentation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Capabilities {
-    /// Wire-protocol identifier — `"claudette-ipc"` (local socket) or
-    /// `"claudette-ws"` (remote WebSocket). Lets a single client speak to
+    /// Wire-protocol identifier — `"owlroom-ipc"` (local socket) or
+    /// `"owlroom-ws"` (remote WebSocket). Lets a single client speak to
     /// both surfaces and short-circuit on mismatched expectations.
     pub protocol: String,
     /// Protocol version. Bumped on backwards-incompatible wire changes.
@@ -123,7 +123,7 @@ pub struct Capabilities {
     /// App version that owns this surface (e.g. `"0.21.0"`).
     pub app_version: String,
     /// Sorted list of method names this surface accepts. Useful for
-    /// `claudette-cli capabilities` to print a discovery list, and for
+    /// `owlroom-cli capabilities` to print a discovery list, and for
     /// future tab-completion.
     pub methods: Vec<String>,
 }

@@ -69,11 +69,11 @@ describe("singleLabel", () => {
 
   it("names a session that Claude opened, not one that it could not open", () => {
     const open = (status: "done" | "failed") =>
-      tool("1", "mcp__coclaude__open_session", { name: "Analysis", task: "Read" }, { status });
+      tool("1", "mcp__owlroom-lead__open_session", { name: "Analysis", task: "Read" }, { status });
     expect(single(open("done"))).toBe("Opened Analysis");
     expect(single(open("failed"))).toBeNull();
     // The name was taken.
-    const second = tool("1", "mcp__coclaude__open_session", { name: "Analysis", task: "Read" }, {
+    const second = tool("1", "mcp__owlroom-lead__open_session", { name: "Analysis", task: "Read" }, {
       result: 'Opened. Its name is "Analysis 2".',
     });
     expect(single(second)).toBe("Opened Analysis 2");

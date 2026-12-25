@@ -7,7 +7,7 @@
 ///   Terminal ◀──TCP──────── debug server ◀──event── webview (emit result)
 ///
 /// The port defaults to 19432 but can be overridden via the
-/// `CLAUDETTE_DEBUG_PORT` env var so multiple dev instances can run side-by-side.
+/// `OWLROOM_DEBUG_PORT` env var so multiple dev instances can run side-by-side.
 use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Listener, Manager};
@@ -17,7 +17,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 const DEFAULT_DEBUG_PORT: u16 = 19432;
 
 fn debug_port() -> u16 {
-    std::env::var("CLAUDETTE_DEBUG_PORT")
+    std::env::var("OWLROOM_DEBUG_PORT")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(DEFAULT_DEBUG_PORT)
@@ -43,11 +43,11 @@ async fn eval_in_webview(app: &AppHandle, js: &str) -> Result<String, String> {
     // Wrap user JS so it:
     //  1. Evaluates the code in an async IIFE
     //  2. Stringifies the result
-    //  3. Calls back via window.__CLAUDETTE_INVOKE__ (set by services/tauri.ts in dev)
+    //  3. Calls back via window.__OWLROOM_INVOKE__ (set by services/tauri.ts in dev)
     let wrapped = format!(
         r#"(async () => {{
-  const __invoke = window.__CLAUDETTE_INVOKE__;
-  if (!__invoke) {{ console.error('[debug] __CLAUDETTE_INVOKE__ not set'); return; }}
+  const __invoke = window.__OWLROOM_INVOKE__;
+  if (!__invoke) {{ console.error('[debug] __OWLROOM_INVOKE__ not set'); return; }}
   try {{
     const __r = await (async () => {{ {js} }})();
     const __s = (typeof __r === 'string') ? __r : JSON.stringify(__r, null, 2);
@@ -108,18 +108,18 @@ pub async fn debug_eval_result(
 }
 
 /// Start the debug TCP eval server on 127.0.0.1. Port is 19432 by default,
-/// or `$CLAUDETTE_DEBUG_PORT` when set.
+/// or `$OWLROOM_DEBUG_PORT` when set.
 /// Call this from the Tauri `setup()` hook.
 pub fn start_debug_server(app: AppHandle) {
     let port = debug_port();
     tauri::async_runtime::spawn(async move {
         let listener = match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
             Ok(l) => {
-                tracing::info!(target: "claudette::debug", port, "eval server listening on 127.0.0.1");
+                tracing::info!(target: "owlroom::debug", port, "eval server listening on 127.0.0.1");
                 l
             }
             Err(e) => {
-                tracing::warn!(target: "claudette::debug", port, error = %e, "failed to start eval server");
+                tracing::warn!(target: "owlroom::debug", port, error = %e, "failed to start eval server");
                 return;
             }
         };
@@ -128,7 +128,7 @@ pub fn start_debug_server(app: AppHandle) {
             let (mut stream, _addr) = match listener.accept().await {
                 Ok(conn) => conn,
                 Err(e) => {
-                    tracing::warn!(target: "claudette::debug", error = %e, "accept failed");
+                    tracing::warn!(target: "owlroom::debug", error = %e, "accept failed");
                     continue;
                 }
             };
@@ -143,7 +143,7 @@ pub fn start_debug_server(app: AppHandle) {
                 let mut buf = Vec::with_capacity(4096);
                 // Cap input at 1 MB to prevent accidental runaway allocations.
                 if let Err(e) = (&mut stream).take(1024 * 1024).read_to_end(&mut buf).await {
-                    tracing::warn!(target: "claudette::debug", error = %e, "read failed");
+                    tracing::warn!(target: "owlroom::debug", error = %e, "read failed");
                     return;
                 }
 

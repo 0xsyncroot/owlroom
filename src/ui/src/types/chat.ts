@@ -61,7 +61,7 @@ export interface ChatAttachment {
   height: number | null;
   size_bytes: number;
   /** Whether the user composed this attachment or the agent delivered it via
-   *  `mcp__claudette__send_to_user`. Defaults to `"user"` for legacy rows. */
+   *  `mcp__owlroom__send_to_user`. Defaults to `"user"` for legacy rows. */
   origin?: "user" | "agent";
   /** For `origin === "agent"`: the MCP tool_use_id this delivery belongs to,
    *  if known. v1 leaves this null; reserved for future per-tool-call grouping. */
@@ -69,7 +69,7 @@ export interface ChatAttachment {
 }
 
 /** Payload of the `agent-attachment-created` Tauri event. The Rust bridge
- *  emits this whenever the agent calls `mcp__claudette__send_to_user`.
+ *  emits this whenever the agent calls `mcp__owlroom__send_to_user`.
  *
  *  Both ids are needed: `workspace_id` lets the listener decide whether the
  *  event is for the active workspace at all, and `chat_session_id` is the
@@ -84,7 +84,7 @@ export interface AgentAttachmentEvent {
 }
 
 /** A finished-work conclusion the agent presented via the
- *  `mcp__claudette__present_conclusion` MCP tool. Persisted in the
+ *  `mcp__owlroom__present_conclusion` MCP tool. Persisted in the
  *  `agent_conclusions` table and rendered inline as a conclusion card.
  *
  *  Snake_case to match the rest of the chat domain (`ChatMessage`,
@@ -103,7 +103,7 @@ export interface AgentConclusion {
 }
 
 /** Payload of the `agent-conclusion-created` Tauri event — emitted whenever the
- *  agent calls `mcp__claudette__present_conclusion`. The payload IS the
+ *  agent calls `mcp__owlroom__present_conclusion`. The payload IS the
  *  `AgentConclusion` itself (the Rust bridge emits the serialized row). */
 export type AgentConclusionEvent = AgentConclusion;
 

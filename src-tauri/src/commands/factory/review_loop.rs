@@ -1,6 +1,6 @@
 //! The owner's side of a task's review loop: the round table the task
 //! drawer reads, the answer to a loop that stopped to ask, and a task's
-//! own loop. Thin: parse, call `claudette::factory::review_rounds`, then
+//! own loop. Thin: parse, call `owlroom::factory::review_rounds`, then
 //! announce the factory and wake its lead. Owner surface only: there is no
 //! agent tool for any of these (the IPC methods are owner-only).
 
@@ -8,13 +8,13 @@ use std::path::Path;
 
 use tauri::{AppHandle, State};
 
-use claudette::db::Database;
-use claudette::factory::FactoryError;
-use claudette::factory::review_loop::LoopInput;
-use claudette::factory::review_rounds::{
+use owlroom::db::Database;
+use owlroom::factory::FactoryError;
+use owlroom::factory::review_loop::LoopInput;
+use owlroom::factory::review_rounds::{
     self as rounds, AnswerOutcome, LoopAnswer, ReviewRoundDetail,
 };
-use claudette::model::FactoryEvent;
+use owlroom::model::FactoryEvent;
 
 use super::manage::{CmdResult, FactoryHost, TauriHost};
 use crate::state::AppState;

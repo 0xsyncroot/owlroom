@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::slash_commands;
-use claudette::slash_commands::claude::{ListedCommand, claude_commands, most_used_first};
+use owlroom::db::Database;
+use owlroom::slash_commands;
+use owlroom::slash_commands::claude::{ListedCommand, claude_commands, most_used_first};
 
 use crate::state::AppState;
 
@@ -38,11 +38,11 @@ pub async fn list_slash_commands(
             let acp_cmds = ps.acp_available_commands().await;
             if !acp_cmds.is_empty() {
                 let source = match ps.kind() {
-                    claudette::agent::AgentHarnessKind::AntigravityAcp => "antigravity",
+                    owlroom::agent::AgentHarnessKind::AntigravityAcp => "antigravity",
                     _ => "acp",
                 };
                 slash_commands::merge_acp_slash_commands(&mut commands, &acp_cmds, source);
-            } else if ps.kind() == claudette::agent::AgentHarnessKind::AntigravityAcp {
+            } else if ps.kind() == owlroom::agent::AgentHarnessKind::AntigravityAcp {
                 slash_commands::merge_acp_slash_commands(
                     &mut commands,
                     &slash_commands::antigravity_builtin_slash_commands(),

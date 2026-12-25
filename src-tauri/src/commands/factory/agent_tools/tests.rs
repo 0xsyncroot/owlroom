@@ -5,14 +5,14 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use claudette::agent_mcp::tools::factory::{
+use owlroom::agent_mcp::tools::factory::{
     self as t, LEAD_TOOLS, REPORT_SUBMIT, codes, definitions, reviewer_report_submit_example,
 };
-use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::runs;
-use claudette::factory::state::{self as fstate, NewFactory, NewTask};
-use claudette::model::{
+use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::runs;
+use owlroom::factory::state::{self as fstate, NewFactory, NewTask};
+use owlroom::model::{
     AgentStatus, Factory, FactoryEventKind, FactoryRun, FactoryTask, Repository, RunStatus,
     TaskStage, Workspace, WorkspaceStatus,
 };
@@ -33,7 +33,7 @@ struct Manager {
 }
 
 impl ManageHost for Manager {
-    fn membership(&self) -> Option<&claudette::factory::membership::Membership> {
+    fn membership(&self) -> Option<&owlroom::factory::membership::Membership> {
         None
     }
 
@@ -55,7 +55,7 @@ impl ManageHost for Manager {
         &self,
         _: &str,
         _: String,
-        _: &claudette::model::RecipeAgent,
+        _: &owlroom::model::RecipeAgent,
         _: &str,
     ) -> Result<(), String> {
         unreachable!()
@@ -123,7 +123,7 @@ fn workspace(id: &str) -> Workspace {
         id: id.into(),
         repository_id: "r1".into(),
         name: id.into(),
-        branch_name: format!("claudette/{id}"),
+        branch_name: format!("owlroom/{id}"),
         worktree_path: Some(format!("/tmp/{id}")),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -133,7 +133,7 @@ fn workspace(id: &str) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
@@ -185,7 +185,7 @@ fn factory(db: &Database, lead_ws: &str, name: &str) -> (Factory, String) {
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&repo(&dir.path().to_string_lossy()))
         .unwrap();
@@ -850,8 +850,8 @@ async fn a_second_review_round_surfaces_review_in_progress_to_the_lead() {
     // Two reviewers on A's review role.
     let mut factory = fstate::get_factory(&fx.db(), &fx.a.id).unwrap();
     for role in &mut factory.recipe.roles {
-        if role.kind == claudette::model::RoleKind::Review {
-            let agent = |b: &str| claudette::model::RecipeAgent {
+        if role.kind == owlroom::model::RoleKind::Review {
+            let agent = |b: &str| owlroom::model::RecipeAgent {
                 backend_id: Some(b.into()),
                 model: Some(format!("{b}-model")),
                 effort: None,
@@ -1057,14 +1057,14 @@ async fn an_owner_task_on_a_paused_or_held_factory_is_not_sent_until_it_may_be()
 
     // Resumed, but the owner had stopped the lead: still held.
     fstate::resume_factory(&fx.db(), &fx.a.id).unwrap();
-    claudette::factory::lead_hold::hold_wakes(&fx.db(), &fx.a).unwrap();
+    owlroom::factory::lead_hold::hold_wakes(&fx.db(), &fx.a).unwrap();
     assert_eq!(
         wake::deliver_with(&fx.host, &fx.a.id).await.unwrap(),
         Delivery::Held
     );
     assert!(lead_sends(&fx, lead).is_empty());
 
-    claudette::factory::lead_hold::release_wakes(&fx.db(), &fx.a, "resume").unwrap();
+    owlroom::factory::lead_hold::release_wakes(&fx.db(), &fx.a, "resume").unwrap();
     assert_eq!(
         wake::deliver_with(&fx.host, &fx.a.id).await.unwrap(),
         Delivery::Sent
@@ -1135,10 +1135,10 @@ async fn lead_inspects_and_answers_subagent_prompts_and_respects_review_ceiling(
     let run_id = spawned["run_id"].as_str().unwrap().to_string();
     let worker_session = spawned["chat_session_id"].as_str().unwrap().to_string();
 
-    claudette::factory::orchestration::set_attention_for_prompt(
+    owlroom::factory::orchestration::set_attention_for_prompt(
         &fx.db(),
         &run_id,
-        &claudette::factory::orchestration::AttentionPrompt {
+        &owlroom::factory::orchestration::AttentionPrompt {
             request_id: "req-q1".into(),
             kind: "question".into(),
             tool_name: "AskUserQuestion".into(),
@@ -1236,7 +1236,7 @@ async fn lead_inspects_and_answers_subagent_prompts_and_respects_review_ceiling(
                     .as_ref()
                     .and_then(|d| d.get("event"))
                     .and_then(|v| v.as_str())
-                    == Some(claudette::factory::orchestration::LEAD_RESPONDED)
+                    == Some(owlroom::factory::orchestration::LEAD_RESPONDED)
         })
         .collect();
     assert_eq!(responded_events.len(), 2);
@@ -1266,7 +1266,7 @@ async fn lead_inspects_and_answers_subagent_prompts_and_respects_review_ceiling(
     fx.call(
         &worker_session,
         t::REPORT_SUBMIT,
-        json!({ "report": claudette::agent_mcp::tools::factory::definitions()
+        json!({ "report": owlroom::agent_mcp::tools::factory::definitions()
             .into_iter()
             .find(|d| d.name == t::REPORT_SUBMIT)
             .unwrap()
@@ -1341,10 +1341,10 @@ async fn run_respond_on_codex_synthetic_plan_dispatches_continuation_for_approve
     let initial_sends = fx.fake.sends().len();
 
     let seed_synthetic_plan = |request_id: &str| {
-        claudette::factory::orchestration::set_attention_for_prompt(
+        owlroom::factory::orchestration::set_attention_for_prompt(
             &fx.db(),
             &run_id,
-            &claudette::factory::orchestration::AttentionPrompt {
+            &owlroom::factory::orchestration::AttentionPrompt {
                 request_id: request_id.into(),
                 kind: "plan".into(),
                 tool_name: "ExitPlanMode".into(),

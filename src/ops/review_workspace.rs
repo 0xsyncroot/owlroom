@@ -242,12 +242,12 @@ pub(super) fn pull_refs(provider: &str, number: u64) -> (String, String) {
     if provider.contains("gitlab") {
         (
             format!("refs/merge-requests/{number}/head"),
-            format!("refs/claudette/mr/{number}"),
+            format!("refs/owlroom/mr/{number}"),
         )
     } else {
         (
             format!("refs/pull/{number}/head"),
-            format!("refs/claudette/pr/{number}"),
+            format!("refs/owlroom/pr/{number}"),
         )
     }
 }

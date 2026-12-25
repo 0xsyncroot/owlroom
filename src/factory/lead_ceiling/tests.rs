@@ -89,7 +89,7 @@ fn judge_command(
 const LEAD_MAY: &[(&str, bool, bool)] = &[
     ("pytest", false, false),
     ("cargo test", false, false),
-    ("cargo test -p claudette 2>&1 | tail -n 50", false, false),
+    ("cargo test -p owlroom 2>&1 | tail -n 50", false, false),
     ("git commit -m wip", false, false),
     ("git commit -m \"fix: rm the old flag\"", false, false),
     ("git reset --hard", false, false),

@@ -37,7 +37,7 @@ function makeCtx(overrides: Partial<NativeCommandContext> = {}): NativeCommandCo
   return {
     repoId: "repo-1",
     openPluginSettings: vi.fn<(intent: Partial<PluginSettingsIntent>) => void>(),
-    repository: { name: "claudette", path: "/tmp/repos/claudette" },
+    repository: { name: "owlroom", path: "/tmp/repos/owlroom" },
     workspace: { branch: "feat/review-cmds", worktreePath: "/tmp/wt/review-cmds" },
     repoDefaultBranch: "origin/main",
     openSettings: vi.fn<(section?: string) => void>(),
@@ -377,8 +377,8 @@ describe("review workflow native handlers", () => {
         expect(result.kind).toBe("expand");
         if (result.kind !== "expand") throw new Error("expected expand");
         expect(result.canonicalName).toBe(name);
-        expect(result.prompt).toContain("claudette");
-        expect(result.prompt).toContain("/tmp/repos/claudette");
+        expect(result.prompt).toContain("owlroom");
+        expect(result.prompt).toContain("/tmp/repos/owlroom");
         expect(result.prompt).toContain("/tmp/wt/review-cmds");
         expect(result.prompt).toContain("feat/review-cmds");
         expect(result.prompt).toContain("origin/main");
@@ -426,14 +426,14 @@ describe("review workflow native handlers", () => {
 
       it("omits individual missing fields but keeps populated ones", async () => {
         const ctx = makeCtx({
-          repository: { name: "claudette", path: "/tmp/repos/claudette" },
+          repository: { name: "owlroom", path: "/tmp/repos/owlroom" },
           workspace: { branch: "feat/x", worktreePath: null },
           repoDefaultBranch: null,
         });
         const handler = resolveNativeHandler(name)!;
         const result = await handler.execute(ctx, "");
         if (result.kind !== "expand") throw new Error("expected expand");
-        expect(result.prompt).toContain("claudette");
+        expect(result.prompt).toContain("owlroom");
         expect(result.prompt).toContain("feat/x");
         expect(result.prompt).not.toContain("Worktree:");
         expect(result.prompt).not.toContain("Repo default branch");
@@ -1503,7 +1503,7 @@ describe("init native handler", () => {
 
   it("expands with repo, branch, worktree, and default-branch context", async () => {
     const ctx = makeCtx({
-      repository: { name: "claudette", path: "/Users/me/Projects/claudette" },
+      repository: { name: "owlroom", path: "/Users/me/Projects/owlroom" },
       workspace: { branch: "feat/init-help", worktreePath: "/Users/me/wt/init-help" },
       repoDefaultBranch: "origin/main",
     });
@@ -1514,8 +1514,8 @@ describe("init native handler", () => {
     expect(result.canonicalName).toBe("init");
     expect(result.prompt).toContain("CLAUDE.md");
     expect(result.prompt).toContain("Workspace context:");
-    expect(result.prompt).toContain("- Repository: claudette");
-    expect(result.prompt).toContain("- Repository path: /Users/me/Projects/claudette");
+    expect(result.prompt).toContain("- Repository: owlroom");
+    expect(result.prompt).toContain("- Repository path: /Users/me/Projects/owlroom");
     expect(result.prompt).toContain("- Worktree: /Users/me/wt/init-help");
     expect(result.prompt).toContain("- Current branch: feat/init-help");
     expect(result.prompt).toContain("- Repo default branch (hint): origin/main");

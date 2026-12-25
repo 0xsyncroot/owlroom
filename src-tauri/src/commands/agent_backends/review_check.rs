@@ -1,9 +1,9 @@
 //! Whether a review could run on a chosen model, found the way a run finds
 //! its backend ([`super::resolve_backend_runtime`]) but without starting one.
 
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendKind};
-use claudette::db::Database;
-use claudette::pr_review::model::{ReviewModelIssue, backend_issue, may_be_claude_model};
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendKind};
+use owlroom::db::Database;
+use owlroom::pr_review::model::{ReviewModelIssue, backend_issue, may_be_claude_model};
 use serde_json::Value;
 
 use super::codex_gate::{
@@ -98,8 +98,8 @@ fn known_backends(db: &Database) -> Result<Vec<AgentBackendConfig>, String> {
 mod tests {
     use super::*;
     use crate::commands::agent_backends::config::save_backend_configs;
-    use claudette::agent_backend::AgentBackendConfig;
-    use claudette::pr_review::model::ReviewModelIssueCode as Code;
+    use owlroom::agent_backend::AgentBackendConfig;
+    use owlroom::pr_review::model::ReviewModelIssueCode as Code;
 
     fn db() -> Database {
         let db = Database::open_in_memory().unwrap();

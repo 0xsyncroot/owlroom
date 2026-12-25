@@ -6,17 +6,17 @@ use futures::stream::{self, StreamExt};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use claudette::db::{Database, WorkspaceScmLinkRow};
-use claudette::mcp_supervisor::McpSupervisor;
-use claudette::plugin_runtime::PluginError;
-use claudette::plugin_runtime::host_api::WorkspaceInfo;
-use claudette::scm::auto_archive::{self, AutoArchiveVerdict, ObservedPr};
-use claudette::scm::current_user::CURRENT_USER_OPERATION;
-use claudette::scm::detect;
-use claudette::scm::repo_list::{
+use owlroom::db::{Database, WorkspaceScmLinkRow};
+use owlroom::mcp_supervisor::McpSupervisor;
+use owlroom::plugin_runtime::PluginError;
+use owlroom::plugin_runtime::host_api::WorkspaceInfo;
+use owlroom::scm::auto_archive::{self, AutoArchiveVerdict, ObservedPr};
+use owlroom::scm::current_user::CURRENT_USER_OPERATION;
+use owlroom::scm::detect;
+use owlroom::scm::repo_list::{
     RepoListEntry, build_repo_list_entry, persist_repo_list_entry, seed_repo_lists_from_db,
 };
-use claudette::scm::types::{
+use owlroom::scm::types::{
     CiCheck, CiCheckStatus, CiFailureLog, CiOverallStatus, Issue, IssueScope, PullRequest,
     PullRequestScope, pull_request_list_limit,
 };
@@ -72,8 +72,8 @@ struct ScmPollSettingsSnapshot {
 /// DB lookup result for workspace + repo + manual provider override.
 /// Extracted to avoid repeating this pattern in every command.
 struct WorkspaceContext {
-    workspace: claudette::model::Workspace,
-    repo: claudette::model::Repository,
+    workspace: owlroom::model::Workspace,
+    repo: owlroom::model::Repository,
     manual_override: Option<String>,
     /// The pull request a review workspace reviews. Its own branch is not the
     /// pull request's, so its status is looked up by number.
@@ -119,9 +119,9 @@ async fn lookup_workspace_context(
     // the stored value so SCM lookups still proceed.
     if ctx.workspace.in_project {
         // The user changes branches there, and none is stored.
-        claudette::workspace_sync::show_branch(&mut ctx.workspace);
+        owlroom::workspace_sync::show_branch(&mut ctx.workspace);
     } else if let Some(worktree) = ctx.workspace.worktree_path.clone()
-        && let Ok(actual) = claudette::git::current_branch(&worktree).await
+        && let Ok(actual) = owlroom::git::current_branch(&worktree).await
         && actual != ctx.workspace.branch_name
     {
         if let Ok(db) = Database::open(db_path) {
@@ -177,7 +177,7 @@ pub async fn get_scm_provider(
         return Ok(Some(provider.clone()));
     }
 
-    let remote_url = claudette::git::get_remote_url(&repo_path, default_remote.as_deref())
+    let remote_url = owlroom::git::get_remote_url(&repo_path, default_remote.as_deref())
         .await
         .ok();
     if let Some(url) = remote_url {
@@ -294,7 +294,7 @@ pub async fn load_scm_detail(
 
     if let Some(ref e) = error {
         tracing::warn!(
-            target: "claudette::scm",
+            target: "owlroom::scm",
             workspace_id = %workspace_id,
             branch = %cache_key.1,
             provider = %provider_name,
@@ -462,7 +462,7 @@ const PROJECT_VIEW_ISSUES_PRS_ENABLED_KEY: &str = "project_view_issues_prs_enabl
 /// Default number of items requested from the plugin per list operation.
 /// Sized to cover the "Show all" expander (`ALL_VISIBLE_LIMIT = 50` on the
 /// frontend) so the user never sees fewer rows than what would fit. Beyond
-/// 50 the UI links out to the provider's web list — Claudette is not an
+/// 50 the UI links out to the provider's web list — Owlroom is not an
 /// issue tracker.
 const REPO_LIST_DEFAULT_LIMIT: u32 = 50;
 
@@ -532,7 +532,7 @@ fn read_project_view_flag(db: &Database) -> bool {
 pub(crate) async fn resolve_repo_provider(
     state: &AppState,
     repo_id: &str,
-) -> Result<(Option<String>, claudette::model::Repository), String> {
+) -> Result<(Option<String>, owlroom::model::Repository), String> {
     let (manual_override, repo) = {
         let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
         let key = format!("repo:{repo_id}:scm_provider");
@@ -554,7 +554,7 @@ pub(crate) async fn resolve_repo_provider(
     // an error here — the project view simply doesn't render the panel
     // when there's no provider.
     let provider_name =
-        match claudette::git::get_remote_url(&repo.path, repo.default_remote.as_deref()).await {
+        match owlroom::git::get_remote_url(&repo.path, repo.default_remote.as_deref()).await {
             Ok(url) => {
                 let registry = state.plugins.read().await;
                 detect::detect_provider(&url, &registry.plugins)
@@ -564,7 +564,7 @@ pub(crate) async fn resolve_repo_provider(
     Ok((provider_name, repo))
 }
 
-pub(crate) fn make_workspace_info_for_repo(repo: &claudette::model::Repository) -> WorkspaceInfo {
+pub(crate) fn make_workspace_info_for_repo(repo: &owlroom::model::Repository) -> WorkspaceInfo {
     // Project-view aggregation has no associated workspace — synthesize a
     // WorkspaceInfo that points the plugin's host.exec at the repo's main
     // checkout. The Lua plugins only read worktree_path / repo_path /
@@ -836,7 +836,7 @@ pub async fn create_workspace_scm_link(
         url,
         title,
         created_at: String::new(),
-        purpose: claudette::db::work_purpose(),
+        purpose: owlroom::db::work_purpose(),
         reviewed_sha: None,
         reviewed_at: None,
         review_head_sha: None,
@@ -886,7 +886,7 @@ fn deserialize_list_tolerant<T: serde::de::DeserializeOwned>(
             Ok(v) => out.push(v),
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     kind = %kind,
                     index = idx,
                     error = %e,
@@ -953,7 +953,7 @@ async fn resolve_provider_async(
         return Ok(Some(provider.clone()));
     }
 
-    let remote_url = claudette::git::get_remote_url(repo_path, default_remote)
+    let remote_url = owlroom::git::get_remote_url(repo_path, default_remote)
         .await
         .map_err(|e| e.to_string())?;
     let registry = state.plugins.read().await;
@@ -981,8 +981,8 @@ struct ScmFetchOutcome {
 /// `ci_checks: vec![]`) when the call succeeded and explicitly reported no
 /// data.
 fn merge_scm_results(
-    prs_result: Result<serde_json::Value, claudette::plugin_runtime::PluginError>,
-    ci_result: Result<serde_json::Value, claudette::plugin_runtime::PluginError>,
+    prs_result: Result<serde_json::Value, owlroom::plugin_runtime::PluginError>,
+    ci_result: Result<serde_json::Value, owlroom::plugin_runtime::PluginError>,
     branch: &str,
     previous: Option<&ScmCacheEntry>,
 ) -> ScmFetchOutcome {
@@ -1059,11 +1059,11 @@ fn scm_cache_entry_fresh(
     true
 }
 
-async fn workspace_head_sha(workspace: &claudette::model::Workspace) -> Option<String> {
+async fn workspace_head_sha(workspace: &owlroom::model::Workspace) -> Option<String> {
     let worktree = workspace.worktree_path.as_deref()?;
-    match claudette::git::commit_of(std::path::Path::new(worktree)) {
+    match owlroom::git::commit_of(std::path::Path::new(worktree)) {
         Some(commit) => Some(commit),
-        None => claudette::git::head_commit(worktree).await.ok(),
+        None => owlroom::git::head_commit(worktree).await.ok(),
     }
 }
 
@@ -1125,12 +1125,12 @@ async fn seed_scm_cache_from_db(db_path: &std::path::Path, cache: &crate::state:
         Ok(db) => match db.load_all_scm_status_cache() {
             Ok(rows) => rows,
             Err(e) => {
-                tracing::warn!(target: "claudette::scm", error = %e, "failed to load SCM cache from DB on seed");
+                tracing::warn!(target: "owlroom::scm", error = %e, "failed to load SCM cache from DB on seed");
                 return;
             }
         },
         Err(e) => {
-            tracing::warn!(target: "claudette::scm", error = %e, "failed to open DB for SCM cache seed");
+            tracing::warn!(target: "owlroom::scm", error = %e, "failed to open DB for SCM cache seed");
             return;
         }
     };
@@ -1206,7 +1206,7 @@ async fn persist_scm_cache(
 
     match Database::open(db_path) {
         Ok(db) => {
-            if let Err(e) = db.upsert_scm_status_cache(&claudette::db::ScmStatusCacheRow {
+            if let Err(e) = db.upsert_scm_status_cache(&owlroom::db::ScmStatusCacheRow {
                 workspace_id: key.workspace_id.to_string(),
                 repo_id: cache_map_key.0,
                 branch_name: cache_map_key.1,
@@ -1217,7 +1217,7 @@ async fn persist_scm_cache(
                 fetched_at: String::new(),
             }) {
                 tracing::warn!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     workspace_id = %key.workspace_id,
                     error = %e,
                     "failed to persist SCM cache"
@@ -1225,13 +1225,13 @@ async fn persist_scm_cache(
             }
         }
         Err(e) => {
-            tracing::warn!(target: "claudette::scm", error = %e, "failed to open DB for SCM cache persistence");
+            tracing::warn!(target: "owlroom::scm", error = %e, "failed to open DB for SCM cache persistence");
         }
     }
 }
 
 pub(super) async fn fetch_branch_scm_results(
-    registry: &claudette::plugin_runtime::PluginRegistry,
+    registry: &owlroom::plugin_runtime::PluginRegistry,
     scm_semaphore: &tokio::sync::Semaphore,
     provider_name: &str,
     branch: &str,
@@ -1271,8 +1271,8 @@ pub(super) async fn fetch_branch_scm_results(
 }
 
 fn make_workspace_info(
-    workspace: &claudette::model::Workspace,
-    repo: &claudette::model::Repository,
+    workspace: &owlroom::model::Workspace,
+    repo: &owlroom::model::Repository,
 ) -> WorkspaceInfo {
     WorkspaceInfo {
         id: workspace.id.clone(),
@@ -1310,7 +1310,7 @@ async fn resolve_provider_for_polling(
         return Ok(Some(provider.clone()));
     }
 
-    let remote_url = claudette::git::get_remote_url(repo_path, default_remote)
+    let remote_url = owlroom::git::get_remote_url(repo_path, default_remote)
         .await
         .map_err(|e| e.to_string())?;
     let registry = app_state.plugins.read().await;
@@ -1413,7 +1413,7 @@ async fn poll_workspace_scm(app_state: &AppState, workspace_id: &str) -> Option<
 
     if let Some(ref e) = error {
         tracing::warn!(
-            target: "claudette::scm",
+            target: "owlroom::scm",
             workspace_id = %workspace_id,
             branch = %cache_key.1,
             provider = %provider_name,
@@ -1465,14 +1465,14 @@ async fn seed_workspace_activity_from_db(
     let db = match Database::open(db_path) {
         Ok(db) => db,
         Err(e) => {
-            tracing::warn!(target: "claudette::scm", error = %e, "failed to open DB for workspace activity seed");
+            tracing::warn!(target: "owlroom::scm", error = %e, "failed to open DB for workspace activity seed");
             return;
         }
     };
     let rows = match db.workspace_last_activity_seconds_ago() {
         Ok(rows) => rows,
         Err(e) => {
-            tracing::warn!(target: "claudette::scm", error = %e, "workspace activity query failed");
+            tracing::warn!(target: "owlroom::scm", error = %e, "workspace activity query failed");
             return;
         }
     };
@@ -1536,8 +1536,8 @@ fn parse_ci_auto_fix_cooldown_seconds(raw: Option<String>) -> u64 {
 /// Whether the background SCM loop should poll this workspace at all. A
 /// sleeping workspace is skipped entirely, which also keeps archive-on-merge
 /// and CI auto-fix (both driven off this loop's results) from acting on it.
-fn is_scm_pollable(ws: &claudette::model::Workspace) -> bool {
-    ws.status == claudette::model::WorkspaceStatus::Active
+fn is_scm_pollable(ws: &owlroom::model::Workspace) -> bool {
+    ws.status == owlroom::model::WorkspaceStatus::Active
         && !ws.sleeping
         && ws
             .worktree_path
@@ -1548,10 +1548,10 @@ fn is_scm_pollable(ws: &claudette::model::Workspace) -> bool {
 /// Under what name the last state of a workspace's checks is remembered. All
 /// that work in the project's own folder see those of the branch there, so
 /// that one failure starts one session to fix it, not one for each of them.
-fn checks_of(ws: &claudette::model::Workspace) -> String {
+fn checks_of(ws: &owlroom::model::Workspace) -> String {
     match ws.in_project {
         true => {
-            let branch = claudette::workspace_sync::branch_of(ws);
+            let branch = owlroom::workspace_sync::branch_of(ws);
             format!("{}\n{branch}", ws.repository_id)
         }
         false => ws.id.clone(),
@@ -1559,7 +1559,7 @@ fn checks_of(ws: &claudette::model::Workspace) -> String {
 }
 
 fn load_scm_poll_settings_snapshot(db: &Database) -> ScmPollSettingsSnapshot {
-    let active_workspaces: Vec<claudette::model::Workspace> = db
+    let active_workspaces: Vec<owlroom::model::Workspace> = db
         .list_workspaces()
         .unwrap_or_default()
         .into_iter()
@@ -1773,7 +1773,7 @@ pub fn start_scm_polling(app_handle: tauri::AppHandle) {
 
             if !due.is_empty() {
                 tracing::debug!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     due_count = due.len(),
                     selected = selected_snapshot.as_deref().unwrap_or("none"),
                     running_count = running_workspaces.len(),
@@ -1840,7 +1840,7 @@ pub fn start_scm_polling(app_handle: tauri::AppHandle) {
                             .unwrap_or_default();
                         match auto_archive::evaluate(pr, created_at, observed_before.as_ref()) {
                             AutoArchiveVerdict::Archive => {
-                                tracing::info!(target: "claudette::scm", workspace_id = %ws_id, pr_number = pr.number, "PR merged — auto-archiving workspace");
+                                tracing::info!(target: "owlroom::scm", workspace_id = %ws_id, pr_number = pr.number, "PR merged — auto-archiving workspace");
                                 auto_archive_workspace(
                                     &handle,
                                     &app_state,
@@ -1857,11 +1857,11 @@ pub fn start_scm_polling(app_handle: tauri::AppHandle) {
                                 let already_seen_merged =
                                     observed_before.as_ref().is_some_and(|prev| {
                                         prev.number == pr.number
-                                            && prev.state == claudette::scm::types::PrState::Merged
+                                            && prev.state == owlroom::scm::types::PrState::Merged
                                     });
                                 if !already_seen_merged {
                                     tracing::info!(
-                                        target: "claudette::scm",
+                                        target: "owlroom::scm",
                                         workspace_id = %ws_id,
                                         pr_number = pr.number,
                                         branch = %pr.branch,
@@ -1883,7 +1883,7 @@ pub fn start_scm_polling(app_handle: tauri::AppHandle) {
                     if ci_auto_fix_enabled {
                         let checks_of = settings.checks_of.get(&ws_id).unwrap_or(&ws_id);
                         let current_status =
-                            claudette::scm::types::derive_overall_ci_status(&detail.ci_checks);
+                            owlroom::scm::types::derive_overall_ci_status(&detail.ci_checks);
                         // Read without holding the guard across the factory
                         // lookup below, which opens SQLite.
                         let (prev_status, prev_triggered) = {
@@ -1925,7 +1925,7 @@ pub fn start_scm_polling(app_handle: tauri::AppHandle) {
 
                         if should_create_auto_fix {
                             tracing::info!(
-                                target: "claudette::scm",
+                                target: "owlroom::scm",
                                 workspace_id = %ws_id,
                                 "CI failure detected — creating auto-fix session"
                             );
@@ -2093,7 +2093,7 @@ fn should_start_ci_auto_fix(
     }
     if crate::commands::factory::manage::in_running_factory(db_path, workspace_id) {
         tracing::debug!(
-            target: "claudette::scm",
+            target: "owlroom::scm",
             workspace_id,
             "CI auto-fix skipped for a factory workspace"
         );
@@ -2123,7 +2123,7 @@ async fn auto_create_ci_fix_session(
         Ok(ctx) => ctx,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::scm",
+                target: "owlroom::scm",
                 workspace_id,
                 error = %e,
                 "CI auto-fix failed to lookup workspace context"
@@ -2151,16 +2151,16 @@ async fn auto_create_ci_fix_session(
                     failure_logs = logs;
                 }
             }
-            Err(claudette::plugin_runtime::PluginError::OperationNotSupported(_)) => {
+            Err(owlroom::plugin_runtime::PluginError::OperationNotSupported(_)) => {
                 tracing::info!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     provider,
                     "CI auto-fix plugin does not support ci_failure_logs; degrading to check names only"
                 );
             }
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     provider,
                     error = %e,
                     "CI auto-fix failed to fetch failure logs"
@@ -2182,7 +2182,7 @@ async fn auto_create_ci_fix_session(
             Ok(session) => session.id,
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     workspace_id,
                     error = %e,
                     "CI auto-fix failed to create chat session"
@@ -2192,7 +2192,7 @@ async fn auto_create_ci_fix_session(
         },
         Err(e) => {
             tracing::warn!(
-                target: "claudette::scm",
+                target: "owlroom::scm",
                 workspace_id,
                 error = %e,
                 "CI auto-fix failed to open DB"
@@ -2214,7 +2214,7 @@ async fn auto_create_ci_fix_session(
 
     if let Err(e) = handle.emit("ci-auto-fix-session-created", payload) {
         tracing::warn!(
-            target: "claudette::scm",
+            target: "owlroom::scm",
             workspace_id,
             session_id,
             error = %e,
@@ -2225,7 +2225,7 @@ async fn auto_create_ci_fix_session(
         {
             Ok(()) => {
                 tracing::info!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     workspace_id,
                     session_id,
                     "CI auto-fix archived session after emit failure"
@@ -2233,7 +2233,7 @@ async fn auto_create_ci_fix_session(
             }
             Err(archive_err) => {
                 tracing::warn!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     workspace_id,
                     session_id,
                     error = %archive_err,
@@ -2246,7 +2246,7 @@ async fn auto_create_ci_fix_session(
         return true;
     }
     tracing::info!(
-        target: "claudette::scm",
+        target: "owlroom::scm",
         workspace_id,
         session_id,
         failed_check_count = failed_check_names.len(),
@@ -2267,13 +2267,13 @@ async fn auto_create_ci_fix_session(
 /// Whether PR auto-archive may remove `workspace_id`: never the lead or a
 /// worker workspace of an active or paused factory (D27, D29).
 fn auto_archive_allowed(db: &Database, workspace_id: &str) -> bool {
-    if let Err(e) = claudette::ops::workspace::check_removable(db, workspace_id) {
-        tracing::info!(target: "claudette::scm", workspace_id, error = %e, "declining auto-archive");
+    if let Err(e) = owlroom::ops::workspace::check_removable(db, workspace_id) {
+        tracing::info!(target: "owlroom::scm", workspace_id, error = %e, "declining auto-archive");
         return false;
     }
     if crate::commands::factory::manage::in_running_factory_in(db, workspace_id) {
         tracing::info!(
-            target: "claudette::scm",
+            target: "owlroom::scm",
             workspace_id,
             "declining auto-archive for a factory workspace"
         );
@@ -2306,7 +2306,7 @@ async fn auto_archive_workspace(
         let db = match Database::open(&app_state.db_path) {
             Ok(db) => db,
             Err(e) => {
-                tracing::warn!(target: "claudette::scm", error = %e, "failed to open DB for auto-archive");
+                tracing::warn!(target: "owlroom::scm", error = %e, "failed to open DB for auto-archive");
                 return;
             }
         };
@@ -2375,12 +2375,12 @@ async fn auto_archive_workspace(
 
     // Remove worktree (async — must happen outside the DB block)
     if let (Some(wt_path), Some(repo_path)) = (&wt_path, &repo_path) {
-        let _ = claudette::git::remove_worktree(repo_path, wt_path, false).await;
+        let _ = owlroom::git::remove_worktree(repo_path, wt_path, false).await;
     }
 
     // Delete the local branch when the setting is enabled.
     if delete_record && let Some(repo_path) = &repo_path {
-        let _ = claudette::git::branch_delete(repo_path, &branch_name).await;
+        let _ = owlroom::git::branch_delete(repo_path, &branch_name).await;
     }
 
     // Stop any running agents for sessions belonging to this workspace.
@@ -2400,7 +2400,7 @@ async fn auto_archive_workspace(
             .collect()
     };
     for pid in pids_to_stop {
-        let _ = claudette::agent::stop_agent(pid).await;
+        let _ = owlroom::agent::stop_agent(pid).await;
     }
 
     // Now that async cleanup is done, persist the archive/delete mutation.
@@ -2417,7 +2417,7 @@ async fn auto_archive_workspace(
                 let archived = db
                     .update_workspace_status(
                         &ws_id,
-                        &claudette::model::WorkspaceStatus::Archived,
+                        &owlroom::model::WorkspaceStatus::Archived,
                         None,
                     )
                     .is_ok();
@@ -2436,7 +2436,7 @@ async fn auto_archive_workspace(
 
     if !mutation_ok {
         tracing::warn!(
-            target: "claudette::scm",
+            target: "owlroom::scm",
             workspace_id = %ws_id,
             workspace_name = %ws_name,
             "DB mutation failed while auto-archiving workspace"
@@ -2488,7 +2488,7 @@ async fn auto_archive_workspace(
     }
     let _ = handle.emit("workspace-auto-archived", payload);
     tracing::info!(
-        target: "claudette::scm",
+        target: "owlroom::scm",
         workspace_id = %ws_id,
         workspace_name = %ws_name,
         action = %verb,
@@ -2499,8 +2499,8 @@ async fn auto_archive_workspace(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::plugin_runtime::PluginError;
-    use claudette::scm::types::{CiCheckStatus, PrState};
+    use owlroom::plugin_runtime::PluginError;
+    use owlroom::scm::types::{CiCheckStatus, PrState};
 
     #[test]
     fn only_issue_links_need_the_project_view_flag() {
@@ -2717,7 +2717,7 @@ mod tests {
     #[tokio::test]
     async fn scm_fetch_lock_is_shared_per_repo_branch() {
         let dir = tempfile::tempdir().unwrap();
-        let plugins = claudette::plugin_runtime::PluginRegistry::discover(dir.path());
+        let plugins = owlroom::plugin_runtime::PluginRegistry::discover(dir.path());
         let state = AppState::new(
             dir.path().join("db.sqlite"),
             dir.path().join("worktrees"),
@@ -2737,7 +2737,7 @@ mod tests {
     #[tokio::test]
     async fn scm_fetch_lock_prunes_idle_entries() {
         let dir = tempfile::tempdir().unwrap();
-        let plugins = claudette::plugin_runtime::PluginRegistry::discover(dir.path());
+        let plugins = owlroom::plugin_runtime::PluginRegistry::discover(dir.path());
         let state = AppState::new(
             dir.path().join("db.sqlite"),
             dir.path().join("worktrees"),
@@ -2767,9 +2767,9 @@ mod tests {
     }
 
     /// Build a minimal `Repository` fixture for DB tests. We can't reuse
-    /// `claudette::db::test_support::make_repo` because it's `pub(crate)`.
-    fn fixture_repo(id: &str, path: &str) -> claudette::model::Repository {
-        claudette::model::Repository {
+    /// `owlroom::db::test_support::make_repo` because it's `pub(crate)`.
+    fn fixture_repo(id: &str, path: &str) -> owlroom::model::Repository {
+        owlroom::model::Repository {
             id: id.into(),
             path: path.into(),
             name: id.into(),
@@ -2790,30 +2790,30 @@ mod tests {
         }
     }
 
-    fn fixture_workspace(id: &str, repo_id: &str, branch: &str) -> claudette::model::Workspace {
-        claudette::model::Workspace {
+    fn fixture_workspace(id: &str, repo_id: &str, branch: &str) -> owlroom::model::Workspace {
+        owlroom::model::Workspace {
             id: id.into(),
             repository_id: repo_id.into(),
             name: id.into(),
             branch_name: branch.into(),
             worktree_path: None,
-            status: claudette::model::WorkspaceStatus::Active,
-            agent_status: claudette::model::AgentStatus::Idle,
+            status: owlroom::model::WorkspaceStatus::Active,
+            agent_status: owlroom::model::AgentStatus::Idle,
             status_line: String::new(),
             created_at: String::new(),
             sort_order: 0,
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         }
     }
 
     #[test]
     fn ci_auto_fix_skips_factory_workspaces_only() {
-        use claudette::factory::state::{self as fs, NewFactory, NewTask};
+        use owlroom::factory::state::{self as fs, NewFactory, NewTask};
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&fixture_repo("r1", "/tmp/repo1"))
             .unwrap();
@@ -2829,7 +2829,7 @@ mod tests {
                 lead_session_id: None,
                 name: "F".into(),
                 goal: String::new(),
-                recipe: claudette::factory::recipe::default_recipe(),
+                recipe: owlroom::factory::recipe::default_recipe(),
                 permissions: Default::default(),
                 max_workers: 1,
                 budget_usd: None,
@@ -2855,7 +2855,7 @@ mod tests {
         assert!(!should_start_ci_auto_fix(false, &db_path, "plain"));
 
         // A review workspace's failing checks are the author's to fix.
-        let link = claudette::db::NewReviewLink {
+        let link = owlroom::db::NewReviewLink {
             number: 7,
             url: "u",
             title: "t",
@@ -2868,9 +2868,9 @@ mod tests {
 
     #[test]
     fn auto_archive_never_removes_a_running_factorys_lead() {
-        use claudette::factory::state::{self as fs, NewFactory};
+        use owlroom::factory::state::{self as fs, NewFactory};
         let dir = tempfile::tempdir().unwrap();
-        let db = Database::open(&dir.path().join("claudette.db")).unwrap();
+        let db = Database::open(&dir.path().join("owlroom.db")).unwrap();
         db.insert_repository(&fixture_repo("r1", "/tmp/repo1"))
             .unwrap();
         for ws in ["lead", "plain"] {
@@ -2885,7 +2885,7 @@ mod tests {
                 lead_session_id: None,
                 name: "F".into(),
                 goal: String::new(),
-                recipe: claudette::factory::recipe::default_recipe(),
+                recipe: owlroom::factory::recipe::default_recipe(),
                 permissions: Default::default(),
                 max_workers: 1,
                 budget_usd: None,
@@ -2896,15 +2896,15 @@ mod tests {
         .unwrap();
         assert!(!auto_archive_allowed(&db, "lead"));
         assert!(auto_archive_allowed(&db, "plain"));
-        claudette::factory::lead::complete_factory_with_lead(&db, &factory.id).unwrap();
+        owlroom::factory::lead::complete_factory_with_lead(&db, &factory.id).unwrap();
         assert!(auto_archive_allowed(&db, "lead"));
     }
 
     #[test]
     fn pr_auto_archive_skips_worker_workspace_of_active_or_paused_factory() {
-        use claudette::factory::runs::{PlanRun, mark_running, plan_run};
-        use claudette::factory::state::{self as fs, NewFactory, NewTask, create_task};
-        use claudette::model::{RecipeAgent, RoleKind};
+        use owlroom::factory::runs::{PlanRun, mark_running, plan_run};
+        use owlroom::factory::state::{self as fs, NewFactory, NewTask, create_task};
+        use owlroom::model::{RecipeAgent, RoleKind};
 
         let db = Database::open_in_memory().unwrap();
         db.insert_repository(&fixture_repo("r1", "/tmp/repo1"))
@@ -2925,7 +2925,7 @@ mod tests {
                 lead_session_id: None,
                 name: "F".into(),
                 goal: String::new(),
-                recipe: claudette::factory::recipe::default_recipe(),
+                recipe: owlroom::factory::recipe::default_recipe(),
                 permissions: Default::default(),
                 max_workers: 1,
                 budget_usd: None,
@@ -2970,13 +2970,13 @@ mod tests {
         assert!(!auto_archive_allowed(&db, "worker"));
 
         // Completed factory: worker workspace behaves as ordinary again.
-        claudette::factory::runs::settle_run(
+        owlroom::factory::runs::settle_run(
             &db,
             &run.id,
-            claudette::factory::runs::RunOutcome::Stopped { reason: None },
+            owlroom::factory::runs::RunOutcome::Stopped { reason: None },
         )
         .unwrap();
-        claudette::factory::lead::complete_factory_with_lead(&db, &factory.id).unwrap();
+        owlroom::factory::lead::complete_factory_with_lead(&db, &factory.id).unwrap();
         assert!(auto_archive_allowed(&db, "worker"));
     }
 
@@ -3032,7 +3032,7 @@ mod tests {
 
     #[tokio::test]
     async fn repo_list_entry_tracks_hit_limit_through_a_failed_refresh() {
-        let cache = claudette::scm::repo_list::RepoScmListsCache::new();
+        let cache = owlroom::scm::repo_list::RepoScmListsCache::new();
         let key = ("r1".to_string(), "pull_requests:open".to_string());
         let rows = serde_json::json!([{"number": 1}, {"number": 2}]);
 
@@ -3061,7 +3061,7 @@ mod tests {
     #[tokio::test]
     async fn seed_hydrates_in_memory_cache_from_sqlite() {
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&fixture_repo("r1", "/tmp/repo1"))
             .unwrap();
@@ -3069,7 +3069,7 @@ mod tests {
             .unwrap();
 
         let pr = make_pr("feature/seed", 123);
-        let row = claudette::db::ScmStatusCacheRow {
+        let row = owlroom::db::ScmStatusCacheRow {
             workspace_id: "w1".into(),
             repo_id: "r1".into(),
             branch_name: "feature/seed".into(),
@@ -3105,7 +3105,7 @@ mod tests {
     #[tokio::test]
     async fn seed_skips_rows_with_null_pr_json() {
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&fixture_repo("r1", "/tmp/repo1"))
             .unwrap();
@@ -3113,7 +3113,7 @@ mod tests {
             .unwrap();
 
         // Row representing "we polled and there's no PR for this branch".
-        let row = claudette::db::ScmStatusCacheRow {
+        let row = owlroom::db::ScmStatusCacheRow {
             workspace_id: "w1".into(),
             repo_id: "r1".into(),
             branch_name: "feature/none".into(),
@@ -3234,7 +3234,7 @@ mod tests {
 #[cfg(test)]
 mod ci_auto_fix_tests {
     use super::*;
-    use claudette::scm::types::{CiCheck, CiCheckStatus, CiFailureLog, PrState, PullRequest};
+    use owlroom::scm::types::{CiCheck, CiCheckStatus, CiFailureLog, PrState, PullRequest};
 
     fn make_check(name: &str, status: CiCheckStatus) -> CiCheck {
         CiCheck {

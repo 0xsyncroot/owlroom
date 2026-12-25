@@ -53,7 +53,7 @@ async fn rename_workspace(host: &dyn ClaudeHost, id: &str, title: &str) {
         }
         Ok(None) => {}
         Err(e) => {
-            tracing::warn!(target: "claudette::pty", workspace_id = id, "the workspace keeps its name: {e}");
+            tracing::warn!(target: "owlroom::pty", workspace_id = id, "the workspace keeps its name: {e}");
         }
     }
 }

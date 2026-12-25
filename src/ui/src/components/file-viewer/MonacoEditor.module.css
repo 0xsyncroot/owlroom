@@ -34,7 +34,7 @@
   border-radius: var(--radius-sm) !important;
 }
 
-.host :global(.claudette-reveal-line) {
+.host :global(.owlroom-reveal-line) {
   background: rgba(var(--accent-primary-rgb), 0.16);
 }
 

@@ -9,7 +9,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 /// First line of a log whose older output was dropped.
-pub const TRUNCATED_MARKER: &[u8] = b"[claudette: earlier output truncated]\n";
+pub const TRUNCATED_MARKER: &[u8] = b"[owlroom: earlier output truncated]\n";
 
 pub struct TailLog {
     file: File,

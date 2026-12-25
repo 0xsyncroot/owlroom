@@ -114,16 +114,16 @@ describe("SetupScriptBanner", () => {
       toggle.click();
     });
     expect(container.querySelector("pre")?.textContent).toBe("lots of logs");
-    expect(sessionStorage.getItem("claudette.setupScriptBanner.expanded:msg-toggle")).toBe("1");
+    expect(sessionStorage.getItem("owlroom.setupScriptBanner.expanded:msg-toggle")).toBe("1");
     await act(async () => {
       (container.querySelector("button[aria-expanded]") as HTMLButtonElement).click();
     });
     expect(container.querySelector("pre")).toBeNull();
-    expect(sessionStorage.getItem("claudette.setupScriptBanner.expanded:msg-toggle")).toBe("0");
+    expect(sessionStorage.getItem("owlroom.setupScriptBanner.expanded:msg-toggle")).toBe("0");
   });
 
   it("a stored collapse choice overrides the failure default", async () => {
-    sessionStorage.setItem("claudette.setupScriptBanner.expanded:msg-stored", "0");
+    sessionStorage.setItem("owlroom.setupScriptBanner.expanded:msg-stored", "0");
     const container = await render(
       { source: "settings", status: "failed", output: "broke" },
       "msg-stored",

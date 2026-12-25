@@ -44,7 +44,7 @@ export async function scanQr(): Promise<string | null> {
   try {
     // The plugin's `scan` accepts a list of formats. QR is the only
     // one we care about — accepting more formats would let someone
-    // pair a Claudette server by scanning a barcode on a soup can.
+    // pair an Owlroom server by scanning a barcode on a soup can.
     const result = await mod.scan({ formats: [mod.Format.QRCode] });
     return result?.content ?? null;
   } catch (err) {

@@ -1,10 +1,10 @@
 //! A run session's identity through the host: the agent part of its name,
 //! and the model selection the chat UI reads
-//! (`claudette::factory::session_identity`).
+//! (`owlroom::factory::session_identity`).
 
-use claudette::db::Database;
-use claudette::factory::session_identity;
-use claudette::model::RecipeAgent;
+use owlroom::db::Database;
+use owlroom::factory::session_identity;
+use owlroom::model::RecipeAgent;
 
 use super::host::{Host, SendSpec};
 
@@ -30,6 +30,6 @@ pub(super) fn bind_selection(host: &Host, chat_session_id: &str, spec: &SendSpec
                 .map_err(|e| e.to_string())
         });
     if let Err(error) = written {
-        tracing::warn!(target: "claudette::factory", %error, chat_session_id, "could not record a run session's model selection");
+        tracing::warn!(target: "owlroom::factory", %error, chat_session_id, "could not record a run session's model selection");
     }
 }

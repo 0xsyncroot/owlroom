@@ -38,7 +38,7 @@ async fn read(bytes: &[u8], token: &str) -> (RequestLine, Vec<u8>) {
 #[tokio::test]
 async fn a_five_megabyte_publish_with_the_token_is_read_whole() {
     // Worst case for JSON escaping: every byte a control character.
-    let html = "\u{1}".repeat(claudette::documents::rules::MAX_HTML_BYTES);
+    let html = "\u{1}".repeat(owlroom::documents::rules::MAX_HTML_BYTES);
     let bytes = request_with_html(TOKEN, &html);
     assert!(bytes.len() > 29_000_000);
     assert!(bytes.len() as u64 <= MAX_AUTHENTICATED_REQUEST_BYTES);

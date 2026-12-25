@@ -157,7 +157,7 @@ mod tests {
             "data:text/html,<h1>hi</h1>",
             "ftp://example.com/",
             "ms-settings:display",
-            "claudettepath:/tmp/x",
+            "owlroompath:/tmp/x",
         ] {
             assert!(
                 matches!(

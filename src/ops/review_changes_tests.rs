@@ -227,7 +227,7 @@ async fn a_failed_fetch_is_unknown_and_remembered() {
 }
 
 /// Counting must not get in the way of a review being started, which fetches
-/// to `refs/claudette`, nor of anything the user has checked out.
+/// to `refs/owlroom`, nor of anything the user has checked out.
 #[tokio::test]
 async fn counting_writes_no_ref_and_touches_no_worktree() {
     let f = Fixture::new();

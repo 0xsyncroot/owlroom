@@ -193,7 +193,7 @@ export interface ChatSlice {
   ) => void;
   /** Sessions with a repo setup script currently executing, keyed by chat
    *  session id; the value is the user-facing source *label* shown in the
-   *  running banner (`".claudette.json"` for repo config, `"settings"` for the
+   *  running banner (`".owlroom.json"` for repo config, `"settings"` for the
    *  repo setting) — the same spelling the eventual result message renders, not
    *  the raw `"repo"`/`"settings"` source. Lives here rather than as a `System`
    *  message so the post-creation chat-history reload (which replaces

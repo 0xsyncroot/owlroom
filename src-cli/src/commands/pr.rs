@@ -1,7 +1,7 @@
-//! `claudette pr …` — friendly shortcut over the active SCM provider
+//! `owlroom pr …` — friendly shortcut over the active SCM provider
 //! plugin (typically `scm-github`).
 //!
-//! Resolves the workspace from `--workspace` / `$CLAUDETTE_WORKSPACE_ID`,
+//! Resolves the workspace from `--workspace` / `$OWLROOM_WORKSPACE_ID`,
 //! asks the GUI which SCM provider handles that workspace's repository,
 //! then dispatches the matching plugin operation. If no provider is
 //! configured (no SCM plugin matches the remote URL, or the required
@@ -23,8 +23,8 @@ pub enum Action {
     /// List pull requests for the current workspace's branch (or all
     /// open PRs in the repo when `--all` is set).
     List {
-        /// Workspace ID — defaults to `$CLAUDETTE_WORKSPACE_ID`.
-        #[arg(long, env = "CLAUDETTE_WORKSPACE_ID")]
+        /// Workspace ID — defaults to `$OWLROOM_WORKSPACE_ID`.
+        #[arg(long, env = "OWLROOM_WORKSPACE_ID")]
         workspace: String,
         /// List every open PR in the repo, not just those for this branch.
         #[arg(long)]
@@ -34,8 +34,8 @@ pub enum Action {
     Show {
         /// PR number.
         number: u64,
-        /// Workspace ID — defaults to `$CLAUDETTE_WORKSPACE_ID`.
-        #[arg(long, env = "CLAUDETTE_WORKSPACE_ID")]
+        /// Workspace ID — defaults to `$OWLROOM_WORKSPACE_ID`.
+        #[arg(long, env = "OWLROOM_WORKSPACE_ID")]
         workspace: String,
     },
 }
@@ -87,7 +87,7 @@ pub async fn run(action: Action, json: bool) -> Result<(), Box<dyn Error>> {
 /// workspace's branch, and (currently unused but cheap to expose) the
 /// repository id. One `list_workspaces` round-trip plus one
 /// `scm.detect_provider` round-trip — keeping the two split lets
-/// `claudette plugin invoke scm.detect_provider …` callers reuse the
+/// `owlroom plugin invoke scm.detect_provider …` callers reuse the
 /// same IPC method directly.
 struct ResolvedWorkspace {
     provider: String,
@@ -125,7 +125,7 @@ async fn resolve_workspace(
         .and_then(|v| v.as_str())
         .map(String::from)
         .ok_or_else(|| -> Box<dyn Error> {
-            "no SCM provider matches this repository (check `claudette plugin list` \
+            "no SCM provider matches this repository (check `owlroom plugin list` \
              — the matching plugin's CLI may be missing or disabled)"
                 .into()
         })?;

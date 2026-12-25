@@ -8,13 +8,13 @@
 //!
 //! Sessions of other agents (Codex, Antigravity) stay visible, as before.
 
-use claudette::db::Database;
-use claudette::scheduling::ScheduledTask;
+use owlroom::db::Database;
+use owlroom::scheduling::ScheduledTask;
 use serde_json::{Value, json};
 
 use crate::commands::factory::manage::worker_workspaces;
 
-pub(crate) use claudette::claude_sessions::NOT_FOUND;
+pub(crate) use owlroom::claude_sessions::NOT_FOUND;
 
 /// Every param a handler reads a chat session from. All that are present
 /// must be visible: handlers disagree on which spelling wins, so checking
@@ -27,7 +27,7 @@ pub(crate) const SESSION_KEYS: &[&str] = &[
     "sessionId",
     "source_chat_session_id",
     "caller_session_id",
-    "CLAUDETTE_SESSION_ID",
+    "OWLROOM_SESSION_ID",
 ];
 
 /// The same for an attachment.
@@ -269,9 +269,9 @@ pub(crate) fn event_rule(event: &str) -> Option<EventRule> {
         | "chat-system-message"
         | "session-renamed"
         | "workflow-activity-status" => Session,
-        claudette::claude_sessions::activity::ACTIVITY_EVENT => Session,
-        claudette::claude_sessions::overview::OVERVIEW_EVENT => Session,
-        claudette::process_watch::EVENT_NAME => Session,
+        owlroom::claude_sessions::activity::ACTIVITY_EVENT => Session,
+        owlroom::claude_sessions::overview::OVERVIEW_EVENT => Session,
+        owlroom::process_watch::EVENT_NAME => Session,
         crate::commands::chat::child_runs::CHILD_RUN_UPDATED_EVENT => Session,
         _ => return None,
     })
@@ -354,7 +354,7 @@ impl Gate<'_> {
             }
             MethodRule::Proposal => {
                 let session = text("id")
-                    .and_then(|id| claudette::factory::proposal::get(self.db, id).ok())
+                    .and_then(|id| owlroom::factory::proposal::get(self.db, id).ok())
                     .map(|proposal| proposal.chat_session_id);
                 self.require(session.as_deref())?;
             }

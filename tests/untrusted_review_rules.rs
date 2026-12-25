@@ -1,6 +1,6 @@
 //! The fixed rules of a review session reach the agent in an untrusted
-//! workspace too, where Claudette rewrites how it starts the agent
-//! (`claudette::code_trust`), on a new conversation and on a resumed one.
+//! workspace too, where Owlroom rewrites how it starts the agent
+//! (`owlroom::code_trust`), on a new conversation and on a resumed one.
 //!
 //! `claude` and `codex` are stand-ins on `PATH` that record what they are
 //! given. Its own test binary, because the CLI lookup is cached per process.
@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Once;
 use std::time::Duration;
 
-use claudette::agent::{
+use owlroom::agent::{
     AgentSettings, CodexAppServerOptions, CodexAppServerSession, PersistentSession,
 };
 
@@ -32,7 +32,7 @@ done
 /// An untrusted worktree to start an agent in.
 fn untrusted_worktree() -> tempfile::TempDir {
     static ONCE: Once = Once::new();
-    claudette::agent::headless::testing::allow_print_mode();
+    owlroom::agent::headless::testing::allow_print_mode();
     ONCE.call_once(|| {
         let bin = tempfile::tempdir().unwrap().keep();
         for (name, body) in [("claude", CLAUDE), ("codex", CODEX)] {
@@ -50,8 +50,8 @@ fn untrusted_worktree() -> tempfile::TempDir {
     });
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir(dir.path().join(".git")).unwrap();
-    claudette::code_trust::write_marker(dir.path()).unwrap();
-    assert!(claudette::code_trust::trust_at(dir.path()).is_untrusted());
+    owlroom::code_trust::write_marker(dir.path()).unwrap();
+    assert!(owlroom::code_trust::trust_at(dir.path()).is_untrusted());
     dir
 }
 
@@ -132,6 +132,6 @@ async fn codex_gets_the_rules_in_an_untrusted_workspace() {
             .find(|request: &serde_json::Value| request["method"] == method)
             .unwrap_or_else(|| panic!("no {method}: {requests}"));
         assert_eq!(thread["params"]["developerInstructions"], RULES);
-        claudette::agent::stop_agent(session.pid()).await.unwrap();
+        owlroom::agent::stop_agent(session.pid()).await.unwrap();
     }
 }

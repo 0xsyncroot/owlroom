@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// An extra Claude Code account the user signed in to from Claudette.
+/// An extra Claude Code account the user signed in to from Owlroom.
 ///
 /// The system login (whatever `claude` uses with no `CLAUDE_CONFIG_DIR`
 /// override) is not a row: it is the implicit account every workspace uses

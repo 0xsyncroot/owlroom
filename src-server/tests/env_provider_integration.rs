@@ -13,10 +13,10 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use claudette::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
-use claudette::plugin_runtime::PluginRegistry;
-use claudette_server::handler::resolve_workspace_env;
-use claudette_server::ws::ServerState;
+use owlroom::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom_server::handler::resolve_workspace_env;
+use owlroom_server::ws::ServerState;
 
 /// Build a synthetic env-provider plugin in `plugin_dir/env-fixture` that
 /// detects whenever `.envrc` exists in the worktree and exports
@@ -90,13 +90,13 @@ fn make_workspace(repo_id: &str, worktree: &str) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
 /// Store the rows, as the app does: an unknown workspace id is untrusted, and
 /// no provider runs for untrusted code.
-fn insert_rows(db: &claudette::db::Database, repo: &Repository, ws: &Workspace) {
+fn insert_rows(db: &owlroom::db::Database, repo: &Repository, ws: &Workspace) {
     db.insert_repository(repo).unwrap();
     db.insert_workspace(ws).unwrap();
 }
@@ -125,7 +125,7 @@ async fn setup_state_with_envrc() -> (
 
     let db_dir = tempfile::tempdir().unwrap();
     let db_path = db_dir.path().join("test.db");
-    let db = claudette::db::Database::open(&db_path).unwrap();
+    let db = owlroom::db::Database::open(&db_path).unwrap();
 
     let state = Arc::new(ServerState::new_with_plugins(
         db_path,
@@ -182,7 +182,7 @@ async fn server_applies_resolved_env_to_spawned_command() {
     )
     .await;
 
-    let mut cmd = claudette::process::command("sh");
+    let mut cmd = owlroom::process::command("sh");
     cmd.arg("-c").arg("printf '%s' \"$FOO\"");
     // Drop FOO from the parent env so we can't accidentally pass.
     cmd.env_remove("FOO");
@@ -204,7 +204,7 @@ async fn server_without_plugin_registry_returns_empty_env() {
     // and the agent inherits its parent env unchanged.
     let db_dir = tempfile::tempdir().unwrap();
     let db_path = db_dir.path().join("test.db");
-    let db = claudette::db::Database::open(&db_path).unwrap();
+    let db = owlroom::db::Database::open(&db_path).unwrap();
 
     let worktree = tempfile::tempdir().unwrap();
     let state = Arc::new(ServerState::new(db_path, PathBuf::from(worktree.path())));
@@ -248,7 +248,7 @@ async fn server_skips_disabled_provider_per_repo() {
 
     let db_dir = tempfile::tempdir().unwrap();
     let db_path = db_dir.path().join("test.db");
-    let db = claudette::db::Database::open(&db_path).unwrap();
+    let db = owlroom::db::Database::open(&db_path).unwrap();
 
     let state = Arc::new(ServerState::new_with_plugins(
         db_path,
@@ -286,14 +286,14 @@ async fn server_skips_disabled_provider_per_repo() {
 /// workspace, or for one the database can't vouch for.
 #[tokio::test]
 async fn server_runs_no_provider_for_untrusted_code() {
-    use claudette::code_trust::{ENV_UNTRUSTED, SOURCE_BLOCKED};
+    use owlroom::code_trust::{ENV_UNTRUSTED, SOURCE_BLOCKED};
 
     let (state, repo, ws, _pd, _wt, _db_dir) = setup_state_with_envrc().await;
-    let db = claudette::db::Database::open(&state.db_path).unwrap();
+    let db = owlroom::db::Database::open(&state.db_path).unwrap();
     let mut untrusted = ws.clone();
     untrusted.id = "ws-untrusted".into();
     untrusted.name = "from-a-fork".into();
-    untrusted.code_trust = claudette::model::CodeTrust::Untrusted;
+    untrusted.code_trust = owlroom::model::CodeTrust::Untrusted;
     db.insert_workspace(&untrusted).unwrap();
     let mut unknown = ws.clone();
     unknown.id = "ws-unknown".into();

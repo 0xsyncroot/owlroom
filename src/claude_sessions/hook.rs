@@ -21,8 +21,8 @@ use crate::agent_mcp::protocol::{BridgePayload, BridgeRequest};
 /// First argument of the hook process.
 pub const HOOK_FLAG: &str = "--claude-session-hook";
 
-pub(super) const ENV_ADDR: &str = "CLAUDETTE_SESSION_HOOK_ADDR";
-pub(super) const ENV_AUTH: &str = "CLAUDETTE_SESSION_HOOK_AUTH";
+pub(super) const ENV_ADDR: &str = "OWLROOM_SESSION_HOOK_ADDR";
+pub(super) const ENV_AUTH: &str = "OWLROOM_SESSION_HOOK_AUTH";
 
 const EVENTS: &[&str] = &[
     "PermissionRequest",
@@ -442,13 +442,13 @@ mod tests {
             "--x",
         ];
         let args = args.map(str::to_string).to_vec();
-        let got = add_to_settings(args, Some(Path::new("/opt/my app/claudette")));
+        let got = add_to_settings(args, Some(Path::new("/opt/my app/owlroom")));
         assert_eq!(got[2], "--x");
         let settings: Value = serde_json::from_str(&got[1]).unwrap();
         assert_eq!(settings["fastMode"], true);
         assert_eq!(settings["hooks"]["PostToolUse"][0], 1);
         let own = &settings["hooks"]["PostToolUse"][1]["hooks"][0];
-        assert_eq!(own["command"], "/opt/my app/claudette");
+        assert_eq!(own["command"], "/opt/my app/owlroom");
         assert_eq!(own["args"], json!([HOOK_FLAG]));
         for event in EVENTS {
             assert!(settings["hooks"][*event].is_array(), "{event}");

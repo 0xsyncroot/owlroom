@@ -345,7 +345,7 @@ pub(crate) fn claude_transcript_path_in(
 /// Persist a Claude Code custom title for a session transcript.
 ///
 /// Claude Code's Remote Control bridge treats custom titles as explicit and
-/// stops its count-based web title derivation. Claudette uses this to keep
+/// stops its count-based web title derivation. Owlroom uses this to keep
 /// the remote session title aligned with the local chat instead of letting the
 /// web UI retitle on later mixed local/remote turns.
 pub fn persist_claude_custom_title(
@@ -1024,8 +1024,8 @@ mod tests {
     #[test]
     fn test_sanitize_claude_project_path_matches_claude_layout() {
         assert_eq!(
-            sanitize_claude_project_path("/Users/james/claudette-workspaces/repo-name"),
-            "-Users-james-claudette-workspaces-repo-name"
+            sanitize_claude_project_path("/Users/james/owlroom-workspaces/repo-name"),
+            "-Users-james-owlroom-workspaces-repo-name"
         );
     }
 

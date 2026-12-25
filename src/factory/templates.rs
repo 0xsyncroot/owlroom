@@ -238,7 +238,7 @@ mod tests {
 
     fn db() -> (tempfile::TempDir, Database) {
         let dir = tempfile::tempdir().unwrap();
-        let db = Database::open(&dir.path().join("claudette.db")).unwrap();
+        let db = Database::open(&dir.path().join("owlroom.db")).unwrap();
         (dir, db)
     }
 
@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn saves_at_the_same_time_do_not_lose_each_other() {
         let dir = tempfile::tempdir().unwrap();
-        let path = Arc::new(dir.path().join("claudette.db"));
+        let path = Arc::new(dir.path().join("owlroom.db"));
         Database::open(&path).unwrap();
         let handles: Vec<_> = (0..8)
             .map(|i| {
@@ -358,15 +358,15 @@ mod tests {
         assert_eq!(recipe::load_recipe_templates(&db).unwrap().len(), 8);
     }
 
-    /// The text the recipe editor's "Copy as .claudette.json" produces for
+    /// The text the recipe editor's "Copy as .owlroom.json" produces for
     /// its test recipe (checked against the editor's own output by a vitest
     /// test), read the way a repository's file is read at factory creation.
     #[test]
     fn the_editors_copied_json_loads_as_the_repository_recipe() {
         const COPIED: &str =
-            include_str!("../../src/ui/src/components/factory/recipe/claudetteJson.fixture.json");
+            include_str!("../../src/ui/src/components/factory/recipe/owlroomJson.fixture.json");
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(".claudette.json"), COPIED).unwrap();
+        std::fs::write(dir.path().join(".owlroom.json"), COPIED).unwrap();
         let config = crate::config::load_config(dir.path()).unwrap().unwrap();
         assert!(config.warnings.is_empty(), "{:?}", config.warnings);
         let recipe = config.factory.unwrap().recipe.expect("recipe kept");

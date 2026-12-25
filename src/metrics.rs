@@ -186,7 +186,7 @@ pub async fn capture_session_commits(
                 Ok(()) => count,
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::metrics",
+                        target: "owlroom::metrics",
                         error = %e,
                         "insert_agent_commits_batch failed"
                     );
@@ -197,7 +197,7 @@ pub async fn capture_session_commits(
         Ok(_) => 0,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::metrics",
+                target: "owlroom::metrics",
                 error = %e,
                 "commits_since failed"
             );
@@ -796,7 +796,7 @@ mod tests {
     fn setup_db() -> (tempfile::TempDir, std::path::PathBuf) {
         assert_holds_local_tz_lock();
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         let _db = Database::open(&path).unwrap();
         (dir, path)
     }

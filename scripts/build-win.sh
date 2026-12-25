@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compile claudette.exe for Windows via cargo-xwin.
+# Cross-compile the app for Windows via cargo-xwin.
 # Usage: build-win.sh {arm64|x64}
 #
 # Shared backend for build-win-arm64 / build-win-x64 devshell commands.
@@ -20,8 +20,8 @@ esac
 
 (cd src/ui && bun install --frozen-lockfile && bun run build && bun run build:kit)
 
-# The `claudette` command ships inside the app (`bundle.externalBin`).
-cargo xwin build --release --target "$TRIPLE" -p claudette-cli
+# The `owlroom` command ships inside the app (`bundle.externalBin`).
+cargo xwin build --release --target "$TRIPLE" -p owlroom-cli
 scripts/stage-cli-sidecar.sh "$TRIPLE" --release-built
 
 # Regenerate platform icons from the PNG master. `icon.ico` / `icon.icns` are
@@ -32,6 +32,6 @@ cargo tauri icon assets/logo.png
 
 cargo xwin build --release \
   --features tauri/custom-protocol,alternative-backends \
-  --target "$TRIPLE" -p claudette-tauri
+  --target "$TRIPLE" -p owlroom-tauri
 echo
-echo "Built: $REPO_ROOT/target/$TRIPLE/release/claudette-app.exe"
+echo "Built: $REPO_ROOT/target/$TRIPLE/release/owlroom-app.exe"

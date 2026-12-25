@@ -737,7 +737,7 @@ const INIT_PROMPT = [
   "- Map the top-level directory structure and what each area is for.",
   "- Note the commit convention (scan `git log --oneline -20`).",
   "- Note any code-style config (rustfmt, prettier, ruff, .editorconfig) and the stance it encodes.",
-  "- Detect any existing `.claudette.json` or similar instruction files — cross-reference so CLAUDE.md doesn't contradict them.",
+  "- Detect any existing `.owlroom.json` or similar instruction files — cross-reference so CLAUDE.md doesn't contradict them.",
   "",
   "CLAUDE.md should include, in this order:",
   "1. One-paragraph project summary.",

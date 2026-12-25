@@ -6,9 +6,9 @@
 
 use std::time::Duration;
 
-use claudette::agent::{resolve_agy_path, resolve_codex_path};
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendKind, AgentBackendModel};
-use claudette::db::Database;
+use owlroom::agent::{resolve_agy_path, resolve_codex_path};
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendKind, AgentBackendModel};
+use owlroom::db::Database;
 
 use super::config::{apply_discovered_models, backend_models_signature, canonical_backend_id};
 use super::discovery::{

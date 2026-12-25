@@ -11,7 +11,7 @@
  * `PluginsSettings.tsx` keeps the boolean/text/select/number rendering
  * in one place so the two surfaces never drift on input semantics.
  */
-import type { PluginSettingField } from "../../types/claudettePlugins";
+import type { PluginSettingField } from "../../types/owlroomPlugins";
 import styles from "./Settings.module.css";
 
 export interface PluginSettingInputProps {

@@ -291,7 +291,7 @@ pub enum WarningCode {
 pub struct DocumentWriteResult {
     pub document: Document,
     pub version: DocumentVersion,
-    /// `claudette-doc://<id>/v<number>`.
+    /// `owlroom-doc://<id>/v<number>`.
     pub url: String,
     /// Same as `version.warnings`; always present, possibly empty.
     pub warnings: Vec<DocumentWarning>,

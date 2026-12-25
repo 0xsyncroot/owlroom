@@ -68,9 +68,9 @@ export interface SettingsSlice {
   factorySubagentNotifications: boolean;
   setFactorySubagentNotifications: (enabled: boolean) => void;
 
-  // Claudette Terminal (read-only mirror of agent shell + workspace provisioning output)
-  claudetteTerminalEnabled: boolean;
-  setClaudetteTerminalEnabled: (enabled: boolean) => void;
+  // Owlroom Terminal (read-only mirror of agent shell + workspace provisioning output)
+  owlroomTerminalEnabled: boolean;
+  setOwlroomTerminalEnabled: (enabled: boolean) => void;
 
   // Git / SCM
   /// List open issues on the project page via the resolved SCM provider
@@ -82,10 +82,10 @@ export interface SettingsSlice {
   setProjectViewIssuesPrsEnabled: (enabled: boolean) => void;
 
   // Experimental
-  /** Experimental "Claudette MCP": agent-initiated interaction tools
+  /** Experimental "Owlroom MCP": agent-initiated interaction tools
    *  (ask_user / request_review / present_conclusion). Off by default. */
-  claudetteMcpEnabled: boolean;
-  setClaudetteMcpEnabled: (enabled: boolean) => void;
+  owlroomMcpEnabled: boolean;
+  setOwlroomMcpEnabled: (enabled: boolean) => void;
   disable1mContext: boolean;
   setDisable1mContext: (v: boolean) => void;
   alternativeBackendsAvailable: boolean;
@@ -207,14 +207,14 @@ export const createSettingsSlice: StateCreator<
   setFactorySubagentNotifications: (enabled) =>
     set({ factorySubagentNotifications: enabled }),
 
-  claudetteTerminalEnabled: true,
-  setClaudetteTerminalEnabled: (enabled) =>
-    set({ claudetteTerminalEnabled: enabled }),
+  owlroomTerminalEnabled: true,
+  setOwlroomTerminalEnabled: (enabled) =>
+    set({ owlroomTerminalEnabled: enabled }),
   projectViewIssuesPrsEnabled: false,
   setProjectViewIssuesPrsEnabled: (enabled) =>
     set({ projectViewIssuesPrsEnabled: enabled }),
-  claudetteMcpEnabled: false,
-  setClaudetteMcpEnabled: (enabled) => set({ claudetteMcpEnabled: enabled }),
+  owlroomMcpEnabled: false,
+  setOwlroomMcpEnabled: (enabled) => set({ owlroomMcpEnabled: enabled }),
   disable1mContext: false,
   setDisable1mContext: (v) => set({ disable1mContext: v }),
   alternativeBackendsAvailable: false,

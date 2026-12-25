@@ -15,7 +15,7 @@ export { DEFAULT_SANS_STACK, DEFAULT_MONO_STACK };
 
 // localStorage key used by index.html's pre-hydration script to set
 // data-theme before React mounts. Keep in sync with that script.
-const THEME_CACHE_KEY = "claudette.theme";
+const THEME_CACHE_KEY = "owlroom.theme";
 
 const THEMEABLE_VARS = [
   "color-scheme",
@@ -145,7 +145,7 @@ const THEMEABLE_VARS = [
 
 // Read-only re-export for the parity test (utils/themeTokenParity.test.ts).
 // Kept as a separate symbol with a `__` prefix so it's obviously not for
-// production callers — they should reach for the canonical Claudette tokens
+// production callers — they should reach for the canonical Owlroom tokens
 // via CSS, not enumerate them at runtime.
 export const __THEMEABLE_VARS: readonly string[] = THEMEABLE_VARS;
 
@@ -357,9 +357,9 @@ export function cacheThemePreference(
   lightAttr: string,
 ): void {
   try {
-    localStorage.setItem("claudette.theme_mode", mode);
-    localStorage.setItem("claudette.theme_dark_attr", darkAttr);
-    localStorage.setItem("claudette.theme_light_attr", lightAttr);
+    localStorage.setItem("owlroom.theme_mode", mode);
+    localStorage.setItem("owlroom.theme_dark_attr", darkAttr);
+    localStorage.setItem("owlroom.theme_light_attr", lightAttr);
   } catch {
     // localStorage may be blocked in some sandboxes.
   }
@@ -367,11 +367,11 @@ export function cacheThemePreference(
 
 // ---- Base16 import support ------------------------------------------------
 //
-// Claudette accepts user themes in `~/.claudette/themes/*.json` either in
-// Claudette's native shape (id/name/colors with bare token names like
+// Owlroom accepts user themes in `~/.owlroom/themes/*.json` either in
+// Owlroom's native shape (id/name/colors with bare token names like
 // `accent-primary` — applyTheme prepends the `--` when setting the CSS
 // property) or as a canonical Base16 scheme (`base00`–`base0F` keys).
-// Base16 files are detected and converted into Claudette tokens at load time.
+// Base16 files are detected and converted into Owlroom tokens at load time.
 
 const BASE16_KEY_SUFFIXES = [
   "00", "01", "02", "03", "04", "05", "06", "07",
@@ -434,22 +434,22 @@ function readBase16Slot(
 }
 
 // Token names that, when present in a `colors` map, strongly indicate the file
-// is a hand-authored Claudette theme rather than a Base16 scheme. Built from
+// is a hand-authored Owlroom theme rather than a Base16 scheme. Built from
 // THEMEABLE_VARS minus a few keys that could legitimately co-exist with a
 // base16 payload (e.g. `variant`, `scheme` aren't tokens).
-const CLAUDETTE_TOKEN_SET = new Set(THEMEABLE_VARS);
+const OWLROOM_TOKEN_SET = new Set(THEMEABLE_VARS);
 
 /**
  * A theme payload is base16 iff its `colors` map contains all 16 baseXX slots
  * with valid hex values (case-insensitive on the hex digit) AND it does not
- * declare ANY recognized Claudette token. The latter check makes hybrid files
+ * declare ANY recognized Owlroom token. The latter check makes hybrid files
  * unambiguous: if a file ships both base16 keys and any THEMEABLE_VARS entry,
- * we treat it as Claudette so the author's explicit mappings aren't silently
+ * we treat it as Owlroom so the author's explicit mappings aren't silently
  * overwritten by the converter.
  */
 export function detectBase16(colors: Record<string, string>): boolean {
   for (const key of Object.keys(colors)) {
-    if (CLAUDETTE_TOKEN_SET.has(key)) return false;
+    if (OWLROOM_TOKEN_SET.has(key)) return false;
   }
   for (const suffix of BASE16_KEY_SUFFIXES) {
     const value = readBase16Slot(colors, suffix);
@@ -460,7 +460,7 @@ export function detectBase16(colors: Record<string, string>): boolean {
 }
 
 /**
- * Map a base16 palette onto Claudette tokens following the canonical Tinted
+ * Map a base16 palette onto Owlroom tokens following the canonical Tinted
  * Theming role spec: base00=bg, base05=fg, base08=red, base0A=yellow,
  * base0B=green, base0D=blue, base0E=purple, etc.
  *
@@ -475,7 +475,7 @@ export function detectBase16(colors: Record<string, string>): boolean {
  * files declare `"variant": "light"`); otherwise derived from base00's
  * relative luminance.
  */
-export function convertBase16ToClaudette(theme: ThemeDefinition): ThemeDefinition {
+export function convertBase16ToOwlroom(theme: ThemeDefinition): ThemeDefinition {
   const src = theme.colors;
   const palette: Partial<Record<Base16Key, string>> = {};
   for (const suffix of BASE16_KEY_SUFFIXES) {
@@ -483,7 +483,7 @@ export function convertBase16ToClaudette(theme: ThemeDefinition): ThemeDefinitio
     const norm = normalizeHex(raw ?? "");
     if (norm === null) {
       // detectBase16 should have caught this; bail out and return the input
-      // unchanged so applyTheme treats it as a plain Claudette theme.
+      // unchanged so applyTheme treats it as a plain Owlroom theme.
       return theme;
     }
     palette[`base${suffix}` as Base16Key] = norm;
@@ -512,7 +512,7 @@ export function convertBase16ToClaudette(theme: ThemeDefinition): ThemeDefinitio
     "terminal-tab-bg": p.base01,
     "terminal-tab-active-bg": p.base02,
 
-    // Text ramp — Claudette's primary→muted→dim→faint hierarchy goes from
+    // Text ramp — Owlroom's primary→muted→dim→faint hierarchy goes from
     // highest to lowest contrast against the bg. In base16, base05 is the
     // default foreground; base04→base03 are progressively dimmer. base06 is
     // a HIGH-contrast tone (brighter than base05 in dark schemes), so it
@@ -601,7 +601,7 @@ export async function loadAllThemes(): Promise<ThemeDefinition[]> {
   }
   for (const theme of userThemes) {
     const resolved = detectBase16(theme.colors)
-      ? convertBase16ToClaudette(theme)
+      ? convertBase16ToOwlroom(theme)
       : theme;
     themesById.set(resolved.id, resolved);
   }

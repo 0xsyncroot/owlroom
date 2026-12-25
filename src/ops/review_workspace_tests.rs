@@ -65,7 +65,7 @@ impl Fixture {
     }
 
     fn db(&self) -> Database {
-        Database::open(&self.dir.path().join("claudette.db")).unwrap()
+        Database::open(&self.dir.path().join("owlroom.db")).unwrap()
     }
 
     fn clone_dir(&self) -> std::path::PathBuf {
@@ -119,7 +119,7 @@ impl Fixture {
     fn assert_untouched(&self) {
         assert!(self.db().list_workspaces().unwrap().is_empty());
         assert_eq!(
-            git_out(&self.clone_dir(), &["for-each-ref", "refs/claudette"]),
+            git_out(&self.clone_dir(), &["for-each-ref", "refs/owlroom"]),
             ""
         );
         assert_eq!(git_out(&self.clone_dir(), &["branch"]), "* main");
@@ -231,7 +231,7 @@ async fn gitlab_merge_requests_use_their_own_refs() {
         .unwrap();
     assert_eq!(out.head_sha, Some(sha.clone()));
     assert_eq!(
-        git_out(&f.clone_dir(), &["rev-parse", "refs/claudette/mr/7"]),
+        git_out(&f.clone_dir(), &["rev-parse", "refs/owlroom/mr/7"]),
         sha
     );
 }

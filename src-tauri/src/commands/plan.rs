@@ -1,11 +1,11 @@
 use std::path::Path;
 
-use claudette::agent_files::{AgentFileKind, classify_agent_file};
+use owlroom::agent_files::{AgentFileKind, classify_agent_file};
 
 /// Read a plan file from disk and return its content.
 ///
 /// Thin wrapper over the shared agent-file allow-list
-/// ([`claudette::agent_files`]): the path must canonicalize to a `.md`
+/// ([`owlroom::agent_files`]): the path must canonicalize to a `.md`
 /// file under a `.claude/plans/` directory. Kept as its own command —
 /// rather than folded into `read_agent_managed_file` — because
 /// `PlanApprovalCard` drives it directly (including over WSS) and only

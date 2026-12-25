@@ -213,7 +213,7 @@ mod tests {
 
     #[tokio::test]
     async fn clean_worktree_is_removed_with_its_build_output() {
-        let (repo, _base, wt_path) = repo_with_worktree("claudette/clean").await;
+        let (repo, _base, wt_path) = repo_with_worktree("owlroom/clean").await;
         write_build_output(&wt_path);
 
         let outcome = remove_or_reclaim_worktree(repo.path().to_str().unwrap(), &wt_path)
@@ -226,7 +226,7 @@ mod tests {
 
     #[tokio::test]
     async fn dirty_worktree_keeps_work_and_drops_ignored_files() {
-        let (repo, _base, wt_path) = repo_with_worktree("claudette/dirty").await;
+        let (repo, _base, wt_path) = repo_with_worktree("owlroom/dirty").await;
         write_build_output(&wt_path);
         let wt = Path::new(&wt_path);
         std::fs::write(wt.join("notes.txt"), "untracked work").unwrap();
@@ -250,7 +250,7 @@ mod tests {
 
     #[tokio::test]
     async fn unregistered_directory_is_never_cleaned() {
-        let (repo, base, _wt_path) = repo_with_worktree("claudette/other").await;
+        let (repo, base, _wt_path) = repo_with_worktree("owlroom/other").await;
         let stray = base.path().join("stray");
         std::fs::create_dir_all(stray.join("target")).unwrap();
 
@@ -266,7 +266,7 @@ mod tests {
     /// there now. Its ignored files are not ours to delete.
     #[tokio::test]
     async fn stale_registration_over_another_repository_is_never_cleaned() {
-        let (repo, _base, wt_path) = repo_with_worktree("claudette/stale").await;
+        let (repo, _base, wt_path) = repo_with_worktree("owlroom/stale").await;
         let wt = Path::new(&wt_path);
         std::fs::remove_file(wt.join(".git")).unwrap();
         run_git(&wt_path, &["init", "-b", "main"]).await.unwrap();
@@ -280,7 +280,7 @@ mod tests {
 
     #[tokio::test]
     async fn restore_adopts_the_worktree_archive_kept() {
-        let (repo, _base, wt_path) = repo_with_worktree("claudette/kept").await;
+        let (repo, _base, wt_path) = repo_with_worktree("owlroom/kept").await;
         let repo_path = repo.path().to_str().unwrap();
         std::fs::write(Path::new(&wt_path).join("notes.txt"), "untracked work").unwrap();
         remove_or_reclaim_worktree(repo_path, &wt_path)
@@ -289,7 +289,7 @@ mod tests {
 
         let restored = restore_worktree(
             repo_path,
-            "claudette/kept",
+            "owlroom/kept",
             &wt_path,
             crate::model::CodeTrust::Trusted,
         )
@@ -297,18 +297,18 @@ mod tests {
         .unwrap();
 
         assert_eq!(restored, wt_path);
-        assert_eq!(current_branch(&wt_path).await.unwrap(), "claudette/kept");
+        assert_eq!(current_branch(&wt_path).await.unwrap(), "owlroom/kept");
         assert!(Path::new(&wt_path).join("notes.txt").exists());
     }
 
     #[tokio::test]
     async fn restore_does_not_adopt_a_worktree_at_another_path() {
-        let (repo, base, _wt_path) = repo_with_worktree("claudette/elsewhere").await;
+        let (repo, base, _wt_path) = repo_with_worktree("owlroom/elsewhere").await;
         let other = base.path().join("other");
 
         let result = restore_worktree(
             repo.path().to_str().unwrap(),
-            "claudette/elsewhere",
+            "owlroom/elsewhere",
             other.to_str().unwrap(),
             crate::model::CodeTrust::Trusted,
         )

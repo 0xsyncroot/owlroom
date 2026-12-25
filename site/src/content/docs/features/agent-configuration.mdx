@@ -8,7 +8,7 @@ You can set the model, effort and mode for each session, or set defaults for new
 :::note[Which agents this page is about]
 Most of this page is about agents other than Claude, such as Codex. They have a message box and a header with these controls.
 
-A [Claude session](/owlroom/features/claude-sessions/) runs the real `claude` CLI. It has no app header: use `/model`, `/effort`, `/fast`, `Shift+Tab` and the other commands inside Claude, and it reads your own Claude settings. Two parts of this page still apply to Claude: [Claude CLI flags](#claude-cli-flags) and the model names you use in [scheduled tasks](/owlroom/features/agent-scheduling/) and the [`claudette` CLI](/owlroom/features/cli-client/).
+A [Claude session](/owlroom/features/claude-sessions/) runs the real `claude` CLI. It has no app header: use `/model`, `/effort`, `/fast`, `Shift+Tab` and the other commands inside Claude, and it reads your own Claude settings. Two parts of this page still apply to Claude: [Claude CLI flags](#claude-cli-flags) and the model names you use in [scheduled tasks](/owlroom/features/agent-scheduling/) and the [`owlroom` CLI](/owlroom/features/cli-client/).
 :::
 
 ## Model selection
@@ -98,7 +98,7 @@ Owlroom does not show a per-sub-agent cost: the CLI reports only a sub-agent's t
 
 An agent can show numbers, decisions, plans, screenshots and code as drawn blocks instead of prose: it writes a fenced code block tagged `metrics`, `chart`, `table`, `status`, `callout`, `choice`, `decision`, `plan`, `compare`, `annotate` or `code`, holding JSON, and the transcript draws it. Owlroom tells agents other than Claude about them. Claude sessions do not use data blocks. Every block, with an example of each, the limits, the **Choose** reply and the source line is on the [Rich blocks](/owlroom/features/rich-blocks/) page.
 
-To turn them off, switch off `Settings > Other agents > Draw data blocks`. The transcript then shows the blocks as raw JSON, and new agent sessions are no longer told about them or offered the `claudette://rich-blocks` resource. A session that is already running keeps its system prompt until it restarts.
+To turn them off, switch off `Settings > Other agents > Draw data blocks`. The transcript then shows the blocks as raw JSON, and new agent sessions are no longer told about them or offered the `owlroom://rich-blocks` resource. A session that is already running keeps its system prompt until it restarts.
 
 For a whole page the user will want to reopen, search and ask the agent to revise, agents publish a document instead. See [Documents](/owlroom/features/documents/).
 
@@ -137,7 +137,7 @@ If you stop the running agent with **Escape** or the stop button, queued message
 From the [CLI](/owlroom/features/cli-client/):
 
 ```sh
-claudette chat steer <session-id> "Also update the integration tests"
+owlroom chat steer <session-id> "Also update the integration tests"
 ```
 
 ## Claude CLI flags

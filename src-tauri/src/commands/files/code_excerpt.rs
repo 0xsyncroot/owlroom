@@ -1,7 +1,7 @@
 use tauri::State;
 
-use claudette::code_excerpt::{CodeExcerptRequest, read_code_excerpt};
-use claudette::model::code_excerpt::CodeExcerpt;
+use owlroom::code_excerpt::{CodeExcerptRequest, read_code_excerpt};
+use owlroom::model::code_excerpt::CodeExcerpt;
 
 use crate::state::AppState;
 
@@ -10,7 +10,7 @@ use super::workspace_ops::resolve_worktree_path;
 /// Read lines `from..=to` of a workspace file at `commit` (HEAD when absent)
 /// and report whether they differ at HEAD; `diff_from` adds the diff from
 /// that commit. Validation and git access live in
-/// `claudette::code_excerpt`. Typed failures arrive as strings prefixed
+/// `owlroom::code_excerpt`. Typed failures arrive as strings prefixed
 /// `CODE_EXCERPT_<KIND>:`.
 #[tauri::command]
 pub async fn read_workspace_code_excerpt(

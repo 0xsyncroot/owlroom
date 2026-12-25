@@ -1,12 +1,12 @@
-//! Tauri commands for the **Plugins** settings section — Claudette's
+//! Tauri commands for the **Plugins** settings section — Owlroom's
 //! own Lua plugins (SCM + env-provider), not the Claude Code
 //! marketplace plugins (those live in `commands/plugin.rs`).
 //!
 //! Surfaces:
-//!   * `list_claudette_plugins` — snapshot of every discovered plugin
+//!   * `list_owlroom_plugins` — snapshot of every discovered plugin
 //!     with manifest metadata, enabled state, current setting values.
-//!   * `set_claudette_plugin_enabled` — global on/off toggle.
-//!   * `set_claudette_plugin_setting` — persist a value for one of
+//!   * `set_owlroom_plugin_enabled` — global on/off toggle.
+//!   * `set_owlroom_plugin_setting` — persist a value for one of
 //!     the plugin's declared settings fields.
 //!   * `reseed_bundled_plugins` — reseed in-binary plugins over any
 //!     unmodified on-disk copies. Escape hatch for when users are
@@ -25,13 +25,13 @@
 use serde::Serialize;
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::plugin_runtime::manifest::{PluginKind, PluginSettingField};
+use owlroom::db::Database;
+use owlroom::plugin_runtime::manifest::{PluginKind, PluginSettingField};
 
 use crate::state::AppState;
 
 #[derive(Serialize)]
-pub struct ClaudettePluginInfo {
+pub struct OwlroomPluginInfo {
     pub name: String,
     pub display_name: String,
     pub version: String,
@@ -48,11 +48,11 @@ pub struct ClaudettePluginInfo {
 }
 
 #[tauri::command]
-pub async fn list_claudette_plugins(
+pub async fn list_owlroom_plugins(
     state: State<'_, AppState>,
-) -> Result<Vec<ClaudettePluginInfo>, String> {
+) -> Result<Vec<OwlroomPluginInfo>, String> {
     let registry = state.plugins.read().await;
-    let mut out: Vec<ClaudettePluginInfo> = registry
+    let mut out: Vec<OwlroomPluginInfo> = registry
         .plugins
         .iter()
         .map(|(name, plugin)| {
@@ -70,7 +70,7 @@ pub async fn list_claudette_plugins(
                     (key, value)
                 })
                 .collect();
-            ClaudettePluginInfo {
+            OwlroomPluginInfo {
                 name: plugin.manifest.name.clone(),
                 display_name: plugin.manifest.display_name.clone(),
                 version: plugin.manifest.version.clone(),
@@ -105,7 +105,7 @@ fn kind_sort_key(kind: PluginKind) -> u8 {
 /// immediately (next `call_operation` will short-circuit with
 /// `PluginDisabled` if disabled).
 #[tauri::command]
-pub async fn set_claudette_plugin_enabled(
+pub async fn set_owlroom_plugin_enabled(
     plugin_name: String,
     enabled: bool,
     state: State<'_, AppState>,
@@ -149,7 +149,7 @@ pub async fn set_claudette_plugin_enabled(
 /// fields. Pass `value: null` to clear the override (reverts to the
 /// manifest default).
 #[tauri::command]
-pub async fn set_claudette_plugin_setting(
+pub async fn set_owlroom_plugin_setting(
     plugin_name: String,
     key: String,
     value: serde_json::Value,
@@ -183,12 +183,12 @@ pub async fn set_claudette_plugin_setting(
 /// to the global plugin setting / manifest default).
 ///
 /// Storage key: `repo:{repo_id}:plugin:{plugin_name}:setting:{key}`.
-/// Side effects mirror [`set_claudette_plugin_setting`]: the registry's
+/// Side effects mirror [`set_owlroom_plugin_setting`]: the registry's
 /// in-memory map is updated immediately, and the env cache is
 /// invalidated for the affected plugin so the next resolve sees the
 /// new value.
 #[tauri::command]
-pub async fn set_claudette_plugin_repo_setting(
+pub async fn set_owlroom_plugin_repo_setting(
     repo_id: String,
     plugin_name: String,
     key: String,
@@ -221,7 +221,7 @@ pub async fn set_claudette_plugin_repo_setting(
 /// rendering UI uses this shape to distinguish "this field has a
 /// per-repo override" from "this field uses the global value".
 #[tauri::command]
-pub async fn get_claudette_plugin_repo_settings(
+pub async fn get_owlroom_plugin_repo_settings(
     repo_id: String,
     plugin_name: String,
     state: State<'_, AppState>,
@@ -253,13 +253,13 @@ pub async fn reseed_bundled_plugins(state: State<'_, AppState>) -> Result<Vec<St
     let plugin_dir = registry.plugin_dir.clone();
     drop(registry);
 
-    let warnings = claudette::plugin_runtime::seed::reseed_bundled_plugins_force(&plugin_dir);
+    let warnings = owlroom::plugin_runtime::seed::reseed_bundled_plugins_force(&plugin_dir);
 
     // After a reseed, rediscover so the registry picks up any new
     // manifest fields (e.g. settings schemas added between versions).
     // This replaces the registry entirely — setting_overrides are re-
     // hydrated from app_settings below so user preferences survive.
-    let new_registry = claudette::plugin_runtime::PluginRegistry::discover(&plugin_dir);
+    let new_registry = owlroom::plugin_runtime::PluginRegistry::discover(&plugin_dir);
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
     if let Ok(entries) = db.list_app_settings_with_prefix("plugin:") {
         for (key, value) in entries {
@@ -308,11 +308,11 @@ pub async fn reseed_bundled_plugins(state: State<'_, AppState>) -> Result<Vec<St
 }
 
 // ---------------------------------------------------------------------------
-// Built-in Claudette plugins
+// Built-in Owlroom plugins
 // ---------------------------------------------------------------------------
 //
 // Built-in plugins are Rust-implemented agent surfaces that ship with
-// Claudette (currently just `send_to_user`, the in-process MCP tool).
+// Owlroom (currently just `send_to_user`, the in-process MCP tool).
 // They live alongside Lua plugins in the settings UI but use a separate
 // `builtin_plugin:{name}:enabled` key namespace so the two registries
 // don't collide.
@@ -326,36 +326,36 @@ pub struct BuiltinPluginInfo {
 }
 
 #[tauri::command]
-pub async fn list_builtin_claudette_plugins(
+pub async fn list_builtin_owlroom_plugins(
     state: State<'_, AppState>,
 ) -> Result<Vec<BuiltinPluginInfo>, String> {
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    let out = claudette::agent_mcp::BUILTIN_PLUGINS
+    let out = owlroom::agent_mcp::BUILTIN_PLUGINS
         .iter()
         .map(|p| BuiltinPluginInfo {
             name: p.name.to_string(),
             title: p.title.to_string(),
             description: p.description.to_string(),
-            enabled: claudette::agent_mcp::is_builtin_plugin_enabled(&db, p.name),
+            enabled: owlroom::agent_mcp::is_builtin_plugin_enabled(&db, p.name),
         })
         .collect();
     Ok(out)
 }
 
 #[tauri::command]
-pub async fn set_builtin_claudette_plugin_enabled(
+pub async fn set_builtin_owlroom_plugin_enabled(
     plugin_name: String,
     enabled: bool,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    if !claudette::agent_mcp::BUILTIN_PLUGINS
+    if !owlroom::agent_mcp::BUILTIN_PLUGINS
         .iter()
         .any(|p| p.name == plugin_name)
     {
         return Err(format!("unknown built-in plugin: {plugin_name}"));
     }
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    let key = claudette::agent_mcp::builtin_plugin_setting_key(&plugin_name);
+    let key = owlroom::agent_mcp::builtin_plugin_setting_key(&plugin_name);
     if enabled {
         // Absent key = enabled (matches the Lua-plugin convention).
         db.delete_app_setting(&key).map_err(|e| e.to_string())?;

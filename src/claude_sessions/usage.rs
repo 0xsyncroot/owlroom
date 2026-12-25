@@ -241,7 +241,7 @@ impl Shared {
             let Ok(db) = host.open_db() else { continue };
             if let Err(e) = take(&mut lock(&self.runs), host, &db, note) {
                 // The session may just have been deleted.
-                tracing::debug!(target: "claudette::metrics", "the usage of a session is not kept: {e}");
+                tracing::debug!(target: "owlroom::metrics", "the usage of a session is not kept: {e}");
             }
             if let Some(pty_id) = look_again {
                 later.retain(|(_, other)| *other != pty_id);
@@ -469,7 +469,7 @@ impl Run {
                 Ok(Some(slice)) => slice,
                 Ok(None) => break,
                 Err(e) => {
-                    tracing::debug!(target: "claudette::metrics", "a transcript can't be read: {}", e.kind());
+                    tracing::debug!(target: "owlroom::metrics", "a transcript can't be read: {}", e.kind());
                     break;
                 }
             };
@@ -510,7 +510,7 @@ impl Run {
             Ok(Ok(found)) => found,
             // Not every repository has a commit.
             Ok(Err(_)) | Err(_) => {
-                tracing::debug!(target: "claudette::metrics", "no commits can be read for a session");
+                tracing::debug!(target: "owlroom::metrics", "no commits can be read for a session");
                 return;
             }
         };
@@ -525,7 +525,7 @@ impl Run {
             committed_at: commit.committed_at,
         });
         if let Err(e) = db.add_claude_commits(claude_id, &self.owner, commits.collect()) {
-            tracing::debug!(target: "claudette::metrics", "commits of a session are not kept: {e}");
+            tracing::debug!(target: "owlroom::metrics", "commits of a session are not kept: {e}");
         }
     }
 }

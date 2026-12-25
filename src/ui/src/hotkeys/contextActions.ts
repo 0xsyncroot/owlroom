@@ -215,7 +215,7 @@ export function executeNewTab(overrides?: Partial<ContextActionDeps>): void {
  * the setup script or pop the confirmSetupScript modal. Earlier this
  * helper had a reduced inline implementation that silently skipped the
  * setup-script flow — that meant Cmd+Shift+N could land users in a
- * workspace whose `.claudette.json` setup never ran.
+ * workspace whose `.owlroom.json` setup never ran.
  */
 export function executeNewWorkspace(repoId: string): void {
   // Synchronous fire-and-forget — the orchestration is async internally,

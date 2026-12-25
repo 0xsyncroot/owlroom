@@ -1,7 +1,7 @@
 //! What the desktop provides for native Claude sessions: how to start
 //! `claude` for a chat session ([`prepare`](ClaudeHost::prepare)) and what
 //! happens when a session changes. The sessions themselves live in
-//! `claudette::claude_sessions`.
+//! `owlroom::claude_sessions`.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -10,18 +10,18 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use claudette::agent::AgentSettings;
-use claudette::claude_sessions::activity::{ACTIVITY_EVENT, Activity};
-use claudette::claude_sessions::launch::{OPEN_MODE_SETTING, OpenMode};
-use claudette::claude_sessions::{
+use owlroom::agent::AgentSettings;
+use owlroom::claude_sessions::activity::{ACTIVITY_EVENT, Activity};
+use owlroom::claude_sessions::launch::{OPEN_MODE_SETTING, OpenMode};
+use owlroom::claude_sessions::{
     self, ActivityState, ClaudeHost, LiveSession, NOT_CLAUDE, NOT_FOUND, NativeClaudeParams,
     NativeCommand, SessionStart,
 };
-use claudette::db::Database;
-use claudette::env::WorkspaceEnv;
-use claudette::env_provider::ResolvedEnv;
-use claudette::factory::orchestration::SessionFactoryInfo;
-use claudette::model::{Repository, SessionStatus, Workspace};
+use owlroom::db::Database;
+use owlroom::env::WorkspaceEnv;
+use owlroom::env_provider::ResolvedEnv;
+use owlroom::factory::orchestration::SessionFactoryInfo;
+use owlroom::model::{Repository, SessionStatus, Workspace};
 
 use crate::claude_attention::Attention;
 use crate::commands::agent_backends;
@@ -253,9 +253,9 @@ impl Plan {
         let choice = choice.unwrap_or_default();
         let level = Limits::of(&factory, &choice).level;
         if let Some(level) = level.as_deref()
-            && !claudette::permissions::is_known_level(level)
+            && !owlroom::permissions::is_known_level(level)
         {
-            tracing::warn!(target: "claudette::chat", level, "unknown permission level — falling back to readonly");
+            tracing::warn!(target: "owlroom::chat", level, "unknown permission level — falling back to readonly");
         }
         let mcp_rows = db
             .list_repository_mcp_servers(&workspace.repository_id)
@@ -265,10 +265,10 @@ impl Plan {
             effort: choice.effort,
             plan_mode: choice.plan_mode,
             disable_1m_context: choice.disable_1m_context,
-            mcp_config: claudette::mcp::cli_config_from_rows(&mcp_rows),
+            mcp_config: owlroom::mcp::cli_config_from_rows(&mcp_rows),
             review_session: level.as_deref() == Some("review"),
-            additional_dirs: claudette::session_dirs::list_session_dirs(db, id).unwrap_or_default(),
-            session_rules: claudette::pr_review::rules::session_rules(db, id)
+            additional_dirs: owlroom::session_dirs::list_session_dirs(db, id).unwrap_or_default(),
+            session_rules: owlroom::pr_review::rules::session_rules(db, id)
                 .map_err(|e| text(&e))?,
             ..Default::default()
         };
@@ -278,7 +278,7 @@ impl Plan {
                 .as_deref(),
         );
         let instructions = repo.as_ref().and_then(|repo| {
-            claudette::config::load_config(Path::new(&repo.path))
+            owlroom::config::load_config(Path::new(&repo.path))
                 .ok()
                 .flatten()
                 .and_then(|config| config.instructions)
@@ -323,7 +323,7 @@ impl Plan {
     fn permission(&self) -> Option<Vec<String>> {
         self.level
             .as_deref()
-            .map(claudette::permissions::tools_for_level)
+            .map(owlroom::permissions::tools_for_level)
     }
 }
 
@@ -363,7 +363,7 @@ impl DesktopClaudeHost {
             crate::commands::workspace_sleep::wake_workspace_inner(&workspace_id, app, &state)
                 .await?;
         }
-        claudette::missing_cli::precheck_cwd(&plan.worktree)?;
+        owlroom::missing_cli::precheck_cwd(&plan.worktree)?;
 
         let mut runtime = agent_backends::resolve_backend_runtime(
             &state,
@@ -371,7 +371,7 @@ impl DesktopClaudeHost {
             plan.backend_model.as_deref(),
         )
         .await?;
-        if runtime.harness != claudette::agent_backend::AgentBackendRuntimeHarness::ClaudeCode {
+        if runtime.harness != owlroom::agent_backend::AgentBackendRuntimeHarness::ClaudeCode {
             return Err(NOT_CLAUDE.into());
         }
         if !runtime.env.is_empty() {
@@ -380,14 +380,14 @@ impl DesktopClaudeHost {
         }
         {
             let db = open_db(&state)?;
-            claudette::claude_accounts::apply_workspace_account(&db, &workspace_id, &mut runtime)?;
+            owlroom::claude_accounts::apply_workspace_account(&db, &workspace_id, &mut runtime)?;
         }
         plan.settings.extra_claude_flags = extra_flags(&state, &plan.workspace.repository_id).await;
         plan.settings.backend_runtime = runtime;
 
         let resolved_env = resolve_env(app, &state, &plan).await?;
         if !claude_is_installed(&plan.worktree, &resolved_env).await {
-            return Err(claudette::missing_cli::format_err("claude"));
+            return Err(owlroom::missing_cli::format_err("claude"));
         }
         let start = claude_sessions::fork::start_for(
             &open_db(&state)?,
@@ -416,7 +416,7 @@ impl DesktopClaudeHost {
         let hands_over = prompt.is_some() && prelude.is_some();
         let initial_prompt = prompt.map(|prompt| match prelude {
             Some(prelude) => {
-                claudette::agent::history_seeder::merge_prelude_with_user_message(&prelude, prompt)
+                owlroom::agent::history_seeder::merge_prelude_with_user_message(&prelude, prompt)
             }
             None => prompt.to_string(),
         });
@@ -447,11 +447,11 @@ async fn extra_flags(state: &AppState, repo_id: &str) -> Vec<(String, Option<Str
         return Vec::new();
     };
     let resolved = open_db(state).and_then(|db| {
-        claudette::claude_flags_store::resolve_for_repo(&db, defs, Some(repo_id))
+        owlroom::claude_flags_store::resolve_for_repo(&db, defs, Some(repo_id))
             .map_err(|e| e.to_string())
     });
     resolved.unwrap_or_else(|e| {
-        tracing::warn!(target: "claudette::chat", repo_id, error = %e, "failed to resolve claude flags");
+        tracing::warn!(target: "owlroom::chat", repo_id, error = %e, "failed to resolve claude flags");
         Vec::new()
     })
 }
@@ -464,14 +464,14 @@ async fn resolve_env(
 ) -> Result<ResolvedEnv, String> {
     use crate::commands::env;
     let ws = &plan.workspace;
-    let info = claudette::plugin_runtime::host_api::WorkspaceInfo {
+    let info = owlroom::plugin_runtime::host_api::WorkspaceInfo {
         id: ws.id.clone(),
         name: ws.name.clone(),
-        branch: claudette::workspace_sync::branch_of(ws),
+        branch: owlroom::workspace_sync::branch_of(ws),
         worktree_path: plan.worktree.to_string_lossy().into_owned(),
         repo_path: plan.repo.as_ref().map_or(String::new(), |r| r.path.clone()),
         repo_id: plan.repo.as_ref().map(|r| r.id.clone()),
-        code_trust: Some(claudette::code_trust::for_workspace_at(
+        code_trust: Some(owlroom::code_trust::for_workspace_at(
             &state.db_path,
             &ws.id,
         )),
@@ -482,7 +482,7 @@ async fn resolve_env(
     };
     let registry = state.plugins_snapshot().await;
     let (progress, output) = env::make_env_sinks(app.clone(), ws.id.clone());
-    let mut resolved = claudette::env_provider::resolve_with_registry_streaming(
+    let mut resolved = owlroom::env_provider::resolve_with_registry_streaming(
         &registry,
         &state.env_cache,
         &plan.worktree,
@@ -506,7 +506,7 @@ async fn workspace_env(plan: &Plan, id: &str) -> WorkspaceEnv {
         Some(branch) => branch,
         None => {
             let remote = plan.repo.as_ref().and_then(|r| r.default_remote.as_deref());
-            claudette::git::default_branch(repo_path, remote)
+            owlroom::git::default_branch(repo_path, remote)
                 .await
                 .unwrap_or_else(|_| "main".into())
         }
@@ -519,17 +519,17 @@ async fn workspace_env(plan: &Plan, id: &str) -> WorkspaceEnv {
 /// Whether there is a `claude` to start. Asked before the terminal opens, so
 /// the user gets the install options instead of an empty terminal.
 async fn claude_is_installed(worktree: &Path, env: &ResolvedEnv) -> bool {
-    let claude = claudette::agent::resolve_claude_path().await;
+    let claude = owlroom::agent::resolve_claude_path().await;
     let path = Path::new(&claude);
     if path.is_absolute() {
         return path.is_file();
     }
     // A nix shell brings its own programs; only it can tell.
-    if claudette::env_provider::nix_develop_command_wrap(worktree, env, &claude, &[]).is_some() {
+    if owlroom::env_provider::nix_develop_command_wrap(worktree, env, &claude, &[]).is_some() {
         return true;
     }
     let workspace_path = env.vars.get("PATH").cloned().flatten();
-    claudette::env::which_in_enriched_path("claude").is_ok()
+    owlroom::env::which_in_enriched_path("claude").is_ok()
         || workspace_path.is_some_and(|dirs| on_path(&dirs))
 }
 
@@ -573,7 +573,7 @@ impl ClaudeHost for DesktopClaudeHost {
         let saved =
             open_db(&state).and_then(|db| save_claude_id(&db, chat_session_id, claude_session_id));
         if let Err(e) = saved {
-            tracing::warn!(target: "claudette::chat", chat_session_id, error = %e, "could not save Claude's session id");
+            tracing::warn!(target: "owlroom::chat", chat_session_id, error = %e, "could not save Claude's session id");
         }
     }
 
@@ -602,7 +602,7 @@ impl ClaudeHost for DesktopClaudeHost {
             Ok(())
         });
         if let Err(e) = copied {
-            tracing::warn!(target: "claudette::chat", "a new session keeps the default model: {e}");
+            tracing::warn!(target: "owlroom::chat", "a new session keeps the default model: {e}");
         }
     }
 

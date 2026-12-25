@@ -7,7 +7,7 @@ import { coralFromAppTheme } from './src/components/blocks/elements/shadowStyles
 
 // The documents' block kit: the shared block components as eleven custom
 // elements in one self-contained `dist-kit/blocks.js` (rich blocks D3, D12),
-// served by the doc scheme as `claudette-doc://kit/blocks.js` and inlined
+// served by the doc scheme as `owlroom-doc://kit/blocks.js` and inlined
 // into exports. `bun run build:kit` builds it and then runs
 // `scripts/check-kit.mjs` on the result. The app's own build
 // (`vite.config.ts`, `bun run build`) is unchanged.
@@ -15,7 +15,7 @@ import { coralFromAppTheme } from './src/components/blocks/elements/shadowStyles
 // - One file: library mode, IIFE, no code splitting, no public dir.
 // - CSS: library mode writes the CSS modules' output as a separate file.
 //   `inlineKitCss` moves it into the script in place of the
-//   `"__CLAUDETTE_KIT_CSS__"` placeholder and drops the file. The class maps
+//   `"__OWLROOM_KIT_CSS__"` placeholder and drops the file. The class maps
 //   are untouched (`?inline` would lose them); the elements put the text in
 //   their shadow roots.
 // - React: library mode leaves `process.env.NODE_ENV` for the consumer, so it
@@ -24,11 +24,11 @@ import { coralFromAppTheme } from './src/components/blocks/elements/shadowStyles
 const here = import.meta.dirname
 const read = (path: string) => readFileSync(resolve(here, path), 'utf8')
 
-const CSS_PLACEHOLDER = /(["'`])__CLAUDETTE_KIT_CSS__\1/g
+const CSS_PLACEHOLDER = /(["'`])__OWLROOM_KIT_CSS__\1/g
 
 function inlineKitCss(): Plugin {
   return {
-    name: 'claudette-inline-kit-css',
+    name: 'owlroom-inline-kit-css',
     enforce: 'post',
     generateBundle(_options, bundle) {
       const cssFiles = Object.keys(bundle).filter((f) => f.endsWith('.css'))
@@ -58,11 +58,11 @@ export default defineConfig({
   publicDir: false,
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
-    __CLAUDETTE_KIT_THEME__: JSON.stringify({
+    __OWLROOM_KIT_THEME__: JSON.stringify({
       documentTheme: read('../documents/guide/theme.css'),
       coral: coralFromAppTheme(read('src/styles/theme.css')),
     }),
-    __CLAUDETTE_KIT_STRINGS__: JSON.stringify(kitStrings(JSON.parse(read('src/locales/en/chat.json')))),
+    __OWLROOM_KIT_STRINGS__: JSON.stringify(kitStrings(JSON.parse(read('src/locales/en/chat.json')))),
   },
   build: {
     outDir: 'dist-kit',
@@ -72,7 +72,7 @@ export default defineConfig({
     cssCodeSplit: false,
     lib: {
       entry: resolve(here, 'src/components/blocks/elements/kitEntry.ts'),
-      name: 'ClaudetteBlockKit',
+      name: 'OwlroomBlockKit',
       formats: ['iife'],
       fileName: () => 'blocks.js',
       cssFileName: 'blocks',

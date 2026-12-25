@@ -89,7 +89,7 @@ pub fn is_bundled_plugin_name(name: &str) -> bool {
 ///    (`reseed_bundled_plugins_force`) lets them force it.
 ///
 /// `APP_VERSION` is still stamped into `.version` for diagnostics
-/// (it answers "which Claudette last touched this?") but is no
+/// (it answers "which Owlroom last touched this?") but is no
 /// longer load-bearing for the update decision.
 pub fn seed_bundled_plugins(plugin_dir: &Path) -> Vec<String> {
     let mut warnings = Vec::new();
@@ -219,7 +219,7 @@ pub fn seed_bundled_plugins(plugin_dir: &Path) -> Vec<String> {
 
 /// Reseed all bundled plugins regardless of the current `.version`
 /// stamp. Used by the "Reload bundled plugins" button to pick up
-/// in-tree plugin changes between Claudette releases (since the
+/// in-tree plugin changes between Owlroom releases (since the
 /// version-gated path in [`seed_bundled_plugins`] only runs on
 /// APP_VERSION bumps).
 ///
@@ -568,7 +568,7 @@ mod tests {
         // lingers on disk after a bundled plugin update because the
         // version-gated path skipped (APP_VERSION didn't bump).
         //
-        // Simulate: Claudette previously seeded an older init.lua
+        // Simulate: Owlroom previously seeded an older init.lua
         // with the SAME app version, then a new release ships new
         // plugin content under the SAME app version number.
         let dir = tempfile::tempdir().unwrap();
@@ -577,7 +577,7 @@ mod tests {
         let version_path = dir.path().join("github/.version");
         std::fs::create_dir_all(init_path.parent().unwrap()).unwrap();
 
-        // Prior Claudette (same version) seeded stale content and
+        // Prior Owlroom (same version) seeded stale content and
         // stamped the hash to match.
         let stale = "-- old plugin body from a prior seed\nreturn {}";
         std::fs::write(&init_path, stale).unwrap();
@@ -681,7 +681,7 @@ mod tests {
     #[test]
     fn force_reseed_rewrites_stale_version_content() {
         // Stale-seeded scenario: plugin was seeded by an older
-        // Claudette build, its on-disk init.lua no longer matches
+        // Owlroom build, its on-disk init.lua no longer matches
         // the current embed, but the `.content_hash` stamp still
         // matches the on-disk content (we own it, user didn't
         // modify). The Reload button must overwrite.

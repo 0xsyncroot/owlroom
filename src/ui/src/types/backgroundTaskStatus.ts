@@ -21,7 +21,7 @@
  *
  * `"killed"` belongs to a different channel — `task_updated.patch.status`
  * (`pending | running | completed | failed | killed | paused`), which
- * Claudette does not consume today. It is listed anyway so wiring that
+ * Owlroom does not consume today. It is listed anyway so wiring that
  * channel up later can't reintroduce the same wedge. `"paused"` is
  * deliberately absent: a paused task has not ended.
  *
@@ -64,7 +64,7 @@ export function isTerminalBackgroundTaskStatus(
  * Status recorded for a background task whose owning CLI process went away
  * without ever reporting an outcome.
  *
- * Deliberately `"stopped"` rather than a Claudette-specific sentinel: it is
+ * Deliberately `"stopped"` rather than an Owlroom-specific sentinel: it is
  * a real value in the CLI's own `task_notification` enum with exactly this
  * meaning ("ended without completing"), so it needs no special-casing at
  * any read site and reads correctly in the card's status line.

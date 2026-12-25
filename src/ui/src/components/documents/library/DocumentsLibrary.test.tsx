@@ -399,7 +399,7 @@ describe("DocumentsLibrary", () => {
     setStore([]);
     const { container } = await renderUi(<DocumentsLibrary />);
     expect(container.querySelector('[data-testid="documents-empty"]')).not.toBeNull();
-    expect(container.textContent).toContain("claudette doc publish");
+    expect(container.textContent).toContain("owlroom doc publish");
   });
 
   it("shows the no-results state and clears the filters from it", async () => {

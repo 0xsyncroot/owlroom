@@ -1,13 +1,17 @@
 import { expandPastedTextTokens } from "../components/chat/composer/pastedText";
 import type { AppState } from "./useAppStore";
 
-const KEY = "claudette.chatDrafts";
+const KEY = "owlroom.chatDrafts";
+/** Where they were before the app was called Owlroom. */
+const OLD_KEY = "claudette.chatDrafts";
 
 /** Texts that were being written when the window went. Files are not kept:
  *  they are too large for this place. */
 export function savedDrafts(): Record<string, string> {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    const saved: unknown = JSON.parse(
+      localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? "{}",
+    );
     if (typeof saved !== "object" || saved === null) return {};
     return Object.fromEntries(
       Object.entries(saved).filter((e): e is [string, string] => typeof e[1] === "string"),

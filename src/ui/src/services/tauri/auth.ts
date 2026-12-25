@@ -12,7 +12,7 @@ export interface ClaudeAuthStatus {
   subscriptionType?: string | null;
 }
 
-/** `accountId` checks one of Claudette's extra Claude accounts; omit it for
+/** `accountId` checks one of Owlroom's extra Claude accounts; omit it for
  *  the system login. */
 export function getClaudeAuthStatus(
   validate = false,

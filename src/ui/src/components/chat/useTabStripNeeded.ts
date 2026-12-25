@@ -10,7 +10,7 @@ export function selectTabStripNeeded(s: AppState, workspaceId: string | null): b
     stripTerminalTabs(
       s.terminalTabs[workspaceId] ?? [],
       s.revealedTerminalTabIds[workspaceId] ?? [],
-      s.claudetteTerminalEnabled,
+      s.owlroomTerminalEnabled,
     ).length > 0
   );
 }

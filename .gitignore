@@ -82,8 +82,8 @@ tags
 /docs
 /PLAN.md
 
-# Claudette devshell runtime state (aws-win-* sidecars, etc.)
-/.claudette/
+# Owlroom devshell runtime state (aws-win-* sidecars, etc.)
+/.owlroom/
 
 # CLI sidecars staged for `tauri build`'s `bundle.externalBin` to
 # consume. Built per-target by CI (and by scripts/stage-cli-sidecar.sh

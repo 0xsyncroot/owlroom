@@ -10,12 +10,12 @@
 //! - `build_codex_app_server_runtime` and the `build_claude_code_*`
 //!   family produce the actual runtimes per harness.
 
-use claudette::agent::{NamingTarget, resolve_naming_model, workspace_naming_model_setting_key};
-use claudette::agent_backend::{
+use owlroom::agent::{NamingTarget, resolve_naming_model, workspace_naming_model_setting_key};
+use owlroom::agent_backend::{
     AgentBackendConfig, AgentBackendKind, AgentBackendRuntime, AgentBackendRuntimeHarness,
 };
-use claudette::db::Database;
-use claudette::plugin::load_secure_secret;
+use owlroom::db::Database;
+use owlroom::plugin::load_secure_secret;
 
 use crate::state::AppState;
 
@@ -506,7 +506,7 @@ async fn hydrate_gateway_models_for_runtime(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::agent_backend::AgentBackendModel;
+    use owlroom::agent_backend::AgentBackendModel;
 
     #[test]
     fn resolve_naming_target_uses_group_defaults_without_requiring_haiku() {

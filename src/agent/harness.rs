@@ -91,7 +91,7 @@ pub struct PersistentSessionStart<'a> {
     pub settings: &'a AgentSettings,
     pub workspace_env: Option<&'a WorkspaceEnv>,
     pub resolved_env: Option<&'a ResolvedEnv>,
-    /// Chat identity for `claudette agent run`; `None` clears inherited vars.
+    /// Chat identity for `owlroom agent run`; `None` clears inherited vars.
     pub agent_identity: Option<&'a crate::child_run::AgentIdentity>,
 }
 

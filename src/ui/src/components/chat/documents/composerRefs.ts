@@ -1,7 +1,7 @@
 /**
  * Everything a message can carry as a pill: a document reference (the
- * `<claudette-document-ref>` block, unchanged in `docRefBlock.ts`) or a
- * choice (`<claudette-choice>`, below).
+ * `<owlroom-document-ref>` block, unchanged in `docRefBlock.ts`) or a
+ * choice (`<owlroom-choice>`, below).
  *
  * A choice is what Choose in a choice block writes into the composer. It
  * travels in the message text like a document reference, so it is persisted
@@ -25,11 +25,12 @@ import {
   makeDocRef,
   parsePayload,
   serializeDocRef,
+  withCurrentNames,
   type DocRef,
 } from "./docRefBlock";
 
-export const CHOICE_OPEN = "<claudette-choice>";
-export const CHOICE_CLOSE = "</claudette-choice>";
+export const CHOICE_OPEN = "<owlroom-choice>";
+export const CHOICE_CLOSE = "</owlroom-choice>";
 
 export const MAX_CHOICE_ID_LENGTH = 16;
 export const MAX_CHOICE_NAME_LENGTH = 200;
@@ -167,8 +168,9 @@ export interface ParsedRefMessage {
  * message, otherwise the message is plain text with no references. Call this
  * for user messages only.
  */
-export function parseMessageRefs(content: string): ParsedRefMessage {
-  const plain: ParsedRefMessage = { text: content, refs: [] };
+export function parseMessageRefs(message: string): ParsedRefMessage {
+  const plain: ParsedRefMessage = { text: message, refs: [] };
+  const content = withCurrentNames(message);
   if (!content.endsWith(DOC_REF_CLOSE) && !content.endsWith(CHOICE_CLOSE)) return plain;
   const refs: MessageRef[] = [];
   let rest = content;

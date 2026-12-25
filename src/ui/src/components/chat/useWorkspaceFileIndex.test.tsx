@@ -116,7 +116,7 @@ describe("useWorkspaceFileIndex", () => {
   });
 
   it("resolves absolute paths that point into an Owlroom worktree to the matching workspace file", async () => {
-    await render("ws-claudette");
+    await render("ws-owlroom");
     await act(async () => {
       await Promise.resolve();
     });
@@ -128,12 +128,12 @@ describe("useWorkspaceFileIndex", () => {
     // falling through to the OS opener.
     expect(
       latestResolve?.(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/main.rs",
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/src/main.rs",
       ),
     ).toBe("src/main.rs");
     expect(
       latestResolve?.(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/Cargo.toml:7:2-9:4",
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/Cargo.toml:7:2-9:4",
       ),
     ).toBe("Cargo.toml:7:2-9:4");
 
@@ -141,7 +141,7 @@ describe("useWorkspaceFileIndex", () => {
     // so the link stays in its OS-opener fallback path.
     expect(
       latestResolve?.(
-        "/Users/me/.claudette/workspaces/Claudette/cosmic-birch/src/missing.rs",
+        "/Users/me/.owlroom/workspaces/Owlroom/cosmic-birch/src/missing.rs",
       ),
     ).toBeNull();
 

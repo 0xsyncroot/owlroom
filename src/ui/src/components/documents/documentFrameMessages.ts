@@ -59,8 +59,8 @@ export function documentFrameSrc(
 ): string {
   const id = encodeURIComponent(documentId);
   return platform === "windows"
-    ? `http://claudette-doc.localhost/${id}/v${version}`
-    : `claudette-doc://${id}/v${version}`;
+    ? `http://owlroom-doc.localhost/${id}/v${version}`
+    : `owlroom-doc://${id}/v${version}`;
 }
 
 /**
@@ -138,7 +138,7 @@ export function parseDocumentFrameMessage(
 ): DocumentFrameMessage | null {
   if (frameWindow == null || event.source !== frameWindow) return null;
   const data = event.data;
-  if (!isPlainObject(data) || data.claudetteDoc !== 1) return null;
+  if (!isPlainObject(data) || data.owlroomDoc !== 1) return null;
   if (data.documentId !== mounted.documentId || data.version !== mounted.version) return null;
 
   switch (data.kind) {

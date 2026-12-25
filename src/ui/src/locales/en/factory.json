@@ -239,7 +239,7 @@
     "recipe": "Recipe",
     "recipe_loading": "Loading the recipe…",
     "recipe_error": "Couldn't load the recipe: {{message}}",
-    "recipe_source_repo": "From this project's .claudette.json",
+    "recipe_source_repo": "From this project's .owlroom.json",
     "recipe_source_template": "From your recipe templates",
     "recipe_source_default": "Built-in default",
     "recipe_role": "{{role}}: {{agents}} · permission {{permission}}",

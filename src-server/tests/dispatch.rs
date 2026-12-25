@@ -4,11 +4,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use claudette::db::Database;
-use claudette::model::Repository;
-use claudette::plugin_runtime::PluginRegistry;
-use claudette_server::handler::{dispatch, handle_request};
-use claudette_server::ws::ServerState;
+use owlroom::db::Database;
+use owlroom::model::Repository;
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom_server::handler::{dispatch, handle_request};
+use owlroom_server::ws::ServerState;
 use serde_json::json;
 
 struct Fixture {
@@ -71,7 +71,7 @@ async fn setup() -> Fixture {
 }
 
 async fn run_git(cwd: &Path, args: &[&str]) {
-    let status = claudette::process::command("git")
+    let status = owlroom::process::command("git")
         .args(args)
         .current_dir(cwd)
         .status()
@@ -190,7 +190,7 @@ async fn emitted_events_reach_every_subscriber() {
 
 #[tokio::test]
 async fn child_runs_are_listed_and_stopped_redacted_and_scoped_to_their_chat() {
-    use claudette::db::NewChildRun;
+    use owlroom::db::NewChildRun;
 
     let f = setup().await;
     let created = dispatch(
@@ -328,7 +328,7 @@ async fn a_new_session_works_in_the_projects_folder() {
     let ws = &created["workspace"];
     assert_eq!(ws["worktree_path"], json!(f.repo.path));
     assert_eq!(ws["in_project"], true);
-    let branch = claudette::git::branch_at(std::path::Path::new(&f.repo.path));
+    let branch = owlroom::git::branch_at(std::path::Path::new(&f.repo.path));
     assert_eq!(ws["branch_name"], json!(branch.unwrap()));
 
     let archive = json!({"workspace_id": ws["id"]});

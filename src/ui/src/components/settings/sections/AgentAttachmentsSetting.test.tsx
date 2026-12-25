@@ -4,11 +4,11 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const services = vi.hoisted(() => ({
-  listBuiltinClaudettePlugins: vi.fn(),
-  setBuiltinClaudettePluginEnabled: vi.fn(),
+  listBuiltinOwlroomPlugins: vi.fn(),
+  setBuiltinOwlroomPluginEnabled: vi.fn(),
 }));
 
-vi.mock("../../../services/claudettePlugins", () => services);
+vi.mock("../../../services/owlroomPlugins", () => services);
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => undefined },
   useTranslation: () => ({ t: (key: string) => key }),
@@ -25,12 +25,12 @@ const toggle = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('[role="sw
 describe("AgentAttachmentsSetting", () => {
   beforeEach(() => {
     enabled = true;
-    services.listBuiltinClaudettePlugins.mockReset();
-    services.listBuiltinClaudettePlugins.mockImplementation(() =>
+    services.listBuiltinOwlroomPlugins.mockReset();
+    services.listBuiltinOwlroomPlugins.mockImplementation(() =>
       Promise.resolve([{ name: "send_to_user", title: "Send file", description: "", enabled }]),
     );
-    services.setBuiltinClaudettePluginEnabled.mockReset();
-    services.setBuiltinClaudettePluginEnabled.mockImplementation((_name: string, next: boolean) => {
+    services.setBuiltinOwlroomPluginEnabled.mockReset();
+    services.setBuiltinOwlroomPluginEnabled.mockImplementation((_name: string, next: boolean) => {
       enabled = next;
       return Promise.resolve();
     });
@@ -41,12 +41,12 @@ describe("AgentAttachmentsSetting", () => {
     const c = await render();
     expect(toggle(c)?.getAttribute("aria-checked")).toBe("true");
     await act(async () => toggle(c)?.click());
-    expect(services.setBuiltinClaudettePluginEnabled).toHaveBeenCalledWith("send_to_user", false);
+    expect(services.setBuiltinOwlroomPluginEnabled).toHaveBeenCalledWith("send_to_user", false);
     expect(toggle(c)?.getAttribute("aria-checked")).toBe("false");
   });
 
   it("keeps the old value and says why when saving fails", async () => {
-    services.setBuiltinClaudettePluginEnabled.mockRejectedValueOnce(new Error("database is locked"));
+    services.setBuiltinOwlroomPluginEnabled.mockRejectedValueOnce(new Error("database is locked"));
     const c = await render();
     await act(async () => toggle(c)?.click());
     expect(toggle(c)?.getAttribute("aria-checked")).toBe("true");
@@ -54,7 +54,7 @@ describe("AgentAttachmentsSetting", () => {
   });
 
   it("shows a load error on a switch that can't be used", async () => {
-    services.listBuiltinClaudettePlugins.mockRejectedValueOnce(new Error("database is locked"));
+    services.listBuiltinOwlroomPlugins.mockRejectedValueOnce(new Error("database is locked"));
     const c = await render();
     expect(toggle(c)?.disabled).toBe(true);
     expect(c.querySelector('[role="alert"]')?.textContent).toContain("database is locked");

@@ -19,15 +19,15 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
-use claudette::db::Database;
-use claudette::env::WorkspaceEnv;
-use claudette::git;
+use owlroom::db::Database;
+use owlroom::env::WorkspaceEnv;
+use owlroom::git;
 
 use crate::agent_mcp_sink::ChatBridgeSink;
-use claudette::agent::AgentEvent;
-use claudette::agent_backend::AgentBackendRuntimeHarness;
-use claudette::agent_mcp::bridge::{BridgeHandle, McpBridgeSession};
-use claudette::agent_mcp::launch::{self, ServerFeatures};
+use owlroom::agent::AgentEvent;
+use owlroom::agent_backend::AgentBackendRuntimeHarness;
+use owlroom::agent_mcp::bridge::{BridgeHandle, McpBridgeSession};
+use owlroom::agent_mcp::launch::{self, ServerFeatures};
 
 /// Frontend-facing input for a file attachment (base64-encoded).
 #[derive(Clone, Deserialize)]
@@ -51,11 +51,11 @@ pub struct AttachmentResponse {
     pub height: Option<i32>,
     pub size_bytes: i64,
     /// `"user"` for composer-supplied attachments, `"agent"` for ones the
-    /// agent delivered via `mcp__claudette__send_to_user`. The frontend
+    /// agent delivered via `mcp__owlroom__send_to_user`. The frontend
     /// uses this to re-route agent attachments under the assistant message
     /// instead of the user message they were FK-anchored to. Without this
     /// on reload, persisted agent attachments display as "from you".
-    pub origin: claudette::model::AttachmentOrigin,
+    pub origin: owlroom::model::AttachmentOrigin,
     pub tool_use_id: Option<String>,
 }
 
@@ -64,7 +64,7 @@ pub struct AttachmentResponse {
 /// one IPC round-trip per page instead of two.
 #[derive(Serialize)]
 pub struct ChatHistoryPage {
-    pub messages: Vec<claudette::model::ChatMessage>,
+    pub messages: Vec<owlroom::model::ChatMessage>,
     pub attachments: Vec<AttachmentResponse>,
     pub has_more: bool,
     pub total_count: i64,
@@ -86,8 +86,8 @@ pub(crate) struct AgentStreamPayload {
 pub(crate) const ATTENTION_NOTIFY_DELAY_MS: u64 = 300;
 
 /// Build a fresh bridge for a workspace and return an `mcp_config` JSON with
-/// the synthetic `claudette` MCP server entry merged in. The Claude CLI will
-/// spawn `claudette-tauri --agent-mcp` as a stdio child of itself and pass it
+/// the synthetic `owlroom` MCP server entry merged in. The Claude CLI will
+/// spawn `owlroom-tauri --agent-mcp` as a stdio child of itself and pass it
 /// the per-session socket address + token via env vars; the grandchild then
 /// connects back to the parent over the local socket.
 pub(crate) async fn start_bridge_and_inject_mcp(
@@ -123,18 +123,18 @@ fn bridge_mcp_config(
     // availability included); the sink re-checks on every call.
     let documents = db
         .as_ref()
-        .is_some_and(claudette::documents::settings::documents_enabled);
+        .is_some_and(owlroom::documents::settings::documents_enabled);
     let features = ServerFeatures {
         interaction: interaction_enabled,
         documents,
     };
-    // The `claudette://rich-blocks` resource follows the same setting as the
+    // The `owlroom://rich-blocks` resource follows the same setting as the
     // rich blocks nudge, including its default (on) when the setting can't
     // be read.
     let rich_blocks = db
         .as_ref()
-        .is_none_or(claudette::agent_mcp::rich_blocks_enabled);
-    inject_claudette_mcp_entry(base_mcp_config, handle, features, rich_blocks)
+        .is_none_or(owlroom::agent_mcp::rich_blocks_enabled);
+    inject_owlroom_mcp_entry(base_mcp_config, handle, features, rich_blocks)
 }
 
 pub(crate) async fn start_chat_bridge(
@@ -164,13 +164,13 @@ pub(crate) async fn start_chat_bridge(
 
 pub(crate) fn build_agent_hook_bridge(
     bridge: &McpBridgeSession,
-) -> Result<claudette::agent::AgentHookBridge, String> {
+) -> Result<owlroom::agent::AgentHookBridge, String> {
     let exe = std::env::current_exe()
         .map_err(|e| format!("current_exe: {e}"))?
         .to_string_lossy()
         .to_string();
     let command = format!("{} --agent-hook", shell_quote(&exe));
-    Ok(claudette::agent::AgentHookBridge::new(
+    Ok(owlroom::agent::AgentHookBridge::new(
         command,
         bridge.handle(),
     ))
@@ -214,11 +214,11 @@ fn windows_command_arg_quote(value: &str) -> String {
     quoted
 }
 
-/// Merge the `claudette` stdio entry (socket, token and the feature gates
+/// Merge the `owlroom` stdio entry (socket, token and the feature gates
 /// the grandchild reads from its env, since it has no DB access) into the
-/// `--mcp-config` JSON. The entry shape lives in `claudette::agent_mcp::launch`
+/// `--mcp-config` JSON. The entry shape lives in `owlroom::agent_mcp::launch`
 /// so the per-harness tests launch exactly what the app hands over.
-fn inject_claudette_mcp_entry(
+fn inject_owlroom_mcp_entry(
     base: Option<String>,
     handle: &BridgeHandle,
     features: ServerFeatures,
@@ -235,7 +235,7 @@ fn inject_claudette_mcp_entry(
 
 pub(crate) async fn fire_completion_notification(
     db_path: &std::path::Path,
-    cesp_playback: &std::sync::Mutex<claudette::cesp::SoundPlaybackState>,
+    cesp_playback: &std::sync::Mutex<owlroom::cesp::SoundPlaybackState>,
     event: crate::tray::NotificationEvent,
     ws_id: &str,
 ) {
@@ -284,14 +284,14 @@ pub(crate) fn now_iso() -> String {
 #[cfg(test)]
 mod mcp_inject_tests {
     use super::{
-        build_agent_hook_bridge, inject_claudette_mcp_entry, shell_quote, windows_command_arg_quote,
+        build_agent_hook_bridge, inject_owlroom_mcp_entry, shell_quote, windows_command_arg_quote,
     };
-    use claudette::agent_mcp::bridge::{BridgeHandle, McpBridgeSession, Sink};
-    use claudette::agent_mcp::protocol::{BridgePayload, BridgeResponse};
+    use owlroom::agent_mcp::bridge::{BridgeHandle, McpBridgeSession, Sink};
+    use owlroom::agent_mcp::protocol::{BridgePayload, BridgeResponse};
 
     /// Interaction on or off; documents on.
-    fn features(interaction: bool) -> claudette::agent_mcp::launch::ServerFeatures {
-        claudette::agent_mcp::launch::ServerFeatures {
+    fn features(interaction: bool) -> owlroom::agent_mcp::launch::ServerFeatures {
+        owlroom::agent_mcp::launch::ServerFeatures {
             interaction,
             documents: true,
         }
@@ -318,7 +318,7 @@ mod mcp_inject_tests {
     }
 
     /// The MCP server gets the full token through `--mcp-config`; the agent
-    /// env gets only the hook credential; Claudette still recognises its own
+    /// env gets only the hook credential; Owlroom still recognises its own
     /// entry and pre-approves the reporting tool.
     #[tokio::test]
     async fn live_bridge_splits_credentials_between_mcp_config_and_hooks() {
@@ -328,25 +328,24 @@ mod mcp_inject_tests {
         let handle = session.handle();
         assert_ne!(handle.token, handle.hook_token);
 
-        let config = inject_claudette_mcp_entry(None, handle, features(true), true)
+        let config = inject_owlroom_mcp_entry(None, handle, features(true), true)
             .unwrap()
             .unwrap();
         let v: serde_json::Value = serde_json::from_str(&config).unwrap();
-        let env = &v["mcpServers"]["claudette"]["env"];
-        assert_eq!(env["CLAUDETTE_MCP_TOKEN"], handle.token.as_str());
+        let env = &v["mcpServers"]["owlroom"]["env"];
+        assert_eq!(env["OWLROOM_MCP_TOKEN"], handle.token.as_str());
         assert!(!config.contains(&handle.hook_token));
 
         let hook = build_agent_hook_bridge(&session).unwrap();
         assert_eq!(hook.hook_token, handle.hook_token);
         assert_eq!(hook.mcp_server_token, handle.token);
 
-        let settings = claudette::agent::AgentSettings {
+        let settings = owlroom::agent::AgentSettings {
             mcp_config: Some(config),
             hook_bridge: Some(hook),
             ..Default::default()
         };
-        let args =
-            claudette::agent::build_claude_args("s", "hi", false, &[], None, &settings, false);
+        let args = owlroom::agent::build_claude_args("s", "hi", false, &[], None, &settings, false);
         let at = args.iter().position(|a| a == "--settings").unwrap();
         let json: serde_json::Value = serde_json::from_str(&args[at + 1]).unwrap();
         // Both report tools are pre-approved (D33 for report_submit), and
@@ -354,16 +353,16 @@ mod mcp_inject_tests {
         assert_eq!(
             json["permissions"]["allow"],
             serde_json::json!([
-                "mcp__claudette__report_agent_progress",
-                "mcp__claudette__report_submit",
-                "mcp__claudette__doc_search",
-                "mcp__claudette__doc_guide",
-                "mcp__claudette__doc_create",
-                "mcp__claudette__doc_edit",
-                "mcp__claudette__doc_replace",
-                "mcp__claudette__doc_get",
-                "mcp__claudette__doc_versions",
-                "mcp__claudette__doc_update_meta",
+                "mcp__owlroom__report_agent_progress",
+                "mcp__owlroom__report_submit",
+                "mcp__owlroom__doc_search",
+                "mcp__owlroom__doc_guide",
+                "mcp__owlroom__doc_create",
+                "mcp__owlroom__doc_edit",
+                "mcp__owlroom__doc_replace",
+                "mcp__owlroom__doc_get",
+                "mcp__owlroom__doc_versions",
+                "mcp__owlroom__doc_update_meta",
             ])
         );
         assert!(!args.iter().any(|a| a.contains(&handle.hook_token)));
@@ -371,34 +370,34 @@ mod mcp_inject_tests {
 
     #[test]
     fn inject_into_empty_config_creates_wrapper() {
-        let merged = inject_claudette_mcp_entry(None, &handle(), features(true), true)
+        let merged = inject_owlroom_mcp_entry(None, &handle(), features(true), true)
             .unwrap()
             .unwrap();
         let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
-        assert!(v["mcpServers"]["claudette"]["command"].is_string());
-        let args = v["mcpServers"]["claudette"]["args"].as_array().unwrap();
+        assert!(v["mcpServers"]["owlroom"]["command"].is_string());
+        let args = v["mcpServers"]["owlroom"]["args"].as_array().unwrap();
         assert_eq!(args[0], "--agent-mcp");
-        let env = &v["mcpServers"]["claudette"]["env"];
-        assert_eq!(env["CLAUDETTE_MCP_SOCKET"], "/tmp/cmcp/abc.sock");
-        assert_eq!(env["CLAUDETTE_MCP_TOKEN"], "secret");
+        let env = &v["mcpServers"]["owlroom"]["env"];
+        assert_eq!(env["OWLROOM_MCP_SOCKET"], "/tmp/cmcp/abc.sock");
+        assert_eq!(env["OWLROOM_MCP_TOKEN"], "secret");
         assert!(!merged.contains("hook-only"));
-        assert_eq!(env["CLAUDETTE_MCP_INTERACTION"], "true");
-        assert_eq!(env["CLAUDETTE_MCP_DOCUMENTS"], "true");
+        assert_eq!(env["OWLROOM_MCP_INTERACTION"], "true");
+        assert_eq!(env["OWLROOM_MCP_DOCUMENTS"], "true");
     }
 
     #[test]
     fn inject_marks_documents_disabled_when_off() {
         // The grandchild hides the doc tools unless this reads "true".
-        let off = claudette::agent_mcp::launch::ServerFeatures {
+        let off = owlroom::agent_mcp::launch::ServerFeatures {
             interaction: true,
             documents: false,
         };
-        let merged = inject_claudette_mcp_entry(None, &handle(), off, true)
+        let merged = inject_owlroom_mcp_entry(None, &handle(), off, true)
             .unwrap()
             .unwrap();
         let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
         assert_eq!(
-            v["mcpServers"]["claudette"]["env"]["CLAUDETTE_MCP_DOCUMENTS"],
+            v["mcpServers"]["owlroom"]["env"]["OWLROOM_MCP_DOCUMENTS"],
             "false"
         );
     }
@@ -412,36 +411,36 @@ mod mcp_inject_tests {
                 .unwrap()
                 .unwrap();
             let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
-            v["mcpServers"]["claudette"]["env"]["CLAUDETTE_MCP_RICH_BLOCKS"].clone()
+            v["mcpServers"]["owlroom"]["env"]["OWLROOM_MCP_RICH_BLOCKS"].clone()
         };
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
-        let db = claudette::db::Database::open(&db_path).unwrap();
+        let db_path = dir.path().join("owlroom.db");
+        let db = owlroom::db::Database::open(&db_path).unwrap();
         assert_eq!(rich(&db_path), "true");
-        db.set_app_setting(claudette::agent_mcp::RICH_BLOCKS_SETTING, "false")
+        db.set_app_setting(owlroom::agent_mcp::RICH_BLOCKS_SETTING, "false")
             .unwrap();
         assert_eq!(rich(&db_path), "false");
-        db.set_app_setting(claudette::agent_mcp::RICH_BLOCKS_SETTING, "true")
+        db.set_app_setting(owlroom::agent_mcp::RICH_BLOCKS_SETTING, "true")
             .unwrap();
         assert_eq!(rich(&db_path), "true");
 
         // A parent that is a file: the database can't open.
         let blocker = dir.path().join("not-a-dir");
         std::fs::write(&blocker, b"").unwrap();
-        let unopenable = blocker.join("claudette.db");
-        assert!(claudette::db::Database::open(&unopenable).is_err());
+        let unopenable = blocker.join("owlroom.db");
+        assert!(owlroom::db::Database::open(&unopenable).is_err());
         assert_eq!(rich(&unopenable), "true");
     }
 
     #[test]
     fn inject_marks_rich_blocks_on_and_off() {
-        // The grandchild serves `claudette://rich-blocks` only on "true".
+        // The grandchild serves `owlroom://rich-blocks` only on "true".
         let env = |on: bool| {
-            let merged = inject_claudette_mcp_entry(None, &handle(), features(true), on)
+            let merged = inject_owlroom_mcp_entry(None, &handle(), features(true), on)
                 .unwrap()
                 .unwrap();
             let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
-            v["mcpServers"]["claudette"]["env"]["CLAUDETTE_MCP_RICH_BLOCKS"].clone()
+            v["mcpServers"]["owlroom"]["env"]["OWLROOM_MCP_RICH_BLOCKS"].clone()
         };
         assert_eq!(env(true), "true");
         assert_eq!(env(false), "false");
@@ -451,12 +450,12 @@ mod mcp_inject_tests {
     fn inject_marks_interaction_disabled_when_off() {
         // The experimental flag flows to the grandchild via env. Off => "false",
         // which the server reads to hide the interaction tools.
-        let merged = inject_claudette_mcp_entry(None, &handle(), features(false), true)
+        let merged = inject_owlroom_mcp_entry(None, &handle(), features(false), true)
             .unwrap()
             .unwrap();
         let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
         assert_eq!(
-            v["mcpServers"]["claudette"]["env"]["CLAUDETTE_MCP_INTERACTION"],
+            v["mcpServers"]["owlroom"]["env"]["OWLROOM_MCP_INTERACTION"],
             "false"
         );
     }
@@ -469,52 +468,52 @@ mod mcp_inject_tests {
             }
         })
         .to_string();
-        let merged = inject_claudette_mcp_entry(Some(base), &handle(), features(true), true)
+        let merged = inject_owlroom_mcp_entry(Some(base), &handle(), features(true), true)
             .unwrap()
             .unwrap();
         let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
         assert!(v["mcpServers"]["playwright"]["command"].is_string());
         assert_eq!(
-            v["mcpServers"]["claudette"]["env"]["CLAUDETTE_MCP_TOKEN"],
+            v["mcpServers"]["owlroom"]["env"]["OWLROOM_MCP_TOKEN"],
             "secret"
         );
     }
 
     #[test]
-    fn inject_overwrites_collision_with_claudette_name() {
-        // If a user happened to define an MCP server called `claudette`, our
+    fn inject_overwrites_collision_with_owlroom_name() {
+        // If a user happened to define an MCP server called `owlroom`, our
         // injected entry takes precedence — it's not user-configurable and
         // we control the wire-up.
         let base = serde_json::json!({
             "mcpServers": {
-                "claudette": {"type": "stdio", "command": "rogue"}
+                "owlroom": {"type": "stdio", "command": "rogue"}
             }
         })
         .to_string();
-        let merged = inject_claudette_mcp_entry(Some(base), &handle(), features(true), true)
+        let merged = inject_owlroom_mcp_entry(Some(base), &handle(), features(true), true)
             .unwrap()
             .unwrap();
         let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
-        assert_eq!(v["mcpServers"]["claudette"]["args"][0], "--agent-mcp");
-        assert_ne!(v["mcpServers"]["claudette"]["command"], "rogue");
+        assert_eq!(v["mcpServers"]["owlroom"]["args"][0], "--agent-mcp");
+        assert_ne!(v["mcpServers"]["owlroom"]["command"], "rogue");
     }
 
     #[test]
     fn inject_rejects_malformed_base_json() {
         let res =
-            inject_claudette_mcp_entry(Some("not-json".into()), &handle(), features(true), true);
+            inject_owlroom_mcp_entry(Some("not-json".into()), &handle(), features(true), true);
         assert!(res.is_err());
     }
 
     #[test]
     fn shell_quote_leaves_safe_paths_unquoted() {
         assert_eq!(
-            shell_quote("/Applications/Claudette.app"),
-            "/Applications/Claudette.app"
+            shell_quote("/Applications/Owlroom.app"),
+            "/Applications/Owlroom.app"
         );
         assert_eq!(
-            shell_quote(r"C:\Tools\claudette.exe"),
-            r"C:\Tools\claudette.exe"
+            shell_quote(r"C:\Tools\owlroom.exe"),
+            r"C:\Tools\owlroom.exe"
         );
     }
 

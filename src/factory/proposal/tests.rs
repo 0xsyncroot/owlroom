@@ -17,7 +17,7 @@ fn payload() -> ProposalPayload {
 
 fn file_db() -> (tempfile::TempDir, std::path::PathBuf, String) {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = open(&path);
     seed(&db);
     db.insert_workspace(&make_workspace("plain", "r1", "plain"))

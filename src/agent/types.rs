@@ -294,7 +294,7 @@ pub enum StreamEvent {
     User {
         message: UserEventMessage,
         /// Top-level SDK user-message UUID emitted by Claude Code. When the
-        /// CLI is running with `--replay-user-messages`, Claudette uses this
+        /// CLI is running with `--replay-user-messages`, Owlroom uses this
         /// to distinguish local stdin echoes from remote-origin messages.
         #[serde(default)]
         uuid: Option<String>,

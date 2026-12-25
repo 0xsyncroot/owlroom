@@ -14,7 +14,7 @@
 //     show the Settings button — per-repo overrides are scoped to
 //     repos, not individual workspaces.
 //   - Clicking "Settings" opens the drawer and lazy-loads
-//     `getClaudettePluginRepoSettings` exactly once for that plugin.
+//     `getOwlroomPluginRepoSettings` exactly once for that plugin.
 //   - The drawer never loads overrides for disabled plugins — pins
 //     the filter ordering so we don't waste an IPC round-trip on a
 //     row we'll never render.
@@ -22,13 +22,13 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ClaudettePluginInfo } from "../../../types/claudettePlugins";
+import type { OwlroomPluginInfo } from "../../../types/owlroomPlugins";
 import type { EnvSourceInfo } from "../../../types/env";
 
-const claudettePluginServices = vi.hoisted(() => ({
-  listClaudettePlugins: vi.fn(),
-  getClaudettePluginRepoSettings: vi.fn(),
-  setClaudettePluginRepoSetting: vi.fn(),
+const owlroomPluginServices = vi.hoisted(() => ({
+  listOwlroomPlugins: vi.fn(),
+  getOwlroomPluginRepoSettings: vi.fn(),
+  setOwlroomPluginRepoSetting: vi.fn(),
 }));
 
 const envServices = vi.hoisted(() => ({
@@ -40,7 +40,7 @@ const envServices = vi.hoisted(() => ({
   setEnvProviderEnabled: vi.fn(),
 }));
 
-vi.mock("../../../services/claudettePlugins", () => claudettePluginServices);
+vi.mock("../../../services/owlroomPlugins", () => owlroomPluginServices);
 vi.mock("../../../services/env", () => envServices);
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -62,8 +62,8 @@ const mountedRoots: Root[] = [];
 const mountedContainers: HTMLElement[] = [];
 
 function envProvider(
-  overrides: Partial<ClaudettePluginInfo> = {},
-): ClaudettePluginInfo {
+  overrides: Partial<OwlroomPluginInfo> = {},
+): OwlroomPluginInfo {
   return {
     name: "env-mise",
     display_name: "mise",
@@ -126,9 +126,9 @@ async function renderEnvPanel(repoId = "repo-1"): Promise<HTMLElement> {
 describe("EnvPanel — per-repo settings drawer", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
-    Object.values(claudettePluginServices).forEach((mock) => mock.mockReset());
+    Object.values(owlroomPluginServices).forEach((mock) => mock.mockReset());
     Object.values(envServices).forEach((mock) => mock.mockReset());
-    claudettePluginServices.getClaudettePluginRepoSettings.mockResolvedValue(
+    owlroomPluginServices.getOwlroomPluginRepoSettings.mockResolvedValue(
       {},
     );
     envServices.getEnvTargetWorktree.mockResolvedValue("/tmp/repo-1");
@@ -156,7 +156,7 @@ describe("EnvPanel — per-repo settings drawer", () => {
     // toggle), but the Settings drawer must NOT be reachable for it
     // — the runtime won't run a globally-disabled plugin no matter
     // what per-repo overrides say.
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider({
         name: "env-direnv",
         display_name: "direnv",
@@ -189,7 +189,7 @@ describe("EnvPanel — per-repo settings drawer", () => {
     // individual workspaces. EnvPanel still shows the live status
     // for a workspace target, but the Settings drawer would be
     // misleading there — there's no per-workspace override layer.
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider(),
     ]);
     envServices.getEnvSources.mockResolvedValue([envSource()]);
@@ -220,7 +220,7 @@ describe("EnvPanel — per-repo settings drawer", () => {
     // on a fresh repo. Only the first click on a row's Settings
     // button should fetch, and a second click on the same row must
     // NOT re-fetch (we already have the values).
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider(),
     ]);
     envServices.getEnvSources.mockResolvedValue([envSource()]);
@@ -229,7 +229,7 @@ describe("EnvPanel — per-repo settings drawer", () => {
 
     // Mount alone: zero fetches.
     expect(
-      claudettePluginServices.getClaudettePluginRepoSettings,
+      owlroomPluginServices.getOwlroomPluginRepoSettings,
     ).not.toHaveBeenCalled();
 
     // Click "Settings" on mise.
@@ -245,10 +245,10 @@ describe("EnvPanel — per-repo settings drawer", () => {
     });
 
     expect(
-      claudettePluginServices.getClaudettePluginRepoSettings,
+      owlroomPluginServices.getOwlroomPluginRepoSettings,
     ).toHaveBeenCalledTimes(1);
     expect(
-      claudettePluginServices.getClaudettePluginRepoSettings,
+      owlroomPluginServices.getOwlroomPluginRepoSettings,
     ).toHaveBeenCalledWith("repo-42", "env-mise");
 
     // Toggle closed then re-open — should NOT re-fetch (cached).
@@ -262,7 +262,7 @@ describe("EnvPanel — per-repo settings drawer", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(
-      claudettePluginServices.getClaudettePluginRepoSettings,
+      owlroomPluginServices.getOwlroomPluginRepoSettings,
     ).toHaveBeenCalledTimes(1);
   });
 
@@ -272,7 +272,7 @@ describe("EnvPanel — per-repo settings drawer", () => {
     // a future refactor might wire one in), the plugin must remain
     // hidden from the drawer. Verified indirectly by asserting NO
     // call ever lands for `env-mise` while the panel is rendered.
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider({ name: "env-mise", enabled: false }),
     ]);
     envServices.getEnvSources.mockResolvedValue([
@@ -282,7 +282,7 @@ describe("EnvPanel — per-repo settings drawer", () => {
     await renderEnvPanel();
 
     const calls =
-      claudettePluginServices.getClaudettePluginRepoSettings.mock.calls;
+      owlroomPluginServices.getOwlroomPluginRepoSettings.mock.calls;
     expect(calls.map(([, plugin]) => plugin)).not.toContain("env-mise");
   });
 });
@@ -290,9 +290,9 @@ describe("EnvPanel — per-repo settings drawer", () => {
 describe("EnvPanel — toggle stays actionable mid-resolve", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
-    Object.values(claudettePluginServices).forEach((mock) => mock.mockReset());
+    Object.values(owlroomPluginServices).forEach((mock) => mock.mockReset());
     Object.values(envServices).forEach((mock) => mock.mockReset());
-    claudettePluginServices.getClaudettePluginRepoSettings.mockResolvedValue(
+    owlroomPluginServices.getOwlroomPluginRepoSettings.mockResolvedValue(
       {},
     );
     envServices.getEnvTargetWorktree.mockResolvedValue("/tmp/repo-1");
@@ -322,14 +322,14 @@ describe("EnvPanel — toggle stays actionable mid-resolve", () => {
     // toggle was disabled until the first `get_env_sources` resolve
     // returned — which on cold direnv/Nix can take 60-120s. The user
     // can't cancel a slow provider that way. This test pins the new
-    // behavior: the placeholder row from `listClaudettePlugins`
+    // behavior: the placeholder row from `listOwlroomPlugins`
     // renders an actionable toggle, and clicking it fires the IPC
     // even though `getEnvSources` has not yet resolved.
     let resolveGetEnvSources: (value: EnvSourceInfo[]) => void;
     const getEnvSourcesPromise = new Promise<EnvSourceInfo[]>((resolve) => {
       resolveGetEnvSources = resolve;
     });
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider({ name: "env-direnv", display_name: "direnv" }),
     ]);
     envServices.getEnvSources.mockReturnValue(getEnvSourcesPromise);
@@ -382,7 +382,7 @@ describe("EnvPanel — toggle stays actionable mid-resolve", () => {
     // immediately rather than waiting on the backend's eventual
     // `Finished` event (which for `nix print-dev-env` can be a
     // minute away).
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider({ name: "env-direnv", display_name: "direnv" }),
     ]);
     envServices.getEnvSources.mockResolvedValue([
@@ -428,7 +428,7 @@ describe("EnvPanel — toggle stays actionable mid-resolve", () => {
 
   it("hydrates placeholder rows from listEnvProviderDisabled before the resolve returns", async () => {
     // Codex iter (post-squash) P2: with the toggle now actionable
-    // mid-resolve, the placeholder rows from `listClaudettePlugins`
+    // mid-resolve, the placeholder rows from `listOwlroomPlugins`
     // can't continue hard-coding `enabled: true` — a repo whose
     // env-direnv is already disabled but whose env-mise resolve is
     // slow would render env-direnv as enabled (incorrect) until the
@@ -438,7 +438,7 @@ describe("EnvPanel — toggle stays actionable mid-resolve", () => {
     const getEnvSourcesPromise = new Promise<EnvSourceInfo[]>((resolve) => {
       resolveGetEnvSources = resolve;
     });
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider({ name: "env-direnv", display_name: "direnv" }),
       envProvider({ name: "env-mise", display_name: "mise" }),
     ]);
@@ -452,7 +452,7 @@ describe("EnvPanel — toggle stays actionable mid-resolve", () => {
       container.querySelectorAll<HTMLButtonElement>('button[role="switch"]'),
     );
     expect(toggles).toHaveLength(2);
-    // The row order tracks the listClaudettePlugins iteration; assert
+    // The row order tracks the listOwlroomPlugins iteration; assert
     // by `aria-label` which embeds the display_name so the test
     // doesn't depend on render order.
     const direnvToggle = toggles.find((t) =>
@@ -478,7 +478,7 @@ describe("EnvPanel — toggle stays actionable mid-resolve", () => {
     // the next agent spawn picks up env from a provider the panel
     // claims is off. Capture the prior `enabled` flag and restore it
     // on rejection.
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider({ name: "env-direnv", display_name: "direnv" }),
     ]);
     envServices.getEnvSources.mockResolvedValue([
@@ -534,7 +534,7 @@ describe("EnvPanel — toggle stays actionable mid-resolve", () => {
     // own target key. A user toggling a plugin off in repo-1's
     // settings while workspace-foo's resolve is in flight must NOT
     // wipe workspace-foo's progress entry.
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([
       envProvider({ name: "env-direnv", display_name: "direnv" }),
     ]);
     envServices.getEnvSources.mockResolvedValue([
@@ -573,7 +573,7 @@ describe("EnvPanel — toggle stays actionable mid-resolve", () => {
   });
 
   it("shows a provider the untrusted-code gate skipped as off, not as an error", async () => {
-    claudettePluginServices.listClaudettePlugins.mockResolvedValue([envProvider()]);
+    owlroomPluginServices.listOwlroomPlugins.mockResolvedValue([envProvider()]);
     envServices.getEnvSources.mockResolvedValue([
       envSource({ detected: false, error: "code-blocked" }),
     ]);

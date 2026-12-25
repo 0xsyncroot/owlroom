@@ -54,7 +54,7 @@ impl Database {
                 Ok(_) => None,
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::db",
+                        target: "owlroom::db",
                         error = %e,
                         "failed to parse repositories.required_inputs JSON; treating as empty"
                     );

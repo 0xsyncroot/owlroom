@@ -7,13 +7,13 @@ import json, os, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
 port, probe, doc_id, version = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 wait_ms = int(sys.argv[5]) if len(sys.argv) > 5 else 6000
-src = sys.argv[6] if len(sys.argv) > 6 else f"claudette-doc://{doc_id}/v{version}"
+src = sys.argv[6] if len(sys.argv) > 6 else f"owlroom-doc://{doc_id}/v{version}"
 html = open(os.path.join(here, "probes", probe)).read()
 html = html.replace("CONFIG_ID", json.dumps(doc_id)).replace("CONFIG_V", str(version))
 
 js = r"""
 const ID = %(id)s, V = %(v)d, HTML = %(html)s, SRC = %(src)s;
-await window.__CLAUDETTE_INVOKE__('debug_put_document', { documentId: ID, version: V, html: HTML });
+await window.__OWLROOM_INVOKE__('debug_put_document', { documentId: ID, version: V, html: HTML });
 document.getElementById('__probe_host')?.remove();
 const host = document.createElement('div');
 host.id = '__probe_host';
@@ -38,8 +38,8 @@ window.__probeRead = () => JSON.stringify({ parent: location.href, topUnchanged:
 return 'mounted ' + SRC + ' in ' + location.href;
 """ % {"id": json.dumps(doc_id), "v": version, "html": json.dumps(html), "src": json.dumps(src)}
 
-env = dict(os.environ, CLAUDETTE_DEBUG_PORT=port)
-script = os.path.join(here, "..", "..", "..", "..", ".claude", "skills", "claudette-debug", "scripts", "debug-eval.sh")
+env = dict(os.environ, OWLROOM_DEBUG_PORT=port)
+script = os.path.join(here, "..", "..", "..", "..", ".claude", "skills", "owlroom-debug", "scripts", "debug-eval.sh")
 out = subprocess.run([script], input=js, capture_output=True, text=True, env=env, timeout=60)
 print(out.stdout or out.stderr)
 time.sleep(wait_ms / 1000)

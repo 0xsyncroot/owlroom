@@ -63,7 +63,7 @@ pub enum PluginTrust {
     /// `granted_capabilities` recorded at install time and is the
     /// authoritative allowlist for `host.exec`.
     Community { granted: Vec<String> },
-    /// Plugin directory present in `~/.claudette/plugins/<name>/`
+    /// Plugin directory present in `~/.owlroom/plugins/<name>/`
     /// without an `.install_meta.json` and not matching a bundled
     /// name. Pre-existing user-installed plugins fall here. We treat
     /// these as trusted (allowlist = manifest) for backward
@@ -256,7 +256,7 @@ impl PluginRegistry {
             Ok(entries) => entries,
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::plugin",
+                    target: "owlroom::plugin",
                     plugin_dir = %plugin_dir.display(),
                     error = %e,
                     "failed to read plugin directory"
@@ -281,7 +281,7 @@ impl PluginRegistry {
             if !manifest_path.exists() {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 tracing::warn!(
-                    target: "claudette::plugin",
+                    target: "owlroom::plugin",
                     plugin_name = %name,
                     "skipping plugin: missing plugin.json"
                 );
@@ -297,7 +297,7 @@ impl PluginRegistry {
                     let init_path = path.join("init.lua");
                     if requires_init_lua(manifest.kind) && !init_path.exists() {
                         tracing::warn!(
-                            target: "claudette::plugin",
+                            target: "owlroom::plugin",
                             plugin_name = %manifest.name,
                             kind = ?manifest.kind,
                             "skipping plugin: missing init.lua"
@@ -320,7 +320,7 @@ impl PluginRegistry {
                 }
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::plugin",
+                        target: "owlroom::plugin",
                         manifest_path = %manifest_path.display(),
                         error = %e,
                         "failed to parse plugin manifest"
@@ -556,7 +556,7 @@ impl PluginRegistry {
             (lo, hi)
         } else {
             tracing::warn!(
-                target: "claudette::plugin",
+                target: "owlroom::plugin",
                 plugin = plugin_name,
                 manifest_min = ?manifest_min,
                 manifest_max = ?manifest_max,
@@ -577,7 +577,7 @@ impl PluginRegistry {
     /// `set_setting`, and keeps startup hydration from app_settings
     /// silently dropping entries for removed/renamed plugins instead of
     /// ghost-disabling them. Callers at the API boundary (e.g.
-    /// `set_claudette_plugin_enabled`) should validate unknown names
+    /// `set_owlroom_plugin_enabled`) should validate unknown names
     /// explicitly and surface an error to the user.
     pub fn set_disabled(&self, plugin_name: &str, disabled: bool) {
         if !self.plugins.contains_key(plugin_name) {
@@ -708,7 +708,7 @@ impl PluginRegistry {
 
         // An env provider evaluates files from the worktree. The dispatcher
         // skips it for untrusted code; this holds for every other caller
-        // (`claudette plugin invoke`).
+        // (`owlroom plugin invoke`).
         if plugin.manifest.kind == PluginKind::EnvProvider
             && workspace_info.effective_code_trust().is_untrusted()
         {
@@ -877,7 +877,7 @@ fn parse_timeout_value(value: serde_json::Value) -> Option<f64> {
     // disappear silently — surface it at WARN so the diagnostics
     // surface ("could not parse my timeout") matches the doc claim.
     tracing::warn!(
-        target: "claudette::plugin",
+        target: "owlroom::plugin",
         value = ?value,
         "ignoring non-numeric / non-positive timeout override; using default"
     );
@@ -953,7 +953,7 @@ fn resolve_trust(name: &str, dir: &Path) -> PluginTrust {
                 // disappeared between checks. Fail closed: treat as
                 // community with empty grants.
                 tracing::warn!(
-                    target: "claudette::plugin",
+                    target: "owlroom::plugin",
                     plugin_name = %name,
                     ".install_meta.json vanished during discovery — failing closed"
                 );
@@ -966,7 +966,7 @@ fn resolve_trust(name: &str, dir: &Path) -> PluginTrust {
                 // Fail closed rather than silently allowing the
                 // manifest's full required_clis through.
                 tracing::warn!(
-                    target: "claudette::plugin",
+                    target: "owlroom::plugin",
                     plugin_name = %name,
                     error = %e,
                     "failed to read .install_meta.json — failing closed"
@@ -1217,7 +1217,7 @@ mod tests {
         }
     }
 
-    /// `claudette plugin invoke env-…` reaches the registry without the
+    /// `owlroom plugin invoke env-…` reaches the registry without the
     /// dispatcher.
     #[tokio::test]
     async fn env_provider_ops_are_refused_for_untrusted_code() {

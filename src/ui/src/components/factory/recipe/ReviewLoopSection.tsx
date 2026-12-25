@@ -7,7 +7,7 @@ import type { Model } from "../../chat/modelRegistry";
 import { Button, Switch } from "../../ui";
 import { DescribeIt } from "./DescribeIt";
 import { ReviewLoopEditor } from "./ReviewLoopEditor";
-import { applyReviewSetup, claudetteReviewJson, defaultReviewLoop, type ReviewSetup } from "./recipeModel";
+import { applyReviewSetup, owlroomReviewJson, defaultReviewLoop, type ReviewSetup } from "./recipeModel";
 import styles from "./ReviewLoop.module.css";
 
 interface ReviewLoopSectionProps {
@@ -24,7 +24,7 @@ interface ReviewLoopSectionProps {
 
 /**
  * The review role's loop: the on/off switch, the loop controls, "Describe it"
- * and "Copy as .claudette.json". Every edit, typed or read from a sentence, is
+ * and "Copy as .owlroom.json". Every edit, typed or read from a sentence, is
  * folded into the draft by `applyReviewSetup`; nothing is saved here.
  */
 export function ReviewLoopSection({
@@ -46,7 +46,7 @@ export function ReviewLoopSection({
   };
 
   const copy = async () => {
-    const text = claudetteReviewJson(recipe);
+    const text = owlroomReviewJson(recipe);
     if (!text) return;
     setCopyError(null);
     try {

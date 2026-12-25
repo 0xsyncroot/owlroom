@@ -5,7 +5,7 @@ One sandboxed Lua runtime (mlua) serves the Lua plugin kinds. The kind comes fro
 ## Where plugins come from
 
 - **Bundled** plugins live in `plugins/*/`. They're compiled in with `include_str!` and seeded into the user's plugin dir on first run (`seed.rs`).
-- **User** plugins live in `~/.claudette/plugins/<name>/` (`plugin.json` + `init.lua`) and are discovered at startup.
+- **User** plugins live in `~/.owlroom/plugins/<name>/` (`plugin.json` + `init.lua`) and are discovered at startup.
 
 ## Contracts
 

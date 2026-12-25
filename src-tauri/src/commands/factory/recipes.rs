@@ -2,7 +2,7 @@
 //! a prompt preview and the skill/command check the editor shows beside a
 //! prompt field.
 //!
-//! Each command is a thin wrapper over `claudette::factory::recipe`: it
+//! Each command is a thin wrapper over `owlroom::factory::recipe`: it
 //! reads the repository and the discovered skills, calls core and maps the
 //! result onto [`CommandError`] (`{code, message}`, the same codes as
 //! [`manage`](super::manage)). Policy stays in core; saving a recipe on a
@@ -13,17 +13,17 @@ use std::path::Path;
 use serde::Serialize;
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::factory::FactoryError;
-use claudette::factory::briefs::BUILTIN_BRIEF_NAMES;
-use claudette::factory::command_prompts;
-use claudette::factory::recipe::{
+use owlroom::db::Database;
+use owlroom::factory::FactoryError;
+use owlroom::factory::briefs::BUILTIN_BRIEF_NAMES;
+use owlroom::factory::command_prompts;
+use owlroom::factory::recipe::{
     self, PromptVars, RecipeError, RecipeIssue, RecipeTemplate, describe_standing_permissions_for,
 };
-use claudette::factory::review_loop::{self, DescribeCatalog, DescribeResult};
-use claudette::factory::templates::{self, PromptProblem, TemplateError};
-use claudette::model::Recipe;
-use claudette::slash_commands::{self, SlashCommand};
+use owlroom::factory::review_loop::{self, DescribeCatalog, DescribeResult};
+use owlroom::factory::templates::{self, PromptProblem, TemplateError};
+use owlroom::model::Recipe;
+use owlroom::slash_commands::{self, SlashCommand};
 
 use super::manage::{CmdResult, CommandError, codes, recipe_issues_error};
 use crate::state::AppState;
@@ -162,7 +162,7 @@ pub(crate) fn preview_prompt_in(
     };
     let role = recipe::resolve_role(recipe, role_id).map_err(prompt_error)?;
     let effective_kind = if merge {
-        claudette::model::RoleKind::MergeReview
+        owlroom::model::RoleKind::MergeReview
     } else {
         role.kind
     };
@@ -181,10 +181,10 @@ pub(crate) fn preview_prompt_in(
     if let Some(f) = &factory {
         vars.delivery_mode = f.delivery_mode;
         vars.integration_branch = f.integration_branch.clone();
-        if f.delivery_mode == claudette::model::DeliveryMode::IntegrationBranch {
+        if f.delivery_mode == owlroom::model::DeliveryMode::IntegrationBranch {
             vars.target_branch = Some("main".into());
             if let Some(branch) = &f.integration_branch
-                && effective_kind != claudette::model::RoleKind::Lead
+                && effective_kind != owlroom::model::RoleKind::Lead
             {
                 vars.base_branch = branch.clone();
             }
@@ -224,7 +224,7 @@ pub(crate) fn check_prompts_in(
 
 /// Whether `agent` resolves to a harness without slash commands, read
 /// from the app's backend settings.
-fn lacks_commands(db: &Database) -> impl Fn(&claudette::model::RecipeAgent) -> bool + '_ {
+fn lacks_commands(db: &Database) -> impl Fn(&owlroom::model::RecipeAgent) -> bool + '_ {
     move |agent| {
         crate::commands::agent_backends::lacks_slash_commands(
             db,
@@ -365,13 +365,13 @@ pub async fn list_factory_builtin_recipe_templates() -> CmdResult<Vec<RecipeTemp
 
 #[cfg(test)]
 mod tests {
-    use claudette::model::{PromptSource, Repository, RoleKind};
+    use owlroom::model::{PromptSource, Repository, RoleKind};
 
     use super::*;
 
     fn db() -> (tempfile::TempDir, Database) {
         let dir = tempfile::tempdir().unwrap();
-        let db = Database::open(&dir.path().join("claudette.db")).unwrap();
+        let db = Database::open(&dir.path().join("owlroom.db")).unwrap();
         (dir, db)
     }
 
@@ -593,7 +593,7 @@ mod tests {
         assert!(
             got.described.issues.iter().any(|i| matches!(
                 i,
-                claudette::factory::recipe::RecipeIssue::UnknownReviewerCommand { name, .. }
+                owlroom::factory::recipe::RecipeIssue::UnknownReviewerCommand { name, .. }
                     if name == "t23-missing"
             )),
             "{:?}",
@@ -619,7 +619,7 @@ mod tests {
         skill_dir(repo_dir.path(), "t23-known");
         let mut recipe = recipe::default_recipe();
         for r in &mut recipe.roles {
-            if r.kind == claudette::model::RoleKind::Review {
+            if r.kind == owlroom::model::RoleKind::Review {
                 r.agents[0].backend_id = None;
                 r.agents[0].prompt = Some(PromptSource {
                     command: Some("t23-known".into()),

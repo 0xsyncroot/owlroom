@@ -86,7 +86,7 @@ pub enum AgentBackendRuntimeHarness {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AgentBackendApiProtocol {
-    /// `POST /v1/responses`, reached through Claudette's translating gateway.
+    /// `POST /v1/responses`, reached through Owlroom's translating gateway.
     #[serde(rename = "openai_responses")]
     OpenAiResponses,
     /// `POST /v1/messages`, reached by Claude Code directly.

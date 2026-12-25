@@ -1,4 +1,4 @@
-//! Child runs (`claudette agent run`) on the standalone server.
+//! Child runs (`owlroom agent run`) on the standalone server.
 //!
 //! This server never gives its agents a child-run credential and has no IPC
 //! socket for launchers, so it registers no runs of its own. It still
@@ -8,8 +8,8 @@
 //! desktop's `remote_host` does. It does not mark runs `lost`; the desktop
 //! instance that owns them does that.
 
-use claudette::child_run::remote;
-use claudette::db::Database;
+use owlroom::child_run::remote;
+use owlroom::db::Database;
 use serde_json::{Value, json};
 
 use crate::ws::ServerState;

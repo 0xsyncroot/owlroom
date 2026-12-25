@@ -211,7 +211,7 @@ pub async fn run_turn(
                 }
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         error = %e,
                         line = %line,
                         "failed to parse stream-json line"
@@ -230,7 +230,7 @@ pub async fn run_turn(
         let mut lines = reader.lines();
         while let Ok(Some(line)) = lines.next_line().await {
             if !line.trim().is_empty() {
-                tracing::warn!(target: "claudette::agent", line = %line, "claude stderr");
+                tracing::warn!(target: "owlroom::agent", line = %line, "claude stderr");
                 if tx_stderr.send(AgentEvent::Stderr(line)).await.is_err() {
                     break;
                 }

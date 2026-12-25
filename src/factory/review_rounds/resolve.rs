@@ -863,7 +863,7 @@ pub fn answer_commands(factory_id: &str, task_id: &str, offered: bool) -> Vec<St
         .into_iter()
         .map(|o| {
             format!(
-                "claudette factory review-loop {factory_id} {task_id} --{}",
+                "owlroom factory review-loop {factory_id} {task_id} --{}",
                 o.replace('_', "-")
             )
         })

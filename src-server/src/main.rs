@@ -2,12 +2,12 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use claudette_server::auth::ServerConfig;
-use claudette_server::{DEFAULT_PORT, ServerOptions, default_config_path};
+use owlroom_server::auth::ServerConfig;
+use owlroom_server::{DEFAULT_PORT, ServerOptions, default_config_path};
 
 #[derive(Parser)]
 #[command(
-    name = "claudette-server",
+    name = "owlroom-server",
     version,
     about = "Headless Owlroom backend for remote access"
 )]
@@ -46,7 +46,7 @@ enum Commands {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Claude runs this binary to report what a session does.
-    if claudette::claude_sessions::hook::run_if_requested() {
+    if owlroom::claude_sessions::hook::run_if_requested() {
         return Ok(());
     }
     serve()
@@ -58,16 +58,16 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     // events. Without this, the conversions in `lib.rs` / `ws.rs` /
     // `handler.rs` (plugin bootstrap warnings, TLS handshake failures,
     // per-connection auth diagnostics) would be dropped on the floor when
-    // someone runs the standalone `claudette-server` binary — only the
+    // someone runs the standalone `owlroom-server` binary — only the
     // Tauri-embedded path installed the subscriber before. Held for the
     // life of `main` so the non-blocking file appender flushes pending
     // writes on exit.
-    let _log_handle = claudette::logging::init();
+    let _log_handle = owlroom::logging::init();
 
     // Snapshot the launch env before anything mutates it — the shell-env
     // capture diffs against this to forward only what the user's shell
     // init adds (mirrors the desktop app's `main`).
-    claudette::env::set_launch_env_snapshot(
+    owlroom::env::set_launch_env_snapshot(
         std::env::vars_os()
             .map(|(k, v)| {
                 (
@@ -90,7 +90,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
             println!("\nNew connection string:");
             let host = gethostname::gethostname().to_string_lossy().to_string();
             println!(
-                "  claudette://{}:{}/{}",
+                "  owlroom://{}:{}/{}",
                 host, config.server.port, config.auth.pairing_token
             );
         }
@@ -98,12 +98,12 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
             let config = ServerConfig::load_or_create(&config_path)?;
             let host = gethostname::gethostname().to_string_lossy().to_string();
             println!(
-                "claudette://{}:{}/{}",
+                "owlroom://{}:{}/{}",
                 host, config.server.port, config.auth.pairing_token
             );
         }
         None => {
-            claudette_server::run(ServerOptions {
+            owlroom_server::run(ServerOptions {
                 port: cli.port,
                 bind: cli.bind,
                 name: cli.name,

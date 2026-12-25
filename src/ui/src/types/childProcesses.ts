@@ -1,4 +1,4 @@
-/** Agent CLIs the host recognises (`claudette::process_tree::AgentCli`). */
+/** Agent CLIs the host recognises (`owlroom::process_tree::AgentCli`). */
 export type AgentCli =
   | "claude"
   | "codex"

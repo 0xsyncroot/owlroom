@@ -27,7 +27,7 @@ export function PdfThumbnail({
   /** Left-click handler. Used to open the PDF with the system's default
    *  PDF viewer rather than the lightbox (which only renders images). */
   onClick?: () => void;
-  /** Right-click handler. Wired so PDF thumbnails get the same Claudette
+  /** Right-click handler. Wired so PDF thumbnails get the same Owlroom
    *  context menu (Download / Copy / Open) as image attachments rather than
    *  WebKit's default image menu. See issue 430. */
   onContextMenu?: (e: React.MouseEvent) => void;

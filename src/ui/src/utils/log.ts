@@ -2,7 +2,7 @@
 //
 // Everything written here forwards to the Rust `tracing` registry via
 // the `log_from_frontend` Tauri command, where it's emitted under the
-// `claudette::frontend` target so it lands in the same daily log file
+// `owlroom::frontend` target so it lands in the same daily log file
 // as backend events. That's the whole point: when a user files a bug
 // report, one file captures both halves of the app.
 //
@@ -37,7 +37,7 @@ export type FrontendLogVerbosity = "errors" | "warnings" | "all";
 
 interface FrontendLogPayload {
   level: FrontendLogLevel;
-  /// Sub-domain inside `claudette::frontend`. Free-form. The Rust side
+  /// Sub-domain inside `owlroom::frontend`. Free-form. The Rust side
   /// stamps this into a `frontend_target` structured field — every
   /// event still lands under one filterable target.
   frontend_target?: string;
@@ -220,7 +220,7 @@ function installEarlyListeners(): void {
 /// Wire console mirroring per verbosity. Idempotent: console patches
 /// install once; later calls just rebind verbosity.
 ///
-/// Sources mirrored, all under `claudette::frontend`:
+/// Sources mirrored, all under `owlroom::frontend`:
 /// - `console.error` (always)               → `console-error`
 /// - `console.warn`  (verbosity ≥ warnings) → `console-warn`
 /// - `console.log/info` (verbosity = all)   → `console-log` / `console-info`

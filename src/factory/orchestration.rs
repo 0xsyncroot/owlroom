@@ -914,7 +914,7 @@ fn owner_wake_item(db: &Database, event: &FactoryEvent) -> Result<Option<WakeIte
                 super::approval::round_states(db, &event.factory_id)
                     .inspect_err(|e| {
                         tracing::warn!(
-                            target: "claudette::factory",
+                            target: "owlroom::factory",
                             factory_id = %event.factory_id,
                             error = %e,
                             "could not read the approval round for a wake line"
@@ -1183,7 +1183,7 @@ pub fn submit_report(
             super::state::link_pr(db, task_id, pr_number_from_url(url), Some(url))
         {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 run_id = %run.id,
                 error = %e,
                 "could not link the reported pull request to the task"

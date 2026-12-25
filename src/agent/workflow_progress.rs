@@ -58,7 +58,7 @@ pub struct WorkflowActivityStatusEvent {
 ///
 /// The Claude CLI declares a closed enum for the notification that ends a run
 /// (`status: z.enum(["completed", "failed", "stopped"])`). `"killed"` comes
-/// from the adjacent `task_updated.patch.status` channel, which Claudette does
+/// from the adjacent `task_updated.patch.status` channel, which Owlroom does
 /// not consume yet but which must not be able to reintroduce a wedge if it is
 /// ever wired up. `"error"` / `"cancelled"` / `"canceled"` appear in neither
 /// schema and are tolerated aliases.
@@ -93,7 +93,7 @@ pub fn is_terminal_task_status(status: &str) -> bool {
 /// Status recorded for a background task whose owning CLI process went away
 /// without ever reporting an outcome.
 ///
-/// Deliberately `"stopped"` rather than a Claudette-specific sentinel: it is a
+/// Deliberately `"stopped"` rather than an Owlroom-specific sentinel: it is a
 /// real value in the CLI's own `task_notification` enum with exactly this
 /// meaning, so a reaped row needs no special-casing at any read site. Mirrored
 /// by `REAPED_BACKGROUND_TASK_STATUS` in

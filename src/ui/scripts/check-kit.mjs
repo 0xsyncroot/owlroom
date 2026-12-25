@@ -41,7 +41,7 @@ const FORBIDDEN = [
   ["i18next", "i18next"],
   ["zustand", "the store"],
   ["useAppStore", "the store"],
-  ["__CLAUDETTE_KIT_CSS__", "the unfilled CSS placeholder"],
+  ["__OWLROOM_KIT_CSS__", "the unfilled CSS placeholder"],
   ["process.env", "an unreplaced process.env"],
   ["react-dom.development", "React's development build"],
   ["</script", "a `</script` (would end an inlined script)"],

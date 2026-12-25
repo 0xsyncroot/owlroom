@@ -702,7 +702,7 @@
   "untrusted_code_message": "Diese Sitzung enthält Code aus einem Fork. Setup-Skript, Umgebung, Git-Hooks, MCP-Server und Agent-Konfiguration sind ausgeschaltet. Lies zuerst die Änderungen: Beim Erlauben wird die Umgebung sofort geladen.",
   "untrusted_code_commit": "Commit {{commit}}",
   "untrusted_code_request_title": "Code aus einem Fork erlauben?",
-  "untrusted_code_request_message": "Die claudette-Befehlszeile möchte den Code des Forks in „{{name}}“ bei Commit {{commit}} erlauben. Die Umgebung wird sofort geladen; Skripte, Git-Hooks, MCP-Server und Agent-Konfiguration können laufen. Wenn du das nicht angefordert hast, brich ab.",
+  "untrusted_code_request_message": "Die owlroom-Befehlszeile möchte den Code des Forks in „{{name}}“ bei Commit {{commit}} erlauben. Die Umgebung wird sofort geladen; Skripte, Git-Hooks, MCP-Server und Agent-Konfiguration können laufen. Wenn du das nicht angefordert hast, brich ab.",
   "untrusted_code_allow": "Für diese Sitzung erlauben",
   "untrusted_code_allow_failed": "Der Code dieser Sitzung konnte nicht erlaubt werden: {{error}}",
   "permission_level_review": "Review (nur lesen)",

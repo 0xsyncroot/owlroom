@@ -7,7 +7,7 @@
  * discriminant — the user-facing wording is "string" and the wire stays
  * stable; the renderer just needs to know they're the same shape.
  */
-import type { PluginSettingField } from "./claudettePlugins";
+import type { PluginSettingField } from "./owlroomPlugins";
 
 export type RepositoryInputField =
   | {

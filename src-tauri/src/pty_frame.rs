@@ -5,7 +5,7 @@
 //! this frame. An exit frame carries the exit code there instead, -1 when it
 //! is unknown.
 
-use claudette::claude_sessions::{OutSink, PtyOut, out_channel};
+use owlroom::claude_sessions::{OutSink, PtyOut, out_channel};
 use tauri::Runtime;
 use tauri::ipc::{
     Channel, CommandArg, CommandItem, InvokeError, InvokeResponseBody, JavaScriptChannelId,

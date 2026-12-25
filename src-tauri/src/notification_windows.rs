@@ -43,10 +43,10 @@ pub(crate) fn start(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         if let Err(e) = register(&app) {
-            tracing::warn!(target: "claudette::notify", error = %e, "could not register for notices");
+            tracing::warn!(target: "owlroom::notify", error = %e, "could not register for notices");
         }
         if let Err(e) = receive_clicks(app) {
-            tracing::warn!(target: "claudette::notify", error = %e, "clicks on notices won't arrive");
+            tracing::warn!(target: "owlroom::notify", error = %e, "clicks on notices won't arrive");
         }
     });
 }
@@ -59,7 +59,7 @@ pub(crate) fn send(place: Place<'_>, title: &str, body: &str) {
     // Showing one blocks for a moment.
     tauri::async_runtime::spawn_blocking(move || {
         if let Err(e) = show(&place, &title, &body) {
-            tracing::warn!(target: "claudette::notify", error = %e, "could not show a notice");
+            tracing::warn!(target: "owlroom::notify", error = %e, "could not show a notice");
         }
     });
 }

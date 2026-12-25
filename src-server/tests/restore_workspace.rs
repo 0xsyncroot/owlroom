@@ -8,13 +8,13 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use claudette::db::Database;
-use claudette::model::Repository;
-use claudette::ops::NoopHooks;
-use claudette::ops::workspace::{self as ops_workspace, ArchiveParams, CreateParams};
-use claudette::plugin_runtime::PluginRegistry;
-use claudette_server::handler::handle_restore_workspace;
-use claudette_server::ws::ServerState;
+use owlroom::db::Database;
+use owlroom::model::Repository;
+use owlroom::ops::NoopHooks;
+use owlroom::ops::workspace::{self as ops_workspace, ArchiveParams, CreateParams};
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom_server::handler::handle_restore_workspace;
+use owlroom_server::ws::ServerState;
 
 /// Build a real git repo + DB + `ServerState` so a restore test can
 /// drive the full create → archive → restore cycle without mocking the
@@ -76,7 +76,7 @@ async fn setup() -> (
 }
 
 async fn run_git(cwd: &Path, args: &[&str]) {
-    let status = claudette::process::command("git")
+    let status = owlroom::process::command("git")
         .args(args)
         .current_dir(cwd)
         .status()
@@ -109,8 +109,8 @@ async fn restore_workspace_recreates_worktree_for_archived() {
             input_values: None,
             base_branch_override: None,
             branch_name_override: None,
-            code_trust: claudette::model::CodeTrust::Trusted,
-            place: claudette::ops::project_folder::Place::OwnCopy,
+            code_trust: owlroom::model::CodeTrust::Trusted,
+            place: owlroom::ops::project_folder::Place::OwnCopy,
         },
     )
     .await
@@ -197,8 +197,8 @@ async fn restore_workspace_errors_when_workspace_already_active() {
             input_values: None,
             base_branch_override: None,
             branch_name_override: None,
-            code_trust: claudette::model::CodeTrust::Trusted,
-            place: claudette::ops::project_folder::Place::OwnCopy,
+            code_trust: owlroom::model::CodeTrust::Trusted,
+            place: owlroom::ops::project_folder::Place::OwnCopy,
         },
     )
     .await

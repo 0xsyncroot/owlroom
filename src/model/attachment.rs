@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Whether the attachment was supplied by the user (composer paste/drop) or
-/// authored by the agent via the `claudette__send_to_user` MCP tool.
+/// authored by the agent via the `owlroom__send_to_user` MCP tool.
 ///
 /// Persisted as the SQL string `'user'` or `'agent'` (CHECK-constrained).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

@@ -13,7 +13,7 @@ interface ConclusionCardProps {
 
 /**
  * Renders a finished-work conclusion the agent presented via
- * `mcp__claudette__present_conclusion`. Takes its visual cues from
+ * `mcp__owlroom__present_conclusion`. Takes its visual cues from
  * `PlanApprovalCard` but is purely presentational: the markdown body is
  * expanded by default (no click-to-reveal) and there are no permissions or
  * approve/deny actions.

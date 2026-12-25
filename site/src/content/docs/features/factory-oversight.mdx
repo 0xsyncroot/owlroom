@@ -7,7 +7,7 @@ description: The factory's Overview, board cards, Tracks, all-factories table, t
 Claude cannot be a factory agent in this version; see [Factories](/owlroom/features/factories/). Where this page names Claude Code as a worker or reviewer, use another agent such as Codex.
 :::
 
-A factory can run for hours without you. These pages of the app answer three questions at a glance: is it moving, what is waiting on you, and what is it costing. They read the same facts as `claudette factory show` and `claudette factory overview`. The rest of the factory is described in [Factories](/owlroom/features/factories/).
+A factory can run for hours without you. These pages of the app answer three questions at a glance: is it moving, what is waiting on you, and what is it costing. They read the same facts as `owlroom factory show` and `owlroom factory overview`. The rest of the factory is described in [Factories](/owlroom/features/factories/).
 
 ## The tabs
 
@@ -142,7 +142,7 @@ Health is one reading of the factory, as a kind and a sentence. A factory that h
 | Done | "All tasks done", when every task is done. |
 | On track | "On track", with when the backlog clears at the current pace. |
 
-The same reading is the `Health:` line of `claudette factory show`, and one line per factory in `claudette factory overview --text`.
+The same reading is the `Health:` line of `owlroom factory show`, and one line per factory in `owlroom factory overview --text`.
 
 ## Stalled work
 
@@ -161,17 +161,17 @@ A paused, completed or archived factory reports only waiting on the owner, becau
 
 The threshold is 600 seconds (10 minutes) by default. Set it in **Settings → Advanced → Factories**, under **Silence threshold (seconds)**: a whole number from 30 to 86400 (one day). A value outside that range is refused and the saved one is kept. The app setting behind it is `factory_silence_threshold_seconds`.
 
-**Escalation time.** When the lead leaves a worker's or reviewer's question, plan or approval request unanswered, the prompt moves to **Needs you** after 300 seconds (5 minutes) by default. The app setting is `factory_prompt_escalation_seconds`. It has no control in Settings. `0` turns escalation off, a value from 1 to 29 is raised to 30, and a value that is not a whole number or is negative uses the default. When it fires, you get one notification even with per-subagent notifications off, and `claudette factory events` records it. It fires once per request, including across restarts. See [Prompts the lead leaves unanswered](/owlroom/features/factories/#prompts-the-lead-leaves-unanswered).
+**Escalation time.** When the lead leaves a worker's or reviewer's question, plan or approval request unanswered, the prompt moves to **Needs you** after 300 seconds (5 minutes) by default. The app setting is `factory_prompt_escalation_seconds`. It has no control in Settings. `0` turns escalation off, a value from 1 to 29 is raised to 30, and a value that is not a whole number or is negative uses the default. When it fires, you get one notification even with per-subagent notifications off, and `owlroom factory events` records it. It fires once per request, including across restarts. See [Prompts the lead leaves unanswered](/owlroom/features/factories/#prompts-the-lead-leaves-unanswered).
 
 **Where it shows.**
 
-- **Overview and board.** A stall line on the task, with its actions (see [Stall lines](#stall-lines)). A board card has the line and one action button (see [Stall lines](#stall-lines)). The `[stalled]` mark of `claudette factory show` is only for the no-run and silent causes: a task that waits on you or on a lease shows the line without it, because it is waiting, not stuck.
-- **`claudette factory show`** (see [From the command line](/owlroom/features/factories/#from-the-command-line)): a task with the no-run or silent cause is marked `[stalled]`. Every stall, of any cause, has a line under its task giving the cause, how long, and the suggested action. A silent run is marked `[silent 14m]` in the list of active runs, and a silent lead has a `Lead:` line. A `Health:` line sums the factory up (see [Health](#health)).
+- **Overview and board.** A stall line on the task, with its actions (see [Stall lines](#stall-lines)). A board card has the line and one action button (see [Stall lines](#stall-lines)). The `[stalled]` mark of `owlroom factory show` is only for the no-run and silent causes: a task that waits on you or on a lease shows the line without it, because it is waiting, not stuck.
+- **`owlroom factory show`** (see [From the command line](/owlroom/features/factories/#from-the-command-line)): a task with the no-run or silent cause is marked `[stalled]`. Every stall, of any cause, has a line under its task giving the cause, how long, and the suggested action. A silent run is marked `[silent 14m]` in the list of active runs, and a silent lead has a `Lead:` line. A `Health:` line sums the factory up (see [Health](#health)).
 - **`--json`** carries the same facts: each stall with its cause, since when, detail and actions, and the threshold used.
 
 **The lead is told once.** The first time a run other than the lead's own is seen silent in a stretch of silence, the lead gets a wake line such as `has had no output for 12 min; deadline in 8 min` (the deadline part only when the role has one), once for that stretch (see [Waking the lead](/owlroom/features/factories/#waking-the-lead)). A silent lead is shown to you, not woken.
 
-**Nudging a silent run.** `claudette factory run nudge <run>` steers a short check-in into the run's running turn. It asks an implement, fix, review or merge run to say what it is doing and to submit its report with `report_submit` if it is done or stuck, and asks the lead where things stand. The command is not owner-only, so the lead can use it too. A run is nudged at most once per stretch of silence; asking again returns `sent: false` and sends nothing.
+**Nudging a silent run.** `owlroom factory run nudge <run>` steers a short check-in into the run's running turn. It asks an implement, fix, review or merge run to say what it is doing and to submit its report with `report_submit` if it is done or stuck, and asks the lead where things stand. The command is not owner-only, so the lead can use it too. A run is nudged at most once per stretch of silence; asking again returns `sent: false` and sends nothing.
 
 A nudge is refused, and does not use up the one nudge, when:
 
@@ -184,9 +184,9 @@ If the check-in is claimed but cannot be delivered, the error says so, and the r
 ## From the command line
 
 ```sh
-claudette factory overview --text      # One sentence per factory, then the total waiting on you
-claudette factory overview --since 2026-12-01T00:00:00Z   # Spend since a time; the default is today
-claudette factory show Login           # Includes the Health: line and the stall lines
+owlroom factory overview --text      # One sentence per factory, then the total waiting on you
+owlroom factory overview --since 2026-12-01T00:00:00Z   # Spend since a time; the default is today
+owlroom factory show Login           # Includes the Health: line and the stall lines
 ```
 
 `overview` prints JSON unless `--text` is given, and `--json` wins when both are. The text form is, for each active or paused factory, `Login (active): waiting on you: 2 things, the oldest for 14m, holding up 1 task · 2 need you`, and then `2 things waiting on you across every factory`.

@@ -1,7 +1,7 @@
 //! Review loops: the one path every way of describing a review goes
 //! through, and the pure rules the loop engine (T24) calls.
 //!
-//! - [`normalize`] turns a [`ReviewInput`] (the `.claudette.json`
+//! - [`normalize`] turns a [`ReviewInput`] (the `.owlroom.json`
 //!   `factory.review` shorthand, the structured editor's payload, or what
 //!   [`describe`] read from a sentence) into a [`ReviewPatch`] for the
 //!   recipe's review role, reporting every problem as a [`RecipeIssue`].
@@ -30,7 +30,7 @@ use crate::model::factory_review_loop::{
 use crate::model::{BlockingFinding, PromptSource, Recipe, RecipeAgent, RecipeRole, RoleKind};
 
 /// The role name issues from the shorthand carry: its key in
-/// `.claudette.json`.
+/// `.owlroom.json`.
 pub const SHORTHAND_ROLE: &str = "review";
 
 // ---------------------------------------------------------------------------
@@ -83,7 +83,7 @@ pub struct LoopInput {
     pub unknown: BTreeMap<String, Value>,
 }
 
-/// A review section: `.claudette.json`'s `factory.review`, the structured
+/// A review section: `.owlroom.json`'s `factory.review`, the structured
 /// editor's payload, or what [`describe`] read. Every field is optional;
 /// [`apply_patch`] changes only what is set.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -252,7 +252,7 @@ fn parse_priority(text: &str) -> Option<FindingPriority> {
 /// Turn a review section into the patch for the recipe's review role.
 ///
 /// Every entry point goes through here, so a sentence, the editor and
-/// `.claudette.json` produce the same role. `Err` carries every issue,
+/// `.owlroom.json` produce the same role. `Err` carries every issue,
 /// warnings included, when any is an error; `Ok` carries the warnings
 /// (unknown keys) beside the patch. Issues name the role
 /// [`SHORTHAND_ROLE`].

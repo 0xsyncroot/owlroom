@@ -206,8 +206,8 @@ mod tests {
     #[test]
     fn a_connection_is_used_again_and_the_log_stays() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
-        let log = dir.path().join("claudette.db-wal");
+        let path = dir.path().join("owlroom.db");
+        let log = dir.path().join("owlroom.db-wal");
         let open = Database::keep_open(&path).unwrap();
         assert_eq!(idle(&open), 1);
         for n in 0..3 {
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn only_a_few_stay_and_none_after_the_end() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         let open = Database::keep_open(&path).unwrap();
         Database::open_ahead(&path);
         assert_eq!(idle(&open), READY);
@@ -245,13 +245,13 @@ mod tests {
         drop(open);
         drop(late);
         assert_eq!(lock(&kept.conns).idle.len(), 0);
-        assert!(!dir.path().join("claudette.db-wal").exists());
+        assert!(!dir.path().join("owlroom.db-wal").exists());
     }
 
     #[test]
     fn a_crowd_takes_turns_and_nobody_waits_for_ever() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         let open = Database::keep_open(&path).unwrap();
         Database::open_ahead(&path);
         std::thread::scope(|scope| {
@@ -278,7 +278,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn who_finds_none_does_not_hold_up_those_who_have_one() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         let open = Database::keep_open(&path).unwrap();
         Database::open_ahead(&path);
         let go = Arc::new(tokio::sync::Semaphore::new(0));
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn an_open_transaction_is_never_handed_on() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         let open = Database::keep_open(&path).unwrap();
         let db = Database::open(&path).unwrap();
         db.execute_batch(

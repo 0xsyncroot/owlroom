@@ -231,7 +231,7 @@ pub fn settings_view(db: &Database) -> DocumentsSettingsView {
     }
 }
 
-/// Whether Claudette should set `CLAUDE_CODE_ARTIFACT=1` for Claude Code.
+/// Whether Owlroom should set `CLAUDE_CODE_ARTIFACT=1` for Claude Code.
 ///
 /// `false` only when documents are enabled **and** the mode is
 /// [`ClaudeArtifactsMode::ArtifactsOff`]. With documents off or unavailable

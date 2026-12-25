@@ -34,7 +34,7 @@ pub(crate) fn make_workspace(id: &str, repo_id: &str, name: &str) -> Workspace {
         id: id.into(),
         repository_id: repo_id.into(),
         name: name.into(),
-        branch_name: format!("claudette/{name}"),
+        branch_name: format!("owlroom/{name}"),
         worktree_path: None,
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,

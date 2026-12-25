@@ -4,10 +4,10 @@
 //! `source.sha`, extracts only the files under the contribution's
 //! `path`, verifies the content hash against the registry's
 //! `sha256`, writes an `.install_meta.json`, and atomically moves the
-//! result into place under `~/.claudette/{plugins,themes}/<ident>/`.
+//! result into place under `~/.owlroom/{plugins,themes}/<ident>/`.
 //!
 //! The fetch step is intentionally not in this module — `reqwest`
-//! lives in `claudette-tauri` per the existing dep split. Callers
+//! lives in `owlroom-tauri` per the existing dep split. Callers
 //! download the tarball bytes and pass them in.
 //!
 //! Cross-platform safety:
@@ -121,7 +121,7 @@ pub struct InstallPlan {
     pub registry_sha: String,
 }
 
-/// Where contributions live under `~/.claudette/`.
+/// Where contributions live under `~/.owlroom/`.
 #[derive(Debug, Clone)]
 pub struct InstallRoots {
     pub plugins_dir: PathBuf,
@@ -129,11 +129,11 @@ pub struct InstallRoots {
 }
 
 impl InstallRoots {
-    /// Resolve the standard install roots (`<claudette_home>/plugins/` and
-    /// `<claudette_home>/themes/`). The base honors `$CLAUDETTE_HOME` so
+    /// Resolve the standard install roots (`<owlroom_home>/plugins/` and
+    /// `<owlroom_home>/themes/`). The base honors `$OWLROOM_HOME` so
     /// fresh-user dev sessions install into the sandbox, not the real tree.
     pub fn from_home() -> Option<Self> {
-        let base = crate::path::claudette_home();
+        let base = crate::path::owlroom_home();
         Some(Self {
             plugins_dir: base.join("plugins"),
             themes_dir: base.join("themes"),
@@ -458,7 +458,7 @@ fn extract_subtree(
 
         // Reject special entries that fall *inside* the subtree we're
         // about to extract. Symlinks and hardlinks could redirect to
-        // arbitrary paths outside `out_dir` once Claudette later
+        // arbitrary paths outside `out_dir` once Owlroom later
         // reads the installed files; safer to refuse the install
         // than to follow. Symlinks elsewhere in the tarball are fine
         // because we already filtered them out above.
@@ -864,7 +864,7 @@ mod tests {
     #[test]
     fn symlink_inside_subtree_is_rejected() {
         // A symlink within the contribution path stays a hard error
-        // — once Claudette installs and reads from it, the link could
+        // — once Owlroom installs and reads from it, the link could
         // resolve outside the install root.
         let mut tar_bytes = Vec::new();
         {

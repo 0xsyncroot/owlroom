@@ -48,7 +48,7 @@ pub(crate) async fn pass_on(mut events: broadcast::Receiver<Value>, to: Events) 
 /// Tells a client to get everything anew.
 pub(crate) fn dropped(skipped: u64) -> Value {
     json!({
-        "event": claudette::transport::EVENTS_DROPPED_EVENT,
+        "event": owlroom::transport::EVENTS_DROPPED_EVENT,
         "payload": { "skipped": skipped },
     })
 }

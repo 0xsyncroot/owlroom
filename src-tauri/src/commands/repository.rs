@@ -3,10 +3,10 @@ use std::path::Path;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
-use claudette::config;
-use claudette::db::{Database, is_duplicate_repository_path_error};
-use claudette::git;
-use claudette::model::{Repository, RepositoryInputField, validate_input_schema};
+use owlroom::config;
+use owlroom::db::{Database, is_duplicate_repository_path_error};
+use owlroom::git;
+use owlroom::model::{Repository, RepositoryInputField, validate_input_schema};
 
 use crate::state::AppState;
 
@@ -63,14 +63,14 @@ fn folder_at(path: &str) -> Result<String, String> {
     if !canon.is_dir() {
         return Err("This is not a folder.".to_string());
     }
-    Ok(claudette::path::plain(&canon))
+    Ok(owlroom::path::plain(&canon))
 }
 
 /// What the project in `folder` is called in the list.
 fn name_for(db: &Database, folder: &str) -> Result<String, String> {
     let repos = db.list_repositories().map_err(|e| e.to_string())?;
     let taken: Vec<&str> = repos.iter().map(|r| r.name.as_str()).collect();
-    Ok(claudette::ops::project_folder::project_name(folder, &taken))
+    Ok(owlroom::ops::project_folder::project_name(folder, &taken))
 }
 
 /// Whether `path` is registered, also under the `\\?\` form that earlier
@@ -79,8 +79,7 @@ fn name_for(db: &Database, folder: &str) -> Result<String, String> {
 fn already_added(db: &Database, path: &str, except: Option<&str>) -> Result<bool, String> {
     let repos = db.list_repositories().map_err(|e| e.to_string())?;
     Ok(repos.iter().any(|r| {
-        Some(r.id.as_str()) != except
-            && claudette::path::plain(std::path::Path::new(&r.path)) == path
+        Some(r.id.as_str()) != except && owlroom::path::plain(std::path::Path::new(&r.path)) == path
     }))
 }
 
@@ -275,7 +274,7 @@ pub async fn remove_repository(
         .find(|r| r.id == id)
         .ok_or("Repository not found")?;
     // D27: never tear down a running factory's worktrees.
-    claudette::factory::lead::check_repository_removable(&db, &id).map_err(|e| e.to_string())?;
+    owlroom::factory::lead::check_repository_removable(&db, &id).map_err(|e| e.to_string())?;
 
     let workspaces = db.list_workspaces().map_err(|e| e.to_string())?;
     let repo_workspaces: Vec<_> = workspaces
@@ -294,7 +293,7 @@ pub async fn remove_repository(
     // checkout or any of its workspace worktrees. Without this, the
     // watcher would keep consuming OS watch slots (inotify cap on
     // Linux) and could emit `env-cache-invalidated` events for a
-    // repo Claudette no longer knows about, surfacing trust/errors
+    // repo Owlroom no longer knows about, surfacing trust/errors
     // in the wrong panel after an add/remove churn.
     if let Some(watcher) = state.env_watcher.read().await.as_ref() {
         watcher.unregister(Path::new(&repo.path), None);
@@ -343,7 +342,7 @@ pub async fn remove_repository(
     Ok(())
 }
 
-/// Read .claudette.json config for a registered repository (by ID).
+/// Read .owlroom.json config for a registered repository (by ID).
 #[tauri::command]
 pub async fn get_repo_config(
     repo_id: String,

@@ -1,11 +1,11 @@
 use tauri::{AppHandle, Emitter, State};
 
-use claudette::agent::history_seeder::build_migration_prelude;
-use claudette::db::Database;
-use claudette::model::{
+use owlroom::agent::history_seeder::build_migration_prelude;
+use owlroom::db::Database;
+use owlroom::model::{
     ChatMessage, ChatRole, CompletedTurnData, ConversationCheckpoint, EndReason, TurnToolActivity,
 };
-use claudette::{agent, git, snapshot};
+use owlroom::{agent, git, snapshot};
 
 use crate::state::{AgentSessionState, AppState};
 
@@ -89,7 +89,7 @@ pub async fn rollback_to_checkpoint(
             .iter()
             .find(|w| w.id == workspace_id)
             .ok_or("Workspace not found")?;
-        claudette::ops::project_folder::check_files_can_go_back(ws)?;
+        owlroom::ops::project_folder::check_files_can_go_back(ws)?;
         let wt = ws
             .worktree_path
             .as_ref()
@@ -263,7 +263,7 @@ pub async fn clear_conversation(
             .iter()
             .find(|w| w.id == workspace_id)
             .ok_or("Workspace not found")?;
-        claudette::ops::project_folder::check_files_can_go_back(ws)?;
+        owlroom::ops::project_folder::check_files_can_go_back(ws)?;
         let wt = ws
             .worktree_path
             .as_ref()
@@ -279,7 +279,7 @@ pub async fn clear_conversation(
                 .await
                 .map_err(|e| e.to_string())?,
         };
-        let merge_base = claudette::diff::merge_base(wt, &ws.branch_name, &base)
+        let merge_base = owlroom::diff::merge_base(wt, &ws.branch_name, &base)
             .await
             .map_err(|e| e.to_string())?;
         git::restore_to_commit(wt, &merge_base)
@@ -342,11 +342,11 @@ fn carries_subagent_tokens(activities: &[TurnToolActivity]) -> bool {
 
 /// Persist the final workflow progress tree for an activity whose turn has
 /// already been checkpointed. See
-/// [`claudette::db::Database::update_turn_tool_activity_progress`] for why a
+/// [`owlroom::db::Database::update_turn_tool_activity_progress`] for why a
 /// targeted update is needed rather than a re-save of the whole turn.
 ///
 /// A terminal `agent_status` routes through
-/// [`claudette::db::Database::finish_workflow_activity`] so the caller's tree
+/// [`owlroom::db::Database::finish_workflow_activity`] so the caller's tree
 /// is reconciled against it. The webview holds the freshest snapshot (only it
 /// sees the `task_progress` ticks that arrive after the turn was
 /// checkpointed), but that snapshot predates the run's final transitions —
@@ -371,7 +371,7 @@ pub async fn update_turn_tool_activity_progress(
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
     match (agent_status.as_deref(), chat_session_id.as_deref()) {
         (Some(status), Some(session_id))
-            if claudette::agent::workflow_progress::is_terminal_task_status(status) =>
+            if owlroom::agent::workflow_progress::is_terminal_task_status(status) =>
         {
             db.finish_workflow_activity(
                 session_id,
@@ -401,7 +401,7 @@ pub async fn update_turn_tool_activity_progress(
 pub async fn update_turn_agent_activity(
     chat_session_id: String,
     tool_use_id: String,
-    update: claudette::db::AgentActivityUpdate,
+    update: owlroom::db::AgentActivityUpdate,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
@@ -422,7 +422,7 @@ pub async fn update_turn_agent_activity(
 fn log_usage_refresh<E: std::fmt::Display>(result: Result<usize, E>) {
     if let Err(e) = result {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             error = %e,
             "failed to refresh turn usage subagent tokens"
         );
@@ -459,7 +459,7 @@ fn session_owns_live_process<S>(active_pid: Option<u32>, persistent_session: Opt
 ///
 /// Two independent ways a run can still be live, and both have to be ruled
 /// out. [`session_owns_live_process`] covers processes *this* app instance
-/// owns. `live_peers` covers the ones it does not: another Claudette against
+/// owns. `live_peers` covers the ones it does not: another Owlroom against
 /// the same database owns its own `AppState.agents`, so a session it is
 /// actively running looks absent here — `agents.get()` returns `None`, which
 /// is indistinguishable from "no process anywhere". Sweeping on that would
@@ -517,7 +517,7 @@ pub async fn resolve_stale_workflow_activities(
     let peers = crate::live_peer_instances(&state.db_path);
     if !hydrate_sweep_allowed(None, None::<&()>, peers.len()) {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             session_id,
             peer_count = peers.len(),
             "skipped resolving stale workflow activities — a peer instance is \
@@ -531,7 +531,7 @@ pub async fn resolve_stale_workflow_activities(
         .map_err(|e| e.to_string())?;
     if resolved > 0 {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             session_id,
             resolved,
             "resolved stale workflow activities for a session with no live process"
@@ -585,7 +585,7 @@ mod tests {
     }
 
     /// The other way a run can be live, and the one `AppState.agents` cannot
-    /// see: a peer Claudette against the same database owns its own agent map,
+    /// see: a peer Owlroom against the same database owns its own agent map,
     /// so a session it is actively running looks *absent* here — identical to
     /// "no process anywhere". Sweeping on that rewrites the peer's running
     /// rows to `stopped`.
@@ -629,7 +629,7 @@ mod tests {
         ));
     }
 
-    fn activity(tokens: Option<i64>) -> claudette::model::TurnToolActivity {
+    fn activity(tokens: Option<i64>) -> owlroom::model::TurnToolActivity {
         serde_json::from_value(serde_json::json!({
             "id": "a", "checkpoint_id": "cp", "tool_use_id": "t", "tool_name": "Agent",
             "input_json": "{}", "result_text": "", "summary": "", "sort_order": 0,

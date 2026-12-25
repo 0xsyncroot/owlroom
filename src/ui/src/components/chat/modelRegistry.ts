@@ -56,12 +56,12 @@ export const MODELS: readonly Model[] = [
   //   Max/Team/Enterprise → legacy Opus 4.8 1M is included with subscription; legacy Sonnet 4.6 1M is extra usage.
   //   Pro                → both legacy Opus 4.8 1M and legacy Sonnet 4.6 1M are extra usage.
   // The `extraUsage` flag tracks subscription-quota inclusion, not per-token API price.
-  // We optimize for Max/Team/Enterprise (Claudette's primary audience), so only legacy
+  // We optimize for Max/Team/Enterprise (Owlroom's primary audience), so only legacy
   // Sonnet 4.6 1M carries the indicator; Pro users selecting legacy Opus 4.8 1M see no
   // warning even though it counts against their extra-usage allotment.
   // `opus`, `sonnet` and `haiku` are Claude Code nicknames. Left alone, the installed CLI
   // picks the version (2.1.346 resolves `opus` to Opus 5.5), so on the Anthropic path
-  // Claudette pins each nickname to a concrete id through `ANTHROPIC_DEFAULT_*_MODEL`
+  // Owlroom pins each nickname to a concrete id through `ANTHROPIC_DEFAULT_*_MODEL`
   // (`src/agent/model_aliases.rs`). That also covers Agent-tool subagents, which can only
   // name a nickname. Keep these labels in step with `PINNED_MODEL_ALIASES` there.
   { id: "opus", label: "Opus 5.6", group: "Claude Code", extraUsage: false, contextWindowTokens: 1_000_000 },

@@ -6,13 +6,13 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-use claudette::agent_mcp::tools::factory as t;
-use claudette::factory::journal::{add_owner_action, complete_owner_action};
-use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::state::{self as fstate, NewFactory, NewTask};
-use claudette::factory::task_restart::{TASK_RESTART_ARCHIVE_FAILED, TASK_RESTARTED};
-use claudette::model::{
+use owlroom::agent_mcp::tools::factory as t;
+use owlroom::factory::journal::{add_owner_action, complete_owner_action};
+use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::state::{self as fstate, NewFactory, NewTask};
+use owlroom::factory::task_restart::{TASK_RESTART_ARCHIVE_FAILED, TASK_RESTARTED};
+use owlroom::model::{
     AgentStatus, Factory, FactoryEvent, FactoryEventKind, FactoryTask, Repository, TaskStage,
     Workspace, WorkspaceStatus,
 };
@@ -36,7 +36,7 @@ struct Owner {
 }
 
 impl ManageHost for Owner {
-    fn membership(&self) -> Option<&claudette::factory::membership::Membership> {
+    fn membership(&self) -> Option<&owlroom::factory::membership::Membership> {
         None
     }
     fn db_path(&self) -> &Path {
@@ -60,7 +60,7 @@ impl ManageHost for Owner {
         &self,
         _: &str,
         _: String,
-        _: &claudette::model::RecipeAgent,
+        _: &owlroom::model::RecipeAgent,
         _: &str,
     ) -> Result<(), String> {
         unreachable!()
@@ -113,7 +113,7 @@ fn workspace(id: &str) -> Workspace {
         id: id.into(),
         repository_id: "r1".into(),
         name: id.into(),
-        branch_name: format!("claudette/{id}"),
+        branch_name: format!("owlroom/{id}"),
         worktree_path: Some(format!("/tmp/{id}")),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -123,7 +123,7 @@ fn workspace(id: &str) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
@@ -166,7 +166,7 @@ fn factory(db: &Database, lead_ws: &str, name: &str) -> (Factory, String) {
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&Repository {
         id: "r1".into(),
@@ -229,7 +229,7 @@ impl Fx {
         self.tool(session, t::TASK_RESTART, args).await
     }
 
-    /// `claudette factory task restart`, from the owner's terminal or
+    /// `owlroom factory task restart`, from the owner's terminal or
     /// (`agent`) from inside an agent session.
     async fn cli_restart(&self, agent: bool) -> CmdResult<Value> {
         let mut params = json!({
@@ -312,7 +312,7 @@ impl Fx {
 }
 
 async fn git(dir: &Path, args: &[&str]) {
-    let out = claudette::process::command("git")
+    let out = owlroom::process::command("git")
         .args(args)
         .current_dir(dir)
         .output()
@@ -431,7 +431,7 @@ async fn a_failed_archive_leaves_the_restart_standing_and_is_recorded() {
         notes[0].body
     );
     assert_eq!(f.events(TASK_RESTARTED).len(), 1);
-    let asks = claudette::factory::journal::list_open_owner_actions(&f.db(), &f.a.id).unwrap();
+    let asks = owlroom::factory::journal::list_open_owner_actions(&f.db(), &f.a.id).unwrap();
     assert_eq!(
         asks.len(),
         1,
@@ -542,12 +542,12 @@ async fn a_restart_waits_for_a_run_that_is_taking_up_the_workspace() {
     assert!(!restart.is_finished(), "the restart waits for the lock");
     assert!(f.events(TASK_RESTARTED).is_empty());
     // What a spawn does under the lock: plan its run on the task.
-    let planned = claudette::factory::runs::plan_run(
+    let planned = owlroom::factory::runs::plan_run(
         &f.db(),
-        claudette::factory::runs::PlanRun {
+        owlroom::factory::runs::PlanRun {
             factory_id: f.a.id.clone(),
             task_id: Some(f.task().id),
-            role_kind: claudette::model::RoleKind::Implement,
+            role_kind: owlroom::model::RoleKind::Implement,
             role_id: "implement-routine".into(),
             agent: Default::default(),
             permission: None,
@@ -580,12 +580,12 @@ async fn a_run_that_waited_out_a_restart_does_not_reuse_the_old_workspace() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert!(!spawn.is_finished(), "the spawn waits for the lock");
     // The restart, as it runs while holding the lock.
-    claudette::factory::task_restart::restart_task(
+    owlroom::factory::task_restart::restart_task(
         &f.db(),
         &f.a.id,
         &f.task().id,
         "gone",
-        claudette::factory::task_restart::RestartBy::Agent,
+        owlroom::factory::task_restart::RestartBy::Agent,
         Some(&old),
     )
     .unwrap();
@@ -625,12 +625,12 @@ async fn a_fix_round_that_waited_out_a_restart_restores_nothing() {
     };
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert!(!fix.is_finished(), "the fix round waits for the lock");
-    claudette::factory::task_restart::restart_task(
+    owlroom::factory::task_restart::restart_task(
         &f.db(),
         &f.a.id,
         &f.task().id,
         "gone",
-        claudette::factory::task_restart::RestartBy::Agent,
+        owlroom::factory::task_restart::RestartBy::Agent,
         Some(&old),
     )
     .unwrap();
@@ -651,7 +651,7 @@ async fn a_fix_round_that_waited_out_a_restart_restores_nothing() {
 /// `task_restart` is such a waiter; finding the run is what refuses it.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_implement_spawn_holds_the_restore_lock_until_its_run_is_planned() {
-    use claudette::model::RunStatus;
+    use owlroom::model::RunStatus;
     let f = Arc::new(fx());
     let old = f.worked().await;
     let held = f.host.runtime().restore_lock(&old).lock_owned().await;
@@ -709,12 +709,12 @@ async fn an_old_workspace_taken_up_again_is_not_archived() {
         },
     )
     .unwrap();
-    let run = claudette::factory::runs::plan_run(
+    let run = owlroom::factory::runs::plan_run(
         &f.db(),
-        claudette::factory::runs::PlanRun {
+        owlroom::factory::runs::PlanRun {
             factory_id: f.a.id.clone(),
             task_id: Some(second.id.clone()),
-            role_kind: claudette::model::RoleKind::Implement,
+            role_kind: owlroom::model::RoleKind::Implement,
             role_id: "implement-routine".into(),
             agent: Default::default(),
             permission: None,
@@ -736,7 +736,7 @@ async fn an_old_workspace_taken_up_again_is_not_archived() {
             .workspace_id
             .is_none();
         if detached && !taken.swap(true, std::sync::atomic::Ordering::SeqCst) {
-            claudette::factory::runs::mark_running(&db, &run_id, &ws, "other-session").unwrap();
+            owlroom::factory::runs::mark_running(&db, &run_id, &ws, "other-session").unwrap();
         }
     }));
 

@@ -5,16 +5,16 @@ use super::model::AppsConfig;
 pub(super) const DEFAULT_APPS_JSON: &str = include_str!("../../../default-apps.json");
 
 /// Resolve the path to the user's apps.json config file. Honors
-/// `$CLAUDETTE_HOME` via [`claudette::path::claudette_home`].
+/// `$OWLROOM_HOME` via [`owlroom::path::owlroom_home`].
 fn apps_config_path() -> Option<PathBuf> {
-    Some(claudette::path::claudette_home().join("apps.json"))
+    Some(owlroom::path::owlroom_home().join("apps.json"))
 }
 
 /// Merge missing entries from `embedded` into `user` without
 /// overwriting any field the user has explicitly set. Two cases:
 ///
 /// - **New entries:** any embedded app whose `id` is absent from
-///   `user` is appended verbatim. This lets a Claudette upgrade
+///   `user` is appended verbatim. This lets an Owlroom upgrade
 ///   ship new editor / terminal entries (e.g. Windows Terminal,
 ///   PowerShell 7) without forcing the user to delete their
 ///   `apps.json`.
@@ -74,14 +74,14 @@ pub(super) fn load_apps_config_from(path: &Path) -> AppsConfig {
             Ok(content) => match serde_json::from_str::<AppsConfig>(&content) {
                 Ok(config) => return merge_missing_default_entries(config, embedded),
                 Err(e) => tracing::warn!(
-                    target: "claudette::apps",
+                    target: "owlroom::apps",
                     path = %path.display(),
                     error = %e,
                     "failed to parse apps config"
                 ),
             },
             Err(e) => tracing::warn!(
-                target: "claudette::apps",
+                target: "owlroom::apps",
                 path = %path.display(),
                 error = %e,
                 "failed to read apps config"
@@ -94,7 +94,7 @@ pub(super) fn load_apps_config_from(path: &Path) -> AppsConfig {
         }
         if let Err(e) = std::fs::write(path, DEFAULT_APPS_JSON) {
             tracing::warn!(
-                target: "claudette::apps",
+                target: "owlroom::apps",
                 path = %path.display(),
                 error = %e,
                 "failed to write default apps config"
@@ -105,7 +105,7 @@ pub(super) fn load_apps_config_from(path: &Path) -> AppsConfig {
     embedded
 }
 
-/// Public entry point — resolves ~/.claudette/apps.json and loads it.
+/// Public entry point — resolves ~/.owlroom/apps.json and loads it.
 pub(super) fn load_apps_config() -> AppsConfig {
     match apps_config_path() {
         Some(path) => load_apps_config_from(&path),

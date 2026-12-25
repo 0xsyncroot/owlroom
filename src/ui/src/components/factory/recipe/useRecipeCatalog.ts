@@ -8,7 +8,7 @@ export interface RecipeCatalog {
   builtins: string[];
   /**
    * Skills and slash commands an agent could use in the repository, from the
-   * composer's own discovery (project skills included). Claudette's native
+   * composer's own discovery (project skills included). Owlroom's native
    * commands are not offered: they are not something an agent loads.
    */
   skills: string[];

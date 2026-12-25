@@ -1,11 +1,11 @@
-//! Parent-side listener for the Claudette MCP grandchild.
+//! Parent-side listener for the Owlroom MCP grandchild.
 //!
 //! Each persistent agent session owns one [`McpBridgeSession`], which:
 //! - Binds a per-session local socket (Unix domain socket / Windows named pipe).
 //! - Issues two bearer credentials: the full token (env var
-//!   `CLAUDETTE_MCP_TOKEN`, given only to the MCP grandchild through its
+//!   `OWLROOM_MCP_TOKEN`, given only to the MCP grandchild through its
 //!   `--mcp-config` env block) and a hook credential (env var
-//!   `CLAUDETTE_HOOK_TOKEN`, on the agent process env so hook commands can
+//!   `OWLROOM_HOOK_TOKEN`, on the agent process env so hook commands can
 //!   reach the bridge). Every child of the agent inherits the hook credential,
 //!   so the listener accepts it for [`BridgePayload::HookEvent`] only.
 //! - Spawns a tokio task that accepts grandchild connections and routes their
@@ -172,7 +172,7 @@ fn make_socket_address(session_uuid: &str) -> Result<(String, Option<PathBuf>), 
     }
     #[cfg(windows)]
     {
-        let name = format!("claudette-mcp-{session_uuid}");
+        let name = format!("owlroom-mcp-{session_uuid}");
         Ok((name, None))
     }
 }
@@ -348,7 +348,7 @@ async fn handle_connection<S: Sink>(
     loop {
         if !read_line(&mut reader, &mut line, credentials).await? {
             // What is left of it is not read, so nothing can follow.
-            tracing::warn!(target: "claudette::mcp", "a request that is too long was refused");
+            tracing::warn!(target: "owlroom::mcp", "a request that is too long was refused");
             return Ok(());
         }
         if line.is_empty() {

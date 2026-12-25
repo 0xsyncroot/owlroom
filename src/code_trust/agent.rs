@@ -17,8 +17,8 @@ use crate::agent_mcp::server::SERVER_NAME;
 use crate::env_provider::ResolvedEnv;
 use crate::model::CodeTrust;
 
-/// Claudette's own MCP server: this executable, nothing from the worktree.
-fn is_claudette_server(name: &str, server: &Value) -> bool {
+/// Owlroom's own MCP server: this executable, nothing from the worktree.
+fn is_owlroom_server(name: &str, server: &Value) -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
@@ -42,7 +42,7 @@ pub fn safe_mcp_config(config: &str) -> Option<String> {
         .get("mcpServers")?
         .as_object()?
         .iter()
-        .filter(|(name, server)| is_claudette_server(name, server) || is_remote_server(server))
+        .filter(|(name, server)| is_owlroom_server(name, server) || is_remote_server(server))
         .map(|(name, server)| (name.clone(), server.clone()))
         .collect();
     (!kept.is_empty()).then(|| json!({ "mcpServers": kept }).to_string())

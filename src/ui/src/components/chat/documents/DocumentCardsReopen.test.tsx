@@ -213,7 +213,7 @@ if (recorded.length > 0) describe("recorded harness calls", () => {
         />,
       );
       const card = container.querySelector('[data-testid="document-card"]');
-      expect(card !== null || container.textContent?.includes("claudette")).toBe(true);
+      expect(card !== null || container.textContent?.includes("owlroom")).toBe(true);
     });
   }
 });

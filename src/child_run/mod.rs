@@ -1,4 +1,4 @@
-//! Launcher-registered child runs (`claudette agent run`).
+//! Launcher-registered child runs (`owlroom agent run`).
 //!
 //! The `child_run.*` IPC methods land here after the transport layer. Each
 //! call authenticates its `child_auth` credential to exactly one chat and may
@@ -143,7 +143,7 @@ impl ChildRunHost<'_> {
     pub fn start(&self, params: &StartParams) -> Result<(StartResult, ChildRun), String> {
         let session_id = self.authenticate(&params.child_auth)?;
         // A launcher may wrap a command line that spells out its own
-        // credential (`env CLAUDETTE_CHILD_AUTH=… cmd`); never store or
+        // credential (`env OWLROOM_CHILD_AUTH=… cmd`); never store or
         // broadcast it.
         let scrub = |v: &str| redact_child_auth_text(v, Some(&params.child_auth)).into_owned();
         let name = params.name.as_deref().map(scrub);
@@ -280,7 +280,7 @@ pub fn reconcile_lost(
 }
 
 /// `<data dir>/child-runs`, derived from the database location so dev
-/// sandboxes (`CLAUDETTE_DATA_DIR`) stay self-contained.
+/// sandboxes (`OWLROOM_DATA_DIR`) stay self-contained.
 pub fn log_dir_for_db(db_path: &Path) -> PathBuf {
     db_path
         .parent()

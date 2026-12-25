@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
-use claudette::db::Database;
+use owlroom::db::Database;
 
 use crate::state::AppState;
 
@@ -107,10 +107,10 @@ pub async fn list_app_settings_with_prefix(
 /// Read the global `git config user.name` and return it as a branch-safe slug.
 #[tauri::command]
 pub async fn get_git_username() -> Result<Option<String>, String> {
-    let name = claudette::git::get_git_username()
+    let name = owlroom::git::get_git_username()
         .await
         .map_err(|e| e.to_string())?;
-    Ok(name.map(|n| claudette::agent::sanitize_branch_name(&n, 30)))
+    Ok(name.map(|n| owlroom::agent::sanitize_branch_name(&n, 30)))
 }
 
 /// Return available notification sound names for the current platform.
@@ -135,7 +135,7 @@ pub fn list_notification_sounds() -> Vec<String> {
         sounds.extend(system);
     }
     #[cfg(windows)]
-    if let Ok(entries) = std::fs::read_dir(claudette::audio::windows_media_dir()) {
+    if let Ok(entries) = std::fs::read_dir(owlroom::audio::windows_media_dir()) {
         let mut system: Vec<String> = entries
             .flatten()
             .filter_map(|e| {
@@ -179,7 +179,7 @@ pub async fn list_system_fonts() -> Vec<String> {
     {
         // Swift is always available on macOS; NSFontManager is the canonical API.
         let script = r#"import AppKit; NSFontManager.shared.availableFontFamilies.sorted().forEach { print($0) }"#;
-        if let Ok(output) = claudette::process::command("/usr/bin/swift")
+        if let Ok(output) = owlroom::process::command("/usr/bin/swift")
             .arg("-e")
             .arg(script)
             .output()
@@ -198,7 +198,7 @@ pub async fn list_system_fonts() -> Vec<String> {
     #[cfg(target_os = "linux")]
     {
         // fontconfig is standard on all Linux desktops.
-        if let Ok(output) = claudette::process::command("fc-list")
+        if let Ok(output) = owlroom::process::command("fc-list")
             .args([":", "family"])
             .output()
             .await
@@ -245,7 +245,7 @@ pub fn play_notification_sound(sound: String, volume: Option<f64>) {
         } else {
             format!("/System/Library/Sounds/{sound}.aiff")
         };
-        if let Ok(child) = claudette::process::std_command("afplay")
+        if let Ok(child) = owlroom::process::std_command("afplay")
             .arg("-v")
             .arg(format!("{vol}"))
             .arg(&path)
@@ -262,12 +262,12 @@ pub fn play_notification_sound(sound: String, volume: Option<f64>) {
             sound.to_lowercase()
         };
         let pa_volume = (vol * 65536.0) as u32;
-        if let Ok(child) = claudette::process::std_command("canberra-gtk-play")
+        if let Ok(child) = owlroom::process::std_command("canberra-gtk-play")
             .arg("-i")
             .arg(&sound_name)
             .spawn()
             .or_else(|_| {
-                claudette::process::std_command("paplay")
+                owlroom::process::std_command("paplay")
                     .arg("--volume")
                     .arg(pa_volume.to_string())
                     .arg(format!(
@@ -290,8 +290,8 @@ pub fn play_notification_sound(sound: String, volume: Option<f64>) {
             // Try the modern "Notification.Default" alias first; fall
             // back to `SystemDefault` (NT-era) for older Windows. Both
             // are Win32 PlaySound aliases — no file paths involved.
-            if !claudette::audio::play_alias_async("Notification.Default") {
-                claudette::audio::play_alias_async("SystemDefault");
+            if !owlroom::audio::play_alias_async("Notification.Default") {
+                owlroom::audio::play_alias_async("SystemDefault");
             }
         } else if !is_safe_sound_name(&sound) {
             // Reject path separators, drive letters, and `..` so a
@@ -301,15 +301,15 @@ pub fn play_notification_sound(sound: String, volume: Option<f64>) {
             // guard a maliciously edited DB row could read any file the
             // user account can.
             tracing::warn!(
-                target: "claudette::ui",
+                target: "owlroom::ui",
                 sound = %sound,
                 "notification sound name contains path syntax — refusing"
             );
         } else {
-            let path = claudette::audio::windows_media_dir().join(format!("{sound}.wav"));
-            if !claudette::audio::play_wav_file_async(&path) {
+            let path = owlroom::audio::windows_media_dir().join(format!("{sound}.wav"));
+            if !owlroom::audio::play_wav_file_async(&path) {
                 tracing::debug!(
-                    target: "claudette::ui",
+                    target: "owlroom::ui",
                     path = %path.display(),
                     "notification sound not found or failed to play"
                 );
@@ -335,7 +335,7 @@ pub fn play_notification_sound(sound: String, volume: Option<f64>) {
 /// inside their command — `cmd /C` will resolve `bash` from PATH.
 pub(crate) fn build_notification_command(
     cmd: &str,
-    ws_env: &claudette::env::WorkspaceEnv,
+    ws_env: &owlroom::env::WorkspaceEnv,
 ) -> Option<std::process::Command> {
     let cmd = cmd.trim();
     if cmd.is_empty() {
@@ -352,13 +352,13 @@ pub(crate) fn build_notification_command(
     }
     #[cfg(not(windows))]
     let mut command = {
-        let mut c = claudette::process::std_command("sh");
+        let mut c = owlroom::process::std_command("sh");
         c.arg("-c").arg(cmd);
         c
     };
     #[cfg(windows)]
     let mut command = {
-        let mut c = claudette::process::std_command("cmd.exe");
+        let mut c = owlroom::process::std_command("cmd.exe");
         // /S = leave the command line alone (no double-quote stripping);
         // /C = execute the command and terminate.
         c.arg("/S").arg("/C").arg(cmd);
@@ -442,7 +442,7 @@ pub fn run_notification_command(
     branch_name: String,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    let ws_env = claudette::env::WorkspaceEnv {
+    let ws_env = owlroom::env::WorkspaceEnv {
         workspace_name,
         workspace_id,
         workspace_path,
@@ -496,15 +496,15 @@ fn read_base16_slot<'a>(
         .and_then(|v| v.as_str())
 }
 
-/// Parse a single user-theme JSON file. Tries the native Claudette shape first
+/// Parse a single user-theme JSON file. Tries the native Owlroom shape first
 /// (id/name/colors), then falls back to a permissive shape that accepts
 /// Base16 schemes: any JSON object whose top-level fields include all 16
 /// `base00`–`base0F` slots with valid hex values is captured as `colors`,
 /// with `id` synthesized from `file_stem` and `name` from the `scheme`/`name`
-/// field. Conversion to Claudette tokens happens in the frontend (see
+/// field. Conversion to Owlroom tokens happens in the frontend (see
 /// utils/theme.ts).
 ///
-/// Returns `Err(reason)` if the file is neither a Claudette theme nor a
+/// Returns `Err(reason)` if the file is neither an Owlroom theme nor a
 /// well-formed Base16 scheme. Callers log the reason and skip — preserving
 /// the underlying error makes "malformed JSON" easy to distinguish from
 /// "valid JSON but unsupported shape" in the logs.
@@ -542,7 +542,7 @@ fn parse_theme_file(content: &str, file_stem: &str) -> Result<ThemeDefinition, S
     ];
     // Every slot must exist AND be a valid hex string. Files that look almost
     // base16 but ship malformed colors are skipped here so they never reach
-    // the frontend as broken Claudette themes.
+    // the frontend as broken Owlroom themes.
     let mut missing: Vec<String> = Vec::new();
     for suffix in BASE16_SUFFIXES {
         match read_base16_slot(&raw, suffix) {
@@ -595,7 +595,7 @@ fn parse_theme_file(content: &str, file_stem: &str) -> Result<ThemeDefinition, S
 #[tauri::command]
 pub async fn list_user_themes() -> Result<Vec<ThemeDefinition>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let themes_dir = claudette::path::claudette_home().join("themes");
+        let themes_dir = owlroom::path::owlroom_home().join("themes");
 
         if !themes_dir.exists() {
             return Ok(Vec::new());
@@ -609,7 +609,7 @@ pub async fn list_user_themes() -> Result<Vec<ThemeDefinition>, String> {
             let entry = match entry {
                 Ok(e) => e,
                 Err(e) => {
-                    tracing::warn!(target: "claudette::ui", error = %e, "skipping unreadable theme directory entry");
+                    tracing::warn!(target: "owlroom::ui", error = %e, "skipping unreadable theme directory entry");
                     continue;
                 }
             };
@@ -622,7 +622,7 @@ pub async fn list_user_themes() -> Result<Vec<ThemeDefinition>, String> {
             match std::fs::metadata(&path) {
                 Ok(meta) if meta.len() > MAX_THEME_FILE_BYTES => {
                     tracing::warn!(
-                        target: "claudette::ui",
+                        target: "owlroom::ui",
                         path = %path.display(),
                         bytes = meta.len(),
                         "skipping theme file: too large"
@@ -632,7 +632,7 @@ pub async fn list_user_themes() -> Result<Vec<ThemeDefinition>, String> {
                 Ok(_) => {}
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::ui",
+                        target: "owlroom::ui",
                         path = %path.display(),
                         error = %e,
                         "skipping theme file: metadata failed"
@@ -645,7 +645,7 @@ pub async fn list_user_themes() -> Result<Vec<ThemeDefinition>, String> {
                 Ok(c) => c,
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::ui",
+                        target: "owlroom::ui",
                         path = %path.display(),
                         error = %e,
                         "skipping theme file: read failed"
@@ -662,7 +662,7 @@ pub async fn list_user_themes() -> Result<Vec<ThemeDefinition>, String> {
             match parse_theme_file(&content, file_stem) {
                 Ok(theme) => themes.push(theme),
                 Err(reason) => tracing::warn!(
-                    target: "claudette::ui",
+                    target: "owlroom::ui",
                     path = %path.display(),
                     reason = %reason,
                     "skipping theme file"
@@ -689,7 +689,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_theme_file_native_claudette_shape() {
+    fn parse_theme_file_native_owlroom_shape() {
         let content = r##"{
             "id": "my-theme",
             "name": "My Theme",
@@ -749,7 +749,7 @@ mod tests {
 
     #[test]
     fn parse_theme_file_skips_partial_base16() {
-        // Missing base0F — not a complete base16 scheme, and not native Claudette.
+        // Missing base0F — not a complete base16 scheme, and not native Owlroom.
         let content = r#"{
             "base00": "000000", "base01": "111111", "base02": "222222", "base03": "333333",
             "base04": "444444", "base05": "555555", "base06": "666666", "base07": "777777",
@@ -906,7 +906,7 @@ mod tests {
         // Media directory (chimes, ding, notify, tada, …). If this
         // assertion ever fails on a stripped CI image, fall back to
         // gating it the same way Linux is gated above.
-        let media_dir = claudette::audio::windows_media_dir();
+        let media_dir = owlroom::audio::windows_media_dir();
         assert!(
             sounds.len() > 2,
             "Expected system sounds enumerated from {}",
@@ -963,14 +963,14 @@ mod tests {
 
     // --- Notification command tests ---
 
-    fn sample_ws_env() -> claudette::env::WorkspaceEnv {
-        claudette::env::WorkspaceEnv {
+    fn sample_ws_env() -> owlroom::env::WorkspaceEnv {
+        owlroom::env::WorkspaceEnv {
             workspace_name: "my-workspace".into(),
             workspace_id: "ws-123".into(),
             workspace_path: "/tmp/worktrees/repo/my-workspace".into(),
             root_path: "/home/user/repo".into(),
             default_branch: "main".into(),
-            branch_name: "claudette/my-workspace".into(),
+            branch_name: "owlroom/my-workspace".into(),
             session_vars: Vec::new(),
         }
     }
@@ -1019,20 +1019,17 @@ mod tests {
                 ))
             })
             .collect();
+        assert_eq!(envs.get("OWLROOM_WORKSPACE_NAME").unwrap(), "my-workspace");
+        assert_eq!(envs.get("OWLROOM_WORKSPACE_ID").unwrap(), "ws-123");
         assert_eq!(
-            envs.get("CLAUDETTE_WORKSPACE_NAME").unwrap(),
-            "my-workspace"
-        );
-        assert_eq!(envs.get("CLAUDETTE_WORKSPACE_ID").unwrap(), "ws-123");
-        assert_eq!(
-            envs.get("CLAUDETTE_WORKSPACE_PATH").unwrap(),
+            envs.get("OWLROOM_WORKSPACE_PATH").unwrap(),
             "/tmp/worktrees/repo/my-workspace"
         );
-        assert_eq!(envs.get("CLAUDETTE_ROOT_PATH").unwrap(), "/home/user/repo");
-        assert_eq!(envs.get("CLAUDETTE_DEFAULT_BRANCH").unwrap(), "main");
+        assert_eq!(envs.get("OWLROOM_ROOT_PATH").unwrap(), "/home/user/repo");
+        assert_eq!(envs.get("OWLROOM_DEFAULT_BRANCH").unwrap(), "main");
         assert_eq!(
-            envs.get("CLAUDETTE_BRANCH_NAME").unwrap(),
-            "claudette/my-workspace"
+            envs.get("OWLROOM_BRANCH_NAME").unwrap(),
+            "owlroom/my-workspace"
         );
     }
 
@@ -1046,9 +1043,9 @@ mod tests {
         // arg-quoter emits them) and the captured-stdout path is just as
         // good a check that env vars reached the child.
         #[cfg(not(windows))]
-        let cmd_str = "echo $CLAUDETTE_WORKSPACE_NAME,$CLAUDETTE_ROOT_PATH".to_string();
+        let cmd_str = "echo $OWLROOM_WORKSPACE_NAME,$OWLROOM_ROOT_PATH".to_string();
         #[cfg(windows)]
-        let cmd_str = "echo %CLAUDETTE_WORKSPACE_NAME%,%CLAUDETTE_ROOT_PATH%".to_string();
+        let cmd_str = "echo %OWLROOM_WORKSPACE_NAME%,%OWLROOM_ROOT_PATH%".to_string();
         let mut command = build_notification_command(&cmd_str, &sample_ws_env()).unwrap();
         let output = command.output().expect("Failed to run test command");
         assert!(

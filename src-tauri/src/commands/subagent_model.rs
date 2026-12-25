@@ -1,10 +1,10 @@
-//! Thin wrapper over [`claudette::agent::subagent_model`]: which model a
+//! Thin wrapper over [`owlroom::agent::subagent_model`]: which model a
 //! Claude subagent runs on, and which rule chose it.
 
 use tauri::State;
 
-use claudette::agent::subagent_model::{self, ResolvedSubagentModel};
-use claudette::db::Database;
+use owlroom::agent::subagent_model::{self, ResolvedSubagentModel};
+use owlroom::db::Database;
 
 use crate::commands::session_dirs::worktree_path_for_session;
 use crate::state::AppState;

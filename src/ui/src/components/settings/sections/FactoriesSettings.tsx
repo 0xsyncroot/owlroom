@@ -117,7 +117,7 @@ function TemplateEditor({
 
 /**
  * Settings, "Factories": the app's recipe templates. The first template is
- * the recipe new factories start from in a project whose `.claudette.json`
+ * the recipe new factories start from in a project whose `.owlroom.json`
  * sets none. A factory's own recipe is edited from its header.
  */
 export function FactoriesSettings() {

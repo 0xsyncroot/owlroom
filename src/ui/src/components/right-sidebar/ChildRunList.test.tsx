@@ -188,7 +188,7 @@ describe("ChildProcessList with child runs", () => {
             processes: [
               { pid: 10, ppid: 1, name: "node", argv_summary: "node mcp-server.js", agent_cli: null, started_at_ms: 1_000 },
               { pid: 20, ppid: 1, name: "zsh", argv_summary: "zsh -c ./review.sh", agent_cli: null, started_at_ms: 50_000 },
-              { pid: 22, ppid: 20, name: "claudette", argv_summary: "claudette agent run --name codex review -- codex exec", agent_cli: null, started_at_ms: 60_000 },
+              { pid: 22, ppid: 20, name: "owlroom", argv_summary: "owlroom agent run --name codex review -- codex exec", agent_cli: null, started_at_ms: 60_000 },
               { pid: 23, ppid: 22, name: "codex", argv_summary: "codex exec review", agent_cli: "codex", started_at_ms: 61_000 },
             ],
           },
@@ -203,7 +203,7 @@ describe("ChildProcessList with child runs", () => {
     const root = render(<ChildProcessList />);
     expect(rowTexts()).toEqual([
       "zsh -c ./review.shzsh · PID 20",
-      "codex reviewRun · claudette · PID 22",
+      "codex reviewRun · owlroom · PID 22",
       "codex exec reviewCodex · codex · PID 23",
     ]);
     const toggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Show all"));
@@ -220,7 +220,7 @@ describe("ChildProcessList with child runs", () => {
     useAppStore.setState({ childRuns: { [key]: [makeRun({ status: "completed", exit_code: 0 })] } });
     const root = render(<ChildProcessList />);
     const launcher = [...container.querySelectorAll("section li")].find((r) => r.textContent?.includes("PID 22"));
-    expect(launcher?.textContent?.startsWith("claudette agent run")).toBe(true);
+    expect(launcher?.textContent?.startsWith("owlroom agent run")).toBe(true);
     expect(launcher?.textContent).not.toContain("Run ·");
     act(() => root.unmount());
   });

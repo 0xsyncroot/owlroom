@@ -138,7 +138,7 @@ function findChoiceById(
 }
 
 /**
- * Mirrors `claudette::agent::default_auto_naming_model` so the Settings UI's
+ * Mirrors `owlroom::agent::default_auto_naming_model` so the Settings UI's
  * `Auto (<Model>)` label matches what the Rust backend will pick at runtime.
  */
 export function defaultAutoNamingModel(

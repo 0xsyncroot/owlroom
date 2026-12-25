@@ -127,7 +127,7 @@ export function ConnectScreen({ onConnected }: Props) {
           <div className="paste-row">
             <input
               className="paste-input"
-              placeholder="claudette://host:7683/..."
+              placeholder="owlroom://host:7683/..."
               value={pasteValue}
               onChange={(e) => setPasteValue(e.target.value)}
               autoCapitalize="off"

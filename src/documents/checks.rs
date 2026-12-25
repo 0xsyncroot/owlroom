@@ -397,7 +397,7 @@ fn supersedes_warnings(extraction: &Extraction, meta: &SupersedesMeta, out: &mut
         } else if meta.settable.contains(named) {
             format!(
                 "Only the metadata decides what this document replaces. To make it replace \
-                 \"{named}\", set its supersedes metadata (doc_update_meta, or claudette doc \
+                 \"{named}\", set its supersedes metadata (doc_update_meta, or owlroom doc \
                  meta <id> --supersedes {named}); otherwise correct the block."
             )
         } else {

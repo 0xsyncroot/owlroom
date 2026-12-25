@@ -52,7 +52,7 @@ mod windows {
         let job = JOB.get_or_init(|| {
             let job = Job::new();
             if job.is_none() {
-                tracing::warn!(target: "claudette::pty", "no job object for the terminals");
+                tracing::warn!(target: "owlroom::pty", "no job object for the terminals");
             }
             job
         });
@@ -99,7 +99,7 @@ mod windows {
                     && AssignProcessToJobObject(self.0, process) == 0
                 {
                     let error = std::io::Error::last_os_error();
-                    tracing::warn!(target: "claudette::pty", pid, "not in the job object: {error}");
+                    tracing::warn!(target: "owlroom::pty", pid, "not in the job object: {error}");
                 }
                 CloseHandle(process);
             }

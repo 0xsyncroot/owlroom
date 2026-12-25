@@ -4,11 +4,11 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::runs::{PlanRun, plan_run};
-use claudette::factory::state::{NewFactory, NewTask};
-use claudette::model::{AgentStatus, FactoryEventKind, Repository, Workspace, WorkspaceStatus};
+use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::runs::{PlanRun, plan_run};
+use owlroom::factory::state::{NewFactory, NewTask};
+use owlroom::model::{AgentStatus, FactoryEventKind, Repository, Workspace, WorkspaceStatus};
 
 use super::*;
 use crate::commands::factory::manage::{CreateStep, CreatedLeadWorkspace};
@@ -44,7 +44,7 @@ impl FactoryHost for Host {
         &self,
         _: &str,
         _: String,
-        _: &claudette::model::RecipeAgent,
+        _: &owlroom::model::RecipeAgent,
         _: &str,
     ) -> Result<(), String> {
         unreachable!()
@@ -67,7 +67,7 @@ impl FactoryHost for Host {
     fn wake_lead(&self, _: &str) {
         unreachable!()
     }
-    fn membership(&self) -> Option<&claudette::factory::membership::Membership> {
+    fn membership(&self) -> Option<&owlroom::factory::membership::Membership> {
         None
     }
     fn checkpoint(&self, _: CreateStep) -> Result<(), String> {
@@ -135,7 +135,7 @@ fn workspace(id: &str) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
@@ -176,7 +176,7 @@ fn make_factory(db: &Database, lead: &str, tasks: &[&str]) -> Factory {
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let db_path = dir.path().join("claudette.db");
+    let db_path = dir.path().join("owlroom.db");
     let db = Database::open(&db_path).unwrap();
     db.insert_repository(&repo("r1")).unwrap();
     for ws in ["lead-a", "lead-b", "w1"] {

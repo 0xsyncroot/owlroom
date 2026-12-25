@@ -3,8 +3,8 @@
 //! (Tauri commands and IPC methods), and accepting one through
 //! `create_factory` with `proposal_id`.
 //!
-//! Policy lives in `claudette::factory::proposal` and
-//! `claudette::agent_mcp::tools::factory_proposal`. Nothing here creates a
+//! Policy lives in `owlroom::factory::proposal` and
+//! `owlroom::agent_mcp::tools::factory_proposal`. Nothing here creates a
 //! factory: accepting is `create_factory`, which the owner's sheet or CLI
 //! calls.
 
@@ -13,13 +13,13 @@ use std::path::Path;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, State};
 
-use claudette::agent_mcp::protocol::BridgeResponse;
-use claudette::agent_mcp::tools::factory::ToolError;
-use claudette::agent_mcp::tools::factory_proposal as tool;
-use claudette::db::Database;
-use claudette::factory::FactoryError;
-use claudette::factory::proposal;
-use claudette::model::factory_proposal::{FactoryProposal, ProposalStatus};
+use owlroom::agent_mcp::protocol::BridgeResponse;
+use owlroom::agent_mcp::tools::factory::ToolError;
+use owlroom::agent_mcp::tools::factory_proposal as tool;
+use owlroom::db::Database;
+use owlroom::factory::FactoryError;
+use owlroom::factory::proposal;
+use owlroom::model::factory_proposal::{FactoryProposal, ProposalStatus};
 
 use super::manage::{CmdResult, CommandError, FactoryHost, open_db};
 use crate::state::AppState;
@@ -54,7 +54,7 @@ pub(crate) fn add_proposal_tool(
 /// failure adds nothing and keeps `listed`.
 pub(crate) fn with_proposal_tool(
     mut listed: BridgeResponse,
-    membership: &claudette::factory::membership::Membership,
+    membership: &owlroom::factory::membership::Membership,
     db_path: &Path,
     chat_session_id: &str,
 ) -> BridgeResponse {
@@ -71,7 +71,7 @@ pub(crate) fn with_proposal_tool(
     match extra {
         Ok(extra) => tools.extend(extra),
         Err(e) => tracing::warn!(
-            target: "claudette::agent_mcp",
+            target: "owlroom::agent_mcp",
             chat_session_id,
             error = %e,
             "could not list propose_factory"
@@ -101,7 +101,7 @@ pub(crate) fn propose(
     match propose_in(db_path, chat_session_id, arguments) {
         Ok(p) => {
             tracing::info!(
-                target: "claudette::agent_mcp",
+                target: "owlroom::agent_mcp",
                 mcp_tool = tool::NAME,
                 chat_session_id,
                 proposal_id = %p.id,
@@ -112,7 +112,7 @@ pub(crate) fn propose(
         }
         Err(e) => {
             tracing::info!(
-                target: "claudette::agent_mcp",
+                target: "owlroom::agent_mcp",
                 mcp_tool = tool::NAME,
                 chat_session_id,
                 code = %e.code,
@@ -191,7 +191,7 @@ impl<H: FactoryHost> Drop for ClaimedProposal<'_, H> {
         let released = open_db(self.host.db_path()).and_then(|db| Ok(proposal::release(&db, &id)?));
         if let Err(e) = released {
             tracing::error!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 proposal_id = %id,
                 error = %e,
                 "could not reopen the proposal of a failed creation"

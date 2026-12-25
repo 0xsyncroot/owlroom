@@ -151,11 +151,11 @@ export const MessagesWithTurns = memo(function MessagesWithTurns({
     () => placeProposals(messages, factoryProposals ?? []),
     [messages, factoryProposals],
   );
-  // Conclusions only render when the experimental "Claudette MCP" flag is on.
+  // Conclusions only render when the experimental "Owlroom MCP" flag is on.
   // History load already skips fetching them when off, but a session that had
   // them loaded (flag toggled off mid-session) or a stray live event must also
   // stay dark — so we gate the render below, not just the fetch.
-  const claudetteMcpEnabled = useAppStore((s) => s.claudetteMcpEnabled);
+  const owlroomMcpEnabled = useAppStore((s) => s.owlroomMcpEnabled);
   const worktreePath = useAppStore(
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.worktree_path,
   );
@@ -209,7 +209,7 @@ export const MessagesWithTurns = memo(function MessagesWithTurns({
   // attachment routing above (kept separate so its dependency set is just
   // conclusions + messages + the experimental flag gate).
   const conclusionsByMessage = useMemo(() => {
-    if (!claudetteMcpEnabled || chatConclusions.length === 0)
+    if (!owlroomMcpEnabled || chatConclusions.length === 0)
       return new Map<string, AgentConclusion[]>();
     const route = buildTurnAssistantRouter(messages);
     const map = new Map<string, AgentConclusion[]>();
@@ -223,7 +223,7 @@ export const MessagesWithTurns = memo(function MessagesWithTurns({
       else map.set(targetId, [c]);
     }
     return map;
-  }, [chatConclusions, messages, claudetteMcpEnabled]);
+  }, [chatConclusions, messages, owlroomMcpEnabled]);
 
   // CompletedTurn.afterMessageIndex is GLOBAL (counts from message 0 of the
   // session, not from the loaded window). Shift to local before indexing into

@@ -631,7 +631,7 @@ fn touch_activity_only_moves_forward_and_ignores_settled_runs() {
 #[test]
 fn the_migration_applies_to_a_database_from_the_previous_release() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let id = "20261208013039_factory_run_last_activity";
     {
         let db = Database::open(&path).unwrap();

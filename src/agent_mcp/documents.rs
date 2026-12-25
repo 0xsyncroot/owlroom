@@ -207,7 +207,7 @@ pub fn handle(
 
 fn failure(e: DocumentError) -> DocOutcome {
     if e.code() == "internal" {
-        tracing::warn!(target: "claudette::agent_mcp", error = %e, "document tool failed");
+        tracing::warn!(target: "owlroom::agent_mcp", error = %e, "document tool failed");
     }
     let mut body = e.body();
     // Point the agent at the tools it has, so it can recover in this turn.

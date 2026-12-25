@@ -1,4 +1,4 @@
-//! Workspace lifecycle operations shared by every Claudette surface.
+//! Workspace lifecycle operations shared by every Owlroom surface.
 //!
 //! Before this module existed, `create_workspace` (and its peers) lived in
 //! parallel implementations in `src-tauri/src/commands/workspace.rs` and
@@ -52,7 +52,7 @@ const SCRIPT_TIMEOUT: Duration = Duration::from_secs(300);
 /// can consume the same shape.
 #[derive(Debug, Clone, Serialize)]
 pub struct SetupResult {
-    /// Where the script came from: `"repo"` (`.claudette.json`) or
+    /// Where the script came from: `"repo"` (`.owlroom.json`) or
     /// `"settings"` (per-repo settings fallback).
     pub source: String,
     pub script: String,
@@ -174,7 +174,7 @@ pub struct CreateOutput {
 /// isn't in the DB.
 ///
 /// `&mut Database` (rather than `&Database`) so the returned future is
-/// `Send` — see [`claudette::fork::fork_workspace_at_checkpoint`] for the
+/// `Send` — see [`owlroom::fork::fork_workspace_at_checkpoint`] for the
 /// same workaround. `Database` wraps a `rusqlite::Connection`, which is
 /// `Send` but `!Sync`; an exclusive borrow lets the borrow span awaits
 /// without forcing the future to require `Sync` on the connection.
@@ -447,7 +447,7 @@ fn write_down(
     })
 }
 
-/// Build the platform-default shell invocation Claudette uses to run
+/// Build the platform-default shell invocation Owlroom uses to run
 /// user setup / archive scripts.
 ///
 /// POSIX hosts get `sh -c <script>`; Windows gets `cmd.exe /S /C <script>`
@@ -532,7 +532,7 @@ impl SetupOutputStream {
 /// implementor is [`WorkspaceTerminalFileSink`] in
 /// `src-tauri/src/commands/env.rs`, which appends each line to the
 /// workspace-scoped output file under a `── setup-script ──` header
-/// so xterm.js (tailing the file in the Claudette Terminal tab) shows
+/// so xterm.js (tailing the file in the Owlroom Terminal tab) shows
 /// the setup output inline with the env-provider transcript. The
 /// previous `workspace_setup_output` Tauri event and the
 /// `EnvProvisioningConsole` React component are gone.
@@ -547,7 +547,7 @@ fn script_may_run(ws: &Workspace, worktree_path: &Path, phase: &str) -> bool {
     let trusted = crate::code_trust::effective(ws.code_trust, worktree_path).is_trusted();
     if !trusted {
         tracing::info!(
-            target: "claudette::workspace",
+            target: "owlroom::workspace",
             workspace_id = %ws.id,
             phase,
             "script skipped: the workspace's code is untrusted"
@@ -556,7 +556,7 @@ fn script_may_run(ws: &Workspace, worktree_path: &Path, phase: &str) -> bool {
     trusted
 }
 
-/// Resolve the setup script (preferring `.claudette.json`, falling back to
+/// Resolve the setup script (preferring `.owlroom.json`, falling back to
 /// the per-repo settings script) and execute it. Returns `None` when no
 /// script is configured — the common case for newly-added repositories.
 ///
@@ -629,7 +629,7 @@ pub async fn resolve_and_run_setup_streaming(
         Ok(None) => (settings_script?.to_string(), "settings"),
         Err(parse_err) => {
             tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 phase = "setup",
                 error = %parse_err,
                 "failed to parse repo setup script"
@@ -787,7 +787,7 @@ pub async fn resolve_and_run_setup_streaming(
     }
 }
 
-/// Resolve the archive script (preferring `.claudette.json`, falling back to
+/// Resolve the archive script (preferring `.owlroom.json`, falling back to
 /// the per-repo settings script) and execute it before the worktree is
 /// removed. Returns `None` when no script is configured.
 pub async fn resolve_and_run_archive(
@@ -813,7 +813,7 @@ pub async fn resolve_and_run_archive(
         Ok(None) => (settings_script?.to_string(), "settings"),
         Err(parse_err) => {
             tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 phase = "archive",
                 error = %parse_err,
                 "failed to parse repo archive script"
@@ -972,12 +972,12 @@ pub async fn resolve_branch_prefix(mode: &str, custom_value: &str) -> String {
             Ok(Some(name)) => {
                 let slug = agent::sanitize_branch_name(&name, 30);
                 if slug.is_empty() {
-                    "claudette/".to_string()
+                    "owlroom/".to_string()
                 } else {
                     format!("{slug}/")
                 }
             }
-            _ => "claudette/".to_string(),
+            _ => "owlroom/".to_string(),
         },
     }
 }
@@ -1059,13 +1059,13 @@ pub async fn archive(
         match git::remove_or_reclaim_worktree(&repo_path, wt_path).await {
             Ok(git::WorktreeRemoval::Removed) => {}
             Ok(git::WorktreeRemoval::KeptUncommittedWork) => tracing::info!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 workspace_id = %workspace_id,
                 worktree_path = %wt_path,
                 "archived worktree has uncommitted work; kept it and removed ignored files",
             ),
             Err(e) => tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 workspace_id = %workspace_id,
                 worktree_path = %wt_path,
                 error = %e,
@@ -1114,7 +1114,7 @@ pub async fn archive(
         // SQLite forbids inside a transaction.)
         if let Err(e) = db.purge_workspace_checkpoint_files(&workspace_id) {
             tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 workspace_id = %workspace_id,
                 error = %e,
                 "failed to reclaim checkpoint files on archive; bytes will be reclaimed on a later archive/delete",
@@ -1836,7 +1836,7 @@ mod tests {
         assert_eq!(from_db.get("TICKET_ID"), Some(&"PROJ-42".to_string()));
     }
 
-    /// Regression for the `claudette workspace archive --delete-branch`
+    /// Regression for the `owlroom workspace archive --delete-branch`
     /// IPC flow: when the row is hard-deleted, the hook must announce
     /// `Deleted` (not `Archived`) so the frontend can `removeWorkspace`
     /// instead of marking a row that no longer exists as archived.

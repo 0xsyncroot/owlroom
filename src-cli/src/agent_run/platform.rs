@@ -203,7 +203,7 @@ mod unix {
         /// of them. The snapshot comes first so processes that the child's
         /// exit would orphan (and re-parent away from it) are still known.
         pub fn begin(child: u32, _contain: &Containment) -> Self {
-            let tree: Vec<(u32, Option<u64>)> = claudette::process_tree::descendants(child)
+            let tree: Vec<(u32, Option<u64>)> = owlroom::process_tree::descendants(child)
                 .map(|ps| ps.into_iter().map(|p| (p.pid, p.started_at_ms)).collect())
                 .unwrap_or_default();
             send(child, libc::SIGTERM);
@@ -216,12 +216,7 @@ mod unix {
         /// Whether any snapshotted descendant is still running (and is still
         /// the same process).
         pub fn tree_alive(&self) -> bool {
-            !survivors(
-                &self.tree,
-                pid_alive,
-                claudette::process_tree::start_time_ms,
-            )
-            .is_empty()
+            !survivors(&self.tree, pid_alive, owlroom::process_tree::start_time_ms).is_empty()
         }
 
         /// SIGKILL whatever survived the grace. `child_running` is false once
@@ -230,7 +225,7 @@ mod unix {
         /// started after the snapshot.
         pub fn kill_survivors(&mut self, child_running: bool) {
             if child_running {
-                if let Ok(ps) = claudette::process_tree::descendants(self.child) {
+                if let Ok(ps) = owlroom::process_tree::descendants(self.child) {
                     for p in ps {
                         if !self.tree.iter().any(|&(pid, _)| pid == p.pid) {
                             self.tree.push((p.pid, p.started_at_ms));
@@ -239,11 +234,7 @@ mod unix {
                 }
                 send(self.child, libc::SIGKILL);
             }
-            for pid in survivors(
-                &self.tree,
-                pid_alive,
-                claudette::process_tree::start_time_ms,
-            ) {
+            for pid in survivors(&self.tree, pid_alive, owlroom::process_tree::start_time_ms) {
                 send(pid, libc::SIGKILL);
             }
         }
@@ -267,7 +258,7 @@ mod windows {
 
     /// Let the child share the launcher's console when there is a visible
     /// one, so it reads the console and sees Ctrl+C like a directly run
-    /// command. `claudette::process::std_command` sets `CREATE_NO_WINDOW`,
+    /// command. `owlroom::process::std_command` sets `CREATE_NO_WINDOW`,
     /// which would give it a separate hidden console instead; that default
     /// stays when the launcher has no console window (no window to flash
     /// either way).
@@ -381,7 +372,7 @@ mod windows {
     impl Stop {
         pub fn begin(child: u32, contain: &Containment) -> Self {
             if !contain.terminate() && child != 0 {
-                let _ = claudette::process::std_command("taskkill")
+                let _ = owlroom::process::std_command("taskkill")
                     .args(["/T", "/F", "/PID", &child.to_string()])
                     .stdin(std::process::Stdio::null())
                     .stdout(std::process::Stdio::null())

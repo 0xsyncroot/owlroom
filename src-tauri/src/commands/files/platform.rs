@@ -6,7 +6,7 @@ pub(super) fn reveal_path(path: &Path) -> Result<(), String> {
 
 #[cfg(target_os = "macos")]
 fn reveal_path_impl(path: &Path) -> Result<(), String> {
-    let output = claudette::process::std_command("open")
+    let output = owlroom::process::std_command("open")
         .arg("-R")
         .arg(path)
         .output()
@@ -19,7 +19,7 @@ fn reveal_path_impl(path: &Path) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 fn reveal_path_impl(path: &Path) -> Result<(), String> {
-    claudette::process::std_command("explorer")
+    owlroom::process::std_command("explorer")
         .arg(format!("/select,{}", path.to_string_lossy()))
         .spawn()
         .map(|_| ())

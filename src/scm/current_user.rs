@@ -1,4 +1,4 @@
-//! The provider login of the person using Claudette, so the project page can
+//! The provider login of the person using Owlroom, so the project page can
 //! mark "you" among reviewers and assignees.
 
 use std::collections::HashMap;
@@ -78,7 +78,7 @@ impl CurrentUserCache {
             Ok(Ok(login)) => Some(login.clone()),
             Ok(Err(error)) => {
                 tracing::debug!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     provider = %provider,
                     error = %error,
                     "current SCM user unavailable"
@@ -87,7 +87,7 @@ impl CurrentUserCache {
             }
             Err(_) => {
                 tracing::debug!(
-                    target: "claudette::scm",
+                    target: "owlroom::scm",
                     provider = %provider,
                     "current SCM user lookup timed out"
                 );
@@ -156,7 +156,7 @@ fn remember(db_path: &Path, provider: &str, repo_id: &str, login: &str) {
     let result = Database::open(db_path)
         .and_then(|db| db.set_app_setting(&setting_key(provider, repo_id), login));
     if let Err(error) = result {
-        tracing::warn!(target: "claudette::scm", error = %error, "failed to remember SCM login");
+        tracing::warn!(target: "owlroom::scm", error = %error, "failed to remember SCM login");
     }
 }
 
@@ -250,7 +250,7 @@ mod tests {
     #[tokio::test]
     async fn last_login_survives_a_failed_refresh_and_a_restart() {
         let dir = tempfile::tempdir().unwrap();
-        let db = dir.path().join("claudette.db");
+        let db = dir.path().join("owlroom.db");
         let offline = || Err("offline".to_string());
         let cache = CurrentUserCache::default();
         resolve(&cache, &db, login("tess")).await;
@@ -276,7 +276,7 @@ mod tests {
     #[tokio::test]
     async fn a_new_account_replaces_the_remembered_login() {
         let dir = tempfile::tempdir().unwrap();
-        let db = dir.path().join("claudette.db");
+        let db = dir.path().join("owlroom.db");
         let cache = CurrentUserCache::default();
         resolve(&cache, &db, login("tess")).await;
         cache.forget_repo("r1").await;

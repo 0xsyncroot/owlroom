@@ -1,9 +1,9 @@
-//! `claudette workspace …` — workspace lifecycle subcommands.
+//! `owlroom workspace …` — workspace lifecycle subcommands.
 //!
 //! Each action maps to one IPC call. The CLI doesn't open the SQLite
 //! database directly so the GUI's tray, notifications, and event
 //! subscribers stay consistent — every change flows through the
-//! `claudette::ops::*` surface the GUI itself dispatches into.
+//! `owlroom::ops::*` surface the GUI itself dispatches into.
 
 use std::error::Error;
 
@@ -17,7 +17,7 @@ pub enum Action {
     List,
     /// Create a new workspace in the named repository.
     Create {
-        /// Repository ID. Get one from `claudette rpc list_repositories`.
+        /// Repository ID. Get one from `owlroom rpc list_repositories`.
         repo: String,
         /// Workspace name. Letters, numbers, and hyphens only.
         name: String,
@@ -41,7 +41,7 @@ pub enum Action {
     },
     /// Allow the code of a workspace made from a fork pull request: its
     /// setup script, env providers, git hooks and agent config may run from
-    /// now on. Read the changes first. The Claudette app asks you to confirm,
+    /// now on. Read the changes first. The Owlroom app asks you to confirm,
     /// and this command waits for your answer. Agents can't run it.
     AllowCode {
         /// Workspace ID.
@@ -53,7 +53,7 @@ pub enum Action {
     /// touched — the IPC handler rejects any non-Archived ID.
     Purge {
         /// Restrict the purge to workspaces in this repository ID. Get
-        /// one from `claudette repo list`.
+        /// one from `owlroom repo list`.
         #[arg(long)]
         repo: String,
         /// Only purge workspaces older than N days (measured from
@@ -209,7 +209,7 @@ pub async fn run(action: Action, json: bool) -> Result<(), Box<dyn Error>> {
 
 const ALLOW_CODE_METHOD: &str = "allow_workspace_code";
 
-/// [`refuse_inside_agent`] for the one method it protects. `claudette rpc`
+/// [`refuse_inside_agent`] for the one method it protects. `owlroom rpc`
 /// calls this too, so the raw call is refused like `workspace allow-code`.
 pub(super) fn refuse_method_inside_agent(
     method: &str,
@@ -228,8 +228,8 @@ pub(super) fn refuse_method_inside_agent(
 fn refuse_inside_agent(is_set: impl Fn(&str) -> bool) -> Result<(), Box<dyn Error>> {
     let keys = [
         super::factory::SESSION_ENV,
-        claudette::child_run::ENV_CHILD_AUTH,
-        claudette::code_trust::ENV_UNTRUSTED,
+        owlroom::child_run::ENV_CHILD_AUTH,
+        owlroom::code_trust::ENV_UNTRUSTED,
     ];
     if keys.into_iter().any(is_set) {
         return Err(
@@ -379,7 +379,7 @@ fn parse_created_at(value: &str) -> Option<u64> {
 
 /// Keep only `Active` rows from a `list_workspaces` response.
 ///
-/// `claudette workspace list` is documented as listing *active*
+/// `owlroom workspace list` is documented as listing *active*
 /// workspaces, but the underlying `list_workspaces` IPC method has no
 /// `WHERE status` clause and returns archived rows too. Filtering in the
 /// CLI keeps the command faithful to its contract without changing the
@@ -436,9 +436,9 @@ mod tests {
     fn allow_code_is_refused_for_agents_and_untrusted_shells() {
         assert!(refuse_inside_agent(|_| false).is_ok());
         for key in [
-            "CLAUDETTE_SESSION_ID",
-            "CLAUDETTE_CHILD_AUTH",
-            "CLAUDETTE_CODE_UNTRUSTED",
+            "OWLROOM_SESSION_ID",
+            "OWLROOM_CHILD_AUTH",
+            "OWLROOM_CODE_UNTRUSTED",
         ] {
             assert!(refuse_inside_agent(|k| k == key).is_err(), "{key}");
         }

@@ -436,7 +436,7 @@ fn child_run_never_stores_or_returns_its_own_credential() {
     let f = Fixture::new();
     let auth = f.auth(&f.session_a);
     let mut params = f.start_params(&f.session_a);
-    params.command = format!("env CLAUDETTE_CHILD_AUTH={auth} claude -p 'use {auth}'");
+    params.command = format!("env OWLROOM_CHILD_AUTH={auth} claude -p 'use {auth}'");
     params.name = Some(format!("run {auth}"));
     params.harness = Some(auth.clone());
     let (_, started) = f.host().start(&params).unwrap();
@@ -457,7 +457,7 @@ fn child_run_never_stores_or_returns_its_own_credential() {
     }
     assert_eq!(
         updated.command,
-        "env CLAUDETTE_CHILD_AUTH=<redacted> claude -p 'use <redacted>'"
+        "env OWLROOM_CHILD_AUTH=<redacted> claude -p 'use <redacted>'"
     );
     assert_eq!(updated.name.as_deref(), Some("run <redacted>"));
     assert_eq!(updated.summary.as_deref(), Some("token is <redacted>"));

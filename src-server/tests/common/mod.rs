@@ -5,10 +5,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use claudette::transport::ws::WebSocketTransport;
-use claudette::transport::{ServerEvent, Transport};
-use claudette_server::host::RpcHost;
-use claudette_server::{Liveness, ServerHandle, ServerOptions};
+use owlroom::transport::ws::WebSocketTransport;
+use owlroom::transport::{ServerEvent, Transport};
+use owlroom_server::host::RpcHost;
+use owlroom_server::{Liveness, ServerHandle, ServerOptions};
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
@@ -35,7 +35,7 @@ impl Server {
             config_path: Some(config_path.clone()),
             tls_dir: Some(config.path().to_path_buf()),
         };
-        let handle = claudette_server::start_with(options, host, liveness)
+        let handle = owlroom_server::start_with(options, host, liveness)
             .await
             .unwrap();
         let pairing_token = handle.connection_string.rsplit('/').next().unwrap();

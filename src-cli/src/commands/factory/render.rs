@@ -1,4 +1,4 @@
-//! Human output for `claudette factory`. Every renderer returns the text
+//! Human output for `owlroom factory`. Every renderer returns the text
 //! so tests can compare it whole. Fields are read leniently from JSON: the
 //! app may be a version apart from the CLI.
 

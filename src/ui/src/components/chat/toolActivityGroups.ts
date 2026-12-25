@@ -233,7 +233,7 @@ function activityDisplayGroup(activity: ToolActivity): ToolActivityDisplayGroup 
   }
   if (isDocCardActivity(activity)) {
     // A document card stands on its own in the transcript, outside the
-    // collapsed `claudette` MCP group, so the card is never hidden.
+    // collapsed `owlroom` MCP group, so the card is never hidden.
     return {
       key: `document:${activity.toolUseId}`,
       kind: "document",

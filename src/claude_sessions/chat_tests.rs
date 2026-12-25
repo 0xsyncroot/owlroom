@@ -20,7 +20,7 @@ fn hooks_argument() -> String {
 }
 
 fn rig(change: impl FnOnce(&mut FakeHost)) -> (Rig, String) {
-    let script = "stty raw -echo; umask 077; printf '%s' \"$CLAUDETTE_CHAT_HOOK_AUTH\" > chat.new; \
+    let script = "stty raw -echo; umask 077; printf '%s' \"$OWLROOM_CHAT_HOOK_AUTH\" > chat.new; \
                   mv chat.new chat; env > env.new; mv env.new env; ";
     super::history_tests::rig_with(script, |host| {
         let config = host.dir.join("config");

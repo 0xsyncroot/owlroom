@@ -17,21 +17,26 @@ import {
 } from "./docToolShapes.test-util";
 
 describe("docToolName", () => {
-  it("recognises the claudette server's tools in every harness spelling", () => {
-    expect(docToolName("mcp__claudette__doc_create")).toBe("doc_create");
-    expect(docToolName("mcp_claudette_doc_update_meta")).toBe("doc_update_meta");
+  it("recognises the owlroom server's tools in every harness spelling", () => {
+    expect(docToolName("mcp__owlroom__doc_create")).toBe("doc_create");
+    expect(docToolName("mcp_owlroom_doc_update_meta")).toBe("doc_update_meta");
   });
 
-  it("ignores other servers and other claudette tools", () => {
+  it("recognises them in chats from before the app was called Owlroom", () => {
+    expect(docToolName("mcp__claudette__doc_create")).toBe("doc_create");
+    expect(docToolName("mcp_claudette_doc_edit")).toBe("doc_edit");
+  });
+
+  it("ignores other servers and other owlroom tools", () => {
     expect(docToolName("mcp__other__doc_create")).toBeNull();
-    expect(docToolName("mcp__claudette__send_to_user")).toBeNull();
+    expect(docToolName("mcp__owlroom__send_to_user")).toBeNull();
     expect(docToolName("doc_create")).toBeNull();
   });
 
   it("makes cards only for the tools that write a version", () => {
-    expect(isDocCardActivity({ toolName: "mcp__claudette__doc_edit" })).toBe(true);
-    expect(isDocCardActivity({ toolName: "mcp__claudette__doc_replace" })).toBe(true);
-    expect(isDocCardActivity({ toolName: "mcp__claudette__doc_get" })).toBe(false);
+    expect(isDocCardActivity({ toolName: "mcp__owlroom__doc_edit" })).toBe(true);
+    expect(isDocCardActivity({ toolName: "mcp__owlroom__doc_replace" })).toBe(true);
+    expect(isDocCardActivity({ toolName: "mcp__owlroom__doc_get" })).toBe(false);
   });
 });
 

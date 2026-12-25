@@ -8,10 +8,10 @@
 
 use std::path::Path;
 
-use claudette::agent::review_gate::project_review_refusal;
-use claudette::db::Database;
-use claudette::factory::orchestration::{SessionFactoryInfo, session_info};
-use claudette::permissions::{
+use owlroom::agent::review_gate::project_review_refusal;
+use owlroom::db::Database;
+use owlroom::factory::orchestration::{SessionFactoryInfo, session_info};
+use owlroom::permissions::{
     is_review_post_command, is_review_tools, looks_like_review_post, post_form_hint,
 };
 use serde_json::{Value, json};

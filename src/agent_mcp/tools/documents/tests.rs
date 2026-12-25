@@ -68,7 +68,7 @@ struct Fixture {
 impl Fixture {
     async fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))
             .unwrap();
@@ -295,7 +295,7 @@ async fn every_tool_round_trips_to_a_real_database() {
         .await;
     let id = created["id"].as_str().unwrap().to_string();
     assert_eq!(created["version"], 1);
-    assert_eq!(created["url"], format!("claudette-doc://{id}/v1"));
+    assert_eq!(created["url"], format!("owlroom-doc://{id}/v1"));
     assert_eq!(created["warnings"][0]["host"], "evil.example");
     assert!(
         created["message"]
@@ -981,7 +981,7 @@ async fn metadata_and_status_reach_every_read() {
 
     let guide = c.ok(DOC_GUIDE, json!({})).await;
     assert_eq!(guide["blocks"].as_array().unwrap().len(), 11);
-    assert_eq!(guide["kit"], "claudette-doc://kit/blocks.js");
+    assert_eq!(guide["kit"], "owlroom-doc://kit/blocks.js");
     assert_eq!(
         guide["status"],
         json!(["draft", "in-review", "accepted", "superseded"])
@@ -1114,7 +1114,7 @@ fn a_refused_secret_is_never_logged() {
     use crate::secrets::tests_support::{assert_no_slice, fake};
 
     let dir = tempfile::tempdir().unwrap();
-    let db = Database::open(&dir.path().join("claudette.db")).unwrap();
+    let db = Database::open(&dir.path().join("owlroom.db")).unwrap();
     db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))
         .unwrap();
     db.insert_workspace(&make_workspace("w1", "r1", "fix-bug"))
@@ -1181,7 +1181,7 @@ async fn doc_search_default_reply_is_byte_for_byte_unchanged() {
     // Captured from the reply before `kind` existed; only the id and the
     // time are substituted.
     let expected = format!(
-        r#"{{"count":1,"results":[{{"accepted_at":null,"accepted_version":null,"author":null,"current_version":1,"description":"","for":null,"id":"{id}","links":[],"proposed_status":null,"reviewers":[],"snippet":"pinned words","status":"draft","superseded_by":null,"supersedes":null,"tags":[],"title":"Plan","updated_at":"{updated_at}","url":"claudette-doc://{id}/v1"}}],"scope":"repo","warnings":[]}}"#
+        r#"{{"count":1,"results":[{{"accepted_at":null,"accepted_version":null,"author":null,"current_version":1,"description":"","for":null,"id":"{id}","links":[],"proposed_status":null,"reviewers":[],"snippet":"pinned words","status":"draft","superseded_by":null,"supersedes":null,"tags":[],"title":"Plan","updated_at":"{updated_at}","url":"owlroom-doc://{id}/v1"}}],"scope":"repo","warnings":[]}}"#
     );
     for args in [
         json!({ "query": "pinned" }),
@@ -1257,7 +1257,7 @@ async fn doc_search_finds_decisions_by_scope() {
     assert_eq!(row["status"], "draft");
     assert_eq!(row["written_by"], "claude_code");
     assert_eq!(row["superseded_by"], Value::Null);
-    assert_eq!(row["url"], format!("claudette-doc://{id}/v1"));
+    assert_eq!(row["url"], format!("owlroom-doc://{id}/v1"));
 
     let all = c
         .ok(

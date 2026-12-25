@@ -27,7 +27,7 @@ function entry(id: string, overrides: Partial<DashboardEntry> = {}): DashboardEn
     name: `ws-${id}`,
     branch: `feat/${id}`,
     repoId: "r1",
-    repoName: "claudette",
+    repoName: "owlroom",
     status: "idle",
     lastUsed: "2026-12-01T00:00:00Z",
     ...overrides,
@@ -279,7 +279,7 @@ describe("filtering", () => {
   const entries = [
     entry("a", { status: "running", name: "usage-panel" }),
     entry("b", { status: "plan", branch: "chore/migration-41" }),
-    entry("c", { status: "done", repoName: "claudette-site", repoId: "r2" }),
+    entry("c", { status: "done", repoName: "owlroom-site", repoId: "r2" }),
     entry("d", { status: "stopped" }),
     entry("e", { status: "needs-you" }),
     entry("f", { status: "idle" }),
@@ -306,7 +306,7 @@ describe("filtering", () => {
       idle: 1,
       sleeping: 0,
     });
-    expect(statusFilterCounts(entries, "claudette-site")).toMatchObject({ all: 1, review: 1, running: 0 });
+    expect(statusFilterCounts(entries, "owlroom-site")).toMatchObject({ all: 1, review: 1, running: 0 });
   });
 });
 

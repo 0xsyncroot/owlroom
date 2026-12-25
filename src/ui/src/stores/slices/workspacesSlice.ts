@@ -178,7 +178,7 @@ export interface WorkspacesSlice {
    *  the real workspace id (only if the placeholder is still
    *  selected — if the user navigated away mid-create, leave their
    *  selection alone). Any provisioning output already written into
-   *  the workspace's Claudette Terminal file stays on disk under the
+   *  the workspace's Owlroom Terminal file stays on disk under the
    *  placeholder path — the real workspace's tab starts a fresh tail
    *  against its own file once env/setup writes there. */
   commitPendingCreate: (placeholderId: string, real: Workspace) => void;
@@ -198,7 +198,7 @@ export interface WorkspacesSlice {
    *  clears any selected workspace so the project view replaces it. */
   selectRepository: (id: string | null) => void;
   /** Clear both workspace and repository selection in one shot. The global
-   *  Dashboard is Claudette's default view; navigating to it shouldn't read
+   *  Dashboard is Owlroom's default view; navigating to it shouldn't read
    *  as "back" because the dashboard isn't on a stack. Atomic so the UI
    *  doesn't transition through an intermediate single-cleared state. */
   goToDashboard: () => void;

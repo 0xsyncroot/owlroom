@@ -94,7 +94,7 @@ pub enum AcpPermissionLevel {
 }
 
 impl AcpPermissionLevel {
-    pub fn from_claudette_level(level: &str) -> Self {
+    pub fn from_owlroom_level(level: &str) -> Self {
         match level {
             // `review` (factory reviewers) maps like `readonly`: ACP `default`
             // mode, never `--dangerously-skip-permissions`.
@@ -151,7 +151,7 @@ pub fn build_acp_initialize_request(id: i64, client_version: &str) -> AcpRpcRequ
                 "subagents": {},
             },
             "clientInfo": {
-                "name": "claudette",
+                "name": "owlroom",
                 "title": "Owlroom",
                 "version": client_version,
             },
@@ -323,7 +323,7 @@ pub fn parse_available_commands(update: &Value) -> Vec<AcpSlashCommand> {
         .unwrap_or_default()
 }
 
-/// Translate Claudette's `--mcp-config` JSON (`{ "mcpServers": { ... } }`) into
+/// Translate Owlroom's `--mcp-config` JSON (`{ "mcpServers": { ... } }`) into
 /// the ACP `mcpServers` array expected by `session/new`, `session/resume`, and
 /// `session/load`.
 pub fn acp_mcp_servers_from_claude_config(mcp_config: Option<&str>) -> Vec<Value> {
@@ -682,7 +682,7 @@ pub(crate) fn resolve_acp_tool_name(update: &Value, previous: Option<&str>) -> S
 }
 
 /// Normalize ACP `rawInput` command/path variants and `diff` content blocks
-/// into shapes Claudette's `ToolActivityRow` renders cleanly.
+/// into shapes Owlroom's `ToolActivityRow` renders cleanly.
 pub fn normalize_acp_tool_input(update: &Value) -> Option<Value> {
     let tool_name = resolve_acp_tool_name(update, None);
     super::tools::normalize_acp_tool_input_for_tool(update, &tool_name)
@@ -754,7 +754,7 @@ fn first_string_field(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Op
 }
 
 /// Convert an incoming ACP client request (`session/request_permission` or
-/// `elicitation/create`) into Claudette's `StreamEvent::ControlRequest`.
+/// `elicitation/create`) into Owlroom's `StreamEvent::ControlRequest`.
 pub fn acp_server_request_to_control_event_with_label(
     request: &AcpRpcRequest,
     agent_label: &str,

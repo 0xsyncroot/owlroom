@@ -74,12 +74,12 @@
 
           # Frontend: FOD with network access for bun install + vite build.
           # Also builds the documents' block kit (`bun run build:kit`) and
-          # ships it as $out/_kit/blocks.js; the `claudette` preBuild moves
+          # ships it as $out/_kit/blocks.js; the `owlroom` preBuild moves
           # it to src/ui/dist-kit/ so it is embedded, not served as an asset.
           # Update the hash when src/ui/bun.lock or package.json change:
           #   nix build .#frontend 2>&1 | grep 'got:' | awk '{print $2}'
           frontend = pkgs.stdenvNoCC.mkDerivation {
-            pname = "claudette-frontend";
+            pname = "owlroom-frontend";
             inherit version;
             src = ./src/ui;
 
@@ -267,7 +267,7 @@
               # Tauri build.rs needs a frontend dir to exist. No block kit
               # here: this derivation never ships a binary, so it opts out
               # of embedding it (see src-tauri/build.rs).
-              CLAUDETTE_SKIP_BLOCK_KIT = "1";
+              OWLROOM_SKIP_BLOCK_KIT = "1";
               preBuild = ''
                 mkdir -p src/ui/dist
                 echo '<html></html>' > src/ui/dist/index.html
@@ -276,11 +276,11 @@
           );
 
           # Tauri desktop app
-          claudette = craneLib.buildPackage (
+          owlroom = craneLib.buildPackage (
             commonCraneArgs
             // {
               inherit cargoArtifacts;
-              cargoExtraArgs = "-p claudette-tauri";
+              cargoExtraArgs = "-p owlroom-tauri";
 
               # The block kit ships in the frontend output under _kit/; move
               # it where build.rs embeds it from, out of the served assets.
@@ -292,16 +292,16 @@
                 rm -r src/ui/dist/_kit
               '';
 
-              # claudette-tauri's pty/usage tests spawn real shells and hit
+              # owlroom-tauri's pty/usage tests spawn real shells and hit
               # the network — neither works in the Nix sandbox. CI (GitHub
-              # Actions) runs `cargo test -p claudette -p claudette-server`
+              # Actions) runs `cargo test -p owlroom -p owlroom-server`
               # against a regular Linux runner to cover the logic under
               # test; skip tests here to keep `nix build` reproducible.
               doCheck = false;
 
               meta = commonMeta // {
                 description = "Cross-platform desktop orchestrator for parallel Claude Code agents";
-                mainProgram = "claudette";
+                mainProgram = "owlroom-app";
               };
             }
           );
@@ -309,17 +309,17 @@
           # Headless server binary — version from src-server/Cargo.toml
           serverInfo = craneLib.crateNameFromCargoToml { cargoToml = ./src-server/Cargo.toml; };
 
-          claudette-server = craneLib.buildPackage (
+          owlroom-server = craneLib.buildPackage (
             commonCraneArgs
             // {
               inherit cargoArtifacts;
               pname = serverInfo.pname;
               version = serverInfo.version;
-              cargoExtraArgs = "-p claudette-server";
+              cargoExtraArgs = "-p owlroom-server";
 
               meta = commonMeta // {
                 description = "Headless Owlroom backend for remote access";
-                mainProgram = "claudette-server";
+                mainProgram = "owlroom-server";
               };
             }
           );
@@ -327,23 +327,23 @@
         {
           # -- Packages ----------------------------------------------------------
           packages = {
-            default = claudette;
-            inherit claudette claudette-server frontend;
+            default = owlroom;
+            inherit owlroom owlroom-server frontend;
           };
 
           # -- Checks ------------------------------------------------------------
-          # `claudette` (the Tauri binary) is only included on Linux:
+          # `owlroom` (the Tauri binary) is only included on Linux:
           # the macOS build requires Apple's Swift toolchain (`swiftc`)
           # for the Apple Speech FFI bridge in src-tauri/build.rs, which
           # is not available in the pure Nix sandbox. Use `cargo tauri
           # build` outside the sandbox to produce the macOS bundle.
-          # `claudette-server` has no Swift dependency and builds clean
+          # `owlroom-server` has no Swift dependency and builds clean
           # on all platforms.
           checks = {
-            inherit claudette-server;
+            inherit owlroom-server;
           }
           // lib.optionalAttrs pkgs.stdenv.isLinux {
-            inherit claudette;
+            inherit owlroom;
           }
           // {
             clippy = craneLib.cargoClippy (
@@ -353,7 +353,7 @@
                 cargoClippyExtraArgs = "--workspace --all-targets -- -D warnings";
 
                 # Lint only: no frontend, so no block kit (see src-tauri/build.rs).
-                CLAUDETTE_SKIP_BLOCK_KIT = "1";
+                OWLROOM_SKIP_BLOCK_KIT = "1";
                 preBuild = ''
                   mkdir -p src/ui/dist
                   echo '<html></html>' > src/ui/dist/index.html
@@ -366,7 +366,7 @@
 
           # -- Dev shell ---------------------------------------------------------
           devshells.default = {
-            name = "claudette";
+            name = "owlroom";
 
             packages = [
               rustToolchain
@@ -593,15 +593,15 @@
                 category = "development";
               }
               {
-                name = "claudette";
-                command = ''exec cargo run --quiet -p claudette-cli --bin claudette -- "$@"'';
-                help = "Run the claudette CLI against the running GUI (e.g. `claudette ws list`, `claudette pr list`)";
+                name = "owlroom";
+                command = ''exec cargo run --quiet -p owlroom-cli --bin owlroom -- "$@"'';
+                help = "Run the owlroom CLI against the running GUI (e.g. `owlroom ws list`, `owlroom pr list`)";
                 category = "development";
               }
               {
                 name = "check";
                 command = ''exec make -C "$PRJ_ROOT" lint lint-tauri typecheck'';
-                help = "Run clippy (core crates + claudette-tauri), CSS token + ESLint checks, and tsc -b (`make lint lint-tauri typecheck`)";
+                help = "Run clippy (core crates + owlroom-tauri), CSS token + ESLint checks, and tsc -b (`make lint lint-tauri typecheck`)";
                 category = "quality";
               }
               {
@@ -613,7 +613,7 @@
               {
                 name = "run-tests";
                 command = ''exec make -C "$PRJ_ROOT" test-rust test-tauri T="$*"'';
-                help = "Run Rust tests for the core crates and claudette-tauri; args filter by name (`make test-rust test-tauri`)";
+                help = "Run Rust tests for the core crates and owlroom-tauri; args filter by name (`make test-rust test-tauri`)";
                 category = "quality";
               }
               {
@@ -626,13 +626,13 @@
               {
                 name = "build-win-arm64";
                 command = ''exec "$PRJ_ROOT/scripts/build-win.sh" arm64 "$@"'';
-                help = "Cross-compile claudette.exe for aarch64-pc-windows-msvc (Windows on ARM)";
+                help = "Cross-compile owlroom-app.exe for aarch64-pc-windows-msvc (Windows on ARM)";
                 category = "windows";
               }
               {
                 name = "build-win-x64";
                 command = ''exec "$PRJ_ROOT/scripts/build-win.sh" x64 "$@"'';
-                help = "Cross-compile claudette.exe for x86_64-pc-windows-msvc";
+                help = "Cross-compile owlroom-app.exe for x86_64-pc-windows-msvc";
                 category = "windows";
               }
               {

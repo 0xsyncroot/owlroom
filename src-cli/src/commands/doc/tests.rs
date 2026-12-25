@@ -1,5 +1,5 @@
 use clap::Parser;
-use claudette::rpc::RpcError;
+use owlroom::rpc::RpcError;
 
 use super::*;
 
@@ -56,7 +56,7 @@ fn unreadable_input_is_a_one_line_error() {
 #[test]
 fn published_output_names_id_version_url_then_one_warning_per_line() {
     let value = json!({
-        "id": "d1", "version": 2, "url": "claudette-doc://d1/v2",
+        "id": "d1", "version": 2, "url": "owlroom-doc://d1/v2",
         "warnings": [
             { "code": "blocked_script_host", "message": "script from evil.example is blocked" },
             { "code": "blocked_image_host", "message": "image from x.example is blocked" },
@@ -64,14 +64,14 @@ fn published_output_names_id_version_url_then_one_warning_per_line() {
     });
     assert_eq!(
         render_published(&value),
-        "published d1 v2 \u{b7} claudette-doc://d1/v2\n\
+        "published d1 v2 \u{b7} owlroom-doc://d1/v2\n\
          warning: script from evil.example is blocked\n\
          warning: image from x.example is blocked\n"
     );
-    let clean = json!({ "id": "d1", "version": 1, "url": "claudette-doc://d1/v1", "warnings": [] });
+    let clean = json!({ "id": "d1", "version": 1, "url": "owlroom-doc://d1/v1", "warnings": [] });
     assert_eq!(
         render_published(&clean),
-        "published d1 v1 \u{b7} claudette-doc://d1/v1\n"
+        "published d1 v1 \u{b7} owlroom-doc://d1/v1\n"
     );
 }
 
@@ -270,8 +270,8 @@ fn a_secret_refusal_prints_kind_line_and_hint() {
 
 #[test]
 fn the_cores_refusal_renders_without_the_secret() {
-    use claudette::documents::error::DocumentError;
-    use claudette::secrets::{EnvValues, find};
+    use owlroom::documents::error::DocumentError;
+    use owlroom::secrets::{EnvValues, find};
 
     // Fake, assembled from pieces.
     let token = ["gh", "p_", &"Fake0".repeat(8)].concat();

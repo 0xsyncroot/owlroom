@@ -3,12 +3,12 @@
 //! grammars from `utensils/claudette-community`.
 //!
 //! This file holds the **network + orchestration** layer; pure logic
-//! (parse, verify, extract) lives in `claudette::community` (see lib
+//! (parse, verify, extract) lives in `owlroom::community` (see lib
 //! crate) per the dep split convention (no `reqwest` in the lib).
 //!
 //! Per TDD #567 PR #2: themes are out of scope for now (PR #3 adds
-//! runtime theme loading). Theme installs into `~/.claudette/themes/`
-//! still work, but Claudette won't render them yet.
+//! runtime theme loading). Theme installs into `~/.owlroom/themes/`
+//! still work, but Owlroom won't render them yet.
 //!
 //! Live registry reload after install: we follow the
 //! `reseed_bundled_plugins` pattern — discover + restore disabled +
@@ -23,10 +23,10 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
-use claudette::community::{
+use owlroom::community::{
     self, ContributionKind, ContributionSource, InstallPlan, InstallRoots, PluginKindWire, Registry,
 };
-use claudette::db::Database;
+use owlroom::db::Database;
 
 use crate::state::AppState;
 
@@ -37,7 +37,7 @@ const REGISTRY_URL: &str =
 
 /// Detached minisign signature for [`REGISTRY_URL`]. Fetched in
 /// parallel with the registry; verified against an embedded public
-/// key (see `claudette::community::signature`) before the JSON is
+/// key (see `owlroom::community::signature`) before the JSON is
 /// parsed. The .sig URL is also on mutable `main`, but its bytes
 /// only verify against an *immutable* embedded pubkey — an attacker
 /// who swaps it can DoS but not forge.
@@ -63,7 +63,7 @@ const HTTP_TIMEOUT: Duration = Duration::from_secs(60);
 fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .timeout(HTTP_TIMEOUT)
-        .user_agent(format!("claudette/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("owlroom/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| format!("http client: {e}"))
 }
@@ -73,7 +73,7 @@ fn http_client() -> Result<reqwest::Client, String> {
 /// Trust path:
 ///   1. Fetch `registry.json` and `registry.json.sig` in parallel.
 ///   2. Verify the signature against the pubkey embedded in the
-///      Claudette binary (`claudette::community::verify_registry_signature`).
+///      Owlroom binary (`owlroom::community::verify_registry_signature`).
 ///   3. Only after the sig verifies, parse the JSON.
 ///
 /// Any of the three steps failing produces a distinct, user-visible
@@ -87,7 +87,7 @@ pub async fn community_registry_fetch(_force: bool) -> Result<Registry, String> 
         fetch_url_bytes(&client, REGISTRY_URL, "registry"),
         fetch_url_bytes(&client, REGISTRY_SIG_URL, "registry signature"),
     )?;
-    claudette::community::verify_registry_signature(&json_bytes, &sig_bytes)
+    owlroom::community::verify_registry_signature(&json_bytes, &sig_bytes)
         .map_err(|e| format!("registry signature: {e}"))?;
     serde_json::from_slice(&json_bytes).map_err(|e| format!("registry parse: {e}"))
 }
@@ -119,7 +119,7 @@ pub struct InstalledContribution {
     /// Wire form: `theme` | `plugin:scm` | `plugin:env-provider` | `plugin:language-grammar`.
     pub kind: String,
     /// Theme `id` or plugin `name` — also the directory under
-    /// `~/.claudette/{plugins,themes}/`.
+    /// `~/.owlroom/{plugins,themes}/`.
     pub ident: String,
     /// Display name from the manifest.
     pub display_name: String,
@@ -445,7 +445,7 @@ pub async fn community_pending_reconsent(
     let registry = state.plugins.read().await;
     let mut out = Vec::new();
     for (name, plugin) in registry.plugins.iter() {
-        if let claudette::plugin_runtime::PluginTrust::Community { granted } = &plugin.trust {
+        if let owlroom::plugin_runtime::PluginTrust::Community { granted } = &plugin.trust {
             let missing: Vec<String> = plugin
                 .manifest
                 .required_clis
@@ -496,7 +496,7 @@ pub async fn community_grant_capabilities(
             .ok_or_else(|| format!("unknown plugin: {ident}"))?;
         if !matches!(
             plugin.trust,
-            claudette::plugin_runtime::PluginTrust::Community { .. }
+            owlroom::plugin_runtime::PluginTrust::Community { .. }
         ) {
             return Err(format!(
                 "plugin '{ident}' is not a community install — refusing to mutate grants"
@@ -508,7 +508,7 @@ pub async fn community_grant_capabilities(
     // Read manifest off disk through the existing parser so we get the
     // same `required_clis` view that discovery + call_operation see.
     let manifest_path = install_dir.join("plugin.json");
-    let manifest = claudette::plugin_runtime::manifest::parse_manifest(&manifest_path)
+    let manifest = owlroom::plugin_runtime::manifest::parse_manifest(&manifest_path)
         .map_err(|e| format!("read plugin.json: {e}"))?;
 
     community::update_granted_capabilities(&install_dir, &manifest.required_clis)
@@ -563,7 +563,7 @@ async fn fetch_tarball(plan: &InstallPlan, registry_source_sha: &str) -> Result<
 
 async fn resolve_install_roots(state: &State<'_, AppState>) -> Result<InstallRoots, String> {
     // Plugins live where the runtime already discovers them; themes
-    // are a sibling directory under the same Claudette base.
+    // are a sibling directory under the same Owlroom base.
     let registry = state.plugins.read().await;
     let plugins_dir = registry.plugin_dir.clone();
     drop(registry);
@@ -583,7 +583,7 @@ async fn rehydrate_plugin_registry(state: &State<'_, AppState>) -> Result<(), St
         let r = state.plugins.read().await;
         r.plugin_dir.clone()
     };
-    let new_registry = claudette::plugin_runtime::PluginRegistry::discover(&plugin_dir);
+    let new_registry = owlroom::plugin_runtime::PluginRegistry::discover(&plugin_dir);
 
     // Restore disabled state + setting overrides — same shape as
     // reseed_bundled_plugins. This is the documented hydration
@@ -619,15 +619,15 @@ struct PluginManifestLite {
     #[serde(default)]
     license: String,
     #[serde(default = "default_kind")]
-    kind: claudette::plugin_runtime::manifest::PluginKind,
+    kind: owlroom::plugin_runtime::manifest::PluginKind,
 }
 
-fn default_kind() -> claudette::plugin_runtime::manifest::PluginKind {
-    claudette::plugin_runtime::manifest::PluginKind::Scm
+fn default_kind() -> owlroom::plugin_runtime::manifest::PluginKind {
+    owlroom::plugin_runtime::manifest::PluginKind::Scm
 }
 
-fn plugin_kind_to_wire(k: claudette::plugin_runtime::manifest::PluginKind) -> PluginKindWire {
-    use claudette::plugin_runtime::manifest::PluginKind;
+fn plugin_kind_to_wire(k: owlroom::plugin_runtime::manifest::PluginKind) -> PluginKindWire {
+    use owlroom::plugin_runtime::manifest::PluginKind;
     match k {
         PluginKind::Scm => PluginKindWire::Scm,
         PluginKind::EnvProvider => PluginKindWire::EnvProvider,

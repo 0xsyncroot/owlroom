@@ -239,7 +239,7 @@
     "recipe": "レシピ",
     "recipe_loading": "レシピを読み込み中…",
     "recipe_error": "レシピを読み込めませんでした: {{message}}",
-    "recipe_source_repo": "このプロジェクトの .claudette.json から",
+    "recipe_source_repo": "このプロジェクトの .owlroom.json から",
     "recipe_source_template": "レシピテンプレートから",
     "recipe_source_default": "組み込みの既定",
     "recipe_role": "{{role}}: {{agents}} · 権限 {{permission}}",

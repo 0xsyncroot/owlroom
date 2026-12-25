@@ -1,4 +1,4 @@
-//! The `claudette-doc://` protocol: turns a request into a response that
+//! The `owlroom-doc://` protocol: turns a request into a response that
 //! serves exactly one stored version of one document, with the policy from
 //! [`super::csp`] and the bridge script injected.
 //!
@@ -7,21 +7,21 @@
 //! [`DocumentHtmlSource`] by those two values only. Anything that does not
 //! parse is a 404 whose own policy is `default-src 'none'`.
 //!
-//! URL shapes, both of which reach the handler as `claudette-doc://...`:
-//! - macOS and Linux load `claudette-doc://<document-id>/v<number>`.
-//! - Windows (WebView2) loads `http://claudette-doc.localhost/<document-id>/v<number>`,
-//!   which wry hands to the handler as `claudette-doc://localhost/<document-id>/v<number>`.
+//! URL shapes, both of which reach the handler as `owlroom-doc://...`:
+//! - macOS and Linux load `owlroom-doc://<document-id>/v<number>`.
+//! - Windows (WebView2) loads `http://owlroom-doc.localhost/<document-id>/v<number>`,
+//!   which wry hands to the handler as `owlroom-doc://localhost/<document-id>/v<number>`.
 //!
 //! The one other thing served is the block kit (rich blocks D3, D12): exactly
-//! `claudette-doc://kit/blocks.js` (Windows: `http://claudette-doc.localhost/kit/blocks.js`,
-//! reaching the handler as `claudette-doc://localhost/kit/blocks.js`). Every
+//! `owlroom-doc://kit/blocks.js` (Windows: `http://owlroom-doc.localhost/kit/blocks.js`,
+//! reaching the handler as `owlroom-doc://localhost/kit/blocks.js`). Every
 //! other path is a 404. The kit is a script, never a document: navigation to
 //! it is refused ([`navigation_allowed`] only admits document URLs).
 
 use super::csp;
 
 /// The URI scheme name, as registered with the webview.
-pub const SCHEME: &str = "claudette-doc";
+pub const SCHEME: &str = "owlroom-doc";
 
 /// The bridge script, injected into every served document and never stored.
 const BRIDGE_JS: &str = include_str!("bridge.js");
@@ -118,9 +118,9 @@ pub fn parse_document_url(uri: &str) -> Option<DocumentRef<'_>> {
 }
 
 /// Whether `uri` is the block kit, as the handler receives it on any
-/// platform: `claudette-doc://kit/blocks.js`, or
-/// `claudette-doc://localhost/kit/blocks.js` (what wry hands over for
-/// WebView2's `http://claudette-doc.localhost/kit/blocks.js`). Exact match
+/// platform: `owlroom-doc://kit/blocks.js`, or
+/// `owlroom-doc://localhost/kit/blocks.js` (what wry hands over for
+/// WebView2's `http://owlroom-doc.localhost/kit/blocks.js`). Exact match
 /// only: no query, fragment, other file, case variant or encoding.
 pub fn is_kit_url(uri: &str) -> bool {
     matches!(
@@ -158,8 +158,8 @@ pub fn inject_bridge_with_resources(
         .and_then(super::resources::resources_element)
         .unwrap_or_default();
     script.push_str(&format!(
-        "<script data-claudette-bridge>{}</script>",
-        BRIDGE_JS.replace("__CLAUDETTE_BRIDGE_CONFIG__", &bridge_config(doc))
+        "<script data-owlroom-bridge>{}</script>",
+        BRIDGE_JS.replace("__OWLROOM_BRIDGE_CONFIG__", &bridge_config(doc))
     ));
     insert_before_body_close(html, &script)
 }
@@ -244,7 +244,7 @@ pub const BLOCK_PING_RULES: &str =
     r#"[{"trigger":{"url-filter":".*","resource-type":["ping"]},"action":{"type":"block"}}]"#;
 
 /// The identifier the compiled rule list is stored under.
-pub const BLOCK_PING_RULES_ID: &str = "claudette-doc-block-ping-v1";
+pub const BLOCK_PING_RULES_ID: &str = "owlroom-doc-block-ping-v1";
 
 /// Why documents cannot be shown on this machine. While any of these holds,
 /// every request is refused (fail closed).
@@ -443,11 +443,11 @@ mod tests {
             version: 12,
         });
         assert_eq!(
-            parse_document_url(&format!("claudette-doc://{ID}/v12")),
+            parse_document_url(&format!("owlroom-doc://{ID}/v12")),
             expected
         );
         assert_eq!(
-            parse_document_url(&format!("claudette-doc://localhost/{ID}/v12")),
+            parse_document_url(&format!("owlroom-doc://localhost/{ID}/v12")),
             expected
         );
     }
@@ -455,36 +455,36 @@ mod tests {
     #[test]
     fn rejects_malformed_urls() {
         let bad = [
-            format!("claudette-doc://{ID}/v0"),
-            format!("claudette-doc://{ID}/v01"),
-            format!("claudette-doc://{ID}/v"),
-            format!("claudette-doc://{ID}/1"),
-            format!("claudette-doc://{ID}/vone"),
-            format!("claudette-doc://{ID}/v-1"),
-            format!("claudette-doc://{ID}/v+1"),
-            format!("claudette-doc://{ID}/v4294967296"),
-            format!("claudette-doc://{ID}/v1/"),
-            format!("claudette-doc://{ID}/v1/extra"),
-            format!("claudette-doc://{ID}/x/v1"),
-            format!("claudette-doc://{ID}"),
-            format!("claudette-doc://{ID}/"),
-            format!("claudette-doc://{ID}/v1?v=2"),
-            format!("claudette-doc://{ID}/v1?"),
-            format!("claudette-doc://{ID}/v1#x"),
-            format!("claudette-doc://{ID}/v1%3Fx"),
-            format!("claudette-doc://{}/v1", ID.to_uppercase()),
-            format!("claudette-doc://localhost/{ID}/v1/extra"),
-            format!("claudette-doc://localhost/{ID}"),
-            format!("claudette-doc://localhost/../{ID}/v1"),
-            format!("claudette-doc://localhost/{ID}/../v1"),
-            "claudette-doc://localhost/%2e%2e/v1".to_string(),
-            format!("claudette-doc://other/{ID}/v1"),
-            "claudette-doc://../../etc/passwd/v1".to_string(),
-            "claudette-doc://..%2f..%2fetc/v1".to_string(),
-            "claudette-doc://localhost/..\\..\\x/v1".to_string(),
-            "claudette-doc://not-a-uuid/v1".to_string(),
-            format!("claudette-doc:{ID}/v1"),
-            format!("http://claudette-doc.localhost/{ID}/v1"),
+            format!("owlroom-doc://{ID}/v0"),
+            format!("owlroom-doc://{ID}/v01"),
+            format!("owlroom-doc://{ID}/v"),
+            format!("owlroom-doc://{ID}/1"),
+            format!("owlroom-doc://{ID}/vone"),
+            format!("owlroom-doc://{ID}/v-1"),
+            format!("owlroom-doc://{ID}/v+1"),
+            format!("owlroom-doc://{ID}/v4294967296"),
+            format!("owlroom-doc://{ID}/v1/"),
+            format!("owlroom-doc://{ID}/v1/extra"),
+            format!("owlroom-doc://{ID}/x/v1"),
+            format!("owlroom-doc://{ID}"),
+            format!("owlroom-doc://{ID}/"),
+            format!("owlroom-doc://{ID}/v1?v=2"),
+            format!("owlroom-doc://{ID}/v1?"),
+            format!("owlroom-doc://{ID}/v1#x"),
+            format!("owlroom-doc://{ID}/v1%3Fx"),
+            format!("owlroom-doc://{}/v1", ID.to_uppercase()),
+            format!("owlroom-doc://localhost/{ID}/v1/extra"),
+            format!("owlroom-doc://localhost/{ID}"),
+            format!("owlroom-doc://localhost/../{ID}/v1"),
+            format!("owlroom-doc://localhost/{ID}/../v1"),
+            "owlroom-doc://localhost/%2e%2e/v1".to_string(),
+            format!("owlroom-doc://other/{ID}/v1"),
+            "owlroom-doc://../../etc/passwd/v1".to_string(),
+            "owlroom-doc://..%2f..%2fetc/v1".to_string(),
+            "owlroom-doc://localhost/..\\..\\x/v1".to_string(),
+            "owlroom-doc://not-a-uuid/v1".to_string(),
+            format!("owlroom-doc:{ID}/v1"),
+            format!("http://owlroom-doc.localhost/{ID}/v1"),
             format!("tauri://localhost/{ID}/v1"),
             String::new(),
         ];
@@ -499,7 +499,7 @@ mod tests {
         let r = serve(
             Ok(()),
             "GET",
-            &format!("claudette-doc://{ID}/v2"),
+            &format!("owlroom-doc://{ID}/v2"),
             &source,
             &policy(),
             Some(KIT),
@@ -525,25 +525,25 @@ mod tests {
             Some(csp::PERMISSIONS_POLICY)
         );
         let body = String::from_utf8(r.body).unwrap();
-        assert!(body.starts_with("<html><body><p>hi</p><script data-claudette-bridge>"));
+        assert!(body.starts_with("<html><body><p>hi</p><script data-owlroom-bridge>"));
         assert!(body.ends_with("</script></body></html>"));
         assert!(body.contains(&format!(r#"{{"documentId":"{ID}","version":2}}"#)));
-        assert!(!body.contains("__CLAUDETTE_BRIDGE_CONFIG__"));
+        assert!(!body.contains("__OWLROOM_BRIDGE_CONFIG__"));
     }
 
     #[test]
     fn not_found_responses_carry_a_closed_policy() {
         let source = FakeSource::default();
         for (method, uri) in [
-            ("GET", format!("claudette-doc://{ID}/v1")),
+            ("GET", format!("owlroom-doc://{ID}/v1")),
             (
                 "GET",
-                "claudette-doc://ffffffff-ffff-ffff-ffff-ffffffffffff/v2".to_string(),
+                "owlroom-doc://ffffffff-ffff-ffff-ffff-ffffffffffff/v2".to_string(),
             ),
-            ("GET", format!("claudette-doc://{ID}/v2?x=1")),
-            ("GET", format!("claudette-doc://localhost/../{ID}/v2")),
-            ("POST", format!("claudette-doc://{ID}/v2")),
-            ("HEAD", format!("claudette-doc://{ID}/v2")),
+            ("GET", format!("owlroom-doc://{ID}/v2?x=1")),
+            ("GET", format!("owlroom-doc://localhost/../{ID}/v2")),
+            ("POST", format!("owlroom-doc://{ID}/v2")),
+            ("HEAD", format!("owlroom-doc://{ID}/v2")),
         ] {
             let r = serve(Ok(()), method, &uri, &source, &policy(), Some(KIT));
             assert_eq!(r.status, 404, "{method} {uri}");
@@ -566,7 +566,7 @@ mod tests {
         serve(
             Ok(()),
             "GET",
-            &format!("claudette-doc://localhost/{ID}/v2"),
+            &format!("owlroom-doc://localhost/{ID}/v2"),
             &source,
             &policy(),
             Some(KIT),
@@ -574,7 +574,7 @@ mod tests {
         serve(
             Ok(()),
             "GET",
-            "claudette-doc://localhost/..%2F..%2Fsecret/v2",
+            "owlroom-doc://localhost/..%2F..%2Fsecret/v2",
             &source,
             &policy(),
             Some(KIT),
@@ -582,7 +582,7 @@ mod tests {
         serve(
             Ok(()),
             "GET",
-            "claudette-doc://../../etc/v2",
+            "owlroom-doc://../../etc/v2",
             &source,
             &policy(),
             Some(KIT),
@@ -590,7 +590,7 @@ mod tests {
         serve(
             Ok(()),
             "GET",
-            &format!("claudette-doc://{ID}/v3"),
+            &format!("owlroom-doc://{ID}/v3"),
             &source,
             &policy(),
             Some(KIT),
@@ -608,10 +608,10 @@ mod tests {
             version: 1,
         };
         let out = inject_bridge("<BODY>a</Body>b</BODY>", doc);
-        assert!(out.starts_with("<BODY>a</Body>b<script data-claudette-bridge>"));
+        assert!(out.starts_with("<BODY>a</Body>b<script data-owlroom-bridge>"));
         assert!(out.ends_with("</script></BODY>"));
         let bare = inject_bridge("<p>no body</p>", doc);
-        assert!(bare.starts_with("<p>no body</p><script data-claudette-bridge>"));
+        assert!(bare.starts_with("<p>no body</p><script data-owlroom-bridge>"));
     }
 
     #[test]
@@ -636,7 +636,7 @@ mod tests {
             let r = serve(
                 Err(reason),
                 "GET",
-                &format!("claudette-doc://{ID}/v2"),
+                &format!("owlroom-doc://{ID}/v2"),
                 &source,
                 &policy(),
                 Some(KIT),
@@ -698,7 +698,7 @@ mod tests {
     /// Fails if the main-webview check in `serve_request` is removed.
     #[test]
     fn only_the_main_webview_is_served() {
-        let uri = format!("claudette-doc://{ID}/v2");
+        let uri = format!("owlroom-doc://{ID}/v2");
         let source = FakeSource::default();
         let ok = serve_request(
             MAIN_WEBVIEW,
@@ -740,7 +740,7 @@ mod tests {
             .iter()
             .filter(|d| d.starts_with("frame-src") || d.starts_with("child-src"))
             .collect();
-        assert_eq!(frame_src, vec![&"frame-src claudette-doc:"]);
+        assert_eq!(frame_src, vec![&"frame-src owlroom-doc:"]);
         assert!(directives.contains(&"default-src 'self'"));
     }
 
@@ -755,7 +755,7 @@ mod tests {
             "http://localhost:14253/",
             "about:blank",
             "about:srcdoc",
-            &format!("claudette-doc://{ID}/v3"),
+            &format!("owlroom-doc://{ID}/v3"),
         ] {
             assert!(navigation_allowed(url, &ORIGINS), "{url} should be allowed");
         }
@@ -776,9 +776,9 @@ mod tests {
             "javascript:alert(1)",
             "file:///etc/passwd",
             "about:config",
-            "claudette-doc://not-a-uuid/v1",
-            &format!("claudette-doc://{ID}/v1?x=1"),
-            "http://claudette-doc.localhost/x/v1",
+            "owlroom-doc://not-a-uuid/v1",
+            &format!("owlroom-doc://{ID}/v1?x=1"),
+            "http://owlroom-doc.localhost/x/v1",
             "http://tauri.localhost/",
             "https://tauri.localhost/",
             "",
@@ -795,7 +795,7 @@ mod tests {
         for url in [
             "http://tauri.localhost/",
             "https://tauri.localhost/",
-            "http://claudette-doc.localhost/0b8f5c1e-3a2d-4c6b-9e7f-1a2b3c4d5e6f/v1",
+            "http://owlroom-doc.localhost/0b8f5c1e-3a2d-4c6b-9e7f-1a2b3c4d5e6f/v1",
         ] {
             assert!(
                 !navigation_allowed(url, &unix),
@@ -832,7 +832,7 @@ mod tests {
             "if(window!==window.top){",
             "Object.defineProperty(handlers,\"ipc\",{value:undefined,writable:false,configurable:false,});",
             "Object.defineProperty(window,Symbol(),{value:[w,handlers],writable:false,configurable:false,",
-            "location.protocol===\"claudette-doc:\"",
+            "location.protocol===\"owlroom-doc:\"",
             "window.stop();",
             "location.replace(\"about:blank\");",
         ] {
@@ -898,18 +898,18 @@ mod tests {
     /// mentions the scheme only where it builds the frame's `src`, so the
     /// app never puts a document URL in its own location.
     /// Whether UI code mentions the document scheme: the custom scheme
-    /// (`claudette-doc:`) or the WebView2 host (`claudette-doc.localhost`).
+    /// (`owlroom-doc:`) or the WebView2 host (`owlroom-doc.localhost`).
     /// A longer name that merely starts with it (the chat's
-    /// `claudette-document-ref` tag) does not count.
+    /// `owlroom-document-ref` tag) does not count.
     fn mentions_document_scheme(code: &str) -> bool {
-        code.contains("claudette-doc:") || code.contains("claudette-doc.")
+        code.contains("owlroom-doc:") || code.contains("owlroom-doc.")
     }
 
     #[test]
     fn only_the_frame_builds_document_urls_in_the_ui() {
-        assert!(mentions_document_scheme("claudette-doc://x/v1"));
-        assert!(mentions_document_scheme("http://claudette-doc.localhost/x"));
-        assert!(!mentions_document_scheme("<claudette-document-ref>"));
+        assert!(mentions_document_scheme("owlroom-doc://x/v1"));
+        assert!(mentions_document_scheme("http://owlroom-doc.localhost/x"));
+        assert!(!mentions_document_scheme("<owlroom-document-ref>"));
 
         fn walk(dir: &std::path::Path, hits: &mut Vec<String>) {
             for entry in std::fs::read_dir(dir).unwrap() {
@@ -986,23 +986,23 @@ mod tests {
 
     #[test]
     fn kit_url_is_exact_on_both_shapes() {
-        assert!(is_kit_url("claudette-doc://kit/blocks.js"));
-        assert!(is_kit_url("claudette-doc://localhost/kit/blocks.js"));
+        assert!(is_kit_url("owlroom-doc://kit/blocks.js"));
+        assert!(is_kit_url("owlroom-doc://localhost/kit/blocks.js"));
         for bad in [
-            "claudette-doc://kit/blocks.js?x=1",
-            "claudette-doc://kit/blocks.js#x",
-            "claudette-doc://kit/other.js",
-            "claudette-doc://kit/blocks.js/",
-            "claudette-doc://kit/Blocks.js",
-            "claudette-doc://KIT/blocks.js",
-            "claudette-doc://kit/blocks%2ejs",
-            "claudette-doc://kit/../kit/blocks.js",
-            "claudette-doc://kit/",
-            "claudette-doc://kit",
-            "claudette-doc://localhost/kit/other.js",
-            "claudette-doc://other/kit/blocks.js",
-            "http://claudette-doc.localhost/kit/blocks.js",
-            "claudette-doc:kit/blocks.js",
+            "owlroom-doc://kit/blocks.js?x=1",
+            "owlroom-doc://kit/blocks.js#x",
+            "owlroom-doc://kit/other.js",
+            "owlroom-doc://kit/blocks.js/",
+            "owlroom-doc://kit/Blocks.js",
+            "owlroom-doc://KIT/blocks.js",
+            "owlroom-doc://kit/blocks%2ejs",
+            "owlroom-doc://kit/../kit/blocks.js",
+            "owlroom-doc://kit/",
+            "owlroom-doc://kit",
+            "owlroom-doc://localhost/kit/other.js",
+            "owlroom-doc://other/kit/blocks.js",
+            "http://owlroom-doc.localhost/kit/blocks.js",
+            "owlroom-doc:kit/blocks.js",
             "",
         ] {
             assert!(!is_kit_url(bad), "{bad} should not be the kit");
@@ -1016,8 +1016,8 @@ mod tests {
     #[test]
     fn serves_the_kit_as_javascript_with_the_security_headers() {
         for uri in [
-            "claudette-doc://kit/blocks.js",
-            "claudette-doc://localhost/kit/blocks.js",
+            "owlroom-doc://kit/blocks.js",
+            "owlroom-doc://localhost/kit/blocks.js",
         ] {
             let r = get(uri, Some(KIT));
             assert_eq!(r.status, 200, "{uri}");
@@ -1031,18 +1031,18 @@ mod tests {
     #[test]
     fn every_other_kit_path_and_a_missing_kit_are_not_found() {
         for uri in [
-            "claudette-doc://kit/other.js",
-            "claudette-doc://kit/blocks.js?v=2",
-            "claudette-doc://localhost/kit/blocks.css",
+            "owlroom-doc://kit/other.js",
+            "owlroom-doc://kit/blocks.js?v=2",
+            "owlroom-doc://localhost/kit/blocks.css",
         ] {
             assert_eq!(get(uri, Some(KIT)).status, 404, "{uri}");
         }
-        assert_eq!(get("claudette-doc://kit/blocks.js", None).status, 404);
-        assert_eq!(get("claudette-doc://kit/blocks.js", Some("")).status, 404);
+        assert_eq!(get("owlroom-doc://kit/blocks.js", None).status, 404);
+        assert_eq!(get("owlroom-doc://kit/blocks.js", Some("")).status, 404);
         // Refused like a document while unavailable, for another method, or
         // from another webview.
         let source = FakeSource::default();
-        let uri = "claudette-doc://kit/blocks.js";
+        let uri = "owlroom-doc://kit/blocks.js";
         assert_eq!(
             serve(
                 Err(Unavailable::NotInitialized),
@@ -1069,9 +1069,9 @@ mod tests {
     #[test]
     fn navigation_to_the_kit_is_denied() {
         for url in [
-            "claudette-doc://kit/blocks.js",
-            "claudette-doc://localhost/kit/blocks.js",
-            "http://claudette-doc.localhost/kit/blocks.js",
+            "owlroom-doc://kit/blocks.js",
+            "owlroom-doc://localhost/kit/blocks.js",
+            "http://owlroom-doc.localhost/kit/blocks.js",
         ] {
             assert!(!navigation_allowed(url, &ORIGINS), "{url}");
         }
@@ -1081,17 +1081,17 @@ mod tests {
     fn a_served_document_admits_the_kit_script_for_its_shape() {
         let source = FakeSource::default();
         for (shape, token) in [
-            (csp::SchemeShape::Custom, "claudette-doc://kit/blocks.js"),
+            (csp::SchemeShape::Custom, "owlroom-doc://kit/blocks.js"),
             (
                 csp::SchemeShape::WebView2,
-                "http://claudette-doc.localhost/kit/blocks.js",
+                "http://owlroom-doc.localhost/kit/blocks.js",
             ),
         ] {
             let p = ServePolicy { shape, ..policy() };
             let r = serve(
                 Ok(()),
                 "GET",
-                &format!("claudette-doc://{ID}/v2"),
+                &format!("owlroom-doc://{ID}/v2"),
                 &source,
                 &p,
                 None,
@@ -1123,7 +1123,7 @@ mod tests {
         let r = serve(
             Ok(()),
             "GET",
-            &format!("claudette-doc://{ID}/v1"),
+            &format!("owlroom-doc://{ID}/v1"),
             &NoDocuments,
             &policy(),
             None,

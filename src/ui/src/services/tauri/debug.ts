@@ -6,5 +6,5 @@ export function debugEvalJs(js: string): Promise<string> {
 
 // Expose invoke on window in dev builds so debug_eval_js can call back.
 if (import.meta.env.DEV && typeof window !== "undefined") {
-  (window as unknown as Record<string, unknown>).__CLAUDETTE_INVOKE__ = invoke;
+  (window as unknown as Record<string, unknown>).__OWLROOM_INVOKE__ = invoke;
 }

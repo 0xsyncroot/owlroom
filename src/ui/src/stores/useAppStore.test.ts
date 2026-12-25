@@ -113,15 +113,15 @@ describe("Owlroom terminal setting", () => {
     // initial-state contract callers (GeneralSettings, TerminalPanel) rely
     // on. Flipping the default to `true` was the whole point of
     // promoting this out of Experimental.
-    expect(useAppStore.getState().claudetteTerminalEnabled).toBe(true);
+    expect(useAppStore.getState().owlroomTerminalEnabled).toBe(true);
   });
 
   it("can be toggled off and back on from settings state", () => {
-    useAppStore.getState().setClaudetteTerminalEnabled(false);
-    expect(useAppStore.getState().claudetteTerminalEnabled).toBe(false);
+    useAppStore.getState().setOwlroomTerminalEnabled(false);
+    expect(useAppStore.getState().owlroomTerminalEnabled).toBe(false);
 
-    useAppStore.getState().setClaudetteTerminalEnabled(true);
-    expect(useAppStore.getState().claudetteTerminalEnabled).toBe(true);
+    useAppStore.getState().setOwlroomTerminalEnabled(true);
+    expect(useAppStore.getState().owlroomTerminalEnabled).toBe(true);
   });
 });
 
@@ -1450,9 +1450,9 @@ describe("mergeRemoteData / clearRemoteData default branches", () => {
       repositories: [
         {
           id: repoId,
-          path: "/srv/claudette",
-          name: "claudette-server",
-          path_slug: "claudette",
+          path: "/srv/owlroom",
+          name: "owlroom-server",
+          path_slug: "owlroom",
           icon: null,
           created_at: "",
           setup_script: null,

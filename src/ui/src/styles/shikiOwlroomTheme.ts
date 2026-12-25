@@ -1,9 +1,9 @@
-// Claudette's Shiki theme — maps TextMate scopes onto the `--syntax-*`
+// Owlroom's Shiki theme — maps TextMate scopes onto the `--syntax-*`
 // CSS custom properties declared in `theme.css`. By using CSS `var()`
 // references as the foreground values (instead of literal hex), the
 // emitted inline `style="color: var(--syntax-keyword)"` resolves
 // per-theme at render time. A single Shiki theme covers all 14 built-in
-// Claudette themes AND every imported Base16 scheme — the cascade does
+// Owlroom themes AND every imported Base16 scheme — the cascade does
 // the work.
 //
 // Implementation note: Shiki's theme normalizer accepts any string in
@@ -13,7 +13,7 @@
 
 import type { ThemeRegistration } from "shiki/core";
 
-export const CLAUDETTE_SHIKI_THEME_NAME = "claudette";
+export const OWLROOM_SHIKI_THEME_NAME = "owlroom";
 
 // Scope mappings follow the Base16 syntax roles (base08–base0F) so that
 // imported Base16 schemes produce coherent highlighting end-to-end:
@@ -105,9 +105,9 @@ const SCOPE_RULES: ReadonlyArray<{ scope: string[]; var: string }> = [
   },
 ];
 
-export function buildClaudetteShikiTheme(): ThemeRegistration {
+export function buildOwlroomShikiTheme(): ThemeRegistration {
   return {
-    name: CLAUDETTE_SHIKI_THEME_NAME,
+    name: OWLROOM_SHIKI_THEME_NAME,
     // `type` is metadata for theme switchers — Shiki doesn't care about it
     // when emitting inline-style output, so "dark" here is a non-load-
     // bearing default. Light/dark switching happens via the underlying

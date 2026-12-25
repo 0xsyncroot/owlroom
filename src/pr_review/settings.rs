@@ -1,6 +1,6 @@
 //! Each repository's review prompt and model.
 //!
-//! The user's own setting wins, then the `review` block of `.claudette.json`,
+//! The user's own setting wins, then the `review` block of `.owlroom.json`,
 //! then the default. Everything here takes a repository id and looks the
 //! checkout up itself: the file is only ever read from the repository's main
 //! checkout, never from a worktree, where a pull request could bring its own.
@@ -23,7 +23,7 @@ use crate::ops::OpsError;
 pub enum ReviewSettingSource {
     /// The user's own setting for this repository.
     Settings,
-    /// `.claudette.json` in the main checkout.
+    /// `.owlroom.json` in the main checkout.
     Repo,
     /// The built-in prompt, or the app's default model.
     Default,
@@ -57,7 +57,7 @@ pub struct ReviewSettings {
     pub session_rules: String,
     /// What each value falls back to when the user's own is reset.
     pub without_user: ReviewFallback,
-    /// Why some or all of `.claudette.json` was not used.
+    /// Why some or all of `.owlroom.json` was not used.
     pub config_problems: Vec<String>,
 }
 
@@ -114,7 +114,7 @@ fn repository(db: &Database, repo_id: &str) -> Result<Repository, OpsError> {
         .ok_or_else(|| OpsError::NotFound("Repository not found".to_string()))
 }
 
-/// The settings a review of this repository starts with. A `.claudette.json`
+/// The settings a review of this repository starts with. A `.owlroom.json`
 /// that can't be read counts as absent and is named in `config_problems`.
 pub fn review_settings(db: &Database, repo_id: &str) -> Result<ReviewSettings, OpsError> {
     let repo = repository(db, repo_id)?;
@@ -216,7 +216,7 @@ pub fn set_review_model(
     store(db, &model_provider_key(repo_id), backend_id)
 }
 
-/// Forget everything the user set, leaving `.claudette.json` and the defaults.
+/// Forget everything the user set, leaving `.owlroom.json` and the defaults.
 pub fn reset_review_settings(db: &Database, repo_id: &str) -> Result<(), OpsError> {
     set_review_prompt(db, repo_id, None)?;
     set_review_model(db, repo_id, None, None)

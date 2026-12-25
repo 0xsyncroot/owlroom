@@ -1,6 +1,6 @@
 //! In-process host for "Share this machine".
 //!
-//! The WSS transport, pairing, and TLS come from `claudette-server`; request
+//! The WSS transport, pairing, and TLS come from `owlroom-server`; request
 //! handling and events come from this app. Remote clients therefore drive
 //! the same command core (and the same live agent sessions) as the local
 //! window, instead of a second agent runtime in a child process.
@@ -16,11 +16,11 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, EventId, Listener, Manager};
 use tokio::sync::broadcast;
 
-use claudette::claude_sessions::team::Personal;
-use claudette::claude_sessions::{OutSink, Viewer};
-use claudette::db::Database;
-use claudette::rpc::RpcError;
-use claudette_server::RpcHost;
+use owlroom::claude_sessions::team::Personal;
+use owlroom::claude_sessions::{OutSink, Viewer};
+use owlroom::db::Database;
+use owlroom::rpc::RpcError;
+use owlroom_server::RpcHost;
 
 use crate::commands::chat::native::sent_by;
 use crate::remote_share::{Share, created_envelope, for_paired_machine, rpc_error};
@@ -34,7 +34,7 @@ pub(crate) const FORWARDED_EVENTS: &[&str] = &[
     "subagent-control-resolved",
     "subagent-runs-invalidated",
     // argv is stripped in `outbound_envelope`.
-    claudette::process_watch::EVENT_NAME,
+    owlroom::process_watch::EVENT_NAME,
     // command reduced to its program, log_path dropped, in `outbound_envelope`.
     crate::commands::chat::child_runs::CHILD_RUN_UPDATED_EVENT,
     "agent-permission-prompt",
@@ -58,8 +58,8 @@ pub(crate) const FORWARDED_EVENTS: &[&str] = &[
     // The factory board's refresh signal; `{factory_id}`.
     "factory-updated",
     crate::remote_gate::CLAUDE_SESSION_CHANGED,
-    claudette::claude_sessions::activity::ACTIVITY_EVENT,
-    claudette::claude_sessions::overview::OVERVIEW_EVENT,
+    owlroom::claude_sessions::activity::ACTIVITY_EVENT,
+    owlroom::claude_sessions::overview::OVERVIEW_EVENT,
 ];
 
 /// Capacity of the outbound event bus. Matches the standalone server.
@@ -139,11 +139,11 @@ fn outbound_envelope(name: &str, raw_payload: &str) -> Option<Value> {
     {
         obj.entry("session_id").or_insert(id);
     }
-    if name == claudette::process_watch::EVENT_NAME {
-        claudette::process_watch::redact_for_remote(&mut payload);
+    if name == owlroom::process_watch::EVENT_NAME {
+        owlroom::process_watch::redact_for_remote(&mut payload);
     }
     if name == crate::commands::chat::child_runs::CHILD_RUN_UPDATED_EVENT {
-        claudette::child_run::remote::redact_for_remote(&mut payload);
+        owlroom::child_run::remote::redact_for_remote(&mut payload);
     }
     Some(json!({ "event": name, "payload": payload }))
 }
@@ -258,9 +258,9 @@ impl RpcHost for TauriRpcHost {
                 Ok(json!(null))
             }
             "list_chat_child_processes" => {
-                let watch = app.state::<claudette::process_watch::ChildProcessWatch>();
+                let watch = app.state::<owlroom::process_watch::ChildProcessWatch>();
                 let mut value = to_value(watch.snapshot(&chat_session_param(&params)?))?;
-                claudette::process_watch::redact_for_remote(&mut value);
+                owlroom::process_watch::redact_for_remote(&mut value);
                 Ok(value)
             }
             "list_child_runs" => {
@@ -364,7 +364,7 @@ impl RpcHost for TauriRpcHost {
 
     async fn pairing_removed(&self, pairing: &str) {
         if let Err(e) = crate::commands::scheduling::end_pairing(&self.app, Some(pairing)) {
-            tracing::warn!(target: "claudette::remote", "tasks of a removed pairing: {e}");
+            tracing::warn!(target: "owlroom::remote", "tasks of a removed pairing: {e}");
         }
     }
 
@@ -430,7 +430,7 @@ impl TauriRpcHost {
             .unwrap_or_else(|| worktree_path.clone());
         let default_branch = match repo.base_branch.clone() {
             Some(branch) => branch,
-            None => claudette::git::default_branch(&repo.path, repo.default_remote.as_deref())
+            None => owlroom::git::default_branch(&repo.path, repo.default_remote.as_deref())
                 .await
                 .unwrap_or_else(|_| "main".into()),
         };
@@ -441,7 +441,7 @@ impl TauriRpcHost {
             workspace.id.clone(),
             repo.path.clone(),
             default_branch,
-            claudette::workspace_sync::branch_of(&workspace),
+            owlroom::workspace_sync::branch_of(&workspace),
             Default::default(),
             self.app.clone(),
             self.state(),
@@ -500,7 +500,7 @@ mod tests {
     #[test]
     fn factory_errors_keep_their_code_for_paired_clients() {
         let err = crate::commands::factory::manage::CommandError::new("not_found", "no factory");
-        let wire = claudette_server::handler::rpc_envelope_with_data(
+        let wire = owlroom_server::handler::rpc_envelope_with_data(
             json!(7),
             Err(crate::commands::factory::ipc::rpc_error(err)),
         );
@@ -555,7 +555,7 @@ mod tests {
     #[test]
     fn outbound_envelope_strips_child_process_argv() {
         let env = outbound_envelope(
-            claudette::process_watch::EVENT_NAME,
+            owlroom::process_watch::EVENT_NAME,
             r#"{"chat_session_id":"c","sampled_at":1,"processes":[{"pid":2,"ppid":1,"name":"claude","argv_summary":"claude -p --key=secret","agent_cli":"claude","started_at_ms":null}]}"#,
         )
         .unwrap();
@@ -574,7 +574,7 @@ mod tests {
     fn outbound_envelope_reduces_child_runs_to_their_program() {
         let env = outbound_envelope(
             crate::commands::chat::child_runs::CHILD_RUN_UPDATED_EVENT,
-            r#"{"id":"r1","session_id":"c","name":"review","command":"/usr/local/bin/claude -p --api-key=s3cret","harness":"claude","pid":42,"status":"running","exit_code":null,"summary":null,"log_path":"/Users/me/Library/claudette/child-runs/r1.log","started_at":"t","updated_at":"t","finished_at":null,"stop_requested":false}"#,
+            r#"{"id":"r1","session_id":"c","name":"review","command":"/usr/local/bin/claude -p --api-key=s3cret","harness":"claude","pid":42,"status":"running","exit_code":null,"summary":null,"log_path":"/Users/me/Library/owlroom/child-runs/r1.log","started_at":"t","updated_at":"t","finished_at":null,"stop_requested":false}"#,
         )
         .unwrap();
         assert!(!env.to_string().contains("s3cret"));

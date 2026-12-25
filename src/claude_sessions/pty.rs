@@ -212,7 +212,7 @@ impl Pty {
         }
         match terminal.master.resize(pty_size(size)) {
             Ok(()) => terminal.size = size,
-            Err(e) => tracing::warn!(target: "claudette::pty", "resize failed: {e}"),
+            Err(e) => tracing::warn!(target: "owlroom::pty", "resize failed: {e}"),
         }
     }
 
@@ -255,7 +255,7 @@ pub(super) async fn kill(
         crate::agent::stop_agent_graceful(pid).await
     };
     if let Err(e) = stopped {
-        tracing::warn!(target: "claudette::pty", pid, "stopping Claude failed: {e}");
+        tracing::warn!(target: "owlroom::pty", pid, "stopping Claude failed: {e}");
     }
     for child in children {
         // Same start time: still the same process.

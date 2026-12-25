@@ -30,7 +30,7 @@ describe("PreparingPlacard", () => {
 
   it("has exactly one live region, and the detail line sits outside it", async () => {
     const { container } = await renderUi(
-      <PreparingPlacard label="Preparing workspace in claudette…" detail="brave-otter" />,
+      <PreparingPlacard label="Preparing workspace in owlroom…" detail="brave-otter" />,
     );
     const regions = container.querySelectorAll('[role="status"], [aria-live]');
     expect(regions).toHaveLength(1);

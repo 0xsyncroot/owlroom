@@ -19,12 +19,12 @@ use uuid::Uuid;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use claudette::agent::background::{append_terminal_output_sync, workspace_terminal_output_path};
-use claudette::db::Database;
-use claudette::env_provider::EnvWatcher;
-use claudette::plugin_runtime::host_api::{OutputStream, StreamingSink, WorkspaceInfo};
-use claudette::plugin_runtime::manifest::PluginKind;
-use claudette::process::command;
+use owlroom::agent::background::{append_terminal_output_sync, workspace_terminal_output_path};
+use owlroom::db::Database;
+use owlroom::env_provider::EnvWatcher;
+use owlroom::plugin_runtime::host_api::{OutputStream, StreamingSink, WorkspaceInfo};
+use owlroom::plugin_runtime::manifest::PluginKind;
+use owlroom::process::command;
 
 use crate::state::AppState;
 
@@ -102,7 +102,7 @@ impl TauriEnvProgressSink {
     }
 }
 
-impl claudette::env_provider::EnvProgressSink for TauriEnvProgressSink {
+impl owlroom::env_provider::EnvProgressSink for TauriEnvProgressSink {
     fn started(&self, plugin: &str) {
         let _ = self.app.emit(
             "workspace_env_progress",
@@ -133,7 +133,7 @@ impl claudette::env_provider::EnvProgressSink for TauriEnvProgressSink {
 
 /// Workspace-scoped sink that funnels env-provider stdout/stderr and
 /// setup-script stdout/stderr into a single line-oriented file at
-/// [`workspace_terminal_output_path`]. The Claudette Terminal tab created
+/// [`workspace_terminal_output_path`]. The Owlroom Terminal tab created
 /// during workspace provisioning tails that file via the existing
 /// `start_agent_task_tail` plumbing, so xterm.js renders nix's `-L`
 /// build chatter, direnv's status spam, and `bun install` progress with
@@ -141,7 +141,7 @@ impl claudette::env_provider::EnvProgressSink for TauriEnvProgressSink {
 /// serialization tax, no stripped escape codes.
 ///
 /// One instance implements **both** [`StreamingSink`] (env-provider
-/// host.exec_streaming) and [`claudette::ops::workspace::SetupOutputSink`]
+/// host.exec_streaming) and [`owlroom::ops::workspace::SetupOutputSink`]
 /// (setup-script runner) so a single Arc can be cloned into both call
 /// sites and produce a coherent transcript.
 ///
@@ -208,8 +208,8 @@ impl StreamingSink for WorkspaceTerminalFileSink {
     }
 }
 
-impl claudette::ops::workspace::SetupOutputSink for WorkspaceTerminalFileSink {
-    fn line(&self, _stream: claudette::ops::workspace::SetupOutputStream, line: String) {
+impl owlroom::ops::workspace::SetupOutputSink for WorkspaceTerminalFileSink {
+    fn line(&self, _stream: owlroom::ops::workspace::SetupOutputStream, line: String) {
         self.maybe_emit_header("setup-script");
         let mut bytes = line.into_bytes();
         bytes.extend_from_slice(b"\r\n");
@@ -222,7 +222,7 @@ impl claudette::ops::workspace::SetupOutputSink for WorkspaceTerminalFileSink {
 /// state) and an [`Arc<dyn StreamingSink>`] (for live stdout/stderr
 /// from `host.exec_streaming`). The progress sink fans out via Tauri
 /// events for the spinner; the streaming sink writes line-oriented
-/// bytes into the workspace's Claudette Terminal output file.
+/// bytes into the workspace's Owlroom Terminal output file.
 ///
 /// Callers feed them into [`resolve_with_registry_streaming`]:
 /// ```ignore
@@ -289,7 +289,7 @@ fn enabled_key(repo_id: &str, plugin_name: &str) -> String {
 /// disabled for a repo. Absent settings = enabled (default), so the
 /// returned set contains only names with the setting set to `"false"`.
 pub(crate) fn load_disabled_providers(db: &Database, repo_id: &str) -> HashSet<String> {
-    claudette::env_provider::load_disabled_providers(db, repo_id)
+    owlroom::env_provider::load_disabled_providers(db, repo_id)
 }
 
 /// Layer a workspace's stored input values onto an already-resolved env.
@@ -297,12 +297,12 @@ pub(crate) fn load_disabled_providers(db: &Database, repo_id: &str) -> HashSet<S
 /// Sits at "after env-provider plugins, before workspace-context vars" in the
 /// precedence stack — users typed these values explicitly, so they win over
 /// whatever direnv/mise/dotenv contributed for the same key, but the
-/// `CLAUDETTE_*` markers applied later still override them. No-op when the
+/// `OWLROOM_*` markers applied later still override them. No-op when the
 /// workspace has no stored values.
 pub(crate) fn merge_workspace_input_env(
     db: &Database,
     workspace_id: &str,
-    resolved: &mut claudette::env_provider::ResolvedEnv,
+    resolved: &mut owlroom::env_provider::ResolvedEnv,
 ) {
     match db.get_workspace_input_values(workspace_id) {
         Ok(Some(values)) => {
@@ -313,7 +313,7 @@ pub(crate) fn merge_workspace_input_env(
         Ok(None) => {}
         Err(e) => {
             tracing::warn!(
-                target: "claudette::env",
+                target: "owlroom::env",
                 workspace_id,
                 error = %e,
                 "failed to load workspace input values for env merge"
@@ -331,9 +331,9 @@ pub(crate) fn merge_workspace_input_env(
 /// upstream (the dispatcher needs to record them for cache
 /// invalidation), so we filter at the UI boundary only.
 pub(crate) fn filter_globally_disabled(
-    sources: Vec<claudette::env_provider::ResolvedSource>,
+    sources: Vec<owlroom::env_provider::ResolvedSource>,
     is_globally_disabled: impl Fn(&str) -> bool,
-) -> Vec<claudette::env_provider::ResolvedSource> {
+) -> Vec<owlroom::env_provider::ResolvedSource> {
     sources
         .into_iter()
         .filter(|s| !is_globally_disabled(&s.plugin_name))
@@ -342,7 +342,7 @@ pub(crate) fn filter_globally_disabled(
 
 /// Snapshot of one plugin's contribution for a workspace.
 ///
-/// Mirrors [`claudette::env_provider::ResolvedSource`] but uses
+/// Mirrors [`owlroom::env_provider::ResolvedSource`] but uses
 /// serializable timestamps (ms since epoch) since `SystemTime` isn't
 /// directly serde-friendly across the IPC boundary.
 #[derive(Serialize)]
@@ -421,7 +421,7 @@ pub async fn get_env_sources(
         .map(|(name, p)| (name.clone(), p.manifest.display_name.clone()))
         .collect();
     let (progress, output) = make_env_sinks(app, ws_info.id.clone());
-    let resolved = claudette::env_provider::resolve_with_registry_streaming(
+    let resolved = owlroom::env_provider::resolve_with_registry_streaming(
         &registry,
         &state.env_cache,
         Path::new(&worktree),
@@ -495,7 +495,7 @@ pub async fn get_env_sources(
     Ok(sources)
 }
 
-fn source_error_summary(source: &claudette::env_provider::ResolvedSource) -> String {
+fn source_error_summary(source: &owlroom::env_provider::ResolvedSource) -> String {
     format!(
         "{}: {}",
         source.plugin_name,
@@ -723,7 +723,7 @@ fn clean_direnv(body: &str) -> CleanedTrustError {
 pub(crate) fn build_trust_needed_payload(
     workspace_id: &str,
     repo_id: &str,
-    resolved: &claudette::env_provider::ResolvedEnv,
+    resolved: &owlroom::env_provider::ResolvedEnv,
 ) -> Option<WorkspaceEnvTrustNeededPayload> {
     let trust_errors = resolved.trust_errors();
     if trust_errors.is_empty() {
@@ -761,7 +761,7 @@ pub(crate) fn build_trust_needed_payload(
 /// direnv installed and that is not a user-actionable error
 /// (issue #718). Both are silent skips at the toast layer, as is a
 /// source the untrusted-code gate skipped: the workspace banner says so.
-fn prepare_workspace_error(resolved: &claudette::env_provider::ResolvedEnv) -> Option<String> {
+fn prepare_workspace_error(resolved: &owlroom::env_provider::ResolvedEnv) -> Option<String> {
     let summaries = resolved
         .sources
         .iter()
@@ -769,8 +769,8 @@ fn prepare_workspace_error(resolved: &claudette::env_provider::ResolvedEnv) -> O
             source.error.as_deref().is_some_and(|error| {
                 error != "disabled"
                     && error != "unavailable"
-                    && error != claudette::code_trust::SOURCE_BLOCKED
-                    && !claudette::env_provider::is_trust_error_str(error)
+                    && error != owlroom::code_trust::SOURCE_BLOCKED
+                    && !owlroom::env_provider::is_trust_error_str(error)
             })
         })
         .map(source_error_summary)
@@ -811,7 +811,7 @@ pub async fn prepare_workspace_environment(
     // ~120s on cold env-providers and must not stall the Plugins UI.
     let registry = state.plugins_snapshot().await;
     let (progress, output) = make_env_sinks(app.clone(), ws_info.id.clone());
-    let resolved = claudette::env_provider::resolve_with_registry_streaming(
+    let resolved = owlroom::env_provider::resolve_with_registry_streaming(
         &registry,
         &state.env_cache,
         Path::new(&worktree),
@@ -978,7 +978,7 @@ pub async fn reload_env(
 /// up their trust cache under XDG_*_HOME (falling back to $HOME-based
 /// defaults), and some users point those at non-default locations.
 /// `host_exec`'s env-provider hermetic path and `run_env_trust` must
-/// both preserve these vars so what Claudette reads/writes matches
+/// both preserve these vars so what Owlroom reads/writes matches
 /// what the user's terminal sees.
 const ENV_PROVIDER_PASSTHROUGH_KEYS: &[&str] = &[
     "HOME",
@@ -1034,7 +1034,7 @@ pub async fn run_env_trust(
         let mut process = command(cmd[0]);
         process.args(&cmd[1..]);
         process.current_dir(path);
-        process.env("PATH", claudette::env::enriched_path());
+        process.env("PATH", owlroom::env::enriched_path());
         for key in ENV_PROVIDER_PASSTHROUGH_KEYS {
             if let Ok(val) = std::env::var(key) {
                 process.env(key, val);
@@ -1097,8 +1097,8 @@ struct TrustScope {
 /// auto-approves the same file elsewhere) for a stranger's code.
 fn resolve_trust_scope(db: &Database, target: &EnvTarget) -> Result<TrustScope, String> {
     let is_untrusted = |ws_id: &str, worktree: &str| {
-        let stored = claudette::code_trust::for_workspace(db, ws_id);
-        claudette::code_trust::effective(stored, Path::new(worktree)).is_untrusted()
+        let stored = owlroom::code_trust::for_workspace(db, ws_id);
+        owlroom::code_trust::effective(stored, Path::new(worktree)).is_untrusted()
     };
     match target {
         EnvTarget::Workspace { workspace_id } => {
@@ -1206,7 +1206,7 @@ fn merge_approved_envrc_sha256s(
 
 type EnvResolveTarget = (String, WorkspaceInfo, String);
 
-fn workspace_info_for_repo(repo: claudette::model::Repository) -> EnvResolveTarget {
+fn workspace_info_for_repo(repo: owlroom::model::Repository) -> EnvResolveTarget {
     let ws_info = WorkspaceInfo {
         id: format!("repo:{}", repo.id),
         name: repo.name.clone(),
@@ -1240,11 +1240,11 @@ fn resolve_target_from_db(db: &Database, target: &EnvTarget) -> Result<EnvResolv
             let ws_info = WorkspaceInfo {
                 id: ws.id.clone(),
                 name: ws.name.clone(),
-                branch: claudette::workspace_sync::branch_of(&ws),
+                branch: owlroom::workspace_sync::branch_of(&ws),
                 worktree_path: worktree.clone(),
                 repo_path: repo.path,
                 repo_id: Some(repo_id.clone()),
-                code_trust: Some(claudette::code_trust::for_workspace(db, &ws.id)),
+                code_trust: Some(owlroom::code_trust::for_workspace(db, &ws.id)),
             };
             Ok((worktree, ws_info, repo_id))
         }
@@ -1286,11 +1286,11 @@ fn resolve_worktree_target_from_db(
         let ws_info = WorkspaceInfo {
             id: ws.id.clone(),
             name: ws.name.clone(),
-            branch: claudette::workspace_sync::branch_of(&ws),
+            branch: owlroom::workspace_sync::branch_of(&ws),
             worktree_path: worktree_path.clone(),
             repo_path: repo.path,
             repo_id: Some(repo_id.clone()),
-            code_trust: Some(claudette::code_trust::for_workspace(db, &ws.id)),
+            code_trust: Some(owlroom::code_trust::for_workspace(db, &ws.id)),
         };
         return Ok(Some((worktree_path, ws_info, repo_id)));
     }
@@ -1317,7 +1317,7 @@ pub struct ShellEnvVarSnapshot {
 
 /// Full snapshot of the shell-env probe result, returned by
 /// [`list_shell_env`]. `denied_built_in` carries the hardcoded built-in
-/// denylist (from `claudette::env::built_in_denylist`) and `denied_user`
+/// denylist (from `owlroom::env::built_in_denylist`) and `denied_user`
 /// carries the user's persisted `shell_env:denylist` patterns, so the
 /// Settings UI can both display the active deny policy and hydrate the
 /// denylist editor.
@@ -1367,12 +1367,12 @@ pub async fn list_shell_env(state: State<'_, AppState>) -> Result<ShellEnvSnapsh
         })
         .unwrap_or_default();
 
-    let Some(env) = claudette::env::shell_env() else {
+    let Some(env) = owlroom::env::shell_env() else {
         return Ok(ShellEnvSnapshot {
             captured_at_ms: 0,
             forwarded: Vec::new(),
             inherited: Vec::new(),
-            denied_built_in: claudette::env::built_in_denylist(),
+            denied_built_in: owlroom::env::built_in_denylist(),
             denied_user,
             disabled,
             source_files: shell_rc_file_list(),
@@ -1410,7 +1410,7 @@ pub async fn list_shell_env(state: State<'_, AppState>) -> Result<ShellEnvSnapsh
         captured_at_ms,
         forwarded,
         inherited,
-        denied_built_in: claudette::env::built_in_denylist(),
+        denied_built_in: owlroom::env::built_in_denylist(),
         denied_user,
         disabled,
         source_files: shell_rc_file_list(),
@@ -1458,9 +1458,9 @@ pub async fn set_shell_env_denylist(
         .map_err(|e| e.to_string())?;
     // Invalidate cached result and kick off a fresh probe so the UI
     // can call list_shell_env again without restarting.
-    claudette::env::invalidate_shell_env();
+    owlroom::env::invalidate_shell_env();
     let cleaned: Vec<String> = patterns.into_iter().filter(|s| !s.is_empty()).collect();
-    claudette::env::prewarm_shell_env(cleaned);
+    owlroom::env::prewarm_shell_env(cleaned);
     Ok(())
 }
 
@@ -1498,8 +1498,8 @@ pub async fn reload_shell_env(state: State<'_, AppState>) -> Result<(), String> 
                 .collect()
         })
         .unwrap_or_default();
-    claudette::env::invalidate_shell_env();
-    claudette::env::prewarm_shell_env(user_deny);
+    owlroom::env::invalidate_shell_env();
+    owlroom::env::prewarm_shell_env(user_deny);
     Ok(())
 }
 
@@ -1521,7 +1521,7 @@ async fn maybe_emit_trust_needed_for_changed_env(
             Ok(db) => db,
             Err(err) => {
                 tracing::warn!(
-                    target: "claudette::env-watcher",
+                    target: "owlroom::env-watcher",
                     error = %err,
                     "failed to open database after env invalidation"
                 );
@@ -1533,7 +1533,7 @@ async fn maybe_emit_trust_needed_for_changed_env(
                 Ok(target) => target,
                 Err(err) => {
                     tracing::warn!(
-                        target: "claudette::env-watcher",
+                        target: "owlroom::env-watcher",
                         error = %err,
                         "failed to map changed env path to a workspace"
                     );
@@ -1542,7 +1542,7 @@ async fn maybe_emit_trust_needed_for_changed_env(
             })
         else {
             tracing::debug!(
-                target: "claudette::env-watcher",
+                target: "owlroom::env-watcher",
                 worktree,
                 plugin = plugin_name,
                 "ignoring env invalidation for unknown worktree"
@@ -1564,7 +1564,7 @@ async fn maybe_emit_trust_needed_for_changed_env(
     // progress spinner stays silent so a transient mtime bump doesn't
     // flash the UI, and the streaming output is also suppressed since
     // there's no panel listening for an off-screen re-resolve.
-    let resolved = claudette::env_provider::resolve_with_registry_streaming(
+    let resolved = owlroom::env_provider::resolve_with_registry_streaming(
         &registry,
         &state.env_cache,
         Path::new(&worktree),
@@ -1601,7 +1601,7 @@ pub fn setup_env_watcher(app: AppHandle) {
         if plugin == "shell-env" {
             // Synthetic global source — no entry in EnvCache, no trust probe.
             // Invalidate the shell-env cache and notify the UI.
-            claudette::env::invalidate_shell_env();
+            owlroom::env::invalidate_shell_env();
             // Re-probe immediately so the cache stays warm — otherwise the
             // dispatcher's shell_env_is_cached() gate goes false and
             // shell-env silently drops out of every spawn until the next
@@ -1616,7 +1616,7 @@ pub fn setup_env_watcher(app: AppHandle) {
                         .collect()
                 })
                 .unwrap_or_default();
-            claudette::env::prewarm_shell_env(user_deny);
+            owlroom::env::prewarm_shell_env(user_deny);
             let _ = app_for_cb.emit(
                 "env-cache-invalidated",
                 EnvCacheInvalidatedPayload {
@@ -1683,7 +1683,7 @@ pub fn setup_env_watcher(app: AppHandle) {
         Ok(w) => Arc::new(w),
         Err(err) => {
             tracing::warn!(
-                target: "claudette::env-watcher",
+                target: "owlroom::env-watcher",
                 error = %err,
                 "failed to start — reactive invalidation disabled"
             );
@@ -1701,7 +1701,7 @@ pub fn setup_env_watcher(app: AppHandle) {
         // .zshrc / .bashrc edits.
         if let Err(e) = watcher.watch_rc_files() {
             tracing::warn!(
-                target: "claudette::env-watcher",
+                target: "owlroom::env-watcher",
                 error = %e,
                 "watch_rc_files failed — shell-env will only refresh on app restart"
             );
@@ -1720,7 +1720,7 @@ pub fn setup_env_watcher(app: AppHandle) {
 pub async fn register_resolved_with_watcher(
     state: &AppState,
     worktree: &Path,
-    sources: &[claudette::env_provider::ResolvedSource],
+    sources: &[owlroom::env_provider::ResolvedSource],
 ) {
     let watcher_guard = state.env_watcher.read().await;
     let Some(watcher) = watcher_guard.as_ref() else {
@@ -1764,7 +1764,7 @@ pub fn spawn_repo_env_warmup(app: AppHandle, repo_id: String) {
         let Ok(Some(repo)) = db.get_repository(&repo_id) else {
             return;
         };
-        let ws_info = claudette::plugin_runtime::host_api::WorkspaceInfo {
+        let ws_info = owlroom::plugin_runtime::host_api::WorkspaceInfo {
             id: format!("repo:{}", repo.id),
             name: repo.name.clone(),
             branch: String::new(),
@@ -1778,7 +1778,7 @@ pub fn spawn_repo_env_warmup(app: AppHandle, repo_id: String) {
         // any concurrent Plugins/SCM commands.
         let registry = state.plugins_snapshot().await;
         let (progress, output) = make_env_sinks(app.clone(), ws_info.id.clone());
-        let resolved = claudette::env_provider::resolve_with_registry_streaming(
+        let resolved = owlroom::env_provider::resolve_with_registry_streaming(
             &registry,
             &state.env_cache,
             Path::new(&repo.path),
@@ -1802,7 +1802,7 @@ pub struct HostEnvFlags {
 
 /// Return environment-derived flags from the host process. Unlike app
 /// settings (stored in the database), these reflect the environment in
-/// which Claudette was launched and cannot be changed at runtime.
+/// which Owlroom was launched and cannot be changed at runtime.
 #[tauri::command]
 pub fn get_host_env_flags() -> HostEnvFlags {
     HostEnvFlags {
@@ -1814,7 +1814,7 @@ pub fn get_host_env_flags() -> HostEnvFlags {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::env_provider::{ResolvedEnv, ResolvedSource};
+    use owlroom::env_provider::{ResolvedEnv, ResolvedSource};
     use std::collections::HashSet;
     use std::time::SystemTime;
 
@@ -1903,7 +1903,7 @@ mod tests {
     #[test]
     fn a_source_the_untrusted_code_gate_skipped_is_silent() {
         let mut source = src("env-direnv");
-        source.error = Some(claudette::code_trust::SOURCE_BLOCKED.to_string());
+        source.error = Some(owlroom::code_trust::SOURCE_BLOCKED.to_string());
         let resolved = ResolvedEnv {
             sources: vec![source],
             ..Default::default()
@@ -1920,7 +1920,7 @@ mod tests {
         let db = Database::open_in_memory().unwrap();
         let base = tempfile::tempdir().unwrap();
         let path = |name: &str| base.path().join(name).to_string_lossy().into_owned();
-        db.insert_repository(&claudette::model::Repository {
+        db.insert_repository(&owlroom::model::Repository {
             id: "r1".into(),
             path: path("main"),
             name: "repo".into(),
@@ -1941,17 +1941,17 @@ mod tests {
         })
         .unwrap();
         for (id, trust) in [
-            ("own", claudette::model::CodeTrust::Trusted),
-            ("fork", claudette::model::CodeTrust::Untrusted),
+            ("own", owlroom::model::CodeTrust::Trusted),
+            ("fork", owlroom::model::CodeTrust::Untrusted),
         ] {
-            db.insert_workspace(&claudette::model::Workspace {
+            db.insert_workspace(&owlroom::model::Workspace {
                 id: id.into(),
                 repository_id: "r1".into(),
                 name: id.into(),
                 branch_name: id.into(),
                 worktree_path: Some(path(id)),
-                status: claudette::model::WorkspaceStatus::Active,
-                agent_status: claudette::model::AgentStatus::Idle,
+                status: owlroom::model::WorkspaceStatus::Active,
+                agent_status: owlroom::model::AgentStatus::Idle,
                 status_line: String::new(),
                 created_at: String::new(),
                 sort_order: 0,
@@ -2062,7 +2062,7 @@ mod tests {
         // run-setup warmup) calls this function so the new-workspace
         // path can emit `workspace_env_trust_needed` itself — without
         // that emit, a blocked `.envrc` on a fresh worktree silently
-        // logs the error to the Claudette Terminal and the user is
+        // logs the error to the Owlroom Terminal and the user is
         // stuck staring at "Preparing…" forever, because the per-
         // selection env-prep hook skips `prepare_workspace_environment`
         // once the warmup's synthetic progress event has already
@@ -2148,12 +2148,12 @@ mod tests {
         // for the legacy shape — otherwise the modal renders the raw
         // `[string "..."]:NN:` Luau wrapper as the headline (the bug
         // from the user's screenshot).
-        let raw = "export: Plugin script error: runtime error: [string \"plugins/env-mise/init.lua\"]:67: Config files in /Users/x/.claudette/workspaces/Claudette/grumpy-crocus/mise.toml are not trusted. Trust them with `mise trust`. See https://mise.jdx.dev/cli/trust.html for more information.";
+        let raw = "export: Plugin script error: runtime error: [string \"plugins/env-mise/init.lua\"]:67: Config files in /Users/x/.owlroom/workspaces/Owlroom/grumpy-crocus/mise.toml are not trusted. Trust them with `mise trust`. See https://mise.jdx.dev/cli/trust.html for more information.";
         let cleaned = clean_trust_error_excerpt("env-mise", raw);
         assert_eq!(cleaned.message, "mise.toml is not trusted.");
         assert_eq!(
             cleaned.config_path.as_deref(),
-            Some("/Users/x/.claudette/workspaces/Claudette/grumpy-crocus/mise.toml"),
+            Some("/Users/x/.owlroom/workspaces/Owlroom/grumpy-crocus/mise.toml"),
         );
     }
 
@@ -2163,12 +2163,12 @@ mod tests {
         // passes the `direnv: error <path> is blocked` line directly
         // to `error()` without the legacy `"direnv export failed: "`
         // prefix.
-        let raw = "export: Plugin script error: runtime error: [string \"plugins/env-direnv/init.lua\"]:62: direnv: error /Users/x/.claudette/workspaces/Claudette/grumpy-crocus/.envrc is blocked. Run `direnv allow` to approve its content";
+        let raw = "export: Plugin script error: runtime error: [string \"plugins/env-direnv/init.lua\"]:62: direnv: error /Users/x/.owlroom/workspaces/Owlroom/grumpy-crocus/.envrc is blocked. Run `direnv allow` to approve its content";
         let cleaned = clean_trust_error_excerpt("env-direnv", raw);
         assert_eq!(cleaned.message, ".envrc is blocked.");
         assert_eq!(
             cleaned.config_path.as_deref(),
-            Some("/Users/x/.claudette/workspaces/Claudette/grumpy-crocus/.envrc"),
+            Some("/Users/x/.owlroom/workspaces/Owlroom/grumpy-crocus/.envrc"),
         );
     }
 
@@ -2220,12 +2220,12 @@ mod tests {
         // wrapper, two ERROR lines that re-print the same path, and
         // the verbose-hint footer that should all collapse to one
         // line.
-        let raw = "export: Plugin script error: runtime error: [string \"plugins/env-mise/init.lua\"]:52: mise env failed: mise ERROR error parsing config file: /Users/x/.claudette/workspaces/Claudette/stubborn-jasmine/mise.toml\nmise ERROR Config files in /Users/x/.claudette/workspaces/Claudette/stubborn-jasmine/mise.toml are not trusted. Trust them with `mise trust`. See https://mise.jdx.dev/cli/trust.html for more information.\nmise ERROR Run with --verbose or MISE_VERBOSE=1 for more information";
+        let raw = "export: Plugin script error: runtime error: [string \"plugins/env-mise/init.lua\"]:52: mise env failed: mise ERROR error parsing config file: /Users/x/.owlroom/workspaces/Owlroom/stubborn-jasmine/mise.toml\nmise ERROR Config files in /Users/x/.owlroom/workspaces/Owlroom/stubborn-jasmine/mise.toml are not trusted. Trust them with `mise trust`. See https://mise.jdx.dev/cli/trust.html for more information.\nmise ERROR Run with --verbose or MISE_VERBOSE=1 for more information";
         let cleaned = clean_trust_error_excerpt("env-mise", raw);
         assert_eq!(cleaned.message, "mise.toml is not trusted.");
         assert_eq!(
             cleaned.config_path.as_deref(),
-            Some("/Users/x/.claudette/workspaces/Claudette/stubborn-jasmine/mise.toml"),
+            Some("/Users/x/.owlroom/workspaces/Owlroom/stubborn-jasmine/mise.toml"),
         );
     }
 
@@ -2374,9 +2374,9 @@ mod tests {
         // `set_env_provider_enabled` IPC alone must leave the cache
         // empty for that plugin so a fresh spawn doesn't pick up
         // stale env after the user's intent change.
-        use claudette::db::Database;
-        use claudette::env_provider::cache::EnvCache;
-        use claudette::env_provider::types::ProviderExport;
+        use owlroom::db::Database;
+        use owlroom::env_provider::cache::EnvCache;
+        use owlroom::env_provider::types::ProviderExport;
         use std::collections::HashMap;
         use tempfile::tempdir;
 
@@ -2423,7 +2423,7 @@ mod tests {
 
     #[test]
     fn load_disabled_providers_folds_in_shell_env_global_toggle() {
-        use claudette::db::Database;
+        use owlroom::db::Database;
         use tempfile::tempdir;
 
         let dir = tempdir().unwrap();

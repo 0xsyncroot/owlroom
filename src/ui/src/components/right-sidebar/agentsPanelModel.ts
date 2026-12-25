@@ -41,7 +41,7 @@ export interface AgentProcessRow {
 /** Agent-started background processes for one workspace, newest first.
  *  The store keys them by chat session; this flattens every session's
  *  list and keeps only the workspace's own tabs. Only tabs bound to a
- *  background task (`agent_task_id`) count: the shared Claudette terminal
+ *  background task (`agent_task_id`) count: the shared Owlroom terminal
  *  also reports every quick foreground command, which would make the row
  *  flash between running and done. No pid or exit code: neither is
  *  recorded. */
@@ -95,7 +95,7 @@ export interface TerminalTabOpener {
 }
 
 /** Clicking a process row: put its terminal tab in the workspace tab strip
- *  (the Claudette terminal is hidden there until revealed) and select it. */
+ *  (the Owlroom terminal is hidden there until revealed) and select it. */
 export function openAgentProcess(
   store: TerminalTabOpener,
   workspaceId: string,

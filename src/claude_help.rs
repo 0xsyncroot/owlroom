@@ -2,7 +2,7 @@
 //! `claude --help` and parsing the output.
 //!
 //! Used by the "Claude flags" settings section so users can opt into any
-//! flag the binary supports without Claudette needing a code change for
+//! flag the binary supports without Owlroom needing a code change for
 //! each new option upstream ships.
 
 use std::time::Duration;
@@ -22,7 +22,7 @@ pub struct ClaudeFlagDef {
     pub is_dangerous: bool,
 }
 
-/// Flags that Claudette emits itself (in `agent::args::build_claude_args`
+/// Flags that Owlroom emits itself (in `agent::args::build_claude_args`
 /// and `agent::session::build_persistent_args`) and must therefore never
 /// be exposed to users for toggling — letting them flip these would break
 /// the agent bridge invariants (output framing, session id ownership,
@@ -436,7 +436,7 @@ mod tests {
 
     /// Lock-in test: every `--…` literal that appears in `build_claude_args`
     /// (`agent/args.rs`) or `build_persistent_args` (`agent/session.rs`)
-    /// MUST be in `RESERVED_FLAGS`. Forgetting to reserve a Claudette-managed
+    /// MUST be in `RESERVED_FLAGS`. Forgetting to reserve an Owlroom-managed
     /// flag would let users toggle it from the Settings panel and break the
     /// agent bridge (output framing, session-id ownership, etc.).
     ///
@@ -475,7 +475,7 @@ mod tests {
             // still pass their own `--disallowedTools` from Settings.
             "--disallowedTools",
             // REDACTED_VALUE_FLAGS — recognized for display-redaction only,
-            // NOT emitted by Claudette. Users may pass these through; we
+            // NOT emitted by Owlroom. Users may pass these through; we
             // redact their values in the chat-tab CLI banner.
             "--system-prompt",
             "--agents",

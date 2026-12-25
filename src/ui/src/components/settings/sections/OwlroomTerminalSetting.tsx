@@ -6,12 +6,12 @@ import { SettingGroup, SettingRow, SettingToggle } from "../SettingRow";
 import { defaultBool, isKeyModified } from "../registry";
 import styles from "../Settings.module.css";
 
-const KEY = "claudette_terminal_enabled";
+const KEY = "owlroom_terminal_enabled";
 
-export function CoclaudeTerminalSetting() {
+export function OwlroomTerminalSetting() {
   const { t } = useTranslation("settings");
-  const enabled = useAppStore((s) => s.claudetteTerminalEnabled);
-  const setEnabled = useAppStore((s) => s.setClaudetteTerminalEnabled);
+  const enabled = useAppStore((s) => s.owlroomTerminalEnabled);
+  const setEnabled = useAppStore((s) => s.setOwlroomTerminalEnabled);
   const [error, setError] = useState<string | null>(null);
 
   const toggle = async () => {
@@ -29,11 +29,11 @@ export function CoclaudeTerminalSetting() {
   return (
     <SettingGroup>
       <SettingRow
-        id="claudette-terminal"
-        label={t("general_claudette_terminal")}
+        id="owlroom-terminal"
+        label={t("general_owlroom_terminal")}
         description={
           <>
-            {t("general_claudette_terminal_desc")}
+            {t("general_owlroom_terminal_desc")}
             {error && (
               <div className={styles.error} role="alert">
                 {error}
@@ -46,7 +46,7 @@ export function CoclaudeTerminalSetting() {
           if (enabled !== defaultBool(KEY)) void toggle();
         }}
       >
-        <SettingToggle checked={enabled} label={t("general_claudette_terminal")} onChange={() => void toggle()} />
+        <SettingToggle checked={enabled} label={t("general_owlroom_terminal")} onChange={() => void toggle()} />
       </SettingRow>
     </SettingGroup>
   );

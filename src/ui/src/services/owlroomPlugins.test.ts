@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  listBuiltinClaudettePlugins,
-  setBuiltinClaudettePluginEnabled,
-} from "./claudettePlugins";
+  listBuiltinOwlroomPlugins,
+  setBuiltinOwlroomPluginEnabled,
+} from "./owlroomPlugins";
 
 // Stand-in for `@tauri-apps/api/core` — we verify that the service functions
 // invoke the right command names with the right argument shapes. The real
@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe("built-in Owlroom plugins service", () => {
-  it("listBuiltinClaudettePlugins invokes the matching command", async () => {
+  it("listBuiltinOwlroomPlugins invokes the matching command", async () => {
     invokeMock.mockResolvedValueOnce([
       {
         name: "send_to_user",
@@ -30,8 +30,8 @@ describe("built-in Owlroom plugins service", () => {
         enabled: true,
       },
     ]);
-    const result = await listBuiltinClaudettePlugins();
-    expect(invokeMock).toHaveBeenCalledWith("list_builtin_claudette_plugins");
+    const result = await listBuiltinOwlroomPlugins();
+    expect(invokeMock).toHaveBeenCalledWith("list_builtin_owlroom_plugins");
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({
       name: "send_to_user",
@@ -39,23 +39,23 @@ describe("built-in Owlroom plugins service", () => {
     });
   });
 
-  it("setBuiltinClaudettePluginEnabled passes camelCase params", async () => {
+  it("setBuiltinOwlroomPluginEnabled passes camelCase params", async () => {
     invokeMock.mockResolvedValueOnce(undefined);
-    await setBuiltinClaudettePluginEnabled("send_to_user", false);
+    await setBuiltinOwlroomPluginEnabled("send_to_user", false);
     expect(invokeMock).toHaveBeenCalledWith(
-      "set_builtin_claudette_plugin_enabled",
+      "set_builtin_owlroom_plugin_enabled",
       { pluginName: "send_to_user", enabled: false },
     );
   });
 
-  it("setBuiltinClaudettePluginEnabled propagates Rust errors verbatim", async () => {
+  it("setBuiltinOwlroomPluginEnabled propagates Rust errors verbatim", async () => {
     // The Rust side returns Err(String) for unknown plugin names; the service
     // must let that bubble out unchanged so the UI can show the message.
     invokeMock.mockRejectedValueOnce(
       "unknown built-in plugin: nonexistent",
     );
     await expect(
-      setBuiltinClaudettePluginEnabled("nonexistent", true),
+      setBuiltinOwlroomPluginEnabled("nonexistent", true),
     ).rejects.toBe("unknown built-in plugin: nonexistent");
   });
 
@@ -70,7 +70,7 @@ describe("built-in Owlroom plugins service", () => {
         enabled: true,
       },
     ]);
-    const result = await listBuiltinClaudettePlugins();
+    const result = await listBuiltinOwlroomPlugins();
     expect(result[0].enabled).toBe(true);
   });
 });

@@ -353,8 +353,8 @@ export const TerminalPanel = memo(function TerminalPanel() {
   const revealedTerminalTabIds = useAppStore((s) =>
     s.selectedWorkspaceId ? s.revealedTerminalTabIds[s.selectedWorkspaceId] : undefined,
   );
-  const claudetteTerminalEnabled = useAppStore(
-    (s) => s.claudetteTerminalEnabled,
+  const owlroomTerminalEnabled = useAppStore(
+    (s) => s.owlroomTerminalEnabled,
   );
   const terminalPaneTrees = useAppStore((s) => s.terminalPaneTrees);
   const activeTerminalPaneId = useAppStore((s) => s.activeTerminalPaneId);
@@ -420,7 +420,7 @@ export const TerminalPanel = memo(function TerminalPanel() {
   }, [activeTerminalTabId]);
 
   // The selected workspace's tabs as its tab strip shows them. A hidden
-  // Claudette terminal gets no pane tree, so no xterm or tail runs for it
+  // Owlroom terminal gets no pane tree, so no xterm or tail runs for it
   // until it is revealed.
   const tabs = useMemo(
     () =>
@@ -428,10 +428,10 @@ export const TerminalPanel = memo(function TerminalPanel() {
         ? stripTerminalTabs(
             terminalTabs[selectedWorkspaceId],
             revealedTerminalTabIds,
-            claudetteTerminalEnabled,
+            owlroomTerminalEnabled,
           )
         : [],
-    [claudetteTerminalEnabled, revealedTerminalTabIds, selectedWorkspaceId, terminalTabs],
+    [owlroomTerminalEnabled, revealedTerminalTabIds, selectedWorkspaceId, terminalTabs],
   );
 
   const handleCreateTab = useCallback(async () => {
@@ -544,7 +544,7 @@ export const TerminalPanel = memo(function TerminalPanel() {
 
   // Load the selected workspace's terminal tabs so the tab strip can list
   // them. Nothing is created here: a workspace with no terminals shows
-  // none. The Claudette terminal row the backend keeps for every workspace
+  // none. The Owlroom terminal row the backend keeps for every workspace
   // stays out of the strip until a setup script (or the Agents panel)
   // reveals it.
   useEffect(() => {

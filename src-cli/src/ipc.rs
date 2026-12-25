@@ -7,13 +7,13 @@
 //! round trip — we don't keep the connection alive across calls
 //! because the CLI is short-lived and stateless.
 
-use claudette::rpc::{RpcError, RpcRequest, RpcResponse};
 use interprocess::local_socket::Name;
 use interprocess::local_socket::tokio::{Stream, prelude::*};
 #[cfg(unix)]
 use interprocess::local_socket::{GenericFilePath, ToFsName};
 #[cfg(windows)]
 use interprocess::local_socket::{GenericNamespaced, ToNsName};
+use owlroom::rpc::{RpcError, RpcRequest, RpcResponse};
 use serde::Serialize;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
@@ -155,7 +155,7 @@ mod uuid {
 
 #[cfg(test)]
 mod tests {
-    use claudette::rpc::{RpcError, RpcResponse};
+    use owlroom::rpc::{RpcError, RpcResponse};
 
     /// Regression: serde collapses a present `result: null` into
     /// `None` on `Option<Value>`, so the wire shapes "no result field"

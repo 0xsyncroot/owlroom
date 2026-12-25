@@ -137,7 +137,7 @@ pub struct AcpSessionOptions {
     pub mcp_config: Option<String>,
     pub workspace_env: Option<crate::env::WorkspaceEnv>,
     pub resolved_env: Option<crate::env_provider::ResolvedEnv>,
-    /// Chat identity for `claudette agent run`; `None` clears inherited vars.
+    /// Chat identity for `owlroom agent run`; `None` clears inherited vars.
     pub agent_identity: Option<crate::child_run::AgentIdentity>,
     /// Short-lived connectivity probe mode: skips auto-approve flags and never
     /// creates a session automatically.
@@ -338,7 +338,7 @@ impl AcpSession {
                 apply_antigravity_acp_env(&mut cmd, agy_uses_api_key(dirs::home_dir().as_deref()));
             }
             AcpDialect::Generic => {
-                // Never leak an outer Claudette MCP token into an ACP server's
+                // Never leak an outer Owlroom MCP token into an ACP server's
                 // environment (its shell commands would inherit it).
                 cmd.env_remove(crate::agent_mcp::server::ENV_TOKEN);
             }
@@ -864,7 +864,7 @@ impl AcpSession {
                     Err(broadcast::error::RecvError::Closed) => break,
                     Err(broadcast::error::RecvError::Lagged(n)) => {
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem,
                             dropped_events = n,
                             "broadcast lag — ACP per-turn receiver missed events"
@@ -1173,7 +1173,7 @@ impl AcpSession {
                 .cloned(),
             Err(err) => {
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     subsystem = self.dialect.log_subsystem(),
                     pid = self.pid,
                     config_id,
@@ -1313,7 +1313,7 @@ impl AcpSession {
                     }
                     Err(err) => {
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem = dialect.log_subsystem(),
                             pid,
                             error = %err,
@@ -1353,7 +1353,7 @@ impl AcpSession {
                             child_auth.as_deref(),
                         );
                         tracing::debug!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem,
                             pid,
                             line = %scrubbed,
@@ -1363,7 +1363,7 @@ impl AcpSession {
                     }
                     Err(err) => {
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem,
                             pid,
                             error = %err,
@@ -1524,7 +1524,7 @@ async fn route_acp_message(
                 }
                 Err(err) => {
                     tracing::warn!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         subsystem = dialect.log_subsystem(),
                         pid,
                         method = %request.method,

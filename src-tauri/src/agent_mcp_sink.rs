@@ -1,6 +1,6 @@
 //! Tauri-side glue for the agent MCP bridge.
 //!
-//! The bridge in `claudette::agent_mcp` is Tauri-free so it can be unit-tested
+//! The bridge in `owlroom::agent_mcp` is Tauri-free so it can be unit-tested
 //! against a mock sink. This module bridges its [`Sink`] trait to:
 //!   - SQLite: persists the file as an `Attachment` row with `origin = 'agent'`.
 //!   - Tauri events: emits `agent-attachment-created` so the frontend can
@@ -18,14 +18,14 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use base64::Engine;
-use claudette::agent_backend::AgentBackendRuntimeHarness;
-use claudette::agent_mcp::bridge::Sink;
-use claudette::agent_mcp::protocol::{BridgePayload, BridgeResponse};
-use claudette::agent_mcp::tools::interaction;
-use claudette::agent_mcp::tools::send_to_user::policy;
-use claudette::db::Database;
-use claudette::model::{AgentConclusion, Attachment, AttachmentOrigin};
-use claudette::scheduling::ScheduleTarget;
+use owlroom::agent_backend::AgentBackendRuntimeHarness;
+use owlroom::agent_mcp::bridge::Sink;
+use owlroom::agent_mcp::protocol::{BridgePayload, BridgeResponse};
+use owlroom::agent_mcp::tools::interaction;
+use owlroom::agent_mcp::tools::send_to_user::policy;
+use owlroom::db::Database;
+use owlroom::model::{AgentConclusion, Attachment, AttachmentOrigin};
+use owlroom::scheduling::ScheduleTarget;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
@@ -149,7 +149,7 @@ async fn handle_payload(
             media_type,
             caption,
         } => {
-            // The Claudette MCP server is now injected unconditionally so
+            // The Owlroom MCP server is now injected unconditionally so
             // its always-on scheduling tools reach every agent (see the
             // wiring in commands/chat/send.rs + remote_control.rs). The
             // "Agent Attachments" plugin toggle therefore can't gate the
@@ -165,7 +165,7 @@ async fn handle_payload(
                     return BridgeResponse::err(format!("open db: {err}"));
                 }
             };
-            if !claudette::agent_mcp::is_builtin_plugin_enabled(&db_for_gate, "send_to_user") {
+            if !owlroom::agent_mcp::is_builtin_plugin_enabled(&db_for_gate, "send_to_user") {
                 return BridgeResponse::err(
                     "The Agent Attachments plugin is disabled. Enable it in Settings → \
                      Plugins to deliver files inline."
@@ -187,7 +187,7 @@ async fn handle_payload(
         BridgePayload::HookEvent { input } => {
             if harness == AgentBackendRuntimeHarness::ClaudeCode
                 && let Some(update) =
-                    claudette::agent::subagent_tracking::claude_subagent_hook(&input)
+                    owlroom::agent::subagent_tracking::claude_subagent_hook(&input)
             {
                 crate::commands::chat::subagents::persist(
                     &app,
@@ -353,7 +353,7 @@ async fn ask_user(
 
 /// Block until the user returns a verdict on a `request_review` prompt. Renders
 /// through the existing `PlanApprovalCard` (keyed by `plan`); the
-/// `claudetteReview` marker on the input lets the frontend offer the
+/// `owlroomReview` marker on the input lets the frontend offer the
 /// approve / deny / suggest verdicts. Returns `{ verdict, note }`.
 async fn request_review(
     app: AppHandle,
@@ -406,7 +406,7 @@ async fn block_on_interactive(
     let state = app.state::<AppState>();
 
     // Register the pending control on the session so the existing card renders
-    // and the existing CLI responders (`claudette chat answer/approve-plan`)
+    // and the existing CLI responders (`owlroom chat answer/approve-plan`)
     // can resolve it too. Bail if the session vanished between turn start and
     // this tool call.
     {
@@ -440,8 +440,8 @@ async fn block_on_interactive(
         .await;
 
     // Surface to the UI like a CLI control request, but carry an `origin`
-    // discriminator so the frontend / `/claudette-debug` / anyone tailing the
-    // event stream can tell a Claudette MCP-tool prompt from a native
+    // discriminator so the frontend / `/owlroom-debug` / anyone tailing the
+    // event stream can tell an Owlroom MCP-tool prompt from a native
     // `AskUserQuestion` / `ExitPlanMode` (which omit these fields). `mcp_tool`
     // names the exact tool the agent called.
     let payload = serde_json::json!({
@@ -450,13 +450,13 @@ async fn block_on_interactive(
         "tool_use_id": tool_use_id,
         "tool_name": tool_name,
         "input": input,
-        "origin": "claudette_mcp",
+        "origin": "owlroom_mcp",
         "mcp_tool": mcp_tool,
     });
     let _ = app.emit("agent-permission-prompt", &payload);
 
     let attention_prompt =
-        claudette::factory::prompts::build_attention_prompt(&tool_use_id, tool_name, &input);
+        owlroom::factory::prompts::build_attention_prompt(&tool_use_id, tool_name, &input);
     crate::commands::factory::orchestrator::on_attention_prompt(
         app,
         chat_session_id,
@@ -465,10 +465,10 @@ async fn block_on_interactive(
 
     // One info-level line per invocation on a dedicated target. This is the
     // unambiguous "our tool ran, not the native one" signal: native controls
-    // log on `claudette::chat`, never here. Tail with
-    // `grep claudette::agent_mcp ~/.claudette/logs/claudette.<date>.log`.
+    // log on `owlroom::chat`, never here. Tail with
+    // `grep owlroom::agent_mcp ~/.owlroom/logs/owlroom.<date>.log`.
     tracing::info!(
-        target: "claudette::agent_mcp",
+        target: "owlroom::agent_mcp",
         mcp_tool = %mcp_tool,
         chat_session_id = %chat_session_id,
         tool_use_id = %tool_use_id,
@@ -482,7 +482,7 @@ async fn block_on_interactive(
     match rx.await {
         Ok(answer) => {
             tracing::info!(
-                target: "claudette::agent_mcp",
+                target: "owlroom::agent_mcp",
                 mcp_tool = %mcp_tool,
                 tool_use_id = %tool_use_id,
                 "MCP interactive prompt answered — resuming agent"
@@ -511,7 +511,7 @@ async fn block_on_interactive(
                 crate::commands::factory::orchestrator::on_attention_cleared(app, chat_session_id);
             }
             tracing::info!(
-                target: "claudette::agent_mcp",
+                target: "owlroom::agent_mcp",
                 mcp_tool = %mcp_tool,
                 tool_use_id = %tool_use_id,
                 "MCP interactive prompt cancelled (session stopped or reset)"
@@ -610,7 +610,7 @@ async fn present_conclusion(
     match Database::open(&db_path).and_then(|db| db.insert_agent_conclusion(&conclusion)) {
         Ok(()) => {
             tracing::info!(
-                target: "claudette::agent_mcp",
+                target: "owlroom::agent_mcp",
                 mcp_tool = "present_conclusion",
                 chat_session_id = %chat_session_id,
                 conclusion_id = %conclusion.id,
@@ -855,7 +855,7 @@ fn spawn_monitor_tailer(
                 .await
                 {
                     tracing::warn!(
-                        target: "claudette::scheduling",
+                        target: "owlroom::scheduling",
                         workspace_id = %workspace_id,
                         chat_session_id = %chat_session_id,
                         task_id = %task_id,

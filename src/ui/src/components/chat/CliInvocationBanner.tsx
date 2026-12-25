@@ -33,7 +33,7 @@ interface Props {
 export function CliInvocationBanner({ invocation, sessionId }: Props) {
   const { t } = useTranslation("chat");
   const storageKey = sessionId
-    ? `claudette.cliInvocationBanner.expanded:${sessionId}`
+    ? `owlroom.cliInvocationBanner.expanded:${sessionId}`
     : null;
 
   const [expanded, setExpanded] = useState<boolean>(() => {

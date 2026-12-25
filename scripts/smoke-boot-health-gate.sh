@@ -13,7 +13,7 @@
 #      install directory containing a deliberately-broken executable,
 #      and a "backup" directory containing a known-good replacement.
 #   2. Writes a boot-probation.json sentinel pointing at those paths.
-#   3. Invokes the claudette-app helper subcommand
+#   3. Invokes the owlroom-app helper subcommand
 #      (`--boot-rollback-helper <sentinel> <fake-parent-pid>`) directly
 #      against a parent PID that's already exited, so the helper goes
 #      straight from `wait_for_parent_exit` to the actual restore.
@@ -32,7 +32,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# 1. Build claudette-app once. We use a debug build because:
+# 1. Build owlroom-app once. We use a debug build because:
 #    - It keeps the test fast (release adds 2-3 minutes).
 #    - The helper subcommand has no debug-vs-release behavioral split.
 #
@@ -43,22 +43,22 @@ cd "$ROOT"
 #   3. Fall back to bare `cargo` so contributors without Nix can still run
 #      this smoke. They need a stable Rust toolchain in PATH already
 #      (which the README assumes for `cargo tauri dev` to work).
-echo "==> building claudette-app (debug)"
+echo "==> building owlroom-app (debug)"
 if [ -n "${IN_NIX_SHELL:-}" ]; then
-  cargo build -p claudette-tauri >/dev/null
+  cargo build -p owlroom-tauri >/dev/null
 elif command -v nix >/dev/null 2>&1; then
-  nix develop -c cargo build -p claudette-tauri >/dev/null
+  nix develop -c cargo build -p owlroom-tauri >/dev/null
 else
-  cargo build -p claudette-tauri >/dev/null
+  cargo build -p owlroom-tauri >/dev/null
 fi
-APP_BIN="$ROOT/target/debug/claudette-app"
+APP_BIN="$ROOT/target/debug/owlroom-app"
 if [ ! -x "$APP_BIN" ]; then
   echo "expected $APP_BIN to be executable" >&2
   exit 1
 fi
 
 # 2. Build a synthetic "install" + "backup" layout under a temp dir.
-TMP="$(mktemp -d -t claudette-boot-smoke.XXXXXX)"
+TMP="$(mktemp -d -t owlroom-boot-smoke.XXXXXX)"
 if [ "${KEEP_TMP:-0}" != "1" ]; then
   trap 'rm -rf "$TMP"' EXIT
 else
@@ -69,11 +69,11 @@ INSTALL_DIR="$TMP/install"
 BACKUP_DIR="$TMP/backups/0.23.0/install"
 mkdir -p "$DATA_DIR" "$INSTALL_DIR/Contents/MacOS" "$BACKUP_DIR/Contents/MacOS"
 
-# The "broken" install: an empty placeholder where claudette-app should
+# The "broken" install: an empty placeholder where owlroom-app should
 # live. The helper deletes the install dir wholesale before copying the
 # backup over it, so the contents here just need to exist for the
 # delete to be observable.
-echo "broken" > "$INSTALL_DIR/Contents/MacOS/claudette-app"
+echo "broken" > "$INSTALL_DIR/Contents/MacOS/owlroom-app"
 
 # The "good" backup: a real executable shell script (the helper does
 # `Command::new(executable_path).spawn()` after the copy, so the file
@@ -82,12 +82,12 @@ echo "broken" > "$INSTALL_DIR/Contents/MacOS/claudette-app"
 # child. We sentinel the body with a known marker so the smoke can
 # distinguish "restored from backup" from "still the original
 # broken file".
-cat > "$BACKUP_DIR/Contents/MacOS/claudette-app" <<'EOF'
+cat > "$BACKUP_DIR/Contents/MacOS/owlroom-app" <<'EOF'
 #!/bin/sh
 # RESTORED_BACKUP_MARKER
 exit 0
 EOF
-chmod +x "$BACKUP_DIR/Contents/MacOS/claudette-app"
+chmod +x "$BACKUP_DIR/Contents/MacOS/owlroom-app"
 echo "this came from the backup" > "$BACKUP_DIR/RESTORE_PROOF"
 
 SENTINEL="$DATA_DIR/boot-probation.json"
@@ -104,10 +104,10 @@ cat > "$SENTINEL" <<EOF
   "status": "rollback_in_progress",
   "failed_version": "0.24.0",
   "previous_version": "0.23.0",
-  "download_url": "https://example.invalid/Claudette-0.23.0.dmg",
+  "download_url": "https://example.invalid/Owlroom-0.23.0.dmg",
   "install_kind": "linux_app_image",
   "target_path": "$INSTALL_DIR",
-  "executable_path": "$INSTALL_DIR/Contents/MacOS/claudette-app",
+  "executable_path": "$INSTALL_DIR/Contents/MacOS/owlroom-app",
   "backup_path": "$BACKUP_DIR",
   "backup_error": null,
   "attempts": 1,
@@ -168,14 +168,14 @@ else
   fi
 fi
 
-if [ ! -x "$INSTALL_DIR/Contents/MacOS/claudette-app" ]; then
-  echo "  ✗ restored claudette-app is missing or not executable" >&2
+if [ ! -x "$INSTALL_DIR/Contents/MacOS/owlroom-app" ]; then
+  echo "  ✗ restored owlroom-app is missing or not executable" >&2
   fail=1
 else
-  if grep -q "RESTORED_BACKUP_MARKER" "$INSTALL_DIR/Contents/MacOS/claudette-app"; then
-    echo "  ✓ restored claudette-app body matches backup"
+  if grep -q "RESTORED_BACKUP_MARKER" "$INSTALL_DIR/Contents/MacOS/owlroom-app"; then
+    echo "  ✓ restored owlroom-app body matches backup"
   else
-    echo "  ✗ restored claudette-app body does not match backup" >&2
+    echo "  ✗ restored owlroom-app body does not match backup" >&2
     fail=1
   fi
 fi

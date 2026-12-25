@@ -3,10 +3,10 @@ use tauri::State;
 use crate::commands::agent_backends::load_backend_secret;
 use crate::state::AppState;
 use crate::usage::{self, ClaudeCodeUsage};
-use claudette::agent::{CodexAppServerOptions, CodexAppServerSession};
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendKind};
-use claudette::db::Database;
-use claudette::usage::{
+use owlroom::agent::{CodexAppServerOptions, CodexAppServerSession};
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendKind};
+use owlroom::db::Database;
+use owlroom::usage::{
     AccountUsageProvider, UsageSnapshot, anthropic_oauth, antigravity_account, codex_account,
     local_aggregate, openrouter,
 };
@@ -126,7 +126,7 @@ pub async fn get_session_usage(
     // OpenAI / Custom OpenAI / Ollama also default to the
     // `claude_code` harness for gateway translation, but they go to the
     // local-aggregate branch below — the meter shows tokens recorded
-    // by Claudette, not Anthropic OAuth quotas.
+    // by Owlroom, not Anthropic OAuth quotas.
     if is_claude_family(&backend.kind) {
         match anthropic_oauth::get_usage(&state.usage_cache).await {
             Ok(usage) => {
@@ -138,7 +138,7 @@ pub async fn get_session_usage(
             }
             Err(err) => {
                 tracing::debug!(
-                    target: "claudette::usage",
+                    target: "owlroom::usage",
                     error = %err,
                     "Claude subscription usage unavailable; falling back to local aggregate",
                 );
@@ -308,7 +308,7 @@ async fn refresh_codex_rate_limits(state: &AppState, model: Option<String>) -> b
         Ok(session) => session,
         Err(err) => {
             tracing::debug!(
-                target: "claudette::usage",
+                target: "owlroom::usage",
                 error = %err,
                 "Codex rate-limits prefetch failed at session start (auth not ready?)",
             );
@@ -321,9 +321,9 @@ async fn refresh_codex_rate_limits(state: &AppState, model: Option<String>) -> b
 
     // Best-effort shutdown — the session struct intentionally has no
     // `Drop` impl that kills the process, so we must call this here.
-    if let Err(stop_err) = claudette::agent::stop_agent_graceful(pid).await {
+    if let Err(stop_err) = owlroom::agent::stop_agent_graceful(pid).await {
         tracing::debug!(
-            target: "claudette::usage",
+            target: "owlroom::usage",
             pid,
             error = %stop_err,
             "failed to stop prefetch Codex app-server session",
@@ -341,7 +341,7 @@ async fn refresh_codex_rate_limits(state: &AppState, model: Option<String>) -> b
                     Database::open(&db_path).and_then(|db| db.save_codex_rate_limits(&snapshot))
                 {
                     tracing::warn!(
-                        target: "claudette::usage",
+                        target: "owlroom::usage",
                         error = %err,
                         "failed to persist Codex rate-limits prefetch snapshot",
                     );
@@ -358,7 +358,7 @@ async fn refresh_codex_rate_limits(state: &AppState, model: Option<String>) -> b
         }
         Err(err) => {
             tracing::debug!(
-                target: "claudette::usage",
+                target: "owlroom::usage",
                 error = %err,
                 "Codex rate-limits prefetch RPC failed; meter falls back to local aggregate",
             );

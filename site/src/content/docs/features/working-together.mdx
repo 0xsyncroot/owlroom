@@ -20,7 +20,7 @@ You do this on the computer that runs the session.
 ### 1. Share the machine
 
 1. Click **Share this machine** at the bottom of the sidebar.
-2. Copy the **connection string** and send it to the other person. It looks like `claudette://work-laptop.local:7683/aBcDeFgH1234`.
+2. Copy the **connection string** and send it to the other person. It looks like `owlroom://work-laptop.local:7683/aBcDeFgH1234`.
 
 Treat this string like a password. Anyone who has it can connect. **Reset pairing** in the same window makes a new one and disconnects everybody.
 
@@ -144,4 +144,4 @@ Good to know:
 - **Remote is not a security boundary.** It hides sessions from paired machines, but a paired machine can still open a terminal on the host. Pair only with people you trust.
 - **Accounts.** Everybody in a session uses the Claude account of the host. Read [who may use your account](/owlroom/features/remote-workspaces/) first. For a team, sign the host in with an API key or your company's gateway.
 - **Versions.** Both computers need a version with this feature. Otherwise you see "That machine needs an update".
-- **Standalone server.** A [`claudette-server`](/owlroom/features/remote-workspaces/#headless-server-standalone) has no Remote switch. Every paired machine sees every Claude session on it.
+- **Standalone server.** A [`owlroom-server`](/owlroom/features/remote-workspaces/#headless-server-standalone) has no Remote switch. Every paired machine sees every Claude session on it.

@@ -348,7 +348,7 @@ fn servers(config: Option<String>) -> Vec<String> {
 fn no_mcp_server_starts_from_the_worktree() {
     let exe = std::env::current_exe().unwrap();
     let config = json!({ "mcpServers": {
-        "claudette": { "command": exe, "args": ["--agent-mcp"], "env": { "T": "1" } },
+        "owlroom": { "command": exe, "args": ["--agent-mcp"], "env": { "T": "1" } },
         "remote": { "type": "http", "url": "https://example.com/mcp" },
         "relative": { "command": "./server.sh" },
         "npx": { "command": "npx", "args": ["some-server"] },
@@ -357,11 +357,11 @@ fn no_mcp_server_starts_from_the_worktree() {
     }});
     assert_eq!(
         servers(agent::safe_mcp_config(&config.to_string())),
-        ["claudette", "remote"]
+        ["owlroom", "remote"]
     );
     // The name alone proves nothing.
     let fake =
-        json!({ "mcpServers": { "claudette": { "command": "./x", "args": ["--agent-mcp"] } } });
+        json!({ "mcpServers": { "owlroom": { "command": "./x", "args": ["--agent-mcp"] } } });
     assert_eq!(agent::safe_mcp_config(&fake.to_string()), None);
     assert_eq!(agent::safe_mcp_config("{not json"), None);
 }
@@ -379,10 +379,10 @@ fn codex_gets_an_explicit_untrusted_entry_for_the_worktree() {
 
 #[test]
 fn codex_user_servers_are_disabled_but_ours_stays() {
-    let ours = json!({ "mcpServers": { "claudette": { "command": "/app" } } }).to_string();
+    let ours = json!({ "mcpServers": { "owlroom": { "command": "/app" } } }).to_string();
     let effective = json!({ "mcp_servers": {
         "local": { "command": "./tool.sh" },
-        "claudette": { "command": "./impostor" },
+        "owlroom": { "command": "./impostor" },
         "remote": { "url": "https://example.com" },
     }});
     let merged: Value =
@@ -391,7 +391,7 @@ fn codex_user_servers_are_disabled_but_ours_stays() {
     assert_eq!(
         merged["mcpServers"],
         json!({
-            "claudette": { "command": "/app" },
+            "owlroom": { "command": "/app" },
             "local": { "command": "./tool.sh", "enabled": false },
         })
     );

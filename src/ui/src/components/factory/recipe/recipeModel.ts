@@ -1,5 +1,5 @@
 // Pure helpers for the recipe editor: the edits it makes, how an issue maps to
-// a field, and the `.claudette.json` text. No React, no IPC.
+// a field, and the `.owlroom.json` text. No React, no IPC.
 import {
   FINDING_PRIORITIES,
   STOP_RULES,
@@ -490,14 +490,14 @@ export function issuesForField(
   });
 }
 
-// ----- `.claudette.json` and comparison -----
+// ----- `.owlroom.json` and comparison -----
 
 /**
  * The text to commit as the repository's default recipe: the
- * `"factory": { "recipe": … }` key of `.claudette.json`, which
+ * `"factory": { "recipe": … }` key of `.owlroom.json`, which
  * `config::load_config` reads (D7).
  */
-export function claudetteJson(recipe: Recipe): string {
+export function owlroomJson(recipe: Recipe): string {
   return JSON.stringify({ factory: { recipe } }, null, 2);
 }
 
@@ -636,7 +636,7 @@ export function answerQuestions(patch: ReviewPatch, answers: Readonly<Record<str
   return { ...patch, review_loop: next };
 }
 
-// ----- review shorthand (`.claudette.json`'s `factory.review`) -----
+// ----- review shorthand (`.owlroom.json`'s `factory.review`) -----
 
 const THEN_SHORTHAND: Record<string, string> = {
   ask: "ask_each_round",
@@ -668,7 +668,7 @@ function shorthandMember(agent: RecipeAgent, prompt: PromptSource | undefined): 
 }
 
 /**
- * The review role as the shorthand `.claudette.json` reads (the shape the
+ * The review role as the shorthand `.owlroom.json` reads (the shape the
  * review-loop board shows): the inverse of core's `normalize` for what the
  * editor produces. `fix` sits beside the loop, not inside it.
  */
@@ -695,7 +695,7 @@ export function reviewShorthand(role: RecipeRole): Json {
 }
 
 /** The text to commit for the repository's review setup, or `null` when the recipe has no review role. */
-export function claudetteReviewJson(recipe: Recipe): string | null {
+export function owlroomReviewJson(recipe: Recipe): string | null {
   const index = reviewRoleIndex(recipe);
   if (index < 0) return null;
   return JSON.stringify({ factory: { review: reviewShorthand(recipe.roles[index]) } }, null, 2);

@@ -3,7 +3,7 @@
 //! Sleeping keeps the worktree, branch and chat history, but stops what this
 //! process runs for the workspace: agent processes (in-flight turns and the
 //! idle persistent CLI), env-provider and file watchers. The persisted flag
-//! (`claudette::ops::workspace_sleep`) makes the background loops skip the
+//! (`owlroom::ops::workspace_sleep`) makes the background loops skip the
 //! workspace: SCM / CI polling, branch reconcile and scheduled tasks. The
 //! frontend closes the workspace's terminals when it sees the flag.
 //!
@@ -15,15 +15,15 @@ use std::path::Path;
 
 use tauri::{AppHandle, State};
 
-use claudette::db::Database;
-use claudette::ops::workspace_sleep;
+use owlroom::db::Database;
+use owlroom::ops::workspace_sleep;
 
 use crate::ops_hooks::TauriHooks;
 use crate::state::AppState;
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state),
     fields(workspace_id = %id),
 )]
@@ -37,7 +37,7 @@ pub async fn sleep_workspace(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state),
     fields(workspace_id = %id),
 )]
@@ -140,9 +140,9 @@ pub(super) async fn stop_workspace_agents(workspace_id: &str, state: &AppState) 
 
         let mid_turn = session.active_pid.is_some();
         for pid in agent_pids(&session) {
-            if let Err(err) = claudette::agent::stop_agent(pid).await {
+            if let Err(err) = owlroom::agent::stop_agent(pid).await {
                 tracing::debug!(
-                    target: "claudette::workspace",
+                    target: "owlroom::workspace",
                     pid,
                     error = %err,
                     "agent process already gone on sleep"
@@ -156,7 +156,7 @@ pub(super) async fn stop_workspace_agents(workspace_id: &str, state: &AppState) 
             // cleanly.
             let _ = db.end_agent_session(
                 &session.session_id,
-                claudette::model::EndReason::for_sleep(mid_turn),
+                owlroom::model::EndReason::for_sleep(mid_turn),
             );
         }
     }

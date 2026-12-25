@@ -10,11 +10,11 @@ use std::path::Path;
 use std::process::{Child, ChildStdout, Stdio};
 use std::time::{Duration, Instant};
 
-use claudette::db::Database;
-use claudette::model::Repository;
-use claudette::transport::Transport;
-use claudette::transport::ws::WebSocketTransport;
 use common::{call, event, request, see};
+use owlroom::db::Database;
+use owlroom::model::Repository;
+use owlroom::transport::Transport;
+use owlroom::transport::ws::WebSocketTransport;
 use serde_json::{Value, json};
 
 /// An interactive program that reports its start like `claude` does, and
@@ -67,17 +67,17 @@ impl Machine {
             vec!["init", "-q", "-b", "main"],
             [&identity[..], &commit[..]].concat(),
         ] {
-            let mut git = claudette::process::std_command("git");
+            let mut git = owlroom::process::std_command("git");
             let done = git.args(args).current_dir(at("repo")).status().unwrap();
             assert!(done.success());
         }
-        Database::open(&at("data").join("claudette.db"))
+        Database::open(&at("data").join("owlroom.db"))
             .unwrap()
             .insert_repository(&repository(&at("repo")))
             .unwrap();
 
         let path = format!("{}:/usr/local/bin:/usr/bin:/bin", at("bin").display());
-        let mut server = claudette::process::std_command(env!("CARGO_BIN_EXE_claudette-server"))
+        let mut server = owlroom::process::std_command(env!("CARGO_BIN_EXE_owlroom-server"))
             .args(["--port", "0", "--bind", "127.0.0.1", "--no-mdns"])
             .arg("--config")
             .arg(at("server.toml"))
@@ -86,8 +86,8 @@ impl Machine {
             .env("PATH", path)
             .env("SHELL", "/bin/sh")
             .env("HOME", at("home"))
-            .env("CLAUDETTE_HOME", at("home"))
-            .env("CLAUDETTE_DATA_DIR", at("data"))
+            .env("OWLROOM_HOME", at("home"))
+            .env("OWLROOM_DATA_DIR", at("data"))
             .env("CLAUDE_CONFIG_DIR", at("home").join("claude"))
             .env("FAKE_DIR", dir.path())
             .stdout(Stdio::piped())
@@ -99,7 +99,7 @@ impl Machine {
         let address = lines
             .by_ref()
             .map(|line| line.unwrap())
-            .find_map(|line| Some(line.trim().strip_prefix("claudette://")?.to_string()))
+            .find_map(|line| Some(line.trim().strip_prefix("owlroom://")?.to_string()))
             .unwrap_or_else(|| panic!("{}", std::fs::read_to_string(at("errors")).unwrap()));
         let (host, token) = address.split_once('/').unwrap();
         Self {
@@ -168,7 +168,7 @@ impl Drop for Machine {
 }
 
 fn signal(name: &str, pid: &str) -> bool {
-    let mut kill = claudette::process::std_command("kill");
+    let mut kill = owlroom::process::std_command("kill");
     let kill = kill.args([name, pid]).stderr(Stdio::null());
     kill.status().unwrap().success()
 }
@@ -330,7 +330,7 @@ async fn two_people_read_one_chat() {
     })
     .await;
     // Its transcript is another one than none, so everyone opens it again.
-    let new = |e: &claudette::transport::ServerEvent| {
+    let new = |e: &owlroom::transport::ServerEvent| {
         e.event == "claude-session-chat" && e.payload["epoch"] != page["epoch"]
     };
     // It may have come with the same event.
@@ -351,7 +351,7 @@ async fn two_people_read_one_chat() {
     });
     machine.claude_writes(&answer);
     let shows = |text: &'static str| {
-        move |e: &claudette::transport::ServerEvent| {
+        move |e: &owlroom::transport::ServerEvent| {
             let all = e.payload["upserts"].as_array();
             e.event == "claude-session-chat"
                 && all.is_some_and(|all| all.iter().any(|one| one["text"] == text))
@@ -390,10 +390,7 @@ async fn two_people_read_one_chat() {
         "chat_session_id": id, "ask_id": "gone", "answer": { "type": "allow" },
     });
     let late = request(&mai, "answer_claude_ask", late).await;
-    assert_eq!(
-        late.unwrap_err(),
-        claudette::claude_sessions::chat::ASK_OVER
-    );
+    assert_eq!(late.unwrap_err(), owlroom::claude_sessions::chat::ASK_OVER);
 
     // Binh leaves, Mai still watches.
     call(&binh, "leave_claude_chat", of(&id)).await;
@@ -410,7 +407,7 @@ async fn two_people_read_one_chat() {
 }
 
 fn now() -> String {
-    let mut date = claudette::process::std_command("date");
+    let mut date = owlroom::process::std_command("date");
     let date = date.args(["-u", "+%Y-%m-%dT%H:%M:%SZ"]).output().unwrap();
     String::from_utf8(date.stdout).unwrap().trim().to_string()
 }

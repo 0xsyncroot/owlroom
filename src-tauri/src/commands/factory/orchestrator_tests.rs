@@ -4,12 +4,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use claudette::db::Database;
-use claudette::factory::orchestration::{self as orch, TurnEnd};
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::runs::{self, PlanRun, RunOutcome};
-use claudette::factory::state::{self as fstate, NewFactory, NewTask};
-use claudette::model::{
+use owlroom::db::Database;
+use owlroom::factory::orchestration::{self as orch, TurnEnd};
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::runs::{self, PlanRun, RunOutcome};
+use owlroom::factory::state::{self as fstate, NewFactory, NewTask};
+use owlroom::model::{
     AgentStatus, BlockingFinding, Factory, FactoryEventKind, FactoryPermissions, FactoryRun,
     FactoryTask, Repository, RoleKind, RunStatus, TaskStage, Workspace, WorkspaceStatus,
 };
@@ -60,7 +60,7 @@ fn workspace(id: &str) -> Workspace {
         id: id.into(),
         repository_id: "r1".into(),
         name: id.into(),
-        branch_name: format!("claudette/{id}"),
+        branch_name: format!("owlroom/{id}"),
         worktree_path: Some(format!("/tmp/{id}")),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -70,7 +70,7 @@ fn workspace(id: &str) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
@@ -79,11 +79,11 @@ fn fx() -> Fx {
 }
 
 fn fx_with_delivery(
-    delivery_mode: Option<claudette::model::DeliveryMode>,
+    delivery_mode: Option<owlroom::model::DeliveryMode>,
     integration_branch: Option<&str>,
 ) -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&repo("r1", &dir.path().to_string_lossy()))
         .unwrap();
@@ -611,7 +611,7 @@ async fn a_stuck_send_holds_a_stop_up_only_until_the_limit() {
 /// worker's scheduling calls do not.
 #[tokio::test]
 async fn a_reviewer_cannot_schedule_wakeups_or_routines() {
-    use claudette::agent_mcp::protocol::BridgePayload as P;
+    use owlroom::agent_mcp::protocol::BridgePayload as P;
     let f = fx();
     let (task, worker) = ready_for_review(&f).await;
     let reviewer = review(&f, &task).await.unwrap().remove(0);
@@ -652,7 +652,7 @@ async fn a_reviewer_cannot_schedule_wakeups_or_routines() {
         None
     );
     // An unreadable database refuses.
-    let bad = f.path.join("no-such-dir").join("claudette.db");
+    let bad = f.path.join("no-such-dir").join("owlroom.db");
     assert!(scheduling_refusal(&scheduling[2], &bad, &worker.chat_session_id).is_some());
 }
 
@@ -685,7 +685,7 @@ fn the_bridge_refuses_scheduling_before_handling_any_payload() {
 /// owner messages the lead. One note records the hold.
 #[tokio::test]
 async fn an_owner_stop_in_the_lead_tab_holds_wakes_until_the_owner_writes() {
-    use claudette::factory::lead_hold;
+    use owlroom::factory::lead_hold;
     let f = fx();
     f.fake.set_idle(&f.lead_session);
     on_user_stop_with(&f.host, &f.lead_session).await;
@@ -750,7 +750,7 @@ async fn an_owner_stop_in_the_lead_tab_holds_wakes_until_the_owner_writes() {
 /// orchestrator's stop. The owner's composer send (no scope) releases.
 #[tokio::test]
 async fn only_the_owners_own_send_or_stop_touches_the_hold() {
-    use claudette::factory::lead_hold::wakes_held;
+    use owlroom::factory::lead_hold::wakes_held;
     let f = fx();
     let held = || wakes_held(&f.db(), &f.factory.id).unwrap();
     // Stops that are not the owner's hold nothing.
@@ -838,10 +838,10 @@ async fn a_wake_racing_an_owner_stop_stays_pending() {
         Box::pin(async move {
             let db = Database::open(host.db_path()).unwrap();
             let factory = fstate::get_factory(&db, &fid).unwrap();
-            claudette::factory::lead_hold::hold_wakes(&db, &factory).unwrap();
+            owlroom::factory::lead_hold::hold_wakes(&db, &factory).unwrap();
         })
     }));
-    assert!(!claudette::factory::lead_hold::wakes_held(&f.db(), &f.factory.id).unwrap());
+    assert!(!owlroom::factory::lead_hold::wakes_held(&f.db(), &f.factory.id).unwrap());
     let d = wake::deliver_with(&f.host, &f.factory.id).await.unwrap();
     assert_eq!(d, Delivery::Held);
     assert!(f.lead_sends().is_empty());
@@ -905,7 +905,7 @@ async fn a_stop_in_a_worker_tab_does_not_hold_the_leads_wakes() {
     let f = fx();
     let (_task, worker) = f.spawned("t").await;
     on_user_stop_with(&f.host, &worker.chat_session_id).await;
-    assert!(!claudette::factory::lead_hold::wakes_held(&f.db(), &f.factory.id).unwrap());
+    assert!(!owlroom::factory::lead_hold::wakes_held(&f.db(), &f.factory.id).unwrap());
 }
 
 #[test]
@@ -937,7 +937,7 @@ fn owner_sends_and_resume_release_held_wakes() {
     let manage = include_str!("manage.rs");
     let resume = between(manage, "pub(crate) fn resume_factory_with<", "\n}\n");
     let released = resume
-        .find("claudette::factory::lead_hold::release_wakes(&db, &factory, \"resume\")")
+        .find("owlroom::factory::lead_hold::release_wakes(&db, &factory, \"resume\")")
         .expect("resume releases held wakes");
     assert!(released < resume.find("host.wake_lead(factory_id);").unwrap());
 }
@@ -1414,7 +1414,7 @@ async fn the_reminder_is_not_sent_again_after_a_restart() {
 
 #[tokio::test]
 async fn a_result_then_an_exit_is_one_turn_end() {
-    use claudette::agent::{AgentEvent, StreamEvent};
+    use owlroom::agent::{AgentEvent, StreamEvent};
     let f = fx();
     let (_task, worker) = f.spawned("t").await;
     let mut observer = TurnObserver::default();
@@ -1622,7 +1622,7 @@ async fn a_flapping_run_wakes_the_lead_once() {
     let f = fx();
     let (_task, worker) = f.spawned("t").await;
     let flip = |needs| {
-        claudette::factory::orchestration::set_attention(&f.db(), &worker.run.id, needs)
+        owlroom::factory::orchestration::set_attention(&f.db(), &worker.run.id, needs)
             .unwrap()
             .unwrap();
     };
@@ -1840,7 +1840,7 @@ async fn the_supervisor_does_nothing_without_open_factories() {
     let (_task, worker) = f.spawned("t").await;
     runs::settle_run(&f.db(), &worker.run.id, RunOutcome::TimedOut).unwrap();
     // Completing settles the lead run with the factory (D22).
-    claudette::factory::lead::complete_factory_with_lead(&f.db(), &f.factory.id).unwrap();
+    owlroom::factory::lead::complete_factory_with_lead(&f.db(), &f.factory.id).unwrap();
     let quiet = FakeHost::new(&f.path);
     supervisor::startup(&quiet.host(), chrono::Utc::now()).await;
     supervisor::tick(
@@ -1865,22 +1865,19 @@ async fn factory_sessions_get_their_run_in_the_environment() {
     );
     let get = |k: &str| vars.iter().find(|(n, _)| *n == k).map(|(_, v)| v.as_str());
     assert_eq!(
-        get("CLAUDETTE_SESSION_ID"),
+        get("OWLROOM_SESSION_ID"),
         Some(worker.chat_session_id.as_str())
     );
-    assert_eq!(get("CLAUDETTE_FACTORY_ID"), Some(f.factory.id.as_str()));
-    assert_eq!(
-        get("CLAUDETTE_FACTORY_RUN_ID"),
-        Some(worker.run.id.as_str())
-    );
-    assert_eq!(get("CLAUDETTE_FACTORY_ROLE"), Some("implement-routine"));
+    assert_eq!(get("OWLROOM_FACTORY_ID"), Some(f.factory.id.as_str()));
+    assert_eq!(get("OWLROOM_FACTORY_RUN_ID"), Some(worker.run.id.as_str()));
+    assert_eq!(get("OWLROOM_FACTORY_ROLE"), Some("implement-routine"));
     let plain = session_env_vars(
         &factory_session(&db, "some-session").unwrap(),
         "some-session",
     );
     assert_eq!(
         plain,
-        vec![("CLAUDETTE_SESSION_ID", "some-session".to_string())]
+        vec![("OWLROOM_SESSION_ID", "some-session".to_string())]
     );
 }
 
@@ -1894,7 +1891,7 @@ fn worker_workspace_names_pass_the_name_validator() {
         let name = worker_workspace_name(factory, task);
         assert_eq!(name, want);
         assert!(
-            claudette::workspace_alloc::is_valid_workspace_name(&name),
+            owlroom::workspace_alloc::is_valid_workspace_name(&name),
             "{name}"
         );
     }
@@ -1904,7 +1901,7 @@ fn worker_workspace_names_pass_the_name_validator() {
 fn every_orchestrator_code_is_distinct_from_the_core_codes() {
     for code in codes::ALL {
         assert!(
-            !claudette::factory::FactoryError::CODES.contains(code),
+            !owlroom::factory::FactoryError::CODES.contains(code),
             "{code}"
         );
     }
@@ -2112,7 +2109,7 @@ fn every_non_owner_entry_is_scoped() {
     )));
 }
 
-/// A standalone `claudette-server` runs its own agents, outside this app:
+/// A standalone `owlroom-server` runs its own agents, outside this app:
 /// a factory run whose turns run there has no live agent here, so the
 /// supervisor settles it `session_gone` on its next tick (documented).
 #[tokio::test]
@@ -2539,7 +2536,7 @@ async fn a_fix_round_after_the_workspace_was_archived_restores_it_on_its_branch(
 }
 
 async fn git(dir: &std::path::Path, args: &[&str]) -> String {
-    let out = claudette::process::command("git")
+    let out = owlroom::process::command("git")
         .args(args)
         .current_dir(dir)
         .output()
@@ -2760,10 +2757,10 @@ async fn a_fix_round_adopts_a_worktree_that_survived_the_archive() {
             Some(&path.to_string_lossy()),
         )
         .unwrap();
-    claudette::ops::workspace::archive(
+    owlroom::ops::workspace::archive(
         &mut f.db(),
-        &claudette::ops::NoopHooks,
-        claudette::ops::workspace::ArchiveParams {
+        &owlroom::ops::NoopHooks,
+        owlroom::ops::workspace::ArchiveParams {
             workspace_id: &worker.workspace_id,
             delete_branch: false,
         },
@@ -3121,14 +3118,14 @@ async fn a_deleted_lead_session_opens_one_owner_action_and_then_stays_quiet() {
     }
     assert!(f.lead_sends().is_empty());
     let actions =
-        claudette::factory::journal::list_open_owner_actions(&f.db(), &f.factory.id).unwrap();
+        owlroom::factory::journal::list_open_owner_actions(&f.db(), &f.factory.id).unwrap();
     assert_eq!(actions.len(), 1);
     assert_eq!(f.pending_items(), 1, "the item stays pending");
 }
 
 #[tokio::test]
 async fn finishing_a_turn_reads_the_sessions_attention_and_reports_once() {
-    use claudette::agent::{AgentEvent, StreamEvent};
+    use owlroom::agent::{AgentEvent, StreamEvent};
     let f = fx();
     let (_a, asking) = f.spawned("a").await;
     let (_b, done) = f.spawned("b").await;
@@ -3253,7 +3250,7 @@ fn every_consumer_in_send_gets_the_capped_level() {
         "permission_level.as_deref()",
         &[
             "tools_for_level(level)",
-            "CodexPermissionLevel::from_claudette_level(level)",
+            "CodexPermissionLevel::from_owlroom_level(level)",
             "review_session: level == \"review\"",
         ],
     );
@@ -3269,7 +3266,7 @@ fn antigravity_review_flag_comes_from_the_capped_level() {
     let compact: String = body.split_whitespace().collect();
     assert!(
         compact.contains(
-            "review_session:claudette::agent::review_gate::is_review_session(codex_permission_level_for_persistent"
+            "review_session:owlroom::agent::review_gate::is_review_session(codex_permission_level_for_persistent"
         ),
         "the Antigravity review flag is not derived from the level"
     );
@@ -3278,7 +3275,7 @@ fn antigravity_review_flag_comes_from_the_capped_level() {
     let acp_compact: String = acp_body.split_whitespace().collect();
     assert!(
         acp_compact.contains(
-            "review_session:claudette::agent::review_gate::is_review_session(codex_permission_level_for_persistent"
+            "review_session:owlroom::agent::review_gate::is_review_session(codex_permission_level_for_persistent"
         ),
         "the generic ACP review flag is not derived from the level"
     );
@@ -3404,7 +3401,7 @@ fn set_reviewers(
     fallback: &[&str],
     permission: &str,
 ) {
-    let agent = |b: &str| claudette::model::RecipeAgent {
+    let agent = |b: &str| owlroom::model::RecipeAgent {
         backend_id: Some(b.into()),
         model: Some(format!("{b}-model")),
         effort: None,
@@ -3414,7 +3411,7 @@ fn set_reviewers(
     for role in &mut factory.recipe.roles {
         if role.kind == RoleKind::Review {
             role.agents = agents.iter().map(|b| agent(b)).collect();
-            role.merge = merge.map(|b| claudette::model::RecipeMerge {
+            role.merge = merge.map(|b| owlroom::model::RecipeMerge {
                 agent: agent(b),
                 prompt: Default::default(),
             });
@@ -3494,7 +3491,7 @@ async fn two_reviewers_fan_out_then_one_merge_run_and_one_wake() {
         f.fake.count(|c| matches!(c, Call::CreateSession { name, .. } if name == "Review · Codex (codex-model)" || name == "Review · Antigravity (antigravity-model)")),
         2
     );
-    let groups = claudette::factory::review_merge::groups(&f.db(), &f.factory.id).unwrap();
+    let groups = owlroom::factory::review_merge::groups(&f.db(), &f.factory.id).unwrap();
     assert_eq!(groups.len(), 1);
     assert_eq!(groups[0].members.len(), 2);
 
@@ -3544,7 +3541,7 @@ async fn two_reviewers_fan_out_then_one_merge_run_and_one_wake() {
     assert!(prompt.contains(&format!(r#""id":"{id}""#)), "{prompt}");
     // It is the id the merging note recorded for the accounting check.
     let recorded =
-        claudette::factory::review_merge::accounting::stamped_sources(&f.db(), &merge).unwrap();
+        owlroom::factory::review_merge::accounting::stamped_sources(&f.db(), &merge).unwrap();
     let recorded: Vec<String> = recorded.unwrap().into_iter().map(|s| s.id).collect();
     assert_eq!(recorded, [id]);
     assert!(
@@ -3777,7 +3774,7 @@ async fn a_merge_run_that_fails_to_start_tells_the_lead() {
     })
     .await;
     // With the merge failed, the members speak for the group again.
-    let summary = claudette::factory::status::factory_status(&f.db(), &f.factory.id)
+    let summary = owlroom::factory::status::factory_status(&f.db(), &f.factory.id)
         .unwrap()
         .stages
         .into_iter()
@@ -3786,7 +3783,7 @@ async fn a_merge_run_that_fails_to_start_tells_the_lead() {
         .unwrap();
     assert_eq!(
         summary.latest_review_verdict,
-        Some(claudette::model::ReviewVerdict::Approve)
+        Some(owlroom::model::ReviewVerdict::Approve)
     );
 }
 
@@ -3797,7 +3794,7 @@ async fn a_single_agent_review_makes_no_group() {
     let reviews = review(&f, &task).await.unwrap();
     assert_eq!(reviews.len(), 1);
     assert!(
-        claudette::factory::review_merge::groups(&f.db(), &f.factory.id)
+        owlroom::factory::review_merge::groups(&f.db(), &f.factory.id)
             .unwrap()
             .is_empty()
     );
@@ -3819,7 +3816,7 @@ async fn each_reviewer_session_is_named_for_and_set_to_its_own_agent() {
     let mut factory = fstate::get_factory(&f.db(), &f.factory.id).unwrap();
     for role in &mut factory.recipe.roles {
         if role.kind == RoleKind::Review {
-            let on = |b: &str| claudette::model::RecipeAgent {
+            let on = |b: &str| owlroom::model::RecipeAgent {
                 backend_id: Some(b.into()),
                 ..Default::default()
             };
@@ -3840,7 +3837,7 @@ async fn each_reviewer_session_is_named_for_and_set_to_its_own_agent() {
         assert_eq!(session.name, name, "no doubled `Review · Review`");
         // A null model is the backend's default, never the app's.
         assert_eq!(
-            claudette::factory::session_identity::read_selection(&db, &r.chat_session_id).unwrap(),
+            owlroom::factory::session_identity::read_selection(&db, &r.chat_session_id).unwrap(),
             Some((backend.to_string(), format!("{backend}-default"))),
             "the selection the chat UI reads is the run's backend"
         );
@@ -3861,7 +3858,7 @@ async fn a_reviewer_session_with_an_explicit_model_is_set_to_that_model() {
         .unwrap();
     assert_eq!(session.name, "Review · Codex (codex-model)");
     assert_eq!(
-        claudette::factory::session_identity::read_selection(&db, &reviews[0].chat_session_id)
+        owlroom::factory::session_identity::read_selection(&db, &reviews[0].chat_session_id)
             .unwrap(),
         Some(("codex".into(), "codex-model".into()))
     );
@@ -3954,7 +3951,7 @@ async fn the_group_is_sealed_at_full_size_before_any_member_spawns() {
         let (record, factory_id) = (record.clone(), factory_id.clone());
         Box::pin(async move {
             let db = Database::open(host.db_path()).unwrap();
-            let groups = claudette::factory::review_merge::groups(&db, &factory_id).unwrap();
+            let groups = owlroom::factory::review_merge::groups(&db, &factory_id).unwrap();
             let sealed = groups.first().map_or(0, |g| g.members.len());
             record.lock().unwrap().get_or_insert(sealed);
         })
@@ -4272,7 +4269,7 @@ async fn a_group_left_open_when_its_factory_completed_resolves_at_launch_without
         )
         .unwrap();
     }
-    claudette::factory::lead::complete_factory_with_lead(&f.db(), &f.factory.id).unwrap();
+    owlroom::factory::lead::complete_factory_with_lead(&f.db(), &f.factory.id).unwrap();
     let restarted = FakeHost::new(&f.path);
     supervisor::startup(&restarted.host(), chrono::Utc::now()).await;
     assert!(runs_of(&f, RoleKind::MergeReview).is_empty());
@@ -4295,7 +4292,7 @@ async fn a_group_left_open_when_its_factory_completed_resolves_at_launch_without
         "merge_refused"
     );
     // Rule 1: the worst member verdict is the task's.
-    let summary = claudette::factory::status::factory_status(&f.db(), &f.factory.id)
+    let summary = owlroom::factory::status::factory_status(&f.db(), &f.factory.id)
         .unwrap()
         .stages
         .into_iter()
@@ -4304,7 +4301,7 @@ async fn a_group_left_open_when_its_factory_completed_resolves_at_launch_without
         .unwrap();
     assert_eq!(
         summary.latest_review_verdict,
-        Some(claudette::model::ReviewVerdict::ChangesRequested)
+        Some(owlroom::model::ReviewVerdict::ChangesRequested)
     );
 }
 
@@ -4317,7 +4314,7 @@ async fn a_round_refused_by_its_gates_leaves_no_group_behind() {
     let err = review(&f, &task).await.unwrap_err();
     assert_eq!(err.code, "task_has_active_run");
     assert!(
-        claudette::factory::review_merge::groups(&f.db(), &f.factory.id)
+        owlroom::factory::review_merge::groups(&f.db(), &f.factory.id)
             .unwrap()
             .is_empty()
     );
@@ -4348,7 +4345,7 @@ async fn a_round_refused_by_its_gates_leaves_no_group_behind() {
         let err = review(&f, &task).await.unwrap_err();
         assert_eq!(err.code, "spawn_refused", "{gate}");
         assert!(
-            claudette::factory::review_merge::groups(&f.db(), &f.factory.id)
+            owlroom::factory::review_merge::groups(&f.db(), &f.factory.id)
                 .unwrap()
                 .is_empty(),
             "{gate}"
@@ -4450,7 +4447,7 @@ fn every_send_binds_a_session_its_factory_read_finds_a_run_in() {
     assert!(code.contains(
         "letfactory_session=crate::commands::factory::orchestrator::factory_session(&db,&chat_session_id)?;crate::commands::factory::orchestrator::note_factory_session(&factory_session,&chat_session_id,);"
     ));
-    let m = claudette::factory::membership::Membership::default();
+    let m = owlroom::factory::membership::Membership::default();
     m.load_with(|| Ok(Default::default())).unwrap();
     note_factory_session_in(&m, &Default::default(), "plain");
     assert!(!m.may_have_run("plain"), "a session with no run stays out");
@@ -4465,7 +4462,7 @@ async fn a_stop_in_a_session_outside_the_membership_holds_nothing() {
         .runtime()
         .membership
         .load_with(|| {
-            Ok(claudette::factory::membership::MembershipSnapshot {
+            Ok(owlroom::factory::membership::MembershipSnapshot {
                 open_factory: true,
                 any_run: true,
                 run_sessions: Vec::new(),
@@ -4473,12 +4470,12 @@ async fn a_stop_in_a_session_outside_the_membership_holds_nothing() {
         })
         .unwrap();
     on_user_stop_with(&f.host, &f.lead_session).await;
-    assert!(!claudette::factory::lead_hold::wakes_held(&f.db(), &f.factory.id).unwrap());
+    assert!(!owlroom::factory::lead_hold::wakes_held(&f.db(), &f.factory.id).unwrap());
     // As a member, the same Stop holds them.
     // Skipped only until the next refresh: then the same Stop holds them.
     f.host.runtime().membership.refresh(&f.db()).unwrap();
     on_user_stop_with(&f.host, &f.lead_session).await;
-    assert!(claudette::factory::lead_hold::wakes_held(&f.db(), &f.factory.id).unwrap());
+    assert!(owlroom::factory::lead_hold::wakes_held(&f.db(), &f.factory.id).unwrap());
 }
 
 #[tokio::test]
@@ -4564,8 +4561,8 @@ async fn a_creation_reopens_the_tick_at_once() {
 
 #[test]
 fn tools_list_opens_no_database_until_a_factory_run_exists() {
-    use claudette::factory::membership::Membership;
-    let missing = std::path::Path::new("/nonexistent/claudette-t16/claudette.db");
+    use owlroom::factory::membership::Membership;
+    let missing = std::path::Path::new("/nonexistent/owlroom-t16/owlroom.db");
     let empty = Membership::default();
     empty.load_with(|| Ok(Default::default())).unwrap();
     let r = crate::commands::factory::agent_tools::list_with(&empty, missing, "s");
@@ -4581,7 +4578,7 @@ fn tools_list_opens_no_database_until_a_factory_run_exists() {
 #[tokio::test]
 async fn integration_branch_workers_reviewers_and_restarts_target_integration_branch() {
     let f = fx_with_delivery(
-        Some(claudette::model::DeliveryMode::IntegrationBranch),
+        Some(owlroom::model::DeliveryMode::IntegrationBranch),
         Some("feat/release"),
     );
     let task = f.task("Implement endpoint");

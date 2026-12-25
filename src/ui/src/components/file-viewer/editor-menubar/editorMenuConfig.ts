@@ -78,7 +78,7 @@ export interface EditorMenuContext {
   wordWrap: boolean;
   lineNumbers: boolean;
   minimap: boolean;
-  /** Lookup for the display string of a registered Claudette hotkey
+  /** Lookup for the display string of a registered Owlroom hotkey
    *  (e.g. `global.close-tab` → `"⌘W"`). Returns null when no binding
    *  is set. Use `nativeShortcut` for shortcuts owned by Monaco itself. */
   getHotkeyHint: (actionId: HotkeyActionId) => string | null;

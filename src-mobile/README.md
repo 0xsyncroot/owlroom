@@ -1,6 +1,6 @@
-# claudette-mobile
+# owlroom-mobile
 
-The Owlroom iOS / Android client. Thin WSS remote-control app — it pairs with a running Owlroom desktop or headless `claudette-server` and drives chat sessions over the same wire protocol the desktop's Remote Workspaces feature uses.
+The Owlroom iOS / Android client. Thin WSS remote-control app — it pairs with a running Owlroom desktop or headless `owlroom-server` and drives chat sessions over the same wire protocol the desktop's Remote Workspaces feature uses.
 
 ## Status
 
@@ -33,7 +33,7 @@ cargo tauri ios dev
 cargo tauri ios dev --host
 
 # Desktop fallback for fast UI iteration (no Xcode needed):
-cargo tauri dev --bin claudette-mobile
+cargo tauri dev --bin owlroom-mobile
 ```
 
 The desktop fallback boots the same webview in a 390×844 window so you can iterate on the mobile UI without an Xcode round-trip. It's not a substitute for on-device testing (camera, Keychain, safe-area insets all behave differently) but it's much faster for layout work.
@@ -42,14 +42,14 @@ The desktop fallback boots the same webview in a 390×844 window so you can iter
 
 | Path | What's there |
 |---|---|
-| `Cargo.toml` | Crate manifest. Depends on `claudette` with `default-features = false` so the agent runtime / Pi sidecar / heavy bits stay out of the mobile binary. |
+| `Cargo.toml` | Crate manifest. Depends on `owlroom` with `default-features = false` so the agent runtime / Pi sidecar / heavy bits stay out of the mobile binary. |
 | `build.rs` | `tauri-build` invocation. |
 | `src/lib.rs` | Tauri runtime entry. The `#[tauri::mobile_entry_point]` macro exposes a FFI symbol the Swift / JNI wrappers launch. |
-| `src/main.rs` | Desktop-fallback entry point — `cargo tauri dev --bin claudette-mobile`. |
+| `src/main.rs` | Desktop-fallback entry point — `cargo tauri dev --bin owlroom-mobile`. |
 | `src/state.rs` | `ConnectionManager` holding active `Transport` instances per paired server. |
 | `src/storage.rs` | Persistence for paired-server records (`SavedConnection`) in the app data dir. |
 | `src/commands.rs` | Tauri-invokable commands — `version`, `pair_with_connection_string`, `list_saved_connections`, `connect_saved`, `send_rpc`, `forget_connection`, plus the per-connection event forwarder. |
-| `tauri.conf.json` | Tauri config — bundle identifier `dev.claudette.mobile`, iOS minimum version 16.0. Frontend dist is `../src/ui-mobile/dist`, dev server on port 14254. |
+| `tauri.conf.json` | Tauri config — bundle identifier `dev.owlroom.mobile`, iOS minimum version 16.0. Frontend dist is `../src/ui-mobile/dist`, dev server on port 14254. |
 | `capabilities/default.json` | Core webview permission manifest — grants `core:default`. |
 | `capabilities/mobile.json` | Mobile-only (iOS / Android) permissions — grants `barcode-scanner:default` for QR pairing. Split out so the desktop-fallback build still compiles without the mobile-only plugin. |
 | `icons/` | App icon. Seeded from the desktop `src-tauri/icons/icon.png`; replace with mobile-specific art when ready. |
@@ -65,4 +65,4 @@ Spelled out in detail in [`site/src/content/docs/features/mobile-app.mdx`](../si
 - No SQLite. Workspace metadata is fetched from the host on each session.
 - No Git, no PTY, no MCP servers, no voice. All of those are desktop / server features.
 
-This makes the mobile binary fundamentally small and lets the Rust side share the `claudette` lib's `transport` and `model` modules without dragging in the rest of the agent stack.
+This makes the mobile binary fundamentally small and lets the Rust side share the `owlroom` lib's `transport` and `model` modules without dragging in the rest of the agent stack.

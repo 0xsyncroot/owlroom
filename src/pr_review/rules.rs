@@ -224,7 +224,7 @@ mod tests {
             "../../src-tauri/src/commands/chat/remote_control.rs"
         ));
         let server = code(include_str!("../../src-server/src/handler.rs"));
-        let read = "claudette::pr_review::rules::session_rules(&db,&chat_session_id)\
+        let read = "owlroom::pr_review::rules::session_rules(&db,&chat_session_id)\
                     .map_err(|e|e.to_string())?;";
         for (name, source, read) in [
             ("send.rs", &send, format!("letsession_rules={read}")),

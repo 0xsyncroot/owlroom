@@ -2,7 +2,7 @@
 //!
 //! Coding agents (Claude Code, Codex) persist plans, memory notes, and
 //! related markdown under fixed directories in the user's agent config —
-//! never inside a Claudette worktree. The worktree file-read commands
+//! never inside an Owlroom worktree. The worktree file-read commands
 //! reject absolute paths by design, so those files can't be opened
 //! through the normal editor route.
 //!

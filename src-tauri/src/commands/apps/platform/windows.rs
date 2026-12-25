@@ -40,20 +40,20 @@ pub(super) fn resolve_windows_icon_source(entry: &AppEntry, detected_path: &Path
 }
 
 /// Where the icon disk cache lives. Routed through
-/// [`claudette::path::claudette_home`] so it follows the same
-/// `$CLAUDETTE_HOME` override that `apps_config_path` and the rest
+/// [`owlroom::path::owlroom_home`] so it follows the same
+/// `$OWLROOM_HOME` override that `apps_config_path` and the rest
 /// of the on-disk state honor — important for `dev --new` and
-/// `dev --clone`, which point `CLAUDETTE_HOME` at a per-PID tmp
+/// `dev --clone`, which point `OWLROOM_HOME` at a per-PID tmp
 /// sandbox: cache entries land under the sandbox and get cleaned
 /// up when it tears down, instead of leaking into the real
-/// `~/.claudette/icon-cache/` and surviving across sessions.
+/// `~/.owlroom/icon-cache/` and surviving across sessions.
 ///
 /// Returns `Option` purely for symmetry with the old shape (callers
-/// already handle `None`); `claudette_home` itself falls back to
-/// `./.claudette` rather than failing, so this is effectively
+/// already handle `None`); `owlroom_home` itself falls back to
+/// `./.owlroom` rather than failing, so this is effectively
 /// infallible today.
 pub(super) fn icon_cache_dir() -> Option<PathBuf> {
-    Some(claudette::path::claudette_home().join("icon-cache"))
+    Some(owlroom::path::owlroom_home().join("icon-cache"))
 }
 
 /// Build a stable cache key for a Windows icon source.
@@ -69,7 +69,7 @@ pub(super) fn icon_cache_dir() -> Option<PathBuf> {
 /// upgrades therefore won't auto-refresh — but Windows Terminal's
 /// logo hasn't changed in years and the cost of a stale icon is
 /// purely cosmetic. If a user wants a refresh they can clear
-/// `~/.claudette/icon-cache/`.
+/// `~/.owlroom/icon-cache/`.
 ///
 /// `windows_appx_package` takes precedence to ensure we cache the
 /// UWP-resolved icon (which the .exe path can't produce) under a
@@ -148,7 +148,7 @@ pub(super) fn extract_windows_icon_data_url(
     use std::io::Write;
     use std::process::Stdio;
 
-    let mut child = claudette::process::std_command("powershell.exe")
+    let mut child = owlroom::process::std_command("powershell.exe")
         .args([
             "-NoProfile",
             "-NonInteractive",

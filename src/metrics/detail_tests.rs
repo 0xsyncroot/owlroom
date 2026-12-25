@@ -12,7 +12,7 @@ const RANGES: [(MetricsRange, i64); 3] = [
 fn setup_db() -> (tempfile::TempDir, std::path::PathBuf) {
     crate::metrics::tests::assert_holds_local_tz_lock();
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let _db = Database::open(&path).unwrap();
     (dir, path)
 }

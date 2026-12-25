@@ -35,9 +35,9 @@ vi.mock("../../services/tauri", () => ({
   .IS_REACT_ACT_ENVIRONMENT = true;
 
 const WS_ID = "ws-tax";
-const WORKTREE = "/Users/me/.claudette/workspaces/nyc-real-estate/fix-tax";
+const WORKTREE = "/Users/me/.owlroom/workspaces/nyc-real-estate/fix-tax";
 const ABSOLUTE_FILE =
-  "/Users/me/.claudette/workspaces/nyc-real-estate/fix-tax/app/services/tax_bill_stage_dispatcher.rb";
+  "/Users/me/.owlroom/workspaces/nyc-real-estate/fix-tax/app/services/tax_bill_stage_dispatcher.rb";
 
 const roots: Root[] = [];
 const containers: HTMLElement[] = [];
@@ -146,7 +146,7 @@ describe("PlanApprovalCard file links", () => {
     );
 
     // Expand the plan so the markdown renders and rehype wraps the absolute
-    // path in a `claudettepath:` autolink.
+    // path in an `owlroompath:` autolink.
     await click(buttonNamed(container, "plan_approval_view_plan"));
     await flushMicrotasks();
     await flushMicrotasks();
@@ -198,7 +198,7 @@ describe("PlanApprovalCard file links", () => {
   });
 
   it("leaves out-of-project absolute paths to the OS default editor", async () => {
-    // A plan that references a file genuinely outside any Claudette worktree
+    // A plan that references a file genuinely outside any Owlroom worktree
     // (e.g. `/tmp/notes.md`) still has no Monaco target, so the fallback
     // openInEditor path must remain reachable for those clicks. This pins
     // the behavior so a future fix to the in-project path doesn't

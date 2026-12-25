@@ -3,7 +3,7 @@
 // is set from `MouseEvent.clientX/Y` (or anchor `getBoundingClientRect()`),
 // in pixels, written directly to `style.left` / `style.top`.
 //
-// Under the html-level CSS `zoom` Claudette uses for UI scaling, that math
+// Under the html-level CSS `zoom` Owlroom uses for UI scaling, that math
 // is engine-dependent:
 //
 //   - WebKit (WKWebView, WebKitGTK) reports clientX/Y and rect coords in

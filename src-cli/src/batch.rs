@@ -2,7 +2,7 @@
 //!
 //! A batch manifest is a YAML (or JSON) file that declares one
 //! repository, optional defaults, and N workspaces — each with a name
-//! and a prompt. `claudette batch run plan.yaml` creates each
+//! and a prompt. `owlroom batch run plan.yaml` creates each
 //! workspace and dispatches its prompt to the auto-created chat
 //! session.
 //!
@@ -59,7 +59,7 @@ pub struct WorkspaceDefaults {
 
 #[derive(Debug, Deserialize)]
 pub struct WorkspaceSpec {
-    /// Workspace name. Must match Claudette's name validation
+    /// Workspace name. Must match Owlroom's name validation
     /// (letters, numbers, hyphens, no leading/trailing hyphen).
     pub name: String,
     /// Inline prompt text. Mutually exclusive with `prompt_file`.
@@ -98,7 +98,7 @@ pub fn validate(manifest: &Manifest, manifest_path: &Path) -> Result<(), Box<dyn
 
     let mut seen = HashSet::new();
     for spec in &manifest.workspaces {
-        if !claudette::workspace_alloc::is_valid_workspace_name(&spec.name) {
+        if !owlroom::workspace_alloc::is_valid_workspace_name(&spec.name) {
             return Err(format!(
                 "workspace name '{}' is invalid (must be non-empty ASCII alphanumeric + hyphens, with no leading/trailing hyphen)",
                 spec.name

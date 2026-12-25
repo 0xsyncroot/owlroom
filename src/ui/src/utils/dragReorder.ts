@@ -3,7 +3,7 @@
 //
 // Why hand-rolled instead of HTML5 DnD: WebKit-on-macOS does not deliver
 // `dragover`/`drop` events under the html `zoom` we apply for UI font scaling,
-// so all of Claudette's drag interactions are pointer-event based. These
+// so all of Owlroom's drag interactions are pointer-event based. These
 // helpers are the bits of logic that aren't tied to a specific React
 // component — pure functions over an items list and a hovered tab geometry.
 

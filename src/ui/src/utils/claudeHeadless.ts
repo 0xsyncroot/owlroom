@@ -1,7 +1,7 @@
 import type { Model } from "../components/chat/modelRegistry";
 
 /**
- * Whether Claudette may run Claude without a terminal (`claude -p`). This
+ * Whether Owlroom may run Claude without a terminal (`claude -p`). This
  * build talks to Claude only through its native CLI, so anything that needs
  * Claude in the background is off. The one switch every entry point reads.
  */

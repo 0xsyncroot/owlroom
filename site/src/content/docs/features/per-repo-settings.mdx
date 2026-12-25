@@ -26,7 +26,7 @@ python -m venv .venv && source .venv/bin/activate && pip install -r requirements
 mix deps.get && mix ecto.setup
 ```
 
-The script prepares a fresh copy of the files, so it only runs for sessions that [have their own](/owlroom/features/git-worktrees/). It runs in the workspace's worktree directory using your platform's default shell — `sh -c` on macOS and Linux, `cmd.exe /S /C` on Windows — so write the script in whichever syntax matches your host. [Workspace environment variables](/owlroom/features/settings/#environment-variables) like `$CLAUDETTE_WORKSPACE_NAME` and `$CLAUDETTE_ROOT_PATH` are available in setup scripts (use `%CLAUDETTE_WORKSPACE_NAME%` etc. in `cmd.exe`).
+The script prepares a fresh copy of the files, so it only runs for sessions that [have their own](/owlroom/features/git-worktrees/). It runs in the workspace's worktree directory using your platform's default shell — `sh -c` on macOS and Linux, `cmd.exe /S /C` on Windows — so write the script in whichever syntax matches your host. [Workspace environment variables](/owlroom/features/settings/#environment-variables) like `$OWLROOM_WORKSPACE_NAME` and `$OWLROOM_ROOT_PATH` are available in setup scripts (use `%OWLROOM_WORKSPACE_NAME%` etc. in `cmd.exe`).
 
 By default, Owlroom shows a confirmation modal with the script contents before running it. Tick **Run setup scripts without asking** in the project settings (or **Always run setup scripts for this project** in the modal) to opt into auto-run for that repository.
 
@@ -41,7 +41,7 @@ A shell command that runs when a workspace with its own worktree is archived, **
 git push --all && git push --tags
 
 # Stash uncommitted changes so they aren't lost
-git stash push -u -m "claudette archive"
+git stash push -u -m "owlroom archive"
 
 # Tear down a docker-compose stack started by setup
 docker compose down
@@ -81,11 +81,11 @@ If the preparation IPC stalls, Owlroom times out the wait, marks the workspace e
 
 For long-running provisioning (`nix print-dev-env` on a cold flake can be 30-90s; a fresh `mise install` can stretch much further), Owlroom streams the env-provider plugins' **stderr** (the human-readable progress chatter) and **all** of the setup-script's stdout/stderr into the workspace's **Owlroom terminal** tab. Env-provider **stdout** is intentionally suppressed from the terminal — providers like `direnv export json` / `mise env --json` / `nix print-dev-env --json` emit the full machine-readable environment payload there, which routinely contains secrets (`AWS_SECRET_ACCESS_KEY`, `GH_TOKEN`, …) that don't belong in a transcript on disk. When a setup script starts, the Owlroom terminal tab joins the workspace tab strip beside the chat, without taking focus, so you can click over and watch it run. Env-provider resolution alone doesn't add the tab; its output still lands in the transcript, which you can open at any time with **Show Owlroom terminal** in the command palette.
 
-Because the output lands in a real terminal (xterm.js), native ANSI colors from `nix -L`, `direnv`, and `mise` render directly — no parallel renderer, no stripped escape codes. A dim cyan `── plugin ──` header separates plugin transitions so the direnv → nix-devshell handoff in a wall of build chatter is easy to scan. The `.claudette.json` setup script's stdout / stderr writes into the same tab under a `setup-script` header, so a slow `bun install` is visible in real time instead of waiting for the SetupScriptBanner to appear in the chat transcript.
+Because the output lands in a real terminal (xterm.js), native ANSI colors from `nix -L`, `direnv`, and `mise` render directly — no parallel renderer, no stripped escape codes. A dim cyan `── plugin ──` header separates plugin transitions so the direnv → nix-devshell handoff in a wall of build chatter is easy to scan. The `.owlroom.json` setup script's stdout / stderr writes into the same tab under a `setup-script` header, so a slow `bun install` is visible in real time instead of waiting for the SetupScriptBanner to appear in the chat transcript.
 
-The Owlroom terminal can be disabled in **Settings > Advanced > Owlroom terminal** if you'd rather opt out. With it off, env-provider and setup-script output still streams to a workspace-scoped file at `$TMPDIR/claudette-workspace-terminal/<workspace-id>/terminal.output` (useful for debugging from outside Owlroom), and provisioning continues normally — only the read-only mirror tab is suppressed.
+The Owlroom terminal can be disabled in **Settings > Advanced > Owlroom terminal** if you'd rather opt out. With it off, env-provider and setup-script output still streams to a workspace-scoped file at `$TMPDIR/owlroom-workspace-terminal/<workspace-id>/terminal.output` (useful for debugging from outside Owlroom), and provisioning continues normally — only the read-only mirror tab is suppressed.
 
-**Capped scrollback.** `terminal.output` is a tail-bounded ring, not an append-only log. When the file would exceed **64 MiB**, the next write rewrites it in place to keep the most recent **32 MiB** preceded by a `[claudette: terminal output truncated, keeping last 32 MiB]` banner. Older history is dropped. This stops a long-running background process (e.g. a chatty dev server) from filling the file unbounded. The xterm.js tail reader handles the in-place shrinkage transparently. If you need the full history of a long session, redirect the underlying command to a log file you own — `terminal.output` is a live tail, not an archive.
+**Capped scrollback.** `terminal.output` is a tail-bounded ring, not an append-only log. When the file would exceed **64 MiB**, the next write rewrites it in place to keep the most recent **32 MiB** preceded by a `[owlroom: terminal output truncated, keeping last 32 MiB]` banner. Older history is dropped. This stops a long-running background process (e.g. a chatty dev server) from filling the file unbounded. The xterm.js tail reader handles the in-place shrinkage transparently. If you need the full history of a long session, redirect the underlying command to a log file you own — `terminal.output` is a live tail, not an archive.
 
 **Verbose flags applied automatically.** The bundled `env-nix-devshell` plugin passes `-L` (`--print-build-logs`) to `nix print-dev-env` so per-derivation build output streams to the terminal instead of buffering inside Nix. `env-mise` and `env-direnv` rely on the providers' default stderr chatter — both are already informative.
 
@@ -138,9 +138,9 @@ Leave the repo prompt override empty to use the global template. The same variab
 
 ## Pull request reviews
 
-Each repository has a review prompt and a review model, used when you start a [pull request](/owlroom/features/project-view-issues-prs/) review from the project page. Your own setting wins, then the `review` block of `.claudette.json`, then the built-in prompt and the app's default model. A blank value counts as not set. Reviews always run at the read-only **Review** permission level ([with exceptions](/owlroom/features/project-view-issues-prs/#exceptions)); there is no setting for it.
+Each repository has a review prompt and a review model, used when you start a [pull request](/owlroom/features/project-view-issues-prs/) review from the project page. Your own setting wins, then the `review` block of `.owlroom.json`, then the built-in prompt and the app's default model. A blank value counts as not set. Reviews always run at the read-only **Review** permission level ([with exceptions](/owlroom/features/project-view-issues-prs/#exceptions)); there is no setting for it.
 
-Change both under **Pull request reviews** in the repository's settings. The section says whose prompt will run: yours, the repository's (`.claudette.json`, written by its contributors) or the default.
+Change both under **Pull request reviews** in the repository's settings. The section says whose prompt will run: yours, the repository's (`.owlroom.json`, written by its contributors) or the default.
 
 - **Review prompt** is saved when you leave the box. The variable buttons insert at the cursor. Clear the box to go back to the repository's prompt or the default; the reset button does the same.
 - **Model** lists every model that can run a review. **Default** forgets your choice of model and provider. If the chosen model's provider can't run a review, the reason is shown beside the picker.
@@ -169,9 +169,9 @@ You can change models between reviews of a pull request, even to another provide
 
 ACP agents, such as Antigravity or a custom ACP backend, can't run reviews, because Owlroom can't hold them to read-only.
 
-## `.claudette.json`
+## `.owlroom.json`
 
-You can also configure these settings via a `.claudette.json` file in your repository root. This is useful for sharing settings with your team via version control.
+You can also configure these settings via a `.owlroom.json` file in your repository root. This is useful for sharing settings with your team via version control. A file under the old name `.claudette.json` is read when there is no `.owlroom.json`.
 
 ```json
 {
@@ -204,7 +204,7 @@ You can also configure these settings via a `.claudette.json` file in your repos
 
 ### `factory`
 
-The optional `factory` key gives every new factory created in this repository a shared starting point, so a team agrees on one set of roles. A factory copies the recipe when it is created; editing the file later does not change factories that already exist. To produce this key from a recipe you edited in the app, use **Copy as .claudette.json** in the [recipe editor](/owlroom/features/factories/#editing-a-recipe); `claudette factory settings --recipe-file` sets an existing factory's recipe from a file.
+The optional `factory` key gives every new factory created in this repository a shared starting point, so a team agrees on one set of roles. A factory copies the recipe when it is created; editing the file later does not change factories that already exist. To produce this key from a recipe you edited in the app, use **Copy as .owlroom.json** in the [recipe editor](/owlroom/features/factories/#editing-a-recipe); `owlroom factory settings --recipe-file` sets an existing factory's recipe from a file.
 
 ```json
 {
@@ -293,15 +293,15 @@ A mistake in `factory` never stops the rest of the file from loading. If the val
 
 Only the keys you write change anything. With no `factory.recipe` in the file, the section is applied to the first review role of the recipe a new factory starts from (your first recipe template, or the built-in default), and every other role stays as it is. With a `factory.recipe`, it is folded into that recipe's review role and replaces the parts it sets. Spellings such as `ask_each_round` and `claude-code` are the same as `ask` and `anthropic`.
 
-A mistake in the section ignores the whole `review` key and writes a warning to the Owlroom log, as a sentence rather than a code: an unknown loop value, `auto_rounds` out of range, an empty `blocking` list, an unknown built-in brief. Three conditions only warn, and the section still applies. Their names are issue codes, which the recipe editor and setup sheet show and the log words as prose: `unknown_key` (a key this version does not know, which was ignored), `review_overrides_recipe` (the file sets a review role in `factory.recipe` as well, and `review` replaced its `reviewers`, `merge` or `loop`) and `fix_without_loop` (`fix` without a `loop`). The recipe editor's **Copy as .claudette.json** in the review loop section writes this block.
+A mistake in the section ignores the whole `review` key and writes a warning to the Owlroom log, as a sentence rather than a code: an unknown loop value, `auto_rounds` out of range, an empty `blocking` list, an unknown built-in brief. Three conditions only warn, and the section still applies. Their names are issue codes, which the recipe editor and setup sheet show and the log words as prose: `unknown_key` (a key this version does not know, which was ignored), `review_overrides_recipe` (the file sets a review role in `factory.recipe` as well, and `review` replaced its `reviewers`, `merge` or `loop`) and `fix_without_loop` (`fix` without a `loop`). The recipe editor's **Copy as .owlroom.json** in the review loop section writes this block.
 
 :::note
-`.claudette.json` settings take precedence over settings configured in the UI. If both are present, the file wins. The [`review` block](#pull-request-reviews) works the other way round.
+`.owlroom.json` settings take precedence over settings configured in the UI. If both are present, the file wins. The [`review` block](#pull-request-reviews) works the other way round.
 :::
 
 `review` is read only from the repository's main checkout, never from a worktree, so a pull request can't change how it is reviewed. A value of the wrong type in it is ignored without affecting the rest of the file.
 
-Unknown keys in `.claudette.json` are silently ignored, so the file is forward-compatible with future settings.
+Unknown keys in `.owlroom.json` are silently ignored, so the file is forward-compatible with future settings.
 
 ## See also
 

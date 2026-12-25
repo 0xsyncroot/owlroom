@@ -40,7 +40,7 @@ If a refresh fails, the earlier rows stay on screen under **Couldn't refresh**, 
 
 The arrow beside it changes this one review: the model, the effort (if the model has one), and a note added to the prompt. It also says whose prompt will run and links to the project's review settings.
 
-The prompt and model come from [your project settings, then `.claudette.json`, then the defaults](/owlroom/features/per-repo-settings/#pull-request-reviews).
+The prompt and model come from [your project settings, then `.owlroom.json`, then the defaults](/owlroom/features/per-repo-settings/#pull-request-reviews).
 
 | The row shows | Meaning | What you can do |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Rows from a fork also say **Its code won't run until you allow it**. **Setup scr
 
 ## Review workspaces
 
-A review runs in its own workspace, named `review-<N>` (or `review-<N>-2` and so on if that is taken), on a new local branch at the pull request's latest commit. The pull request's own branch is never checked out or moved. You can also start one with [`claudette rpc create_review_workspace`](/owlroom/features/cli-client/#escape-hatch-raw-rpc).
+A review runs in its own workspace, named `review-<N>` (or `review-<N>-2` and so on if that is taken), on a new local branch at the pull request's latest commit. The pull request's own branch is never checked out or moved. You can also start one with [`owlroom rpc create_review_workspace`](/owlroom/features/cli-client/#escape-hatch-raw-rpc).
 
 - **One per pull request.** Reviewing again reuses the workspace and moves it to the latest commit. Nothing moves while an agent is still working there, or if it would lose changes or commits made there, including ignored files the pull request now adds.
 - **Only what's new.** After new commits, the agent is asked to review just those since the last finished review. After a force push it reviews the whole pull request. The count on the button follows the branch itself, so merging `main` into it counts as one commit.

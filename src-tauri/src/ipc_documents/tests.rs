@@ -1,7 +1,7 @@
 //! `doc.publish` / `doc.search` through the handler functions the IPC
 //! dispatcher calls, on a temp database and temp blob folder.
 
-use claudette::model::{AgentStatus, DocumentSource, Repository, Workspace, WorkspaceStatus};
+use owlroom::model::{AgentStatus, DocumentSource, Repository, Workspace, WorkspaceStatus};
 use serde_json::{Value, json};
 
 use super::*;
@@ -15,7 +15,7 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let worktree = dir.path().join("wt").join("fix-bug");
         std::fs::create_dir_all(&worktree).unwrap();
         let db = Database::open(&db_path).unwrap();
@@ -43,7 +43,7 @@ impl Fixture {
             id: "w1".into(),
             repository_id: "r1".into(),
             name: "fix-bug".into(),
-            branch_name: "claudette/fix-bug".into(),
+            branch_name: "owlroom/fix-bug".into(),
             worktree_path: Some(worktree.display().to_string()),
             status: WorkspaceStatus::Active,
             agent_status: AgentStatus::Idle,
@@ -53,7 +53,7 @@ impl Fixture {
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         })
         .unwrap();
         Self {
@@ -157,7 +157,7 @@ fn publish_creates_version_one_with_cli_provenance() {
         .unwrap();
     let id = value["id"].as_str().unwrap().to_string();
     assert_eq!(value["version"], 1);
-    assert_eq!(value["url"], format!("claudette-doc://{id}/v1"));
+    assert_eq!(value["url"], format!("owlroom-doc://{id}/v1"));
     assert_eq!(value["title"], "Nightly flake report");
     assert_eq!(value["warnings"], json!([]));
     assert_eq!(change.document_id, id);
@@ -293,7 +293,7 @@ fn base_version_without_an_id_and_metadata_with_an_id_are_refused() {
 #[test]
 fn html_at_the_limit_is_saved_and_one_byte_over_is_refused() {
     let f = Fixture::new();
-    let limit = claudette::documents::rules::MAX_HTML_BYTES;
+    let limit = owlroom::documents::rules::MAX_HTML_BYTES;
     let pad = |n: usize| format!("<p>{}</p>", "a".repeat(n - "<p></p>".len()));
     let (ok, _) = f
         .publish(json!({ "html": pad(limit), "title": "Big" }))
@@ -330,7 +330,7 @@ fn switched_off_blocks_publish_but_not_search() {
     assert_eq!(found["results"][0]["id"], v1["id"]);
     assert_eq!(
         found["results"][0]["url"],
-        format!("claudette-doc://{}/v1", v1["id"].as_str().unwrap())
+        format!("owlroom-doc://{}/v1", v1["id"].as_str().unwrap())
     );
     assert_eq!(
         f.search(json!({ "query": "flaky", "tags": ["other"] }))
@@ -448,7 +448,7 @@ fn the_cli_cannot_accept_through_doc_meta() {
     assert_eq!(error_body(&err)["field"], "params");
 
     let doc = DocumentStore::new(&f.db(), f.root()).get(id).unwrap();
-    assert_eq!(doc.status, claudette::model::DocumentStatus::Draft);
+    assert_eq!(doc.status, owlroom::model::DocumentStatus::Draft);
     assert_eq!(doc.accepted_at, None);
 }
 
@@ -510,7 +510,7 @@ fn an_accept_method_is_refused_for_every_caller() {
         }
     }
     let doc = DocumentStore::new(&f.db(), f.root()).get(id).unwrap();
-    assert_eq!(doc.status, claudette::model::DocumentStatus::Draft);
+    assert_eq!(doc.status, owlroom::model::DocumentStatus::Draft);
     assert_eq!(doc.accepted_at, None);
 }
 

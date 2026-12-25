@@ -1,4 +1,4 @@
--- env-dotenv plugin for Claudette.
+-- env-dotenv plugin for Owlroom.
 --
 -- The no-external-dependency fallback: parses `.env` in-process using
 -- `host.read_file` and a small KEY=VALUE parser. Useful for projects
@@ -23,7 +23,7 @@ local function join(dir, name)
 end
 
 -- The env-provider dispatcher historically injects `args.worktree`
--- into every call. Other callers (e.g. `claudette plugin invoke`)
+-- into every call. Other callers (e.g. `owlroom plugin invoke`)
 -- don't, so prefer the always-populated `host.workspace()` and only
 -- fall back to `args.worktree` for backwards compat.
 local function worktree_of(args)

@@ -5,20 +5,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
-use claudette::agent::history_seeder;
-use claudette::db::{Database, PostDeleteHousekeeping};
-use claudette::fork::{self, ForkInputs};
-use claudette::git;
-use claudette::mcp_supervisor::McpSupervisor;
-use claudette::model::{AgentStatus, ChatMessage, ChatRole, Workspace, WorkspaceStatus};
-use claudette::names::NameGenerator;
-use claudette::ops::project_folder::{self, Place};
-use claudette::ops::workspace::{self as ops_workspace, CreateParams, SetupResult};
-use claudette::ops::{NoopHooks, NotificationEvent, OpsHooks, WorkspaceChangeKind};
+use owlroom::agent::history_seeder;
+use owlroom::db::{Database, PostDeleteHousekeeping};
+use owlroom::fork::{self, ForkInputs};
+use owlroom::git;
+use owlroom::mcp_supervisor::McpSupervisor;
+use owlroom::model::{AgentStatus, ChatMessage, ChatRole, Workspace, WorkspaceStatus};
+use owlroom::names::NameGenerator;
+use owlroom::ops::project_folder::{self, Place};
+use owlroom::ops::workspace::{self as ops_workspace, CreateParams, SetupResult};
+use owlroom::ops::{NoopHooks, NotificationEvent, OpsHooks, WorkspaceChangeKind};
 // Windows fallback terminal launchers intentionally allocate a visible
 // console via `.new_console_window()`.
 #[cfg(target_os = "windows")]
-use claudette::process::CommandWindowExt as _;
+use owlroom::process::CommandWindowExt as _;
 
 use crate::commands::apps::{self, DEFAULT_TERMINAL_APP_SETTING_KEY};
 use crate::ops_hooks::TauriHooks;
@@ -69,7 +69,7 @@ impl Drop for WorkspaceCreateGuard<'_> {
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state),
     fields(repo_id = %repo_id, workspace_name = %name, skip_setup = skip_setup.unwrap_or(false)),
 )]
@@ -127,9 +127,9 @@ pub(crate) type OnRowCreated<'a> = dyn Fn(&str) + Send + Sync + 'a;
 /// The IPC handler (`src-tauri/src/ipc.rs::handle_create_workspace`)
 /// calls this directly so CLI- and remote-driven creates run the same
 /// setup-script + env-provider pipeline as the GUI button. Without
-/// this, `claudette workspace create` (and `claudette batch run`)
+/// this, `owlroom workspace create` (and `owlroom batch run`)
 /// would dispatch agent prompts into worktrees that haven't had their
-/// `.claudette.json` setup script run.
+/// `.owlroom.json` setup script run.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn create_workspace_inner(
     repo_id: &str,
@@ -170,7 +170,7 @@ pub(crate) async fn create_workspace_inner(
         base_branch_override,
         branch_name_override,
         // Fork PRs come in through the review op, which passes `Untrusted`.
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
         place,
     };
     let out = if preserve_supplied_name {
@@ -222,7 +222,7 @@ pub(crate) async fn create_workspace_inner(
 /// effects.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn provision_created_workspace(
-    repo: &claudette::model::Repository,
+    repo: &owlroom::model::Repository,
     workspace: &Workspace,
     worktree_path: &str,
     base_branch_override: Option<&str>,
@@ -237,7 +237,7 @@ pub(crate) async fn provision_created_workspace(
     let validated_inputs = workspace.input_values.clone();
 
     // Run the setup script BEFORE resolving the env-provider stack.
-    // Many `.claudette.json` setups exist precisely to prime that stack
+    // Many `.owlroom.json` setups exist precisely to prime that stack
     // — `direnv allow`, `mise trust && mise install`, `nix flake check`,
     // generating a `.env` from a template. If env-provider went first,
     // those resolves would fire against an untrusted / unprimed
@@ -255,7 +255,7 @@ pub(crate) async fn provision_created_workspace(
     // with `resolved_env = None` (no plugin registry server-side), so
     // this swap also brings the GUI closer to that contract.
 
-    // Ensure the workspace's Claudette Terminal tab exists before any
+    // Ensure the workspace's Owlroom Terminal tab exists before any
     // env-provider or setup-script line is written — the tab points at
     // the workspace-scoped output file the sinks below append to, and
     // we want it visible in the bottom panel the moment provisioning
@@ -267,7 +267,7 @@ pub(crate) async fn provision_created_workspace(
 
     // Emit `workspaces-changed` *before* env-provider + setup-script
     // run so the frontend can hydrate the workspace row (and its
-    // pre-seeded Claudette Terminal tab) immediately. The post-
+    // pre-seeded Owlroom Terminal tab) immediately. The post-
     // provisioning emit at the end of this function re-stamps the row
     // — both emits are idempotent in the frontend's `addWorkspace`.
     let early_hooks = TauriHooks::new(app.clone());
@@ -310,7 +310,7 @@ pub(crate) async fn provision_created_workspace(
     let setup_result = if skip_setup || workspace.in_project {
         None
     } else {
-        // Stream setup-script output into the workspace's Claudette
+        // Stream setup-script output into the workspace's Owlroom
         // Terminal so the user watches `bun install` / `cargo build`
         // chatter live in a real terminal rather than a frozen elapsed
         // timer. The sink also feeds the chat-transcript
@@ -361,8 +361,8 @@ pub(crate) async fn provision_created_workspace(
 /// env-provider plugin contributed these — they're declared inputs.
 pub(crate) fn input_values_to_resolved_env(
     values: &std::collections::HashMap<String, String>,
-) -> claudette::env_provider::ResolvedEnv {
-    let mut env = claudette::env_provider::ResolvedEnv::default();
+) -> owlroom::env_provider::ResolvedEnv {
+    let mut env = owlroom::env_provider::ResolvedEnv::default();
     for (k, v) in values {
         env.vars.insert(k.clone(), Some(v.clone()));
     }
@@ -427,7 +427,7 @@ pub(crate) fn apply_fork_prelude(
 /// performs in `commands/chat/lifecycle.rs`. The prelude lives only on
 /// `AgentSessionState.pending_history_prelude`; `send_chat_message`
 /// consumes it once and clears it on the fork's first turn. There is
-/// no DB persistence — if the user restarts Claudette between forking
+/// no DB persistence — if the user restarts Owlroom between forking
 /// and sending the first message, the prelude is lost (same trade-off
 /// the cross-harness migration already accepts; in practice users
 /// send their first turn immediately after forking).
@@ -490,7 +490,7 @@ async fn seed_fork_history_prelude(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state),
     fields(workspace_id = %workspace_id, checkpoint_id = %checkpoint_id),
 )]
@@ -571,7 +571,7 @@ pub async fn fork_workspace_at_checkpoint(
             // turn just won't carry the prior context. Surface in logs
             // so a regression is debuggable, but don't fail the fork.
             tracing::warn!(
-                target = "claudette::fork",
+                target = "owlroom::fork",
                 workspace_id = %outcome.workspace.id,
                 error = %e,
                 "failed to seed history prelude on fork — first turn will lack prior context"
@@ -579,7 +579,7 @@ pub async fn fork_workspace_at_checkpoint(
         }
     }
 
-    // Pre-create the fork's Claudette Terminal tab pointing at the
+    // Pre-create the fork's Owlroom Terminal tab pointing at the
     // workspace-scoped provisioning output file. The fork itself doesn't
     // run an env-provider resolve here (that fires lazily on first
     // agent / PTY spawn), but the tab needs to exist so the lazy
@@ -636,7 +636,7 @@ pub async fn run_workspace_setup(
         .find(|r| r.id == ws.repository_id)
         .ok_or("Repository not found")?;
 
-    // Manual setup re-run reuses the workspace-scoped Claudette
+    // Manual setup re-run reuses the workspace-scoped Owlroom
     // Terminal output file so the user can re-watch a failed setup
     // without losing the prior provisioning transcript.
     let _ = crate::commands::terminal::ensure_workspace_provisioning_terminal_tab(
@@ -662,7 +662,7 @@ pub async fn run_workspace_setup(
 }
 
 /// Resolve the env-provider layer for a workspace, producing a
-/// [`claudette::env_provider::ResolvedEnv`] merged from all detected
+/// [`owlroom::env_provider::ResolvedEnv`] merged from all detected
 /// providers (direnv, mise, dotenv, nix-devshell).
 ///
 /// When `app` is `Some`, per-plugin progress is emitted as
@@ -679,16 +679,16 @@ async fn resolve_env_for_workspace(
     ws: &Workspace,
     repo_path: &str,
     app: Option<&AppHandle>,
-) -> Option<claudette::env_provider::ResolvedEnv> {
+) -> Option<owlroom::env_provider::ResolvedEnv> {
     let worktree = ws.worktree_path.as_deref()?;
-    let ws_info = claudette::plugin_runtime::host_api::WorkspaceInfo {
+    let ws_info = owlroom::plugin_runtime::host_api::WorkspaceInfo {
         id: ws.id.clone(),
         name: ws.name.clone(),
-        branch: claudette::workspace_sync::branch_of(ws),
+        branch: owlroom::workspace_sync::branch_of(ws),
         worktree_path: worktree.to_string(),
         repo_path: repo_path.to_string(),
         repo_id: Some(ws.repository_id.clone()),
-        code_trust: Some(claudette::code_trust::for_workspace_at(
+        code_trust: Some(owlroom::code_trust::for_workspace_at(
             &state.db_path,
             &ws.id,
         )),
@@ -706,7 +706,7 @@ async fn resolve_env_for_workspace(
         Some((p, o)) => (Some(p), Some(o)),
         None => (None, None),
     };
-    let mut resolved = claudette::env_provider::resolve_with_registry_streaming(
+    let mut resolved = owlroom::env_provider::resolve_with_registry_streaming(
         &registry,
         &state.env_cache,
         Path::new(worktree),
@@ -714,7 +714,7 @@ async fn resolve_env_for_workspace(
         &disabled,
         progress
             .as_ref()
-            .map(|p| p as &dyn claudette::env_provider::EnvProgressSink),
+            .map(|p| p as &dyn owlroom::env_provider::EnvProgressSink),
         output,
     )
     .await;
@@ -756,7 +756,7 @@ async fn resolve_env_for_workspace(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state, supervisor),
     fields(workspace_id = %id, skip_archive_script = skip_archive_script.unwrap_or(false)),
 )]
@@ -801,7 +801,7 @@ pub(crate) struct ArchiveWorkspaceOutput {
 /// would accumulate ghost entries.
 ///
 /// `delete_branch_override` lets non-GUI callers force the delete-branch
-/// behavior per request — `claudette workspace archive --delete-branch`
+/// behavior per request — `owlroom workspace archive --delete-branch`
 /// must work even when the user has `git_delete_branch_on_archive`
 /// disabled in the GUI settings. `None` falls back to the saved setting.
 pub(crate) async fn archive_workspace_inner(
@@ -863,10 +863,10 @@ pub(crate) async fn archive_workspace_inner(
         (sids, pids)
     };
     for pid in pids_to_stop {
-        let _ = claudette::agent::stop_agent(pid).await;
+        let _ = owlroom::agent::stop_agent(pid).await;
     }
     for sid in &ended_sids {
-        let _ = db.end_agent_session(sid, claudette::model::EndReason::Completed);
+        let _ = db.end_agent_session(sid, owlroom::model::EndReason::Completed);
     }
 
     // Resolve and run the archive script before removing the worktree so it
@@ -903,7 +903,7 @@ pub(crate) async fn archive_workspace_inner(
                         && let Ok(Some(session_id)) = db.default_session_id_for_workspace(id)
                     {
                         let label = if r.source == "repo" {
-                            ".claudette.json"
+                            ".owlroom.json"
                         } else {
                             "settings"
                         };
@@ -937,7 +937,7 @@ pub(crate) async fn archive_workspace_inner(
                         };
                         if let Err(err) = db.insert_chat_message(&msg) {
                             tracing::warn!(
-                                target: "claudette::workspace",
+                                target: "owlroom::workspace",
                                 phase = "archive",
                                 error = %err,
                                 "failed to post archive script result to chat"
@@ -997,7 +997,7 @@ pub(crate) async fn archive_workspace_inner(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state),
     fields(workspace_id = %id),
 )]
@@ -1042,7 +1042,7 @@ pub async fn restore_workspace(
     // future component needs to distinguish "fully restored" from
     // "restore in flight", model a `Restoring` status; until then
     // `Active + worktree_path: None` is the contract.
-    claudette::ops::review_workspace::check_restorable(&db, &id).map_err(|e| e.to_string())?;
+    owlroom::ops::review_workspace::check_restorable(&db, &id).map_err(|e| e.to_string())?;
     let claimed = db
         .try_claim_archived_for_restore(&id)
         .map_err(|e| e.to_string())?;
@@ -1067,12 +1067,12 @@ pub async fn restore_workspace(
                 // the row would stay Active with worktree_path: None
                 // indefinitely while the user only sees the git error
                 // — log so the inconsistency is at least visible in
-                // `~/.claudette/logs/`.
+                // `~/.owlroom/logs/`.
                 if let Err(rollback_err) =
                     db.update_workspace_status(&id, &WorkspaceStatus::Archived, None)
                 {
                     tracing::error!(
-                        target: "claudette::workspace",
+                        target: "owlroom::workspace",
                         workspace_id = %id,
                         git_error = %e,
                         rollback_error = %rollback_err,
@@ -1097,7 +1097,7 @@ pub async fn restore_workspace(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state, _supervisor),
     fields(workspace_id = %id),
 )]
@@ -1166,7 +1166,7 @@ struct BulkCleanupProgress {
 /// failures (e.g. opening the DB).
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state, supervisor),
     fields(workspace_count = ids.len(), request_id = request_id.as_deref().unwrap_or("")),
 )]
@@ -1189,7 +1189,7 @@ pub async fn delete_workspaces_bulk(
 /// both outcomes the same (the run's final result will report whichever
 /// rows were skipped).
 #[tauri::command]
-#[tracing::instrument(target = "claudette::workspace", skip(state))]
+#[tracing::instrument(target = "owlroom::workspace", skip(state))]
 pub async fn cancel_workspaces_bulk(
     request_id: String,
     state: State<'_, AppState>,
@@ -1383,7 +1383,7 @@ async fn delete_workspaces_bulk_body(
         };
         if let Err(e) = app.emit("bulk-cleanup-progress", &payload) {
             tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 error = %e,
                 workspace_id = workspace_id,
                 "failed to emit bulk-cleanup-progress",
@@ -1452,7 +1452,7 @@ async fn delete_workspaces_bulk_body(
                 .collect()
         };
         for pid in pids_to_stop {
-            let _ = claudette::agent::stop_agent(pid).await;
+            let _ = owlroom::agent::stop_agent(pid).await;
         }
 
         // Worktree + branch cleanup. Best-effort: a failed worktree
@@ -1521,7 +1521,7 @@ async fn delete_workspaces_bulk_body(
         }
         Err(e) => {
             tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 error = %e,
                 "skipping MCP supervisor reconciliation after bulk delete: \
                  list_workspaces failed, retaining supervisor entries to \
@@ -1539,7 +1539,7 @@ async fn delete_workspaces_bulk_body(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::workspace",
+    target = "owlroom::workspace",
     skip(app, state),
     fields(workspace_id = %id, new_name = %new_name),
 )]
@@ -1585,7 +1585,7 @@ pub struct GeneratedWorkspaceName {
 pub fn generate_workspace_name() -> GeneratedWorkspaceName {
     let generated = NameGenerator::new().generate();
     let message = match &generated.easter_egg {
-        Some(claudette::names::EasterEgg::Message(msg)) => Some(msg.clone()),
+        Some(owlroom::names::EasterEgg::Message(msg)) => Some(msg.clone()),
         _ => None,
     };
     GeneratedWorkspaceName {
@@ -1619,7 +1619,7 @@ pub async fn reorder_workspaces(
 /// integrated terminal flow back into SQLite as well.
 #[tauri::command]
 pub async fn refresh_branches(state: State<'_, AppState>) -> Result<Vec<(String, String)>, String> {
-    claudette::workspace_sync::reconcile_all_workspace_branches(&state.db_path).await
+    owlroom::workspace_sync::reconcile_all_workspace_branches(&state.db_path).await
 }
 
 /// Re-read the current branch for a single workspace, persist any change,
@@ -1633,8 +1633,7 @@ pub async fn refresh_workspace_branch(
     workspace_id: String,
     state: State<'_, AppState>,
 ) -> Result<Option<String>, String> {
-    claudette::workspace_sync::reconcile_single_workspace_branch(&state.db_path, &workspace_id)
-        .await
+    owlroom::workspace_sync::reconcile_single_workspace_branch(&state.db_path, &workspace_id).await
 }
 
 #[derive(Serialize)]
@@ -1685,10 +1684,10 @@ pub(super) fn directory_size_bytes(root: &Path) -> u64 {
 
 /// Validate a workspace name: ASCII alphanumeric + hyphens, no leading/trailing hyphens.
 fn is_valid_workspace_name(name: &str) -> bool {
-    claudette::workspace_alloc::is_valid_workspace_name(name)
+    owlroom::workspace_alloc::is_valid_workspace_name(name)
 }
 
-/// Discover existing git worktrees for a repository that are not yet tracked in Claudette.
+/// Discover existing git worktrees for a repository that are not yet tracked in Owlroom.
 #[tauri::command]
 pub async fn discover_worktrees(
     repo_id: String,
@@ -1747,7 +1746,7 @@ pub async fn discover_worktrees(
         if wt.is_bare || project_folder::check_is_only_a_copy(Path::new(&wt.path), &kept).is_err() {
             continue;
         }
-        // Skip detached HEAD worktrees — Claudette workspaces require a branch.
+        // Skip detached HEAD worktrees — Owlroom workspaces require a branch.
         let branch = match &wt.branch {
             Some(b) => b.clone(),
             None => continue,
@@ -1757,7 +1756,7 @@ pub async fn discover_worktrees(
         if !Path::new(&wt.path).is_dir() {
             continue;
         }
-        // Skip worktrees already claimed by a Claudette workspace row — the
+        // Skip worktrees already claimed by an Owlroom workspace row — the
         // user already imported them once. Match by canonical path OR by
         // branch name so a manually-checked-out duplicate is also filtered.
         if tracked_paths.contains(&wt_canon) || tracked_branches.contains(branch.as_str()) {
@@ -1907,7 +1906,7 @@ pub async fn purge_stray_worktree(
     let git_result = git::remove_worktree(&repo.path, &path, true).await;
     if let Err(e) = &git_result {
         tracing::warn!(
-            target: "claudette::workspace",
+            target: "owlroom::workspace",
             path = %path,
             error = %e,
             "git worktree remove failed during purge; will attempt fs cleanup"
@@ -1941,7 +1940,7 @@ pub struct WorktreeImport {
     pub name: String,
 }
 
-/// Import existing git worktrees as Claudette workspaces.
+/// Import existing git worktrees as Owlroom workspaces.
 ///
 /// Re-validates each import against `git worktree list` to ensure the paths
 /// are genuine linked worktrees. All inserts are atomic — either all succeed
@@ -2010,7 +2009,7 @@ pub async fn import_worktrees(
             in_project: false,
             // A review worktree whose workspace row was removed stays
             // untrusted when it is imported again.
-            code_trust: claudette::code_trust::trust_at(&canon),
+            code_trust: owlroom::code_trust::trust_at(&canon),
         };
 
         created.push(ws);
@@ -2036,7 +2035,7 @@ pub async fn import_worktrees(
     for ws in &created {
         if let Err(e) = db.claim_branch_auto_rename(&ws.id) {
             tracing::warn!(
-                target: "claudette::workspace",
+                target: "owlroom::workspace",
                 workspace_id = %ws.id,
                 workspace_name = %ws.name,
                 error = %e,
@@ -2055,7 +2054,7 @@ pub async fn open_workspace_in_terminal(
     worktree_path: String,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    tracing::info!(target: "claudette::workspace", worktree_path = %worktree_path, "opening terminal for workspace");
+    tracing::info!(target: "owlroom::workspace", worktree_path = %worktree_path, "opening terminal for workspace");
 
     let default_terminal_app_id = Database::open(&state.db_path).ok().and_then(|db| {
         db.get_app_setting(DEFAULT_TERMINAL_APP_SETTING_KEY)
@@ -2069,7 +2068,7 @@ pub async fn open_workspace_in_terminal(
 
     if let Some(app_id) = app_id {
         tracing::info!(
-            target: "claudette::workspace",
+            target: "owlroom::workspace",
             terminal_app_id = %app_id,
             configured_terminal_app_id = ?default_terminal_app_id,
             "opening workspace in detected terminal app"
@@ -2078,7 +2077,7 @@ pub async fn open_workspace_in_terminal(
     }
 
     tracing::warn!(
-        target: "claudette::workspace",
+        target: "owlroom::workspace",
         configured_terminal_app_id = ?default_terminal_app_id,
         "no detected terminal app found; using platform fallback"
     );
@@ -2106,7 +2105,7 @@ pub async fn open_workspace_in_terminal(
 
         let mut errors = Vec::new();
         for (terminal, args) in &terminals {
-            let mut cmd = claudette::process::command(terminal);
+            let mut cmd = owlroom::process::command(terminal);
             for arg in args {
                 cmd.arg(arg);
             }
@@ -2114,7 +2113,7 @@ pub async fn open_workspace_in_terminal(
             match cmd.spawn() {
                 Ok(_) => {
                     tracing::info!(
-                        target: "claudette::workspace",
+                        target: "owlroom::workspace",
                         terminal = %terminal,
                         args = ?args,
                         "successfully launched terminal"
@@ -2123,7 +2122,7 @@ pub async fn open_workspace_in_terminal(
                 }
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::workspace",
+                        target: "owlroom::workspace",
                         terminal = %terminal,
                         error = %e,
                         "failed to launch terminal"
@@ -2152,7 +2151,7 @@ pub async fn open_workspace_in_terminal(
             end tell"#
         );
 
-        claudette::process::command("osascript")
+        owlroom::process::command("osascript")
             .arg("-e")
             .arg(&script)
             .spawn()
@@ -2187,7 +2186,7 @@ pub async fn open_workspace_in_terminal(
 
         let mut errors = Vec::new();
         for (binary, args) in attempts {
-            let mut cmd = claudette::process::command(binary);
+            let mut cmd = owlroom::process::command(binary);
             cmd.new_console_window();
             for arg in args {
                 cmd.arg(arg);
@@ -2195,7 +2194,7 @@ pub async fn open_workspace_in_terminal(
             match cmd.spawn() {
                 Ok(_) => {
                     tracing::info!(
-                        target: "claudette::workspace",
+                        target: "owlroom::workspace",
                         terminal = %binary,
                         args = ?args,
                         "successfully launched windows terminal fallback"
@@ -2204,7 +2203,7 @@ pub async fn open_workspace_in_terminal(
                 }
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::workspace",
+                        target: "owlroom::workspace",
                         terminal = %binary,
                         error = %e,
                         "failed to launch windows terminal fallback"
@@ -2266,8 +2265,8 @@ pub async fn notify_workspace_selected(
 mod tests {
     use super::{apply_fork_prelude, validate_purge_target};
     use crate::state::{AgentSessionState, ClaudeRemoteControlStatus};
-    use claudette::git::WorktreeInfo;
-    use claudette::model::{ChatMessage, ChatRole};
+    use owlroom::git::WorktreeInfo;
+    use owlroom::model::{ChatMessage, ChatRole};
     use std::collections::HashMap;
 
     /// Make a WorktreeInfo for tests. Only `path` matters for validation.
@@ -2473,7 +2472,7 @@ mod tests {
         // System rows in `chat_messages` describe the harness's own
         // instruction stack (slash-command output, env-trust warnings,
         // etc.) — NOT prior user/assistant turns. Including them in the
-        // prelude would leak Claudette-internal text into the new
+        // prelude would leak Owlroom-internal text into the new
         // harness as if the prior conversation contained it.
         let mut session = fresh_session();
         let messages = vec![

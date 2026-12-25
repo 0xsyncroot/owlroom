@@ -24,7 +24,7 @@ export function formatPercent(n: number): string {
   return formatRate(n / 100);
 }
 
-/** The end reasons Claudette names; any other reason shows as stored. */
+/** The end reasons Owlroom names; any other reason shows as stored. */
 const REASON_KEYS = {
   error: "detail_success_reason_error",
   stopped: "detail_success_reason_stopped",

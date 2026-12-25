@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // Port is chosen by the devshell `dev` helper (which probes for the first
-// free port starting at CLAUDETTE_VITE_PORT_BASE) and passed in via
+// free port starting at OWLROOM_VITE_PORT_BASE) and passed in via
 // VITE_PORT. strictPort stays true so a race between pre-flight and Vite
 // startup fails loudly instead of silently landing on a port Tauri isn't
 // pointed at.

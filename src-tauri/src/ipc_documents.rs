@@ -5,7 +5,7 @@
 //! user does that, from the GUI (D5).
 //!
 //! Thin on purpose. Limits, warnings, conflicts and the disabled/unavailable
-//! gate are the store's (`claudette::documents`); this module parses params,
+//! gate are the store's (`owlroom::documents`); this module parses params,
 //! supplies the provenance, and emits `document-changed` after a write.
 //!
 //! **Local only (D14).** Paired remote devices reach `ipc::dispatch_method`
@@ -14,12 +14,12 @@
 
 use std::path::{Path, PathBuf};
 
-use claudette::agent_mcp::documents::{DocumentChange, DocumentChangeKind};
-use claudette::db::Database;
-use claudette::documents::error::DocumentError;
-use claudette::documents::settings;
-use claudette::documents::store::DocumentStore;
-use claudette::model::{
+use owlroom::agent_mcp::documents::{DocumentChange, DocumentChangeKind};
+use owlroom::db::Database;
+use owlroom::documents::error::DocumentError;
+use owlroom::documents::settings;
+use owlroom::documents::store::DocumentStore;
+use owlroom::model::{
     DecisionFilter, DocumentAuthor, DocumentLink, DocumentMetaUpdate, DocumentSearch,
     DocumentStatus, DocumentWriteResult, NewDocument, SearchScope, WriteOrigin, WriteSource,
 };
@@ -39,7 +39,7 @@ const CLI_HARNESS: &str = "CLI";
 /// Who sent an IPC call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Caller {
-    /// The `claudette` CLI on the local socket.
+    /// The `owlroom` CLI on the local socket.
     LocalCli,
     /// A paired remote device, forwarded by `remote_host`.
     PairedRemote,
@@ -76,7 +76,7 @@ pub(crate) async fn handle(app: &AppHandle, method: &str, params: Value) -> Resu
     let state = crate::ipc::app_state(app)?;
     let db_path = state.db_path.clone();
     let method = method.to_string();
-    let root = claudette::path::documents_dir();
+    let root = owlroom::path::documents_dir();
     let (value, announce) = tokio::task::spawn_blocking(move || {
         let db = Database::open(&db_path).map_err(|e| e.to_string())?;
         route(&db, root, &method, params)
@@ -134,7 +134,7 @@ struct SearchParams {
     tags: Vec<String>,
 }
 
-/// `doc.decisions`: `claudette doc search --decisions`. A method of its own
+/// `doc.decisions`: `owlroom doc search --decisions`. A method of its own
 /// rather than a flag on `doc.search`, whose params deny unknown fields, so
 /// plain `doc search` keeps working between a CLI and app a version apart.
 #[derive(Debug, Default, Deserialize)]
@@ -146,7 +146,7 @@ struct DecisionsParams {
     status: Option<DocumentStatus>,
 }
 
-/// `doc.meta`: the lifecycle metadata `claudette doc meta` sets. Status
+/// `doc.meta`: the lifecycle metadata `owlroom doc meta` sets. Status
 /// follows the agent rules in the core (an agent can shell out to the CLI).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -287,13 +287,13 @@ pub(crate) fn meta(
     let mut value = json!({
         "id": d.id,
         "version": d.current_version,
-        "url": claudette::documents::store::document_url(&d.id, d.current_version),
+        "url": owlroom::documents::store::document_url(&d.id, d.current_version),
         "title": d.title,
         "warnings": r.warnings,
         "notice": r.notice,
     });
     if let Some(o) = value.as_object_mut() {
-        o.extend(claudette::documents::lifecycle::meta_json(d));
+        o.extend(owlroom::documents::lifecycle::meta_json(d));
     }
     let change = DocumentChange {
         document_id: d.id.clone(),
@@ -324,7 +324,7 @@ pub(crate) fn search(db: &Database, root: PathBuf, params: Value) -> Result<Valu
             ..Default::default()
         })
         .map_err(|e| body(&e))?;
-    Ok(claudette::documents::search::results_json(hits, "all"))
+    Ok(owlroom::documents::search::results_json(hits, "all"))
 }
 
 /// The decisions of every document's current version, newest first. Like
@@ -349,7 +349,7 @@ pub(crate) fn decisions(db: &Database, root: PathBuf, params: Value) -> Result<V
             ..Default::default()
         })
         .map_err(|e| body(&e))?;
-    Ok(claudette::documents::decisions::results_json(rows, "all"))
+    Ok(owlroom::documents::decisions::results_json(rows, "all"))
 }
 
 /// Source `cli`, harness `CLI`, and the workspace the CLI ran in, if any.

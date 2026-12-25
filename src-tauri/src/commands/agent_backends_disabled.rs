@@ -1,9 +1,7 @@
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use claudette::agent_backend::{
-    AgentBackendConfig, AgentBackendRuntime, AgentBackendRuntimeHarness,
-};
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendRuntime, AgentBackendRuntimeHarness};
 
 use crate::state::AppState;
 
@@ -135,21 +133,21 @@ pub async fn resolve_backend_runtime(
 }
 
 pub fn agent_harness(
-    _db: &claudette::db::Database,
+    _db: &owlroom::db::Database,
     _backend_id: Option<&str>,
     _model: Option<&str>,
-) -> Result<claudette::agent_backend::AgentBackendRuntimeHarness, String> {
-    Ok(claudette::agent_backend::AgentBackendRuntimeHarness::ClaudeCode)
+) -> Result<owlroom::agent_backend::AgentBackendRuntimeHarness, String> {
+    Ok(owlroom::agent_backend::AgentBackendRuntimeHarness::ClaudeCode)
 }
 
 /// This build runs everything on Claude Code, so any other backend is
 /// unavailable, and so is a model of theirs.
 pub fn review_model_issue(
-    _db: &claudette::db::Database,
+    _db: &owlroom::db::Database,
     backend_id: Option<&str>,
     model: Option<&str>,
-) -> Option<claudette::pr_review::model::ReviewModelIssue> {
-    use claudette::pr_review::model::{ReviewModelIssue, may_be_claude_model};
+) -> Option<owlroom::pr_review::model::ReviewModelIssue> {
+    use owlroom::pr_review::model::{ReviewModelIssue, may_be_claude_model};
     if let Some(id) = backend_id.filter(|id| *id != "anthropic") {
         return Some(ReviewModelIssue::unavailable(id, disabled_error()));
     }
@@ -161,34 +159,34 @@ pub fn review_model_issue(
 /// Usage attribution lookup. This build only resolves the default runtime
 /// (no backend id), so only the built-in Anthropic id can reach here.
 pub fn backend_kind_for_id(
-    _db: &claudette::db::Database,
+    _db: &owlroom::db::Database,
     backend_id: &str,
-) -> Option<claudette::agent_backend::AgentBackendKind> {
-    (backend_id == "anthropic").then_some(claudette::agent_backend::AgentBackendKind::Anthropic)
+) -> Option<owlroom::agent_backend::AgentBackendKind> {
+    (backend_id == "anthropic").then_some(owlroom::agent_backend::AgentBackendKind::Anthropic)
 }
 
 pub fn resolve_naming_target(
-    db: &claudette::db::Database,
+    db: &owlroom::db::Database,
     backend_runtime: &AgentBackendRuntime,
     session_model: Option<&str>,
-) -> claudette::agent::NamingTarget {
+) -> owlroom::agent::NamingTarget {
     let configured = db
-        .get_app_setting(&claudette::agent::workspace_naming_model_setting_key(
+        .get_app_setting(&owlroom::agent::workspace_naming_model_setting_key(
             "anthropic",
         ))
         .ok()
         .flatten();
     let backend = AgentBackendConfig::builtin_anthropic();
     let model =
-        claudette::agent::resolve_naming_model(&backend, configured.as_deref(), session_model);
-    claudette::agent::NamingTarget {
+        owlroom::agent::resolve_naming_model(&backend, configured.as_deref(), session_model);
+    owlroom::agent::NamingTarget {
         runtime: backend_runtime.clone(),
         model,
     }
 }
 
 pub fn resolve_backend_request_defaults(
-    db: &claudette::db::Database,
+    db: &owlroom::db::Database,
     backend_id: Option<&str>,
     model: Option<&str>,
 ) -> Result<(Option<String>, Option<String>), String> {
@@ -221,7 +219,7 @@ pub fn resolve_backend_request_defaults(
     ))
 }
 
-fn disabled_build_default_model(db: &claudette::db::Database) -> Result<Option<String>, String> {
+fn disabled_build_default_model(db: &owlroom::db::Database) -> Result<Option<String>, String> {
     let default_backend = db
         .get_app_setting("default_agent_backend")
         .map_err(|e| e.to_string())?
@@ -246,7 +244,7 @@ fn looks_like_claude_model(model: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::db::Database;
+    use owlroom::db::Database;
 
     #[test]
     fn disabled_defaults_drop_non_anthropic_provider_and_model() {

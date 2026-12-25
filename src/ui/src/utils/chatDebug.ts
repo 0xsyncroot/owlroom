@@ -1,15 +1,15 @@
 declare global {
   interface Window {
-    __CLAUDETTE_CHAT_DEBUG__?: boolean;
-    __CLAUDETTE_STORE__?: typeof import("../stores/useAppStore").useAppStore;
-    __CLAUDETTE_INVOKE__?: typeof import("@tauri-apps/api/core").invoke;
+    __OWLROOM_CHAT_DEBUG__?: boolean;
+    __OWLROOM_STORE__?: typeof import("../stores/useAppStore").useAppStore;
+    __OWLROOM_INVOKE__?: typeof import("@tauri-apps/api/core").invoke;
   }
 }
 
 function isChatDebugEnabled(): boolean {
   if (!import.meta.env.DEV) return false;
   if (typeof window === "undefined") return true;
-  return window.__CLAUDETTE_CHAT_DEBUG__ !== false;
+  return window.__OWLROOM_CHAT_DEBUG__ !== false;
 }
 
 export function debugChat(

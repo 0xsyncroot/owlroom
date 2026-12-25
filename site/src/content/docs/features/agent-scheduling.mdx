@@ -47,15 +47,15 @@ If the owning workspace is archived, deleted, or otherwise has no worktree when 
 The CLI exposes routines for automation and scripts:
 
 ```sh
-claudette routine list
-claudette routine create <session-id> "0 9 * * 1-5" "Check open PRs" --name weekday-prs
-claudette routine create <session-id> "30 14 28 2 *" "Review the launch checklist" --once
-claudette routine create --new-session <workspace-id> "0 9 * * 1-5" "Check open PRs"
-claudette routine create --new-workspace <repo-id> "0 9 * * 1-5" "Triage new issues" --backend anthropic --model opus
-claudette routine run weekday-prs
-claudette routine pause weekday-prs
-claudette routine resume weekday-prs
-claudette routine delete weekday-prs
+owlroom routine list
+owlroom routine create <session-id> "0 9 * * 1-5" "Check open PRs" --name weekday-prs
+owlroom routine create <session-id> "30 14 28 2 *" "Review the launch checklist" --once
+owlroom routine create --new-session <workspace-id> "0 9 * * 1-5" "Check open PRs"
+owlroom routine create --new-workspace <repo-id> "0 9 * * 1-5" "Triage new issues" --backend anthropic --model opus
+owlroom routine run weekday-prs
+owlroom routine pause weekday-prs
+owlroom routine resume weekday-prs
+owlroom routine delete weekday-prs
 ```
 
 `routine create` accepts literal prompts, `@file` prompts, and `-` for stdin, matching `chat send`. Pass `--new-session` to create a fresh chat session in the target workspace on each fire, or `--new-workspace` to create a fresh workspace (with its default session) in the target repository's folder on each fire. `routine resume` also re-arms a task that was switched off automatically (archived workspace, dispatch error) and clears its failure count. A one-shot wakeup that already fired can't be resumed — use `routine run` to fire it again.

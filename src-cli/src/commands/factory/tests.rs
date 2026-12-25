@@ -1,5 +1,5 @@
 use clap::Parser;
-use claudette::rpc::RpcError;
+use owlroom::rpc::RpcError;
 use serde_json::{Value, json};
 
 use super::render::render;
@@ -562,7 +562,7 @@ fn journal_commands() {
 
 fn tempfile_dir() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "claudette-cli-factory-test-{}-{:?}",
+        "owlroom-cli-factory-test-{}-{:?}",
         std::process::id(),
         std::thread::current().id()
     ));
@@ -737,7 +737,7 @@ fn an_app_without_factories_gets_a_clear_message() {
     let (data, message) = explain(err.as_ref(), true);
     assert_eq!(
         message,
-        "the running Owlroom app has no factory support; update the desktop app to use `claudette factory`"
+        "the running Owlroom app has no factory support; update the desktop app to use `owlroom factory`"
     );
     assert_eq!(data.unwrap()["code"], "unsupported");
     assert_eq!(explain(err.as_ref(), false).0, None);
@@ -1384,11 +1384,11 @@ async fn a_create_without_draft_does_not_ask_for_capabilities() {
 #[test]
 fn a_review_loop_asks_commands_parse_into_their_answers() {
     let commands =
-        claudette::factory::review_rounds::resolve::answer_commands("fac-1", "task-9", true);
+        owlroom::factory::review_rounds::resolve::answer_commands("fac-1", "task-9", true);
     assert_eq!(commands.len(), 3);
     for (command, answer) in commands.iter().zip(["run_round", "accept", "take_over"]) {
         let words: Vec<&str> = command.split_whitespace().collect();
-        assert_eq!(words[..2], ["claudette", "factory"], "{command}");
+        assert_eq!(words[..2], ["owlroom", "factory"], "{command}");
         let (method, params, factory, _) = shape(&words[2..]);
         assert_eq!(method, "factory_review_loop_answer", "{command}");
         assert_eq!(factory.as_deref(), Some("fac-1"));

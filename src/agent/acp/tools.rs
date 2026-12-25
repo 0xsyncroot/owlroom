@@ -3,13 +3,13 @@
 //! Maps Antigravity's native tool names (`update_steps`, `invoke_subagent`,
 //! `run_workflow`, `ask_question`, `edit_file`, `write_file`, `read_file`,
 //! `search_web`, `run_command`, `mcp_<server>_<tool>`) and ACP `diff` content
-//! blocks onto the canonical shapes Claudette's chat transcript, task tracker,
+//! blocks onto the canonical shapes Owlroom's chat transcript, task tracker,
 //! edit summaries, MCP groups, and subagent cards render as first-class UI.
 
 use serde_json::{Value, json};
 
 /// Normalize an Antigravity single-underscore MCP tool name
-/// (`mcp_<server>_<tool>`) into Claudette's canonical `mcp__<server>__<tool>`
+/// (`mcp_<server>_<tool>`) into Owlroom's canonical `mcp__<server>__<tool>`
 /// format so MCP grouping, connector glyphs, and error supervision work
 /// identically across Claude and Antigravity.
 pub fn normalize_acp_mcp_tool_name(name: &str, known_mcp_servers: &[String]) -> Option<String> {
@@ -43,7 +43,7 @@ pub fn normalize_acp_mcp_tool_name(name: &str, known_mcp_servers: &[String]) -> 
     }
 
     // Fallback for user-configured Antigravity MCP servers not present in
-    // Claudette's config (e.g. `mcp_context7_query-docs`): split on first `_`.
+    // Owlroom's config (e.g. `mcp_context7_query-docs`): split on first `_`.
     let (server, tool) = rest.split_once('_')?;
     if server.is_empty() || tool.is_empty() {
         return None;
@@ -51,7 +51,7 @@ pub fn normalize_acp_mcp_tool_name(name: &str, known_mcp_servers: &[String]) -> 
     Some(format!("mcp__{server}__{tool}"))
 }
 
-/// Extract configured MCP server names from Claudette's `--mcp-config` JSON.
+/// Extract configured MCP server names from Owlroom's `--mcp-config` JSON.
 pub fn mcp_server_names_from_claude_config(mcp_config: Option<&str>) -> Vec<String> {
     let Some(raw) = mcp_config else {
         return Vec::new();
@@ -69,7 +69,7 @@ pub fn mcp_server_names_from_claude_config(mcp_config: Option<&str>) -> Vec<Stri
     servers.keys().cloned().collect()
 }
 
-/// Resolve an ACP `tool_call` / `tool_call_update` payload into Claudette's
+/// Resolve an ACP `tool_call` / `tool_call_update` payload into Owlroom's
 /// canonical tool name. Inspects explicit Antigravity tool names and MCP
 /// prefixes *before* falling back to coarse ACP `kind` buckets so `write_file`
 /// stays `Write`, `search_web` stays `WebSearch`, `update_steps` maps to
@@ -160,7 +160,7 @@ fn map_known_antigravity_tool_name(raw_name: &str, update: &Value) -> Option<&'s
     }
 }
 
-/// Normalize ACP `rawInput` and `diff` content blocks into shapes Claudette's
+/// Normalize ACP `rawInput` and `diff` content blocks into shapes Owlroom's
 /// `ToolActivityRow`, `useTaskTracker`, `EditChangeSummary`, `AgentToolCallGroup`,
 /// and `WorkflowCard` render cleanly.
 pub fn normalize_acp_tool_input_for_tool(
@@ -507,10 +507,10 @@ mod tests {
 
     #[test]
     fn normalizes_antigravity_mcp_tool_names() {
-        let known = vec!["claudette".to_string(), "my_db".to_string()];
+        let known = vec!["owlroom".to_string(), "my_db".to_string()];
         assert_eq!(
-            normalize_acp_mcp_tool_name("mcp_claudette_send_to_user", &known).as_deref(),
-            Some("mcp__claudette__send_to_user")
+            normalize_acp_mcp_tool_name("mcp_owlroom_send_to_user", &known).as_deref(),
+            Some("mcp__owlroom__send_to_user")
         );
         assert_eq!(
             normalize_acp_mcp_tool_name("mcp_my_db_run_query", &known).as_deref(),
@@ -533,7 +533,7 @@ mod tests {
             "name": "call_mcp_tool",
             "kind": "other",
             "rawInput": {
-                "ServerName": "claudette",
+                "ServerName": "owlroom",
                 "ToolName": "propose_factory",
                 "Arguments": {
                     "goal": "Ship v2",
@@ -542,8 +542,8 @@ mod tests {
                 }
             }
         });
-        let name = resolve_acp_tool_name_with_mcp(&call, None, &["claudette".to_string()]);
-        assert_eq!(name, "mcp__claudette__propose_factory");
+        let name = resolve_acp_tool_name_with_mcp(&call, None, &["owlroom".to_string()]);
+        assert_eq!(name, "mcp__owlroom__propose_factory");
         let input = normalize_acp_tool_input_for_tool(&call, &name).unwrap();
         assert_eq!(input["goal"], "Ship v2");
         assert!(input.get("ServerName").is_none());
@@ -552,12 +552,12 @@ mod tests {
         let update = json!({
             "kind": "other",
             "rawInput": {
-                "ServerName": "claudette",
+                "ServerName": "owlroom",
                 "ToolName": "doc_guide"
             }
         });
         let resolved = resolve_acp_tool_name_with_mcp(&update, Some("call_mcp_tool"), &[]);
-        assert_eq!(resolved, "mcp__claudette__doc_guide");
+        assert_eq!(resolved, "mcp__owlroom__doc_guide");
         assert_eq!(
             normalize_acp_tool_input_for_tool(&update, &resolved),
             Some(json!({}))

@@ -1,15 +1,15 @@
 //! The lead's approval ceiling for implement and fix runs, at the
-//! `run_respond` boundary. Policy is `claudette::factory::lead_ceiling`;
+//! `run_respond` boundary. Policy is `owlroom::factory::lead_ceiling`;
 //! this reads the run's scope, records a refusal and escalates the prompt
 //! to the owner at once (`prompt_escalation`'s note and notification).
 
 use chrono::Utc;
 
-use claudette::agent_mcp::tools::factory::{ToolError, codes};
-use claudette::db::Database;
-use claudette::factory::lead_ceiling as lc;
-use claudette::factory::prompts::build_attention_prompt;
-use claudette::model::FactoryRun;
+use owlroom::agent_mcp::tools::factory::{ToolError, codes};
+use owlroom::db::Database;
+use owlroom::factory::lead_ceiling as lc;
+use owlroom::factory::prompts::build_attention_prompt;
+use owlroom::model::FactoryRun;
 
 use super::host::Host;
 use super::subagent_prompts::SessionPendingPrompt;
@@ -39,7 +39,7 @@ pub(crate) fn check_lead_approval(
         host.notify_prompt_escalated(ws, "approval");
     }
     tracing::info!(
-        target: "claudette::factory",
+        target: "owlroom::factory",
         run_id = %run.id,
         request_id = %pending.request_id,
         reason = %refusal.reason,

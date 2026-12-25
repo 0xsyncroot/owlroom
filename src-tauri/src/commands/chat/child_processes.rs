@@ -1,9 +1,9 @@
 //! Live child-process view for a chat (Tasks panel). The sampler, diffing
-//! and snapshot type live in `claudette::process_watch`; this module only
+//! and snapshot type live in `owlroom::process_watch`; this module only
 //! wires them to `AppState`, the Tauri event bus and a command.
 
-use claudette::agent::AgentEvent;
-use claudette::process_watch::{
+use owlroom::agent::AgentEvent;
+use owlroom::process_watch::{
     ChildProcessSnapshot, ChildProcessWatch, EVENT_NAME, SAMPLE_INTERVAL, watch_root,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -31,7 +31,7 @@ pub(crate) fn watch(
         root_pid,
         exited,
         SAMPLE_INTERVAL,
-        claudette::process_tree::descendants,
+        owlroom::process_tree::descendants,
         move || {
             let app = active_app.clone();
             let id = active_id.clone();

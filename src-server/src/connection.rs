@@ -4,8 +4,8 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use claudette::claude_sessions::PtyOut;
-use claudette::rpc::chat_session_id;
+use owlroom::claude_sessions::PtyOut;
+use owlroom::rpc::chat_session_id;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
@@ -46,7 +46,7 @@ pub(crate) fn is_claude_method(method: &str) -> bool {
 /// Files of one prompt. The app itself lets a person pick five.
 const MAX_ATTACHED: usize = 10;
 /// Their size in all, before base64. That makes them a third larger, and
-/// they still fit in one request (`claudette::transport::MAX_REQUEST_BYTES`).
+/// they still fit in one request (`owlroom::transport::MAX_REQUEST_BYTES`).
 const MAX_ATTACHED_BYTES: usize = 45 << 20;
 
 /// Why a request with these `attachments` is refused.
@@ -437,7 +437,7 @@ mod tests {
         assert!(refused(&[1; MAX_ATTACHED + 1]));
         let most = MAX_ATTACHED_BYTES / 3 * 4;
         assert!(!refused(&[most / 2, most / 2]) && refused(&[most / 2, most / 2 + 8]));
-        assert!(most < claudette::transport::MAX_REQUEST_BYTES);
+        assert!(most < owlroom::transport::MAX_REQUEST_BYTES);
         assert_eq!(too_much_attached(&json!({ "attachments": null })), None);
     }
 

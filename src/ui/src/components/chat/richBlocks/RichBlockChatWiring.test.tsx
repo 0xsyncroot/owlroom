@@ -140,7 +140,7 @@ describe("old transcripts keep their plain code blocks (D16)", () => {
   const cases: Record<string, [string, string]> = {
     "a plan fence of prose": ["plan", PROSE],
     "a code fence of source": ["code", RUST],
-    "a code fence holding unrelated JSON": ["code", '{"name":"claudette","version":"1.0.0","scripts":{"dev":"vite"}}'],
+    "a code fence holding unrelated JSON": ["code", '{"name":"owlroom","version":"1.0.0","scripts":{"dev":"vite"}}'],
     "a plan fence holding unrelated JSON": ["plan", '{"goal":"ship","owner":"me"}'],
     "a code fence holding a JSON array": ["code", "[1, 2, 3]"],
     "a code fence holding a JSON string": ["code", '"just a string"'],

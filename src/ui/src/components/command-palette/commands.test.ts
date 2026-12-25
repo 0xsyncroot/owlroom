@@ -430,8 +430,8 @@ describe("groupCommandsByCategory — keyboard navigation invariant", () => {
 describe("show Owlroom terminal command", () => {
   it("is offered for a selected workspace when the Owlroom terminal is on", () => {
     const show = vi.fn();
-    const ctx = makeContext({ selectedWorkspaceId: "ws-1", showClaudetteTerminal: show });
-    const cmd = buildCommands(ctx).find((c) => c.id === "show-claudette-terminal");
+    const ctx = makeContext({ selectedWorkspaceId: "ws-1", showOwlroomTerminal: show });
+    const cmd = buildCommands(ctx).find((c) => c.id === "show-owlroom-terminal");
     expect(cmd).toBeDefined();
     cmd!.execute();
     expect(show).toHaveBeenCalledTimes(1);
@@ -441,12 +441,12 @@ describe("show Owlroom terminal command", () => {
   it("is hidden while the setting is off or no workspace is selected", () => {
     expect(
       buildCommands(makeContext({ selectedWorkspaceId: "ws-1" })).some(
-        (c) => c.id === "show-claudette-terminal",
+        (c) => c.id === "show-owlroom-terminal",
       ),
     ).toBe(false);
     expect(
-      buildCommands(makeContext({ selectedWorkspaceId: null, showClaudetteTerminal: vi.fn() })).some(
-        (c) => c.id === "show-claudette-terminal",
+      buildCommands(makeContext({ selectedWorkspaceId: null, showOwlroomTerminal: vi.fn() })).some(
+        (c) => c.id === "show-owlroom-terminal",
       ),
     ).toBe(false);
   });

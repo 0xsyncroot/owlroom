@@ -149,7 +149,7 @@ fn run_backfill_blocking(db_path: &Path) -> Result<(), BackfillError> {
         .is_some_and(|v| v == "true")
     {
         tracing::warn!(
-            target: "claudette::db",
+            target: "owlroom::db",
             issue = 940,
             legacy_rows = total_legacy,
             "checkpoint blob backfill marker was stale; resuming legacy row migration"
@@ -157,7 +157,7 @@ fn run_backfill_blocking(db_path: &Path) -> Result<(), BackfillError> {
     }
 
     tracing::info!(
-        target: "claudette::db",
+        target: "owlroom::db",
         legacy_rows = total_legacy,
         "starting checkpoint blob backfill"
     );
@@ -176,7 +176,7 @@ fn run_backfill_blocking(db_path: &Path) -> Result<(), BackfillError> {
         db.set_app_setting(SPACE_RECLAIM_DONE_KEY, "false")?;
     }
     tracing::info!(
-        target: "claudette::db",
+        target: "owlroom::db",
         migrated_rows = migrated_total,
         "checkpoint blob backfill complete"
     );
@@ -208,7 +208,7 @@ fn run_post_backfill_space_reclaim_blocking(db_path: &Path) -> Result<(), Backfi
     }
 
     tracing::info!(
-        target: "claudette::db",
+        target: "owlroom::db",
         issue = 940,
         auto_vacuum = mode,
         freelist_pages = initial_freelist,
@@ -218,7 +218,7 @@ fn run_post_backfill_space_reclaim_blocking(db_path: &Path) -> Result<(), Backfi
     if mode == SQLITE_AUTO_VACUUM_FULL {
         db.set_app_setting(SPACE_RECLAIM_DONE_KEY, "true")?;
         tracing::info!(
-            target: "claudette::db",
+            target: "owlroom::db",
             issue = 940,
             freelist_pages = initial_freelist,
             "checkpoint space reclaim skipped because FULL auto-vacuum is already active"
@@ -234,7 +234,7 @@ fn run_post_backfill_space_reclaim_blocking(db_path: &Path) -> Result<(), Backfi
         let converted = db.ensure_incremental_auto_vacuum()?;
         db.set_app_setting(SPACE_RECLAIM_DONE_KEY, "true")?;
         tracing::info!(
-            target: "claudette::db",
+            target: "owlroom::db",
             issue = 940,
             converted,
             "checkpoint space reclaim complete after auto-vacuum conversion"
@@ -263,7 +263,7 @@ fn run_post_backfill_space_reclaim_blocking(db_path: &Path) -> Result<(), Backfi
             db.set_app_setting(SPACE_RECLAIM_DONE_KEY, "true")?;
         }
         tracing::info!(
-            target: "claudette::db",
+            target: "owlroom::db",
             issue = 940,
             initial_pages = initial_freelist,
             chunks,
@@ -287,7 +287,7 @@ fn run_post_backfill_space_reclaim_blocking(db_path: &Path) -> Result<(), Backfi
         db.set_app_setting(SPACE_RECLAIM_DONE_KEY, "true")?;
     }
     tracing::info!(
-        target: "claudette::db",
+        target: "owlroom::db",
         issue = 940,
         initial_pages = initial_freelist,
         remaining_pages,
@@ -318,7 +318,7 @@ fn run_archived_checkpoint_sweep_blocking(db_path: &Path) -> Result<(), Backfill
     }
 
     tracing::info!(
-        target: "claudette::db",
+        target: "owlroom::db",
         issue = 1002,
         purged_rows = purged,
         "archived-workspace checkpoint sweep complete"

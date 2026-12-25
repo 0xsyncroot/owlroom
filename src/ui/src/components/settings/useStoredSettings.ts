@@ -79,7 +79,7 @@ export function buildResetEffects(): ResetEffects {
       if (next.effort !== current.effort) await setAppSetting("default_effort", next.effort);
       if (next.fastMode !== current.fastMode) await setAppSetting("default_fast_mode", String(next.fastMode));
     },
-    setClaudetteTerminalEnabled: s.setClaudetteTerminalEnabled,
+    setOwlroomTerminalEnabled: s.setOwlroomTerminalEnabled,
     setClaudeDefaultView: s.setClaudeDefaultView,
     setUiFontSize: (size) => {
       const state = useAppStore.getState();
@@ -95,7 +95,7 @@ export function buildResetEffects(): ResetEffects {
     setEditorGitGutterBase: s.setEditorGitGutterBase,
     setEditorMinimapEnabled: s.setEditorMinimapEnabled,
     setRevealActiveFileInTree: s.setRevealActiveFileInTree,
-    setClaudetteMcpEnabled: s.setClaudetteMcpEnabled,
+    setOwlroomMcpEnabled: s.setOwlroomMcpEnabled,
     setProjectViewIssuesPrsEnabled: s.setProjectViewIssuesPrsEnabled,
     changeLanguage: (lang) => i18n.changeLanguage(lang),
   };

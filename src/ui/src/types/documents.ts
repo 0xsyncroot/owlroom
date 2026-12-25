@@ -119,7 +119,7 @@ export interface DiffStats {
 export interface DocumentWriteResult {
   document: DocumentRecord;
   version: DocumentVersion;
-  /** `claudette-doc://<id>/v<number>`. */
+  /** `owlroom-doc://<id>/v<number>`. */
   url: string;
   warnings: DocumentWarning[];
   diff_from_previous: DiffStats | null;

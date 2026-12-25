@@ -1851,7 +1851,7 @@ html :focus-visible {
  * Shiki code highlighting.
  *
  * The Shiki worker uses a single Owlroom theme whose foreground colors
- * are `var(--syntax-*)` references (see styles/shikiClaudetteTheme.ts).
+ * are `var(--syntax-*)` references (see styles/shikiOwlroomTheme.ts).
  * Token spans render with inline `style="color: var(--syntax-keyword)"`
  * etc., which the cascade resolves per-theme — no JS-side dual-theme
  * switching needed. Light/dark adaptation comes from each theme's

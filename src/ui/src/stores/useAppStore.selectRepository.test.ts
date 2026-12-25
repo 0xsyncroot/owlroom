@@ -97,7 +97,7 @@ describe("selectWorkspace", () => {
 
 describe("goToDashboard", () => {
   it("clears both workspace and repository selection in one shot", () => {
-    // The Dashboard is Claudette's default view; navigating to it shouldn't
+    // The Dashboard is Owlroom's default view; navigating to it shouldn't
     // require composing two separate clears. The atomic action protects the
     // UI from rendering an intermediate "workspace cleared but project
     // still selected" frame.

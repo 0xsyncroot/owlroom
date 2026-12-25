@@ -66,7 +66,7 @@ The bundled GitHub provider uses `gh run view --log-failed`. Custom SCM plugins 
 
 ## Custom plugins
 
-SCM providers are **Lua plugins** that live in `~/.claudette/plugins/<name>/`. Each plugin has a `plugin.json` manifest declaring which CLI it wraps, which hostnames it handles, and which operations it supports.
+SCM providers are **Lua plugins** that live in `~/.owlroom/plugins/<name>/`. Each plugin has a `plugin.json` manifest declaring which CLI it wraps, which hostnames it handles, and which operations it supports.
 
 GitHub ships as a bundled plugin. It is written to disk on first launch and kept up to date automatically. If you've customized it, your changes are preserved. The GitLab plugin of earlier versions is no longer included: an unchanged copy is removed at the next start, one you changed stays and works like your own plugin.
 
@@ -124,4 +124,4 @@ When Owlroom **creates** a new workspace, the [repo setup script](/owlroom/featu
 
 The merged environment is cached per worktree and invalidated when watched files such as `.envrc`, `mise.toml`, `.env`, or `flake.lock` change. New terminals spawn with the refreshed env. Persistent agent subprocesses re-check the env before each turn and restart when provider output or provider evaluation metadata changes, so the next agent turn sees the updated shell environment. Already-running terminal shells keep their original process environment.
 
-Drop your own env-provider into `~/.claudette/plugins/<name>/` (one `plugin.json` + one `init.lua`) and Owlroom discovers it at startup.
+Drop your own env-provider into `~/.owlroom/plugins/<name>/` (one `plugin.json` + one `init.lua`) and Owlroom discovers it at startup.

@@ -213,7 +213,7 @@ describe("FactoryHeader", () => {
     await render(held);
     const note = container.querySelector('[data-testid="budget-held-header"]')!;
     expect(note.textContent).toContain('header.budget_held{"spent":"$12.00","budget":"$10.00"}');
-    expect(note.textContent).toContain("claudette factory settings f1 --budget <USD>");
+    expect(note.textContent).toContain("owlroom factory settings f1 --budget <USD>");
     expect(note.textContent).toContain("--clear-budget");
     // It replaces the shorter "budget reached" line; one status, not two.
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);

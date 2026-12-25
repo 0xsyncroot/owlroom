@@ -263,7 +263,7 @@ beforeEach(() => {
     chatAttachments: {},
     chatPagination: {},
     completedTurns: {},
-    claudetteMcpEnabled: false,
+    owlroomMcpEnabled: false,
   });
 });
 

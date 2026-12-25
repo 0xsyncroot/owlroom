@@ -34,7 +34,7 @@ use std::collections::HashMap;
 /// never needs to enumerate the tree from user space.
 #[cfg(unix)]
 pub fn collect_descendants(roots: &[i32]) -> Vec<i32> {
-    let output = match claudette::process::std_command("ps")
+    let output = match owlroom::process::std_command("ps")
         .args(["-A", "-o", "pid=,ppid="])
         .output()
     {
@@ -109,7 +109,7 @@ pub fn kill_processes_with_descendants(roots: &[i32], grace_ms: u64) {
 /// We never `taskkill` from inside the helper itself in `RunEvent::Exit`
 /// — the parent process is *us*, and `/T` would happily kill the still-
 /// running tokio runtime. The roots passed in are exclusively child PIDs
-/// that Claudette itself spawned (PTY shells, agent CLI subprocesses).
+/// that Owlroom itself spawned (PTY shells, agent CLI subprocesses).
 #[cfg(windows)]
 pub fn kill_processes_with_descendants(roots: &[i32], grace_ms: u64) {
     let roots: Vec<i32> = roots.iter().copied().filter(|&p| p > 0).collect();
@@ -119,7 +119,7 @@ pub fn kill_processes_with_descendants(roots: &[i32], grace_ms: u64) {
 
     // Phase 1: graceful taskkill /T (per-root subtree).
     for &pid in &roots {
-        let _ = claudette::process::std_command("taskkill")
+        let _ = owlroom::process::std_command("taskkill")
             .args(["/PID", &pid.to_string(), "/T"])
             .output();
     }
@@ -138,7 +138,7 @@ pub fn kill_processes_with_descendants(roots: &[i32], grace_ms: u64) {
 
     // Phase 3: force-kill the subtree.
     for &pid in &roots {
-        let _ = claudette::process::std_command("taskkill")
+        let _ = owlroom::process::std_command("taskkill")
             .args(["/PID", &pid.to_string(), "/T", "/F"])
             .output();
     }
@@ -188,7 +188,7 @@ mod tests {
     fn collect_descendants_finds_grandchildren() {
         // sh -c 'sleep 60 & sleep 60' spawns two child sleeps. The outer sh
         // is root; each sleep is a descendant.
-        let mut sh = claudette::process::std_command("/bin/sh")
+        let mut sh = owlroom::process::std_command("/bin/sh")
             .args(["-c", "sleep 60 & sleep 60"])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -220,7 +220,7 @@ mod tests {
         // Spawn a shell that spawns a long sleep in a different process group
         // (via setsid-like shell-builtin), simulating cargo-watch's pattern.
         // Then verify our killer reaches the grandchild.
-        let mut sh = claudette::process::std_command("/bin/sh")
+        let mut sh = owlroom::process::std_command("/bin/sh")
             .args([
                 "-c",
                 // exec a subshell that disowns its child, so the grandchild
@@ -265,7 +265,7 @@ mod tests_windows {
     /// should bring all three down within the grace window.
     #[test]
     fn kill_with_descendants_terminates_subtree_windows() {
-        let mut child = claudette::process::std_command("cmd.exe")
+        let mut child = owlroom::process::std_command("cmd.exe")
             .args([
                 "/C",
                 "start /B ping -n 30 127.0.0.1 >NUL & ping -n 30 127.0.0.1 >NUL",

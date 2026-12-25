@@ -4,14 +4,14 @@
 //! A persistent Claude CLI queues `<task-notification>`s from finished
 //! background tasks (backgrounded `Agent` subagents, background Bash,
 //! Workflows). When it goes idle it takes one off that queue and runs a new
-//! turn without any stdin message from Claudette. Before this module, every
+//! turn without any stdin message from Owlroom. Before this module, every
 //! turn receiver stopped at the previous turn's `result`, so nothing
 //! persisted or emitted that turn: the user never saw what the agent said.
 //!
 //! [`TurnOwnership`] watches the ordered event stream of one persistent
 //! process and decides who owns each turn:
 //!
-//! - **Hosted:** Claudette sent the prompt. The sender registered the prompt's
+//! - **Hosted:** Owlroom sent the prompt. The sender registered the prompt's
 //!   UUID and a sink with [`TurnOwnership::reserve`] before writing it, and
 //!   the CLI echoes that UUID (`--replay-user-messages`). The sink gets the
 //!   turn's events through its `result`.
@@ -62,7 +62,7 @@ pub enum DetachedTurnEnd {
     Completed,
     /// The process exited mid-turn. `ProcessExited` was the last `Event`.
     ProcessExited,
-    /// A Claudette prompt was folded into the running turn (its echo arrived
+    /// An Owlroom prompt was folded into the running turn (its echo arrived
     /// mid-turn). That prompt's sender owns every event from here on.
     HandedOff,
 }
@@ -115,7 +115,7 @@ pub struct TurnOwnership {
 }
 
 impl TurnOwnership {
-    /// Register a Claudette-sent prompt. Call this under the same lock as
+    /// Register an Owlroom-sent prompt. Call this under the same lock as
     /// [`Self::observe`] and before writing the prompt to stdin. `sink` gets
     /// the prompt's turn, `result` included; it is dropped after the
     /// `result`, or after `ProcessExited`.
@@ -360,7 +360,7 @@ enum TurnEventKind {
     NotATurnEvent,
     /// `system init`: a turn is starting, owner unknown.
     TurnPreamble,
-    /// An echoed, typed prompt: Claudette's own (registered UUID) or Remote
+    /// An echoed, typed prompt: Owlroom's own (registered UUID) or Remote
     /// Control's.
     Prompt,
     /// Main-session model output, or a synthetic / task-notification user

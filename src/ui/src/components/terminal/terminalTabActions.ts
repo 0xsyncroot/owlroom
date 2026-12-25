@@ -4,7 +4,7 @@ import { useAppStore } from "../../stores/useAppStore";
 import {
   createTerminalTab,
   deleteTerminalTab,
-  ensureClaudetteTerminalTab,
+  ensureOwlroomTerminalTab,
   listTerminalTabs,
   stopAgentBackgroundTask,
 } from "../../services/tauri";
@@ -49,7 +49,7 @@ export function currentStripTerminalTabs(workspaceId: string): TerminalTab[] {
   return stripTerminalTabs(
     s.terminalTabs[workspaceId],
     s.revealedTerminalTabIds[workspaceId],
-    s.claudetteTerminalEnabled,
+    s.owlroomTerminalEnabled,
   );
 }
 
@@ -109,7 +109,7 @@ export async function toggleTerminalView(): Promise<void> {
 
 /**
  * Close a terminal tab from the strip. A shell tab is deleted (its PTY
- * closes with it); the read-only Claudette terminal is only hidden again,
+ * closes with it); the read-only Owlroom terminal is only hidden again,
  * since its row and transcript are workspace-wide and the backend writes to
  * it whether or not it shows.
  */
@@ -130,18 +130,18 @@ export async function closeStripTerminalTab(workspaceId: string, tabId: number):
 }
 
 /**
- * A setup script is starting: put the workspace's Claudette terminal (which
+ * A setup script is starting: put the workspace's Owlroom terminal (which
  * the backend streams setup output into) in the strip, without selecting
- * it, so the chat keeps focus. Skipped while Settings > General > Claudette
+ * it, so the chat keeps focus. Skipped while Settings > General > Owlroom
  * terminal is off, which opts out of that read-only tab.
  */
 export async function revealSetupTerminal(
   workspaceId: string,
   sessionId: string,
 ): Promise<void> {
-  if (!useAppStore.getState().claudetteTerminalEnabled) return;
+  if (!useAppStore.getState().owlroomTerminalEnabled) return;
   try {
-    const tab = await ensureClaudetteTerminalTab(workspaceId, sessionId);
+    const tab = await ensureOwlroomTerminalTab(workspaceId, sessionId);
     if (!tab) return;
     const tabs = await listTerminalTabs(workspaceId);
     const store = useAppStore.getState();
@@ -153,17 +153,17 @@ export async function revealSetupTerminal(
 }
 
 /**
- * Show the workspace's read-only Claudette terminal (setup, environment and
+ * Show the workspace's read-only Owlroom terminal (setup, environment and
  * agent shell transcript) as a tab and select it. It stays out of the strip
  * by default, so this is how to reach it without a setup run or a
  * background task.
  */
-export async function openClaudetteTerminal(workspaceId: string): Promise<void> {
+export async function openOwlroomTerminal(workspaceId: string): Promise<void> {
   const store = useAppStore.getState();
   const sessionId = store.selectedSessionIdByWorkspaceId[workspaceId];
   if (!sessionId) return;
   try {
-    const tab = await ensureClaudetteTerminalTab(workspaceId, sessionId);
+    const tab = await ensureOwlroomTerminalTab(workspaceId, sessionId);
     if (!tab) {
       store.addToast(i18n.t("chat:claude_setup_remote"));
       return;
@@ -177,7 +177,7 @@ export async function openClaudetteTerminal(workspaceId: string): Promise<void> 
   }
 }
 
-/** Ask, then stop an agent's background task shown in a Claudette terminal
+/** Ask, then stop an agent's background task shown in an Owlroom terminal
  *  tab. */
 export async function stopAgentTaskWithConfirm(tab: TerminalTab): Promise<void> {
   if (!tab.agent_chat_session_id || !tab.agent_task_id) return;
@@ -198,7 +198,7 @@ export async function stopAgentTaskWithConfirm(tab: TerminalTab): Promise<void> 
   }
 }
 
-/** Whether a Claudette terminal tab's background task can still be
+/** Whether an Owlroom terminal tab's background task can still be
  *  stopped. */
 export function agentTaskStoppable(tab: TerminalTab): boolean {
   return (

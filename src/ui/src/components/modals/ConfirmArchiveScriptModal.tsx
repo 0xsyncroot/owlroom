@@ -58,7 +58,7 @@ export function ConfirmArchiveScriptModal() {
     }
   };
 
-  const label = source === "repo" ? ".claudette.json" : t("setup_script_source_repo_settings");
+  const label = source === "repo" ? ".owlroom.json" : t("setup_script_source_repo_settings");
 
   return (
     <Modal title={t("archive_script_title")} onClose={closeModal}>

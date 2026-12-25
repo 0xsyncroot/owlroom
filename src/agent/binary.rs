@@ -203,12 +203,12 @@ static RESOLVED_CLAUDE_PATH: OnceLock<OsString> = OnceLock::new();
 
 /// Shared cache for [`resolve_codex_path`] and [`resolve_codex_path_blocking`].
 /// Only populated for absolute paths so installing Codex during a running
-/// Claudette session can still be picked up on a later retry.
+/// Owlroom session can still be picked up on a later retry.
 static RESOLVED_CODEX_PATH: OnceLock<OsString> = OnceLock::new();
 
 /// Shared cache for [`resolve_agy_path`] and [`resolve_agy_path_blocking`].
 /// Only populated for absolute paths so installing Antigravity during a running
-/// Claudette session can still be picked up on a later retry.
+/// Owlroom session can still be picked up on a later retry.
 static RESOLVED_AGY_PATH: OnceLock<OsString> = OnceLock::new();
 
 /// Synchronous core of [`resolve_claude_path`]. Extracted so it can run

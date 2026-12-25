@@ -692,7 +692,7 @@
   "untrusted_code_message": "Esta sessão contém código de um fork. O script de configuração, o ambiente, os hooks do git, os servidores MCP e a configuração de agentes dela estão desativados. Leia as mudanças antes: ao permitir, o ambiente é carregado na hora.",
   "untrusted_code_commit": "Commit {{commit}}",
   "untrusted_code_request_title": "Permitir código de um fork?",
-  "untrusted_code_request_message": "A linha de comando claudette pede para permitir o código do fork em \"{{name}}\", no commit {{commit}}. O ambiente dele é carregado na hora, e os scripts, hooks do git, servidores MCP e a configuração de agentes poderão ser executados. Se você não pediu isso, cancele.",
+  "untrusted_code_request_message": "A linha de comando owlroom pede para permitir o código do fork em \"{{name}}\", no commit {{commit}}. O ambiente dele é carregado na hora, e os scripts, hooks do git, servidores MCP e a configuração de agentes poderão ser executados. Se você não pediu isso, cancele.",
   "untrusted_code_allow": "Permitir nesta sessão",
   "untrusted_code_allow_failed": "Não foi possível permitir o código desta sessão: {{error}}",
   "permission_level_review": "Revisão (somente leitura)",

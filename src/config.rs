@@ -4,15 +4,15 @@ use serde::Deserialize;
 
 use crate::model::{DeliveryMode, Recipe};
 
-const CONFIG_FILE_NAME: &str = ".claudette.json";
+const CONFIG_FILE_NAME: &str = ".owlroom.json";
 
-/// Top-level structure of a `.claudette.json` file.
+/// Top-level structure of a `.owlroom.json` file.
 ///
 /// `scripts` and `instructions` are deserialized exactly as they always
 /// were, with every other key ignored. `factory` is read in a separate,
 /// lenient pass by [`load_config`], so nothing inside it can fail the file.
 #[derive(Debug, Clone, Deserialize, Default)]
-pub struct ClaudetteConfig {
+pub struct OwlroomConfig {
     #[serde(default)]
     pub scripts: Option<Scripts>,
     /// Custom instructions appended to the agent's system prompt.
@@ -38,7 +38,7 @@ pub struct ClaudetteConfig {
     pub review: Option<crate::pr_review::config::ReviewConfig>,
 }
 
-/// The `factory` section of `.claudette.json`: what a new factory in this
+/// The `factory` section of `.owlroom.json`: what a new factory in this
 /// repository starts with.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct FactoryConfig {
@@ -200,7 +200,7 @@ fn fold_review(
     None
 }
 
-/// Script definitions within `.claudette.json`.
+/// Script definitions within `.owlroom.json`.
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct Scripts {
     #[serde(default)]
@@ -209,21 +209,28 @@ pub struct Scripts {
     pub archive: Option<String>,
 }
 
-/// Load and parse `.claudette.json` from the given directory.
+/// Load and parse `.owlroom.json` from the given directory, or the file
+/// under its old name when there is no new one.
 ///
 /// Returns `Ok(None)` if the file doesn't exist (not an error).
 /// Returns `Err` with a user-visible message if the file exists but is malformed.
-pub fn load_config(repo_path: &Path) -> Result<Option<ClaudetteConfig>, String> {
-    let config_path = repo_path.join(CONFIG_FILE_NAME);
-
-    let contents = match std::fs::read_to_string(&config_path) {
-        Ok(c) => c,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("Failed to read {CONFIG_FILE_NAME}: {e}")),
+pub fn load_config(repo_path: &Path) -> Result<Option<OwlroomConfig>, String> {
+    let read = |name: &'static str| match std::fs::read_to_string(repo_path.join(name)) {
+        Ok(contents) => Ok(Some((name, contents))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("Failed to read {name}: {e}")),
     };
+    let found = match read(CONFIG_FILE_NAME)? {
+        None => read(crate::old_names::REPO_CONFIG)?,
+        found => found,
+    };
+    let Some((name, contents)) = found else {
+        return Ok(None);
+    };
+    let config_path = repo_path.join(name);
 
-    let mut config: ClaudetteConfig = serde_json::from_str(&contents)
-        .map_err(|e| format!("Failed to parse {CONFIG_FILE_NAME}: {e}"))?;
+    let mut config: OwlroomConfig =
+        serde_json::from_str(&contents).map_err(|e| format!("Failed to parse {name}: {e}"))?;
     config.factory = read_factory(&contents, &mut config.warnings, &mut config.factory_review);
     config.review = crate::pr_review::config::read_review(&contents);
     if let Some(review) = &config.review {
@@ -231,7 +238,7 @@ pub fn load_config(repo_path: &Path) -> Result<Option<ClaudetteConfig>, String> 
     }
 
     for warning in unlogged_warnings(&config_path, &config.warnings) {
-        tracing::warn!(target: "claudette::config", path = %config_path.display(), "{warning}");
+        tracing::warn!(target: "owlroom::config", path = %config_path.display(), "{warning}");
         #[cfg(test)]
         tests::LOGGED.with(|l| l.borrow_mut().push(warning.to_string()));
     }
@@ -282,6 +289,28 @@ mod tests {
             config.scripts.unwrap().setup.unwrap(),
             "mise trust && mise install"
         );
+    }
+
+    #[test]
+    fn a_file_under_the_old_name_is_read_until_there_is_a_new_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, setup: &str| {
+            let text = format!(r#"{{"scripts": {{"setup": "{setup}"}}}}"#);
+            fs::write(dir.path().join(name), text).unwrap();
+        };
+        let setup = || {
+            let config = load_config(dir.path()).unwrap().unwrap();
+            config.scripts.unwrap().setup.unwrap()
+        };
+        write(".claudette.json", "old");
+        assert_eq!(setup(), "old");
+        write(".owlroom.json", "new");
+        assert_eq!(setup(), "new");
+
+        fs::remove_file(dir.path().join(".owlroom.json")).unwrap();
+        fs::write(dir.path().join(".claudette.json"), "{").unwrap();
+        let error = load_config(dir.path()).err().unwrap();
+        assert!(error.contains(" .claudette.json"), "{error}");
     }
 
     #[test]
@@ -365,7 +394,7 @@ mod tests {
         fs::write(dir.path().join(CONFIG_FILE_NAME), "not valid json {{{").unwrap();
 
         let err = load_config(dir.path()).unwrap_err();
-        assert!(err.contains("Failed to parse .claudette.json"));
+        assert!(err.contains("Failed to parse .owlroom.json"));
     }
 
     #[test]
@@ -377,7 +406,7 @@ mod tests {
 
     // --- `factory` key ---
 
-    fn load(json: &str) -> ClaudetteConfig {
+    fn load(json: &str) -> OwlroomConfig {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(CONFIG_FILE_NAME), json).unwrap();
         load_config(dir.path()).unwrap().unwrap()
@@ -386,7 +415,7 @@ mod tests {
     const OTHER_KEYS: &str =
         r#""scripts": {"setup": "echo hi", "archive": "echo bye"}, "instructions": "Use Rust""#;
 
-    fn assert_other_keys_loaded(config: &ClaudetteConfig) {
+    fn assert_other_keys_loaded(config: &OwlroomConfig) {
         let scripts = config.scripts.as_ref().unwrap();
         assert_eq!(scripts.setup.as_deref(), Some("echo hi"));
         assert_eq!(scripts.archive.as_deref(), Some("echo bye"));
@@ -452,7 +481,7 @@ mod tests {
             assert_eq!(config.factory, None, "{bad}");
             assert_eq!(config.warnings.len(), 1, "{bad}");
             assert!(
-                config.warnings[0].starts_with("Ignoring \"factory\" in .claudette.json"),
+                config.warnings[0].starts_with("Ignoring \"factory\" in .owlroom.json"),
                 "{bad}: {}",
                 config.warnings[0]
             );
@@ -530,7 +559,7 @@ mod tests {
             assert_eq!(config.factory, None, "{bad}");
             assert_eq!(config.warnings.len(), 1, "{bad}");
             assert!(
-                config.warnings[0].starts_with("Ignoring \"factory\" in .claudette.json"),
+                config.warnings[0].starts_with("Ignoring \"factory\" in .owlroom.json"),
                 "{bad}: {}",
                 config.warnings[0]
             );
@@ -577,7 +606,7 @@ mod tests {
     // --- `factory.review` shorthand ---
 
     /// The review role of the recipe a new factory would start from.
-    fn review_role(config: &ClaudetteConfig) -> crate::model::RecipeRole {
+    fn review_role(config: &OwlroomConfig) -> crate::model::RecipeRole {
         crate::factory::recipe::recipe_for_new_factory(Some(config), &[])
             .roles
             .iter()
@@ -695,6 +724,6 @@ mod tests {
         )
         .unwrap();
         let err = load_config(dir.path()).unwrap_err();
-        assert!(err.contains("Failed to parse .claudette.json"));
+        assert!(err.contains("Failed to parse .owlroom.json"));
     }
 }

@@ -3,12 +3,12 @@
 
 use std::future::Future;
 
-use claudette::agent::FileAttachment;
-use claudette::agent::headless::CLAUDE_HEADLESS_OFF;
-use claudette::claude_sessions::attachments::with_files;
-use claudette::claude_sessions::{ActivityState, LiveSession, Viewer};
-use claudette::db::Database;
-use claudette::factory::orchestration::SessionFactoryInfo;
+use owlroom::agent::FileAttachment;
+use owlroom::agent::headless::CLAUDE_HEADLESS_OFF;
+use owlroom::claude_sessions::attachments::with_files;
+use owlroom::claude_sessions::{ActivityState, LiveSession, Viewer};
+use owlroom::db::Database;
+use owlroom::factory::orchestration::SessionFactoryInfo;
 use tauri::AppHandle;
 
 use crate::claude_host::{LaunchChoice, Limits};

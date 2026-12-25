@@ -29,7 +29,7 @@ pub fn kit_js() -> Option<Cow<'static, str>> {
             static WARNED: std::sync::Once = std::sync::Once::new();
             WARNED.call_once(|| {
                 tracing::warn!(
-                    target: "claudette::documents",
+                    target: "owlroom::documents",
                     path = DEV_PATH,
                     "the documents block kit is not built; run `cd src/ui && bun run build:kit`"
                 );

@@ -1,7 +1,7 @@
 import type { ScheduledTask } from "../../services/tauri";
 
 /** `disabled_reason` the backend writes when the user pauses a task
- *  (mirrors `claudette::scheduling::PAUSED_BY_USER_REASON`). */
+ *  (mirrors `owlroom::scheduling::PAUSED_BY_USER_REASON`). */
 export const PAUSED_BY_USER_REASON = "paused";
 
 /**

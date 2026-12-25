@@ -5,7 +5,7 @@
 //! diff/merge drivers the user configured with a relative command and the
 //! PR's `.gitattributes` selects. Even `git status` fires
 //! `post-index-change`. These overrides switch all of that off, as `-c`
-//! arguments for git commands Claudette runs ([`command_in`]) and as
+//! arguments for git commands Owlroom runs ([`command_in`]) and as
 //! `GIT_CONFIG_*` variables for processes that run git themselves
 //! ([`env_overlay`]): agents, terminals, `gh`.
 
@@ -81,7 +81,7 @@ fn driver_override(key: &str, value: &str) -> Vec<(String, String)> {
         }
         // An external diff can't be replaced by the built-in one from
         // config. Empty makes git fail loudly rather than hide the change;
-        // Claudette's own diffs pass `--no-ext-diff`.
+        // Owlroom's own diffs pass `--no-ext-diff`.
         _ => vec![set(key.to_string(), "")],
     }
 }
@@ -128,7 +128,7 @@ pub(crate) async fn checkout_args(repo: &Path) -> io::Result<Vec<OsString>> {
 }
 
 /// `git -C <dir>`, with the overrides when the code there is untrusted. Every
-/// git command Claudette runs in a worktree starts here.
+/// git command Owlroom runs in a worktree starts here.
 pub async fn command_in(dir: impl AsRef<Path>) -> io::Result<tokio::process::Command> {
     let dir = dir.as_ref();
     let mut cmd = crate::process::command(resolve_git_path_blocking());
@@ -151,7 +151,7 @@ pub async fn env_overlay(dir: &Path, lookup: impl Fn(&str) -> Option<String>) ->
         Err(error) => {
             // If git can't read its config here, it can't run a driver from
             // it either.
-            tracing::warn!(target: "claudette::code_trust", %error, "using fixed git overrides only");
+            tracing::warn!(target: "owlroom::code_trust", %error, "using fixed git overrides only");
             fixed_overrides(dir)
         }
     };

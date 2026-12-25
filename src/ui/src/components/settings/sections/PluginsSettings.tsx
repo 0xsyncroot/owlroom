@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "../../../stores/useAppStore";
 import {
-  listClaudettePlugins,
+  listOwlroomPlugins,
   reseedBundledPlugins,
-  setClaudettePluginEnabled,
-  setClaudettePluginSetting,
-} from "../../../services/claudettePlugins";
+  setOwlroomPluginEnabled,
+  setOwlroomPluginSetting,
+} from "../../../services/owlroomPlugins";
 import {
   listVoiceProviders,
   prepareVoiceProvider,
@@ -19,15 +19,15 @@ import { listLanguageGrammars } from "../../../services/grammars";
 import { refreshGrammars } from "../../../utils/grammarRegistry";
 import type { LanguageInfo } from "../../../types/grammars";
 import type {
-  ClaudettePluginInfo,
-  ClaudettePluginKind,
-} from "../../../types/claudettePlugins";
+  OwlroomPluginInfo,
+  OwlroomPluginKind,
+} from "../../../types/owlroomPlugins";
 import type { VoiceDownloadProgress, VoiceProviderInfo } from "../../../types/voice";
 import { PluginSettingInput } from "../PluginSettingInput";
 import { SectionTitle } from "../SettingsHeading";
 import styles from "../Settings.module.css";
 
-const KIND_ORDER: ClaudettePluginKind[] = ["scm", "env-provider", "language-grammar"];
+const KIND_ORDER: OwlroomPluginKind[] = ["scm", "env-provider", "language-grammar"];
 type PluginLoadErrorKey = "lua" | "voice";
 
 function emptyLoadErrors(): Record<PluginLoadErrorKey, string | null> {
@@ -44,7 +44,7 @@ function errorMessage(error: unknown): string {
 // Returns a literal union (not bare `string`) so the i18next `t()`
 // surface still type-checks the key against the locales file.
 function kindLabelKey(
-  kind: ClaudettePluginKind,
+  kind: OwlroomPluginKind,
 ): "plugins_kind_scm" | "plugins_kind_env_provider" | "plugins_kind_language_grammar" {
   switch (kind) {
     case "scm":
@@ -64,7 +64,7 @@ function formatBytes(bytes: number): string {
 
 export function PluginsSettings() {
   const { t } = useTranslation("settings");
-  const [plugins, setPlugins] = useState<ClaudettePluginInfo[] | null>(null);
+  const [plugins, setPlugins] = useState<OwlroomPluginInfo[] | null>(null);
   const [voiceProviders, setVoiceProviders] = useState<VoiceProviderInfo[] | null>(null);
   // Map plugin name → languages it contributes. Only populated for
   // language-grammar plugins; other kinds resolve to undefined and the
@@ -87,7 +87,7 @@ export function PluginsSettings() {
     setError(null);
     const [luaResult, voiceResult, grammarResult] =
       await Promise.allSettled([
-        listClaudettePlugins(),
+        listOwlroomPlugins(),
         listVoiceProviders(),
         // Grammar registry returns only enabled plugins, so a
         // disabled language-grammar plugin shows up in `luaResult`
@@ -128,7 +128,7 @@ export function PluginsSettings() {
   const refreshPlugins = useCallback(async () => {
     setError(null);
     try {
-      setPlugins(await listClaudettePlugins());
+      setPlugins(await listOwlroomPlugins());
       setLoadErrors((prev) => ({ ...prev, lua: null }));
     } catch (e) {
       setLoadErrors((prev) => ({ ...prev, lua: errorMessage(e) }));
@@ -263,7 +263,7 @@ export function PluginsSettings() {
   const handleToggle = useCallback(
     async (pluginName: string, nextEnabled: boolean) => {
       try {
-        await setClaudettePluginEnabled(pluginName, nextEnabled);
+        await setOwlroomPluginEnabled(pluginName, nextEnabled);
         // Refresh both: `refreshPlugins` updates the enabled badge
         // for every plugin kind; `refreshGrammarLanguages` keeps the
         // language-grammar chips in sync with the backend's
@@ -288,7 +288,7 @@ export function PluginsSettings() {
   const handleSettingChange = useCallback(
     async (pluginName: string, key: string, value: unknown) => {
       try {
-        await setClaudettePluginSetting(pluginName, key, value);
+        await setOwlroomPluginSetting(pluginName, key, value);
         await refreshPlugins();
       } catch (e) {
         setError(errorMessage(e));
@@ -385,10 +385,10 @@ export function PluginsSettings() {
 
       {loadErrors.lua && (
         <div className={styles.fieldGroup}>
-          <div className={styles.mcpGroupLabel}>{t("plugins_claudette_label")}</div>
+          <div className={styles.mcpGroupLabel}>{t("plugins_owlroom_label")}</div>
           <div className={styles.mcpList}>
             <PluginGroupErrorRow
-              name={t("plugins_claudette_label")}
+              name={t("plugins_owlroom_label")}
               error={loadErrors.lua}
             />
           </div>
@@ -463,7 +463,7 @@ function PluginGroupErrorRow({
 }
 
 interface PluginRowProps {
-  plugin: ClaudettePluginInfo;
+  plugin: OwlroomPluginInfo;
   /** Languages contributed by this plugin (only set for `language-grammar` kind). */
   languages?: LanguageInfo[];
   expanded: boolean;

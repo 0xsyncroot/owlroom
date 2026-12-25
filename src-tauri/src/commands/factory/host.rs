@@ -16,8 +16,8 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use claudette::db::Database;
-use claudette::slash_commands::SlashCommand;
+use owlroom::db::Database;
+use owlroom::slash_commands::SlashCommand;
 
 use crate::commands::scheduling::DispatchOptions;
 use crate::commands::workspace::OnRowCreated;
@@ -32,7 +32,7 @@ pub(crate) struct CreatedWorkspace {
     pub branch_name: String,
 }
 
-pub(crate) use claudette::factory::worker_restore::{RestoreError, RestoredWorkspace};
+pub(crate) use owlroom::factory::worker_restore::{RestoreError, RestoredWorkspace};
 
 /// How a prompt is sent into a factory session. `permission` is not
 /// optional: `send_chat_message` treats a missing level as `full`, so every
@@ -167,7 +167,7 @@ pub(crate) trait FactoryHost: Send + Sync + 'static {
         worktree: &str,
         base_branch: &str,
     ) -> (Option<String>, Option<String>) {
-        claudette::factory::review_rounds::resolve::branch_shas(worktree, base_branch).await
+        owlroom::factory::review_rounds::resolve::branch_shas(worktree, base_branch).await
     }
     /// Send `prompt` as a user turn. Returns once the turn has started.
     async fn send_prompt(
@@ -198,10 +198,10 @@ pub(crate) trait FactoryHost: Send + Sync + 'static {
     async fn steer_prompt(&self, chat_session_id: &str, prompt: &str) -> Result<(), String>;
     /// Whether `agent`'s backend can run a turn. Sign-in and quota are only
     /// found out by sending.
-    async fn check_backend(&self, agent: &claudette::model::RecipeAgent) -> BackendCheck;
+    async fn check_backend(&self, agent: &owlroom::model::RecipeAgent) -> BackendCheck;
     /// Whether `agent` (its backend and model, the app's default when
     /// unset) resolves to a harness that cannot run slash commands.
-    fn lacks_slash_commands(&self, agent: &claudette::model::RecipeAgent) -> bool;
+    fn lacks_slash_commands(&self, agent: &owlroom::model::RecipeAgent) -> bool;
     /// The text of slash command `name` when it is a command file of the
     /// repository or the user (`command_prompts::read_command_text`).
     fn command_text(&self, repo_path: &Path, name: &str) -> Option<String>;
@@ -212,7 +212,7 @@ pub(crate) trait FactoryHost: Send + Sync + 'static {
         &self,
         backend_id: Option<&str>,
         model: Option<&str>,
-    ) -> Option<claudette::factory::session_identity::AgentIdentity>;
+    ) -> Option<owlroom::factory::session_identity::AgentIdentity>;
     /// Pending interactive prompts on `chat_session_id`.
     async fn pending_requests(
         &self,
@@ -288,7 +288,7 @@ pub(crate) struct FactoryRuntime {
     /// Which sessions may be in a factory, so ordinary sessions skip the
     /// factory hooks without a database read. Loaded when the app starts
     /// (`supervisor::start`); until then every session takes the DB path.
-    pub membership: claudette::factory::membership::Membership,
+    pub membership: owlroom::factory::membership::Membership,
     /// Supervisor ticks so far (the membership refresh runs every few).
     pub ticks: std::sync::atomic::AtomicU64,
     /// Stall detection's memory (`stall.rs`): the newest stream event per
@@ -365,7 +365,7 @@ impl FactoryRuntime {
             .unwrap_or_else(|e| e.into_inner());
         if tokio::time::timeout(limit, lock.lock()).await.is_err() {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 chat_session_id = %chat_session_id,
                 "a send into this session is still starting; stopping without waiting"
             );
@@ -451,7 +451,7 @@ impl FactoryHost for TauriHost {
             None,
             base_branch_override,
             None,
-            claudette::ops::project_folder::Place::OwnCopy,
+            owlroom::ops::project_folder::Place::OwnCopy,
             super::notifications::should_suppress_worker_workspace_sound(&self.db_path),
             Some(on_row_created),
             &self.app,
@@ -462,7 +462,7 @@ impl FactoryHost for TauriHost {
             && !setup.success
         {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 workspace_id = %out.workspace.id,
                 "setup script failed for a factory worker workspace; continuing"
             );
@@ -484,7 +484,7 @@ impl FactoryHost for TauriHost {
         // The hooks rebuild the tray and tell the sidebar, as the owner's
         // Restore does.
         let hooks = crate::ops_hooks::TauriHooks::new(self.app.clone());
-        claudette::factory::worker_restore::restore_archived(
+        owlroom::factory::worker_restore::restore_archived(
             &self.db_path,
             hooks.as_ref(),
             &worktree_base,
@@ -568,7 +568,7 @@ impl FactoryHost for TauriHost {
     }
 
     fn skills(&self, repo_path: &Path) -> Vec<SlashCommand> {
-        claudette::slash_commands::discover_slash_commands(Some(repo_path))
+        owlroom::slash_commands::discover_slash_commands(Some(repo_path))
     }
 
     fn emit_factory_updated(&self, factory_id: &str) {
@@ -603,11 +603,11 @@ impl FactoryHost for TauriHost {
         if let Ok(db) = Database::open(&self.db_path)
             && let Ok(Some(session)) = db.get_chat_session(chat_session_id)
         {
-            let message = claudette::model::ChatMessage {
+            let message = owlroom::model::ChatMessage {
                 id: message_id,
                 workspace_id: session.workspace_id,
                 chat_session_id: chat_session_id.to_string(),
-                role: claudette::model::ChatRole::User,
+                role: owlroom::model::ChatRole::User,
                 content: prompt.to_string(),
                 cost_usd: None,
                 duration_ms: None,
@@ -624,7 +624,7 @@ impl FactoryHost for TauriHost {
         Ok(())
     }
 
-    async fn check_backend(&self, agent: &claudette::model::RecipeAgent) -> BackendCheck {
+    async fn check_backend(&self, agent: &owlroom::model::RecipeAgent) -> BackendCheck {
         // The same resolution `send_chat_message` does first, without a send.
         let db = match Database::open(&self.db_path) {
             Ok(db) => db,
@@ -659,7 +659,7 @@ impl FactoryHost for TauriHost {
         }
     }
 
-    fn lacks_slash_commands(&self, agent: &claudette::model::RecipeAgent) -> bool {
+    fn lacks_slash_commands(&self, agent: &owlroom::model::RecipeAgent) -> bool {
         Database::open(&self.db_path).is_ok_and(|db| {
             crate::commands::agent_backends::lacks_slash_commands(
                 &db,
@@ -670,14 +670,14 @@ impl FactoryHost for TauriHost {
     }
 
     fn command_text(&self, repo_path: &Path, name: &str) -> Option<String> {
-        claudette::factory::command_prompts::read_command_text(Some(repo_path), name)
+        owlroom::factory::command_prompts::read_command_text(Some(repo_path), name)
     }
 
     fn agent_identity(
         &self,
         backend_id: Option<&str>,
         model: Option<&str>,
-    ) -> Option<claudette::factory::session_identity::AgentIdentity> {
+    ) -> Option<owlroom::factory::session_identity::AgentIdentity> {
         let db = Database::open(&self.db_path).ok()?;
         crate::commands::agent_backends::agent_identity(&db, backend_id, model).ok()
     }

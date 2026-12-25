@@ -10,12 +10,12 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use claudette::agent::{resolve_agy_path, resolve_codex_path};
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendRuntimeHarness};
-use claudette::db::Database;
-use claudette::env_provider::ResolvedEnv;
-use claudette::plugin::{delete_secure_secret, load_secure_secret, save_secure_secret};
-use claudette::plugin_runtime::host_api::WorkspaceInfo;
+use owlroom::agent::{resolve_agy_path, resolve_codex_path};
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendRuntimeHarness};
+use owlroom::db::Database;
+use owlroom::env_provider::ResolvedEnv;
+use owlroom::plugin::{delete_secure_secret, load_secure_secret, save_secure_secret};
+use owlroom::plugin_runtime::host_api::WorkspaceInfo;
 
 use crate::state::AppState;
 
@@ -76,7 +76,7 @@ use discovery::{agy_cli_command, codex_cli_command, discover_models, test_backen
 /// for that backend id. Exposed as a small public surface so sibling
 /// command modules (`commands::usage`) can resolve a backend's secret
 /// without needing visibility into the `agent_backends::config` bucket
-/// constant or the keychain plumbing in `claudette::plugin`.
+/// constant or the keychain plumbing in `owlroom::plugin`.
 pub fn load_backend_secret(backend_id: &str) -> Result<Option<String>, String> {
     load_secure_secret(SECRET_BUCKET, backend_id)
 }
@@ -268,7 +268,7 @@ pub async fn delete_agent_backend(
     let mut backends = load_backend_configs(&db)?;
     backends.retain(|backend| backend.id != backend_id);
     save_backend_configs(&db, &backends)?;
-    let _ = db.delete_app_setting(&claudette::agent::workspace_naming_model_setting_key(
+    let _ = db.delete_app_setting(&owlroom::agent::workspace_naming_model_setting_key(
         &backend_id,
     ));
     let _ = delete_secure_secret(SECRET_BUCKET, &backend_id);
@@ -370,7 +370,7 @@ pub async fn launch_codex_login(
     // lock*, then call `agent::stop_agent_graceful(pid)` for each.
     // Mirror that here so we don't orphan a doomed app-server that
     // keeps retrying its 401s, holding fds and a thread pool worker
-    // until Claudette quits.
+    // until Owlroom quits.
     //
     // Non-zero exits (user cancelled the browser flow, etc.) leave
     // existing sessions alone — the user can retry without losing
@@ -386,7 +386,7 @@ pub async fn launch_codex_login(
                 // anyone debugging "why didn't /login take effect?"
                 // can correlate.
                 tracing::info!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     code = ?s.code(),
                     "`codex login` exited non-zero; skipping Codex session sweep"
                 );
@@ -407,7 +407,7 @@ pub async fn launch_codex_login(
                 // — without this, the sweep gets quietly bypassed
                 // and the user re-types /login wondering what changed.
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     error = %err,
                     "failed to wait for `codex login` child; skipping Codex session sweep"
                 );
@@ -430,12 +430,11 @@ pub async fn launch_codex_login(
             let mut collected = Vec::new();
             for (chat_session_id, session_state) in agents.iter_mut() {
                 let codex_pid = session_state.persistent_session.as_ref().and_then(|s| {
-                    (s.kind() == claudette::agent::AgentHarnessKind::CodexAppServer)
-                        .then(|| s.pid())
+                    (s.kind() == owlroom::agent::AgentHarnessKind::CodexAppServer).then(|| s.pid())
                 });
                 if let Some(pid) = codex_pid {
                     tracing::info!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         chat_session_id = %chat_session_id,
                         pid,
                         "dropping Codex persistent session after successful `codex login` so next turn picks up fresh tokens"
@@ -449,9 +448,9 @@ pub async fn launch_codex_login(
         };
         // Lock released — now kill the orphaned subprocesses.
         for (chat_session_id, pid) in stale_pids {
-            if let Err(err) = claudette::agent::stop_agent_graceful(pid).await {
+            if let Err(err) = owlroom::agent::stop_agent_graceful(pid).await {
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     chat_session_id = %chat_session_id,
                     pid,
                     error = %err,
@@ -482,7 +481,7 @@ pub async fn launch_antigravity_login(
     command.args(["acp", "--login"]);
     apply_resolved_env_to_codex_login(&mut command, workspace_env.as_ref());
     let mut child = command.spawn().map_err(|e| {
-        claudette::missing_cli::map_spawn_err(&e, "agy", || {
+        owlroom::missing_cli::map_spawn_err(&e, "agy", || {
             format!("Failed to launch `agy acp --login`: {e}")
         })
     })?;
@@ -493,7 +492,7 @@ pub async fn launch_antigravity_login(
             Ok(s) if s.success() => true,
             Ok(s) => {
                 tracing::info!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     code = ?s.code(),
                     "`agy acp --login` exited non-zero; skipping Antigravity session sweep"
                 );
@@ -508,7 +507,7 @@ pub async fn launch_antigravity_login(
             }
             Err(err) => {
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     error = %err,
                     "failed to wait for `agy acp --login` child; skipping Antigravity session sweep"
                 );
@@ -525,7 +524,7 @@ pub async fn launch_antigravity_login(
         if !success {
             return;
         }
-        claudette::usage::antigravity_account::clear_sign_in_hold();
+        owlroom::usage::antigravity_account::clear_sign_in_hold();
         let state = app.state::<AppState>();
         *state.antigravity_usage_cache.write().await = None;
         let stale_pids: Vec<(String, u32)> = {
@@ -533,12 +532,11 @@ pub async fn launch_antigravity_login(
             let mut collected = Vec::new();
             for (chat_session_id, session_state) in agents.iter_mut() {
                 let agy_pid = session_state.persistent_session.as_ref().and_then(|s| {
-                    (s.kind() == claudette::agent::AgentHarnessKind::AntigravityAcp)
-                        .then(|| s.pid())
+                    (s.kind() == owlroom::agent::AgentHarnessKind::AntigravityAcp).then(|| s.pid())
                 });
                 if let Some(pid) = agy_pid {
                     tracing::info!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         chat_session_id = %chat_session_id,
                         pid,
                         "dropping Antigravity persistent session after successful `agy acp --login`"
@@ -551,9 +549,9 @@ pub async fn launch_antigravity_login(
             collected
         };
         for (chat_session_id, pid) in stale_pids {
-            if let Err(err) = claudette::agent::stop_agent_graceful(pid).await {
+            if let Err(err) = owlroom::agent::stop_agent_graceful(pid).await {
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     chat_session_id = %chat_session_id,
                     pid,
                     error = %err,
@@ -601,9 +599,9 @@ async fn resolve_codex_login_workspace_env(
             .ok_or("Repository not found")?;
         let repo_id = workspace.repository_id.clone();
         let disabled = crate::commands::env::load_disabled_providers(&db, &repo_id);
-        let code_trust = claudette::code_trust::for_workspace(&db, &workspace.id);
+        let code_trust = owlroom::code_trust::for_workspace(&db, &workspace.id);
         let ws_info = WorkspaceInfo {
-            branch: claudette::workspace_sync::branch_of(&workspace),
+            branch: owlroom::workspace_sync::branch_of(&workspace),
             id: workspace.id,
             name: workspace.name,
             worktree_path: worktree.to_string_lossy().into_owned(),
@@ -615,7 +613,7 @@ async fn resolve_codex_login_workspace_env(
     };
 
     let registry = state.plugins_snapshot().await;
-    let resolved = claudette::env_provider::resolve_with_registry_streaming(
+    let resolved = owlroom::env_provider::resolve_with_registry_streaming(
         &registry,
         &state.env_cache,
         &worktree,
@@ -628,7 +626,7 @@ async fn resolve_codex_login_workspace_env(
     Ok(Some(CodexLoginWorkspaceEnv { worktree, resolved }))
 }
 
-fn codex_login_worktree_path(workspace: &claudette::model::Workspace) -> Option<PathBuf> {
+fn codex_login_worktree_path(workspace: &owlroom::model::Workspace) -> Option<PathBuf> {
     workspace.worktree_path.as_deref().map(PathBuf::from)
 }
 
@@ -638,7 +636,7 @@ fn build_codex_login_command(
 ) -> tokio::process::Command {
     let login_arg = "login".to_string();
     if let Some(ctx) = workspace_env
-        && let Some(argv) = claudette::env_provider::nix_develop_command_wrap(
+        && let Some(argv) = owlroom::env_provider::nix_develop_command_wrap(
             &ctx.worktree,
             &ctx.resolved,
             codex_path,
@@ -680,10 +678,8 @@ fn apply_resolved_env_to_codex_login(
         command.env(
             "PATH",
             match resolved.vars.get("PATH") {
-                Some(Some(provider_path)) => {
-                    claudette::env::merge_path_with_enriched(provider_path)
-                }
-                _ => claudette::env::enriched_path(),
+                Some(Some(provider_path)) => owlroom::env::merge_path_with_enriched(provider_path),
+                _ => owlroom::env::enriched_path(),
             },
         );
     }
@@ -693,7 +689,7 @@ fn apply_resolved_env_to_codex_login(
 mod tests {
     use std::collections::HashMap;
 
-    use claudette::agent_backend::{AgentBackendKind, AgentBackendModel};
+    use owlroom::agent_backend::{AgentBackendKind, AgentBackendModel};
     use serde_json::{Value, json};
 
     use super::auto_detect::{
@@ -761,7 +757,7 @@ mod tests {
             .expect("helper should stay before the OpenAI model filter")
             + helper_start;
         assert!(
-            source[helper_start..helper_end].contains("claudette::process::command(program)"),
+            source[helper_start..helper_end].contains("owlroom::process::command(program)"),
             "Codex CLI helper must use the Windows-safe process constructor",
         );
     }
@@ -787,21 +783,21 @@ mod tests {
 
     #[test]
     fn codex_login_missing_worktree_falls_back_to_default_codex_home() {
-        let workspace = claudette::model::Workspace {
+        let workspace = owlroom::model::Workspace {
             id: "workspace-1".to_string(),
             repository_id: "repo-1".to_string(),
             name: "Restoring workspace".to_string(),
             branch_name: "main".to_string(),
             worktree_path: None,
-            status: claudette::model::WorkspaceStatus::Active,
-            agent_status: claudette::model::AgentStatus::Idle,
+            status: owlroom::model::WorkspaceStatus::Active,
+            agent_status: owlroom::model::AgentStatus::Idle,
             status_line: String::new(),
             created_at: "2026-05-22T00:00:00.000Z".to_string(),
             sort_order: 0,
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         };
 
         assert_eq!(codex_login_worktree_path(&workspace), None);
@@ -852,7 +848,7 @@ mod tests {
             worktree: tmp.path().to_path_buf(),
             resolved: ResolvedEnv {
                 vars: HashMap::from([("CODEX_HOME".to_string(), Some(".codex".to_string()))]),
-                sources: vec![claudette::env_provider::ResolvedSource {
+                sources: vec![owlroom::env_provider::ResolvedSource {
                     plugin_name: "env-nix-devshell".to_string(),
                     detected: true,
                     vars_contributed: 1,
@@ -866,7 +862,7 @@ mod tests {
         let command = build_codex_login_command(OsStr::new("codex"), Some(&ctx));
 
         assert_eq!(command.as_std().get_current_dir(), Some(tmp.path()));
-        if claudette::env::which_in_enriched_path("nix").is_ok() {
+        if owlroom::env::which_in_enriched_path("nix").is_ok() {
             assert!(
                 command
                     .as_std()
@@ -907,19 +903,19 @@ mod tests {
         let models = codex_native_models_from_app_server(
             &backend,
             vec![
-                claudette::agent::codex_app_server::CodexAppServerModel {
+                owlroom::agent::codex_app_server::CodexAppServerModel {
                     id: "gpt-hidden".to_string(),
                     label: "Hidden".to_string(),
                     hidden: true,
                     is_default: false,
                 },
-                claudette::agent::codex_app_server::CodexAppServerModel {
+                owlroom::agent::codex_app_server::CodexAppServerModel {
                     id: "gpt-5.3-codex".to_string(),
                     label: "GPT-5.3 Codex".to_string(),
                     hidden: false,
                     is_default: false,
                 },
-                claudette::agent::codex_app_server::CodexAppServerModel {
+                owlroom::agent::codex_app_server::CodexAppServerModel {
                     id: "gpt-5.4".to_string(),
                     label: "GPT-5.4".to_string(),
                     hidden: false,
@@ -996,7 +992,7 @@ mod tests {
 
     #[test]
     fn codex_native_auth_requires_openai_account() {
-        let account = claudette::agent::codex_app_server::CodexAppServerAccountStatus {
+        let account = owlroom::agent::codex_app_server::CodexAppServerAccountStatus {
             authenticated: false,
             requires_openai_auth: true,
             account_type: None,
@@ -1011,7 +1007,7 @@ mod tests {
 
     #[test]
     fn codex_native_auth_accepts_chatgpt_account_requiring_openai_auth() {
-        let account = claudette::agent::codex_app_server::CodexAppServerAccountStatus {
+        let account = owlroom::agent::codex_app_server::CodexAppServerAccountStatus {
             authenticated: true,
             requires_openai_auth: true,
             account_type: Some("chatgpt".to_string()),
@@ -2772,7 +2768,7 @@ data: [DONE]
     fn gateway_upstream_error_internal_uses_502() {
         // Local failures (couldn't even reach upstream) are 502 — distinct
         // from a parsed-from-upstream 5xx, but converging on the same code
-        // is fine because both indicate "Claudette gateway can't satisfy
+        // is fine because both indicate "Owlroom gateway can't satisfy
         // this request right now".
         let err = GatewayUpstreamError::internal("could not bind socket");
         assert_eq!(err.status, 502);

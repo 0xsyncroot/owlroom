@@ -134,7 +134,7 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             let tmp = tempfile::tempdir().unwrap();
-            let db_path = tmp.path().join("claudette.db");
+            let db_path = tmp.path().join("owlroom.db");
             let db = Database::open(&db_path).unwrap();
             db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))
                 .unwrap();
@@ -217,19 +217,19 @@ mod tests {
     fn child_run_log_removal_ignores_ids_that_are_not_run_ids() {
         let f = Fixture::new();
         let (id, log) = f.run_with_log(&f.session);
-        let outside = f._tmp.path().join("claudette.db");
+        let outside = f._tmp.path().join("owlroom.db");
         // 36 characters, like a run id, but a path out of the directory.
-        let traversal = "../../../../../../../../claudette.db";
+        let traversal = "../../../../../../../../o/owlroom.db";
         assert_eq!(traversal.len(), 36);
         assert_eq!(
             remove_run_logs(
                 &f.log_dir,
                 [
-                    "../claudette",
-                    "../claudette.db",
+                    "../owlroom",
+                    "../owlroom.db",
                     "",
                     traversal,
-                    "../claudette.db"
+                    "../owlroom.db"
                 ]
             ),
             0

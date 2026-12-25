@@ -75,12 +75,12 @@ function App() {
   const setFontFamilyMono = useAppStore((s) => s.setFontFamilyMono);
   const setSystemFonts = useAppStore((s) => s.setSystemFonts);
   const setDetectedApps = useAppStore((s) => s.setDetectedApps);
-  const setClaudetteMcpEnabled = useAppStore((s) => s.setClaudetteMcpEnabled);
+  const setOwlroomMcpEnabled = useAppStore((s) => s.setOwlroomMcpEnabled);
   const setProjectViewIssuesPrsEnabled = useAppStore(
     (s) => s.setProjectViewIssuesPrsEnabled,
   );
   const setClaudeDefaultView = useAppStore((s) => s.setClaudeDefaultView);
-  const setClaudetteTerminalEnabled = useAppStore((s) => s.setClaudetteTerminalEnabled);
+  const setOwlroomTerminalEnabled = useAppStore((s) => s.setOwlroomTerminalEnabled);
   const setShowSidebarRunningCommands = useAppStore((s) => s.setShowSidebarRunningCommands);
   const setToolDisplayMode = useAppStore((s) => s.setToolDisplayMode);
   const setExtendedToolCallOutput = useAppStore((s) => s.setExtendedToolCallOutput);
@@ -399,8 +399,8 @@ function App() {
       .then(setSystemFonts)
       .catch((err) => console.error("Failed to list system fonts:", err));
 
-    getAppSetting("claudette_mcp_enabled")
-      .then((val) => { if (val === "true") setClaudetteMcpEnabled(true); })
+    getAppSetting("owlroom_mcp_enabled")
+      .then((val) => { if (val === "true") setOwlroomMcpEnabled(true); })
       .catch(() => {});
     getAppSetting("project_view_issues_prs_enabled")
       .then((val) => { if (val === "true") setProjectViewIssuesPrsEnabled(true); })
@@ -408,11 +408,11 @@ function App() {
     getAppSetting("claude_session_view")
       .then((val) => setClaudeDefaultView(claudeViewSetting(val)))
       .catch(() => {});
-    getAppSetting("claudette_terminal_enabled")
+    getAppSetting("owlroom_terminal_enabled")
       .then((val) => {
         // Default ON: only an explicit "false" disables. Absent / any other
         // value leaves the store at its `true` initial value.
-        if (val === "false") setClaudetteTerminalEnabled(false);
+        if (val === "false") setOwlroomTerminalEnabled(false);
       })
       .catch(() => {});
     getAppSetting("show_sidebar_running_commands")
@@ -846,7 +846,7 @@ function App() {
         }
         return;
       }
-      // The Rust `claudette::model::Workspace` doesn't include the
+      // The Rust `owlroom::model::Workspace` doesn't include the
       // UI-only `remote_connection_id` field. Stamp it as `null` here so
       // downstream code that strict-checks `=== null` (rather than
       // `!= null` or truthy) doesn't trip on `undefined`. Remote events
@@ -990,7 +990,7 @@ function App() {
       unlistenMissingWorktree.then((fn) => fn());
       unlistenScheduledTasks.then((fn) => fn());
     };
-  }, [setWorktreeBaseDir, setDefaultTerminalAppId, setWorkspaceAppsMenuShown, setTerminalFontSize, setLastMessages, setDiscoveredServers, setLocalServerRunning, setLocalServerConnectionString, setCurrentThemeId, setThemeMode, setThemeDark, setThemeLight, setUiFontSize, setFontFamilySans, setFontFamilyMono, setSystemFonts, setDetectedApps, setClaudetteMcpEnabled, setProjectViewIssuesPrsEnabled, setClaudeDefaultView, setClaudetteTerminalEnabled, setShowSidebarRunningCommands, setToolDisplayMode, setExtendedToolCallOutput, setRichBlocksEnabled, setFactorySubagentNotifications, setAlternativeBackendsAvailable, setAlternativeBackendsEnabled, setCodexEnabled, setAntigravityEnabled, setAgentBackends, setDefaultAgentBackendId, setClaudeAuthMethod, setEditorGitGutterBase, setEditorMinimapEnabled, setRevealActiveFileInTree, setEditorWordWrap, setEditorLineNumbersEnabled, setEditorFontZoom, setDisable1mContext, setAppVersion, setVoiceToggleHotkey, setVoiceHoldHotkey, setKeybindings, setManualWorkspaceOrderByRepo, hydrateWorkspaceScmLinks]);
+  }, [setWorktreeBaseDir, setDefaultTerminalAppId, setWorkspaceAppsMenuShown, setTerminalFontSize, setLastMessages, setDiscoveredServers, setLocalServerRunning, setLocalServerConnectionString, setCurrentThemeId, setThemeMode, setThemeDark, setThemeLight, setUiFontSize, setFontFamilySans, setFontFamilyMono, setSystemFonts, setDetectedApps, setOwlroomMcpEnabled, setProjectViewIssuesPrsEnabled, setClaudeDefaultView, setOwlroomTerminalEnabled, setShowSidebarRunningCommands, setToolDisplayMode, setExtendedToolCallOutput, setRichBlocksEnabled, setFactorySubagentNotifications, setAlternativeBackendsAvailable, setAlternativeBackendsEnabled, setCodexEnabled, setAntigravityEnabled, setAgentBackends, setDefaultAgentBackendId, setClaudeAuthMethod, setEditorGitGutterBase, setEditorMinimapEnabled, setRevealActiveFileInTree, setEditorWordWrap, setEditorLineNumbersEnabled, setEditorFontZoom, setDisable1mContext, setAppVersion, setVoiceToggleHotkey, setVoiceHoldHotkey, setKeybindings, setManualWorkspaceOrderByRepo, hydrateWorkspaceScmLinks]);
 
   // Listen for OS light/dark changes and switch theme when mode is "system".
   useEffect(() => {

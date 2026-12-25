@@ -15,7 +15,7 @@
 
 use std::collections::HashMap;
 
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendKind};
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendKind};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
 
@@ -347,7 +347,7 @@ async fn call_codex_responses(
         .header(reqwest::header::ACCEPT, "text/event-stream")
         .header(reqwest::header::CONTENT_TYPE, "application/json")
         .header("OpenAI-Beta", "responses=experimental")
-        .header("originator", "claudette")
+        .header("originator", "owlroom")
         .header("x-client-request-id", request_id)
         .json(&codex_req);
     if let Some(account_id) = auth.account_id.as_deref()
@@ -810,7 +810,7 @@ pub(super) fn anthropic_message_from_openai(model: &str, value: Value, stream: b
     json!({
         "stream": stream,
         "message": {
-            "id": value.get("id").and_then(Value::as_str).unwrap_or("msg_claudette_gateway"),
+            "id": value.get("id").and_then(Value::as_str).unwrap_or("msg_owlroom_gateway"),
             "type": "message",
             "role": "assistant",
             "model": model,

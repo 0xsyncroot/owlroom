@@ -80,7 +80,7 @@ export interface DocumentFrameProps {
 /**
  * The only place an agent-written document is embedded. The document runs in
  * a sandboxed frame (`allow-scripts allow-popups`, opaque origin) served from
- * `claudette-doc://`, and can reach the app only by posting the four
+ * `owlroom-doc://`, and can reach the app only by posting the four
  * validated messages in `documentFrameMessages.ts`. The app never posts
  * anything to the frame.
  */

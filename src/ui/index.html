@@ -13,7 +13,7 @@
       the foreign DOM — will render a hard error instead of silently
       rendering the wrong app's UI inside Owlroom's window.
     -->
-    <meta name="x-tauri-app-id" content="com.claudette.app" />
+    <meta name="x-tauri-app-id" content="com.owlroom.app" />
     <script>
       // Cross-app dev-port hijack guard. ES module imports hoist, so this
       // MUST be inline (and before the bundle script) to beat them.
@@ -48,11 +48,11 @@
         // is a no-op there. Skip immediately on any non-dev protocol so
         // the rest of this script can never affect production boot.
         if (location.protocol !== "http:") return;
-        var EXPECTED = "com.claudette.app";
+        var EXPECTED = "com.owlroom.app";
         var meta = document.querySelector('meta[name="x-tauri-app-id"]');
         var observed = (meta && meta.getAttribute("content")) || "(missing)";
         if (observed === EXPECTED) return;
-        window.__claudetteHijackBlocked = true;
+        window.__owlroomHijackBlocked = true;
 
         var esc = function (s) {
           return String(s)
@@ -94,13 +94,13 @@
 
         // Now that the overlay is attached, abort any pending fetches
         // for the foreign bundle. ES modules already in flight can't
-        // be cancelled, but main.tsx re-checks __claudetteHijackBlocked
+        // be cancelled, but main.tsx re-checks __owlroomHijackBlocked
         // and bails before mounting React.
         if (window.stop) window.stop();
 
         // eslint-disable-next-line no-console
         console.error(
-          "[claudette] Hijack guard tripped: expected x-tauri-app-id=" +
+          "[owlroom] Hijack guard tripped: expected x-tauri-app-id=" +
             EXPECTED +
             ", got " +
             observed +
@@ -116,17 +116,17 @@
       // picks the right palette and skips the flash.
       (function () {
         try {
-          var mode = localStorage.getItem("claudette.theme_mode");
+          var mode = localStorage.getItem("owlroom.theme_mode");
           var id;
           if (mode === "system") {
             var isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
             id = isDark
-              ? (localStorage.getItem("claudette.theme_dark_attr") || "default-dark")
-              : (localStorage.getItem("claudette.theme_light_attr") || "default-light");
+              ? (localStorage.getItem("owlroom.theme_dark_attr") || "default-dark")
+              : (localStorage.getItem("owlroom.theme_light_attr") || "default-light");
           } else {
             // For explicit light/dark mode (or no mode set yet), fall back to
             // the last-applied data-theme attr written by applyTheme().
-            id = localStorage.getItem("claudette.theme");
+            id = localStorage.getItem("owlroom.theme");
           }
           if (id) document.documentElement.setAttribute("data-theme", id);
         } catch (e) {}

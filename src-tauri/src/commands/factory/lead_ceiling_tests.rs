@@ -7,15 +7,15 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use claudette::agent_mcp::tools::factory::codes;
-use claudette::db::Database;
-use claudette::factory::lead_ceiling::LEAD_APPROVAL_REFUSED;
-use claudette::factory::orchestration::{self as orch, AttentionPrompt};
-use claudette::factory::prompt_escalation::PROMPT_ESCALATED;
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::runs::{self, PlanRun, plan_run};
-use claudette::factory::state::{self as fstate, NewFactory, NewTask};
-use claudette::model::{
+use owlroom::agent_mcp::tools::factory::codes;
+use owlroom::db::Database;
+use owlroom::factory::lead_ceiling::LEAD_APPROVAL_REFUSED;
+use owlroom::factory::orchestration::{self as orch, AttentionPrompt};
+use owlroom::factory::prompt_escalation::PROMPT_ESCALATED;
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::runs::{self, PlanRun, plan_run};
+use owlroom::factory::state::{self as fstate, NewFactory, NewTask};
+use owlroom::model::{
     AgentStatus, Factory, FactoryEvent, FactoryPermissions, FactoryRun, Repository, RoleKind,
     RunStatus, TaskStage, Workspace, WorkspaceStatus,
 };
@@ -42,7 +42,7 @@ fn workspace(id: &str, worktree: &std::path::Path) -> Workspace {
         id: id.into(),
         repository_id: "r1".into(),
         name: id.into(),
-        branch_name: format!("claudette/{id}"),
+        branch_name: format!("owlroom/{id}"),
         worktree_path: Some(worktree.to_string_lossy().into_owned()),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -52,13 +52,13 @@ fn workspace(id: &str, worktree: &std::path::Path) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let worktree = dir.path().join("w1");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&Repository {
@@ -163,12 +163,9 @@ impl Fx {
             &run.id,
             &AttentionPrompt {
                 request_id: prompt.request_id.clone(),
-                kind: claudette::factory::prompts::classify_prompt(
-                    &prompt.tool_name,
-                    &prompt.input,
-                )
-                .as_str()
-                .into(),
+                kind: owlroom::factory::prompts::classify_prompt(&prompt.tool_name, &prompt.input)
+                    .as_str()
+                    .into(),
                 tool_name: prompt.tool_name.clone(),
                 summary: "waiting".into(),
             },

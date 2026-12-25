@@ -9,9 +9,9 @@ use crate::model::{DocumentWarning, WarningCode};
 
 /// The shared block kit documents load (rich blocks D3). Served by the app,
 /// never a CDN, so never reported as a blocked host.
-pub const KIT_BLOCKS_URL: &str = "claudette-doc://kit/blocks.js";
+pub const KIT_BLOCKS_URL: &str = "owlroom-doc://kit/blocks.js";
 /// The same kit as WebView2 on Windows addresses custom schemes.
-pub const KIT_BLOCKS_URL_WINDOWS: &str = "http://claudette-doc.localhost/kit/blocks.js";
+pub const KIT_BLOCKS_URL_WINDOWS: &str = "http://owlroom-doc.localhost/kit/blocks.js";
 
 /// Hosts D5 adds for one directive on top of the allowlist.
 const EXTRA_STYLE_HOSTS: &[&str] = &["fonts.googleapis.com"];
@@ -74,7 +74,7 @@ pub fn scan(html: &str, allowlist: &[String]) -> ScanResult {
 
 /// Whether module source `js` imports the kit (`import "…"`, `from "…"`,
 /// `import("…")`). [`script_imports`] keeps only http(s) URLs, so the
-/// `claudette-doc:` shape is looked for here.
+/// `owlroom-doc:` shape is looked for here.
 fn imports_kit(js: &str) -> bool {
     let b = js.as_bytes();
     [KIT_BLOCKS_URL, KIT_BLOCKS_URL_WINDOWS].iter().any(|url| {
@@ -121,7 +121,7 @@ enum Target {
         host: String,
         https: bool,
     },
-    /// No scheme and no host: resolves against `claudette-doc://`, which no
+    /// No scheme and no host: resolves against `owlroom-doc://`, which no
     /// directive allows.
     Relative,
     /// Fragment, `about:`, `javascript:` and other schemes: not a fetch the
@@ -779,10 +779,10 @@ mod tests {
         assert!(r.hosts.is_empty(), "{:?}", r.hosts);
         // Only that one file: anything else on the host still warns.
         assert_eq!(
-            codes(r#"<script src="http://claudette-doc.localhost/kit/other.js"></script>"#),
+            codes(r#"<script src="http://owlroom-doc.localhost/kit/other.js"></script>"#),
             vec![(
                 WarningCode::BlockedScriptHost,
-                Some("claudette-doc.localhost".into())
+                Some("owlroom-doc.localhost".into())
             )]
         );
     }
@@ -807,7 +807,7 @@ mod tests {
             );
             assert!(
                 w.message
-                    .contains(r#"use a classic <script src="claudette-doc://kit/blocks.js">"#),
+                    .contains(r#"use a classic <script src="owlroom-doc://kit/blocks.js">"#),
                 "{}",
                 w.message
             );

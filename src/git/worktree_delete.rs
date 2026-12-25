@@ -7,9 +7,9 @@
 //! branch remain occupied and quitting mid-delete leaves a half-deleted
 //! directory still registered with git.
 //!
-//! For worktrees inside Claudette's `worktree_base_dir`, we instead:
+//! For worktrees inside Owlroom's `worktree_base_dir`, we instead:
 //! 1. Atomically `rename` the worktree directory into
-//!    `<worktree_base_dir>/.claudette-trash/<uuid>` (O(1) on the same volume).
+//!    `<worktree_base_dir>/.owlroom-trash/<uuid>` (O(1) on the same volume).
 //! 2. Immediately run `git worktree prune` and `git branch -D`, freeing the
 //!    path and branch name right away.
 //! 3. Recursively unlink the staged directory on a blocking thread.
@@ -26,9 +26,9 @@ use super::{branch_delete, prune_worktrees, remove_worktree};
 
 /// Hidden staging directory under `worktree_base_dir` holding worktrees that
 /// have been atomically moved aside for background deletion.
-pub const WORKTREE_TRASH_DIR_NAME: &str = ".claudette-trash";
+pub const WORKTREE_TRASH_DIR_NAME: &str = ".owlroom-trash";
 
-/// Atomically move `worktree_path` into `<worktree_base_dir>/.claudette-trash/<uuid>`.
+/// Atomically move `worktree_path` into `<worktree_base_dir>/.owlroom-trash/<uuid>`.
 ///
 /// Returns `Some(staged_path)` when the rename succeeded. Returns `None`
 /// without modifying disk when the path is missing, outside `worktree_base_dir`,
@@ -60,7 +60,7 @@ fn stage_worktree_for_deletion(
     }
     if let Err(e) = std::fs::create_dir_all(&trash_dir) {
         tracing::debug!(
-            target: "claudette::git",
+            target: "owlroom::git",
             trash_dir = %trash_dir.display(),
             error = %e,
             "could not create worktree trash dir; falling back to git worktree remove"
@@ -72,7 +72,7 @@ fn stage_worktree_for_deletion(
         Ok(()) => Some(staged),
         Err(e) => {
             tracing::debug!(
-                target: "claudette::git",
+                target: "owlroom::git",
                 from = %wt_canon.display(),
                 to = %staged.display(),
                 error = %e,
@@ -89,7 +89,7 @@ fn remove_dir_best_effort(path: &Path) {
         && e.kind() != std::io::ErrorKind::NotFound
     {
         tracing::warn!(
-            target: "claudette::git",
+            target: "owlroom::git",
             path = %path.display(),
             error = %e,
             "failed to remove staged worktree directory"
@@ -131,7 +131,7 @@ pub async fn remove_worktree_and_branch_fast(
             tokio::task::spawn_blocking(move || remove_dir_best_effort(&staged_path)).await
         {
             tracing::warn!(
-                target: "claudette::git",
+                target: "owlroom::git",
                 error = %e,
                 "background worktree unlink task failed to join"
             );
@@ -145,7 +145,7 @@ pub async fn remove_worktree_and_branch_fast(
     let _ = branch_delete(repo_path, branch_name).await;
 }
 
-/// Remove any leftover directories inside `<worktree_base_dir>/.claudette-trash`
+/// Remove any leftover directories inside `<worktree_base_dir>/.owlroom-trash`
 /// from a previous session that exited while background deletion was in flight.
 pub async fn sweep_worktree_trash(worktree_base_dir: PathBuf) {
     let _ = tokio::task::spawn_blocking(move || sweep_worktree_trash_blocking(&worktree_base_dir))
@@ -153,8 +153,13 @@ pub async fn sweep_worktree_trash(worktree_base_dir: PathBuf) {
 }
 
 fn sweep_worktree_trash_blocking(worktree_base_dir: &Path) {
-    let trash_dir = worktree_base_dir.join(WORKTREE_TRASH_DIR_NAME);
-    let entries = match std::fs::read_dir(&trash_dir) {
+    for name in [WORKTREE_TRASH_DIR_NAME, crate::old_names::WORKTREE_TRASH] {
+        empty_trash(&worktree_base_dir.join(name));
+    }
+}
+
+fn empty_trash(trash_dir: &Path) {
+    let entries = match std::fs::read_dir(trash_dir) {
         Ok(entries) => entries,
         Err(_) => return,
     };
@@ -170,7 +175,7 @@ fn sweep_worktree_trash_blocking(worktree_base_dir: &Path) {
             && e.kind() != std::io::ErrorKind::NotFound
         {
             tracing::warn!(
-                target: "claudette::git",
+                target: "owlroom::git",
                 path = %path.display(),
                 error = %e,
                 "failed to remove leftover file in worktree trash"
@@ -179,7 +184,7 @@ fn sweep_worktree_trash_blocking(worktree_base_dir: &Path) {
     }
     // Best-effort remove of the trash dir itself when empty (fails harmlessly
     // if a concurrent deletion just staged a new entry).
-    let _ = std::fs::remove_dir(&trash_dir);
+    let _ = std::fs::remove_dir(trash_dir);
 }
 
 #[cfg(test)]
@@ -213,7 +218,7 @@ mod tests {
         let wt_dir = base.path().join("my-repo").join("feature-a");
         let wt_path = create_worktree(
             repo_path,
-            "claudette/feature-a",
+            "owlroom/feature-a",
             wt_dir.to_str().unwrap(),
             None,
             None,
@@ -231,14 +236,14 @@ mod tests {
         remove_worktree_and_branch_fast(
             repo_path,
             Some(&wt_path),
-            "claudette/feature-a",
+            "owlroom/feature-a",
             Some(base.path()),
         )
         .await;
 
         assert!(!Path::new(&wt_path).exists(), "worktree dir must be gone");
         assert!(
-            !local_branch_exists(repo_path, "claudette/feature-a")
+            !local_branch_exists(repo_path, "owlroom/feature-a")
                 .await
                 .unwrap(),
             "branch must be deleted"
@@ -252,7 +257,7 @@ mod tests {
         // Re-creating a worktree with the exact same path and branch succeeds.
         let recreated = create_worktree(
             repo_path,
-            "claudette/feature-a",
+            "owlroom/feature-a",
             wt_dir.to_str().unwrap(),
             None,
             None,
@@ -271,7 +276,7 @@ mod tests {
         let wt_dir = external.path().join("ext-wt");
         let wt_path = create_worktree(
             repo_path,
-            "claudette/ext",
+            "owlroom/ext",
             wt_dir.to_str().unwrap(),
             None,
             None,
@@ -288,17 +293,13 @@ mod tests {
         remove_worktree_and_branch_fast(
             repo_path,
             Some(&wt_path),
-            "claudette/ext",
+            "owlroom/ext",
             Some(base.path()),
         )
         .await;
 
         assert!(!Path::new(&wt_path).exists());
-        assert!(
-            !local_branch_exists(repo_path, "claudette/ext")
-                .await
-                .unwrap()
-        );
+        assert!(!local_branch_exists(repo_path, "owlroom/ext").await.unwrap());
     }
 
     #[tokio::test]
@@ -317,6 +318,8 @@ mod tests {
         let leftover = trash.join("interrupted-uuid");
         std::fs::create_dir_all(leftover.join("nested")).unwrap();
         std::fs::write(leftover.join("nested/file.txt"), "stale").unwrap();
+        let old_trash = base.path().join(crate::old_names::WORKTREE_TRASH);
+        std::fs::create_dir_all(old_trash.join("interrupted-uuid")).unwrap();
         // Unrelated live workspace directory must stay untouched.
         let live = base.path().join("my-repo/live-wt");
         std::fs::create_dir_all(&live).unwrap();
@@ -325,6 +328,7 @@ mod tests {
 
         assert!(!leftover.exists(), "leftover trash entry must be removed");
         assert!(!trash.exists(), "empty trash dir should be cleaned up");
+        assert!(!old_trash.exists(), "the trash under its old name too");
         assert!(live.is_dir(), "live worktree must remain untouched");
     }
 }

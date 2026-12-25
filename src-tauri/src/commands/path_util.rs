@@ -5,8 +5,8 @@
 //! flows:
 //!
 //! 1. macOS `/tmp` ↔ `/private/tmp` symlink: a DB row stored as
-//!    `/tmp/claudette/foo/bar` will canonicalize to
-//!    `/private/tmp/claudette/foo/bar` if you have an absolute path
+//!    `/tmp/owlroom/foo/bar` will canonicalize to
+//!    `/private/tmp/owlroom/foo/bar` if you have an absolute path
 //!    *and* canonicalize succeeds. Comparing canonical vs raw across
 //!    the boundary silently mismatches.
 //! 2. The stored path's directory no longer exists on disk. In that

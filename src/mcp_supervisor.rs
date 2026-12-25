@@ -1,6 +1,6 @@
 //! MCP server supervision: pre-validation, state tracking, and health monitoring.
 //!
-//! Claudette doesn't speak MCP protocol directly — it passes `--mcp-config` to
+//! Owlroom doesn't speak MCP protocol directly — it passes `--mcp-config` to
 //! the Claude CLI subprocess. This module provides a supervision layer that:
 //!
 //! 1. **Pre-validates** server availability before each agent session
@@ -8,7 +8,7 @@
 //! 3. **Monitors** the agent event stream for MCP tool failures
 //! 4. **Broadcasts** status changes via `tokio::sync::watch` for UI updates
 //!
-//! The supervisor lives in the `claudette` library crate so both `src-tauri`
+//! The supervisor lives in the `owlroom` library crate so both `src-tauri`
 //! (desktop) and `src-server` (headless) can share it.
 
 use std::collections::HashMap;

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use claudette::model::{Attachment, ChatMessage, ChatRole, TerminalTab, TerminalTabKind};
-use claudette::scheduling::{RemoteSender, ScheduleTarget};
+use owlroom::model::{Attachment, ChatMessage, ChatRole, TerminalTab, TerminalTabKind};
+use owlroom::scheduling::{RemoteSender, ScheduleTarget};
 
 use super::*;
 use crate::ipc::tests::{make_repo, make_workspace};
@@ -395,7 +395,7 @@ fn workspaces_are_only_deleted_by_the_host() {
 /// Archiving a factory with its workers archives their workspaces.
 #[test]
 fn a_factory_is_not_archived_with_private_workers_for_others() {
-    use claudette::factory::state::{self, NewFactory, NewTask};
+    use owlroom::factory::state::{self, NewFactory, NewTask};
     let w = world();
     for id in ["lead", "w2"] {
         w.db.insert_workspace(&make_workspace(id, "r1")).unwrap();
@@ -406,7 +406,7 @@ fn a_factory_is_not_archived_with_private_workers_for_others() {
         lead_session_id: None,
         name: "F".into(),
         goal: "G".into(),
-        recipe: claudette::factory::recipe::default_recipe(),
+        recipe: owlroom::factory::recipe::default_recipe(),
         permissions: Default::default(),
         max_workers: 2,
         budget_usd: None,

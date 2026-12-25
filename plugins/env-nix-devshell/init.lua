@@ -1,4 +1,4 @@
--- env-nix-devshell plugin for Claudette.
+-- env-nix-devshell plugin for Owlroom.
 --
 -- Activates a Nix devshell for users who keep their toolchain in a
 -- `flake.nix` (or legacy `shell.nix`).
@@ -31,7 +31,7 @@
 --      stdenv's setup hook at runtime, which `--json` never runs. So
 --      after step 1 we enter the devshell for real — `nix develop
 --      --command sh -c 'printf %s "$PATH"'` — and capture the
---      fully-assembled PATH. The probe inherits Claudette's enriched
+--      fully-assembled PATH. The probe inherits Owlroom's enriched
 --      PATH, so the devshell's tool dirs come back already prepended
 --      to the host PATH (a merge, not a replacement); `cargo`, `node`,
 --      project binaries, etc. then resolve in env consumers that apply
@@ -96,7 +96,7 @@ local function join(dir, name)
 end
 
 -- The env-provider dispatcher historically injects `args.worktree`
--- into every call. Other callers (e.g. `claudette plugin invoke`)
+-- into every call. Other callers (e.g. `owlroom plugin invoke`)
 -- don't, so prefer the always-populated `host.workspace()` and only
 -- fall back to `args.worktree` for backwards compat.
 local function worktree_of(args)

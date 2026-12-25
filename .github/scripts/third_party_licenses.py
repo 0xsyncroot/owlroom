@@ -21,7 +21,7 @@ TARGETS = [
     "x86_64-pc-windows-msvc",
     "aarch64-apple-darwin",
 ]
-SHIPPED = {"claudette-tauri", "claudette-cli"}
+SHIPPED = {"owlroom-tauri", "owlroom-cli"}
 LICENSE_FILE = re.compile(r"^(licen[cs]e|copying|notice|copyright|thirdpartynotices)", re.I)
 CODE = {".rs", ".js", ".mjs", ".ts", ".json", ".py", ".c", ".h", ".css", ".yml"}
 # Folders inside a package that never reach the app.

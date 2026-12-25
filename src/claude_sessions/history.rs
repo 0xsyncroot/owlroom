@@ -209,7 +209,7 @@ mod store {
                         }
                     }
                     Err(e) => {
-                        tracing::warn!(target: "claudette::pty", chat_session_id = %id, "could not save who sent a prompt: {e}");
+                        tracing::warn!(target: "owlroom::pty", chat_session_id = %id, "could not save who sent a prompt: {e}");
                     }
                 }
             }

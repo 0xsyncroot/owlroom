@@ -431,7 +431,7 @@ describe("DocumentPane frame sizing", () => {
     await actUi(() => {
       window.dispatchEvent(
         new MessageEvent("message", {
-          data: { claudetteDoc: 1, kind: "height", documentId: ID, version: 2, height: 5000 },
+          data: { owlroomDoc: 1, kind: "height", documentId: ID, version: 2, height: 5000 },
           source: frame.contentWindow as MessageEventSource,
           origin: "null",
         }),

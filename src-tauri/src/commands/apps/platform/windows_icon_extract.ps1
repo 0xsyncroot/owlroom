@@ -6,7 +6,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
-public class ClaudetteIcon {
+public class OwlroomIcon {
     [StructLayout(LayoutKind.Sequential)]
     public struct SIZE { public int cx, cy; }
 
@@ -121,9 +121,9 @@ if (-not [string]::IsNullOrEmpty($pkg)) {
 }
 
 if ([string]::IsNullOrEmpty($path)) { exit 2 }
-$bytes = [ClaudetteIcon]::ShellImage($path, 256)
+$bytes = [OwlroomIcon]::ShellImage($path, 256)
 if ($null -eq $bytes -or $bytes.Length -eq 0) {
-    $bytes = [ClaudetteIcon]::AssociatedIcon($path)
+    $bytes = [OwlroomIcon]::AssociatedIcon($path)
 }
 if ($null -eq $bytes -or $bytes.Length -eq 0) { exit 3 }
 [Convert]::ToBase64String($bytes)

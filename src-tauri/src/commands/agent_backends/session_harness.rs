@@ -1,8 +1,8 @@
 //! Which kind of agent a chat session belongs to, from what is stored.
 
-use claudette::agent_backend::AgentBackendRuntimeHarness;
-use claudette::db::Database;
-use claudette::model::ChatSession;
+use owlroom::agent_backend::AgentBackendRuntimeHarness;
+use owlroom::db::Database;
+use owlroom::model::ChatSession;
 
 use super::config::{backend_request_alias, load_backend_configs};
 

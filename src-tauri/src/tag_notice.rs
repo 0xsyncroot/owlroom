@@ -4,9 +4,9 @@
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
-use claudette::claude_sessions::team::TAGGED_EVENT;
-use claudette::db::Database;
-use claudette::i18n::{t, t_args};
+use owlroom::claude_sessions::team::TAGGED_EVENT;
+use owlroom::db::Database;
+use owlroom::i18n::{t, t_args};
 
 use crate::state::AppState;
 use crate::tray::{self, NotificationEvent, Place};

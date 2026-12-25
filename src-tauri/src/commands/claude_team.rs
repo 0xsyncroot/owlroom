@@ -1,8 +1,8 @@
 //! Commands about the people at this machine and what they may see of its
 //! Claude sessions.
 
-use claudette::claude_sessions::sharing::{Changed, Scope};
-use claudette::claude_sessions::team::Member;
+use owlroom::claude_sessions::sharing::{Changed, Scope};
+use owlroom::claude_sessions::team::Member;
 use tauri::State;
 
 use super::claude_session::local_viewer;

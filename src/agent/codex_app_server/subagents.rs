@@ -22,7 +22,7 @@ impl ChildThreads {
     }
 
     /// Consume child traffic before it can mutate the active parent turn.
-    /// The reader is owned by one app-server connection for one Claudette chat.
+    /// The reader is owned by one app-server connection for one Owlroom chat.
     pub fn route(
         &mut self,
         root: &str,

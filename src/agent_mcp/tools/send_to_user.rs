@@ -1,4 +1,4 @@
-//! `claudette__send_to_user` — agent-callable MCP tool that delivers an image,
+//! `owlroom__send_to_user` — agent-callable MCP tool that delivers an image,
 //! PDF, or small text/data file to the user inline in chat.
 //!
 //! This module owns only the *policy* layer (validation) and metadata. The

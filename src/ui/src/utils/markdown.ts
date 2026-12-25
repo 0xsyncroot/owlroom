@@ -53,8 +53,8 @@ export function preprocessContent(text: string): string {
 
 // Sanitization schema: allow standard markdown HTML + our callout elements.
 // Also extend `protocols.href` so the file-path autolinker's
-// `claudettepath:` scheme survives sanitization — without this, every
-// rehype-injected `<a href="claudettepath:…">` would be stripped to a bare
+// `owlroompath:` scheme survives sanitization — without this, every
+// rehype-injected `<a href="owlroompath:…">` would be stripped to a bare
 // link with no href and the click handler would have nothing to read.
 export const SANITIZE_SCHEMA = {
   ...defaultSchema,
@@ -161,7 +161,7 @@ export function normalizeExternalHref(href: string): string | null {
  * each `<a>`/`<img>` is rendered. react-markdown's `defaultUrlTransform`
  * hard-codes its safe-protocol regex (`^(https?|ircs?|mailto|xmpp)$`) and
  * blanks any URL whose scheme isn't on that list — including our custom
- * `claudettepath:` autolinker scheme. This wrapper preserves the default
+ * `owlroompath:` autolinker scheme. This wrapper preserves the default
  * safe-list and lets our scheme through; everything else still goes
  * through the same protocol gate as upstream. */
 export function safeUrlTransform(
@@ -531,7 +531,7 @@ function isAbsoluteExplicitFilePath(path: string): boolean {
 }
 
 // Override <a> to open external links in the system browser instead of
-// navigating the webview, and to route `claudettepath:` links — produced
+// navigating the webview, and to route `owlroompath:` links — produced
 // by the file-path autolinker — through the Monaco opener when possible.
 export const MARKDOWN_COMPONENTS: Components = {
   a: MarkdownLink,

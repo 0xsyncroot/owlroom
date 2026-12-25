@@ -155,14 +155,14 @@ mod tests {
     }
 
     #[test]
-    fn claude_cli_rules_steer_to_claudette_tools_when_enabled() {
+    fn claude_cli_rules_steer_to_owlroom_tools_when_enabled() {
         // Default (Agent Interaction on): the question/decision mandate points
         // at our MCP tools, not the look-alike native AskUserQuestion. The
         // plan-mode lifecycle rule (ExitPlanMode) is always present.
         let rules = crate::agent_mcp::claude_code_mcp_rules(true);
         let composed = compose_system_prompt(Some("REPO"), None, Some(&rules)).unwrap();
-        assert!(composed.contains("mcp__claudette__ask_user"));
-        assert!(composed.contains("mcp__claudette__request_review"));
+        assert!(composed.contains("mcp__owlroom__ask_user"));
+        assert!(composed.contains("mcp__owlroom__request_review"));
         assert!(composed.contains("ExitPlanMode"));
     }
 
@@ -173,7 +173,7 @@ mod tests {
         let rules = crate::agent_mcp::claude_code_mcp_rules(false);
         let composed = compose_system_prompt(Some("REPO"), None, Some(&rules)).unwrap();
         assert!(composed.contains("`AskUserQuestion`"));
-        assert!(!composed.contains("mcp__claudette__ask_user"));
+        assert!(!composed.contains("mcp__owlroom__ask_user"));
         assert!(composed.contains("ExitPlanMode"));
     }
 

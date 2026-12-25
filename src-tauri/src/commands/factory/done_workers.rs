@@ -1,6 +1,6 @@
 //! Archive the worker workspaces of finished tasks, on its own periodic loop
 //! started alongside the supervisor so slow worktree cleanup never blocks the
-//! 30 s supervisor tick. `claudette::factory::done_workers` decides which
+//! 30 s supervisor tick. `owlroom::factory::done_workers` decides which
 //! qualify; this archives each the way the owner archives one (agents stopped,
 //! branch and row kept, restorable from the archive) and tells the board.
 //!
@@ -10,8 +10,8 @@
 use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex};
 
-use claudette::db::Database;
-use claudette::factory::done_workers::done_worker_workspaces;
+use owlroom::db::Database;
+use owlroom::factory::done_workers::done_worker_workspaces;
 
 use super::host::Host;
 use super::manage::FactoryHost as ManageHost;
@@ -36,7 +36,7 @@ pub(crate) async fn sweep<M: ManageHost>(mh: &M, orch: &Host) {
     {
         Ok(w) => w,
         Err(e) => {
-            tracing::warn!(target: "claudette::factory", error = %e, "done-worker sweep failed");
+            tracing::warn!(target: "owlroom::factory", error = %e, "done-worker sweep failed");
             return;
         }
     };
@@ -52,7 +52,7 @@ pub(crate) async fn sweep<M: ManageHost>(mh: &M, orch: &Host) {
         match mh.archive_workspace(&w.workspace_id).await {
             Ok(()) => {
                 tracing::info!(
-                    target: "claudette::factory",
+                    target: "owlroom::factory",
                     factory_id = %w.factory_id,
                     task_id = %w.task_id,
                     workspace_id = %w.workspace_id,
@@ -62,7 +62,7 @@ pub(crate) async fn sweep<M: ManageHost>(mh: &M, orch: &Host) {
             }
             Err(e) => {
                 tracing::warn!(
-                    target: "claudette::factory",
+                    target: "owlroom::factory",
                     factory_id = %w.factory_id,
                     workspace_id = %w.workspace_id,
                     error = %e,

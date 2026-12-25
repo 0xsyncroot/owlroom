@@ -1,6 +1,6 @@
 import { relativizePath } from "../../hooks/toolSummary";
 import {
-  extractClaudetteWorktreeRelativePath,
+  extractOwlroomWorktreeRelativePath,
   parseFilePathTarget,
 } from "../../utils/filePathLinks";
 
@@ -37,10 +37,10 @@ export function monacoFileLinkTarget(
   ) {
     // Absolute or home-relative after stripping the current worktree —
     // the path points outside `worktreePath`. If it's still inside *some*
-    // Claudette-managed worktree of the same project, fall through to the
+    // Owlroom-managed worktree of the same project, fall through to the
     // workspace-relative form so the equivalent file opens in the current
     // worktree's Monaco. Otherwise let the caller defer to the OS opener.
-    const fromOtherWorktree = extractClaudetteWorktreeRelativePath(rel);
+    const fromOtherWorktree = extractOwlroomWorktreeRelativePath(rel);
     if (!fromOtherWorktree) return null;
     rel = fromOtherWorktree;
   } else if (

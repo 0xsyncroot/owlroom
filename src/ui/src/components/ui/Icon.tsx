@@ -37,7 +37,7 @@ function drawingOf(name: IconName): ReactNode {
   return drawing;
 }
 
-/** A Claudette chrome glyph (see `glyphs/glyphs.json`). Colour comes from
+/** An Owlroom chrome glyph (see `glyphs/glyphs.json`). Colour comes from
  *  `currentColor`: `--text-muted` at rest, `--text-primary` on hover or
  *  selected; never coral. */
 export const Icon = memo(function Icon({

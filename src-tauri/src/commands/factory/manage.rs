@@ -9,7 +9,7 @@
 //!   a function generic over [`FactoryHost`], so tests drive the whole flow
 //!   with a real git repository and database and no Tauri runtime.
 //!
-//! Policy lives in `claudette::factory`; this file orders the steps and
+//! Policy lives in `owlroom::factory`; this file orders the steps and
 //! maps errors onto [`CommandError`] (`{code, message}`).
 
 use std::path::{Path, PathBuf};
@@ -18,18 +18,16 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use claudette::db::Database;
-use claudette::factory::lead::NewLeadRun;
-use claudette::factory::membership::Membership;
-use claudette::factory::recipe::{
-    self, PromptVars, RecipeIssue, describe_standing_permissions_for,
-};
-use claudette::factory::runs::{self, RunOutcome};
-use claudette::factory::state::{self, FactorySettingsPatch, NewFactory, NewTask, TaskPatch};
-use claudette::factory::usage::FactoryUsage;
-use claudette::factory::{FactoryError, journal, status};
-use claudette::mcp_supervisor::McpSupervisor;
-use claudette::model::{
+use owlroom::db::Database;
+use owlroom::factory::lead::NewLeadRun;
+use owlroom::factory::membership::Membership;
+use owlroom::factory::recipe::{self, PromptVars, RecipeIssue, describe_standing_permissions_for};
+use owlroom::factory::runs::{self, RunOutcome};
+use owlroom::factory::state::{self, FactorySettingsPatch, NewFactory, NewTask, TaskPatch};
+use owlroom::factory::usage::FactoryUsage;
+use owlroom::factory::{FactoryError, journal, status};
+use owlroom::mcp_supervisor::McpSupervisor;
+use owlroom::model::{
     DeliveryMode, Factory, FactoryEvent, FactoryMembership, FactoryPermissions, FactoryStatus,
     FactoryStatusSnapshot, FactoryTask, Recipe, RecipeAgent, RoleKind, WorkspaceStatus,
 };
@@ -44,7 +42,7 @@ use crate::state::AppState;
 pub mod codes {
     /// `validate_recipe` reported issues; the message lists them.
     pub const RECIPE_INVALID: &str = "recipe_invalid";
-    /// The repository's `.claudette.json` or the app's recipe templates
+    /// The repository's `.owlroom.json` or the app's recipe templates
     /// could not be read.
     pub const CONFIG_INVALID: &str = "config_invalid";
     /// The repository declares required inputs; factories cannot supply
@@ -132,14 +130,14 @@ pub(super) fn recipe_issues_error(issues: &[RecipeIssue]) -> CommandError {
 // ----- recipe for a new factory -----
 
 /// Default worker limit when neither the caller nor the repository's
-/// `.claudette.json` (`factory.max_workers`) sets one.
+/// `.owlroom.json` (`factory.max_workers`) sets one.
 pub const DEFAULT_MAX_WORKERS: i64 = 3;
 
 /// Where [`RecipeForNewFactory::recipe`] came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecipeSource {
-    /// The repository's `.claudette.json` `factory.recipe`.
+    /// The repository's `.owlroom.json` `factory.recipe`.
     Repo,
     /// The first app-level recipe template.
     Template,
@@ -153,14 +151,14 @@ pub struct RecipeForNewFactory {
     pub source: RecipeSource,
     /// `validate_recipe` of `recipe`; creation is refused while non-empty.
     pub issues: Vec<RecipeIssue>,
-    /// The repository's `.claudette.json` `factory.max_workers`, or `None`
+    /// The repository's `.owlroom.json` `factory.max_workers`, or `None`
     /// when it sets none (a new factory then gets [`DEFAULT_MAX_WORKERS`]).
     pub max_workers: Option<i64>,
-    /// The repository's `.claudette.json` `factory.review` changed the review
+    /// The repository's `.owlroom.json` `factory.review` changed the review
     /// role of `recipe`, whose other roles come from `source` (a template or
     /// the default).
     pub repo_review: bool,
-    /// The repository's `.claudette.json` `factory.delivery_mode`, or `None`
+    /// The repository's `.owlroom.json` `factory.delivery_mode`, or `None`
     /// when it sets none (a new factory then gets `per_task_pr`).
     pub delivery_mode: Option<DeliveryMode>,
 }
@@ -175,7 +173,7 @@ pub(crate) fn recipe_for_new_factory_in(
         .get_repository(repository_id)
         .map_err(FactoryError::from)?
         .ok_or_else(|| repository_missing(repository_id))?;
-    let config = claudette::config::load_config(Path::new(&repo.path))
+    let config = owlroom::config::load_config(Path::new(&repo.path))
         .map_err(|e| CommandError::new(codes::CONFIG_INVALID, e))?;
     let templates = recipe::load_recipe_templates(db)
         .map_err(|e| CommandError::new(codes::CONFIG_INVALID, e.to_string()))?;
@@ -290,10 +288,10 @@ pub(crate) trait FactoryHost {
     /// deriving a default integration branch name.
     async fn branch_prefix(&self) -> String {
         let (mode, custom) = match Database::open(self.db_path()) {
-            Ok(db) => claudette::ops::workspace::read_branch_prefix_settings(&db),
+            Ok(db) => owlroom::ops::workspace::read_branch_prefix_settings(&db),
             Err(_) => ("username".to_string(), String::new()),
         };
-        claudette::ops::workspace::resolve_branch_prefix(&mode, &custom).await
+        owlroom::ops::workspace::resolve_branch_prefix(&mode, &custom).await
     }
     /// Undo [`Self::create_lead_workspace`]: stop its agents, remove the
     /// worktree and branch, delete the row. Deleting the row cascades to a
@@ -343,7 +341,7 @@ fn reload_membership<H: FactoryHost>(host: &H) {
     if let Some(m) = host.membership()
         && let Err(e) = open_db(host.db_path()).and_then(|db| Ok(m.load(&db)?))
     {
-        tracing::warn!(target: "claudette::factory", error = %e, "could not reload the factory membership");
+        tracing::warn!(target: "owlroom::factory", error = %e, "could not reload the factory membership");
     }
 }
 
@@ -390,7 +388,7 @@ struct CreatePlan {
     max_workers: i64,
     delivery_mode: DeliveryMode,
     custom_integration_branch: Option<String>,
-    skills: Vec<claudette::slash_commands::SlashCommand>,
+    skills: Vec<owlroom::slash_commands::SlashCommand>,
 }
 
 pub(super) fn lead_vars(
@@ -443,7 +441,7 @@ async fn derive_integration_branch(
         {
             continue;
         }
-        if claudette::git::local_branch_exists(repo_path, &candidate)
+        if owlroom::git::local_branch_exists(repo_path, &candidate)
             .await
             .unwrap_or(false)
         {
@@ -501,9 +499,9 @@ fn plan_create(db: &Database, input: &CreateFactoryInput) -> CmdResult<CreatePla
             .into());
         }
     }
-    claudette::factory::setup::check_dependency_indexes(&input.tasks)?;
+    owlroom::factory::setup::check_dependency_indexes(&input.tasks)?;
     if let Some(session) = &input.source_chat_session_id {
-        claudette::factory::setup::check_source_chat(db, session, &input.repository_id)?;
+        owlroom::factory::setup::check_source_chat(db, session, &input.repository_id)?;
     }
     if let Some(id) = &input.proposal_id {
         super::proposals::check_acceptable(db, id, &input.repository_id)?;
@@ -517,7 +515,7 @@ fn plan_create(db: &Database, input: &CreateFactoryInput) -> CmdResult<CreatePla
     let lead_role = recipe::resolve_role(&recipe, &lead_id)
         .map_err(|e| CommandError::new(codes::RECIPE_INVALID, e.to_string()))?;
     let repo_path = PathBuf::from(&repo.path);
-    let skills = claudette::slash_commands::discover_slash_commands(Some(&repo_path));
+    let skills = owlroom::slash_commands::discover_slash_commands(Some(&repo_path));
     // Render once now so an unknown skill or command refuses the create
     // before anything exists.
     let probe = Factory {
@@ -531,7 +529,7 @@ fn plan_create(db: &Database, input: &CreateFactoryInput) -> CmdResult<CreatePla
         permissions: input.permissions.clone().unwrap_or_default(),
         max_workers,
         budget_usd: input.budget_usd,
-        status: claudette::model::FactoryStatus::Active,
+        status: owlroom::model::FactoryStatus::Active,
         next_decision_seq: 1,
         created_at: String::new(),
         updated_at: String::new(),
@@ -567,9 +565,9 @@ fn write_factory_rows(
     let draft = (!input.starts()).then_some(input.source_chat_session_id.as_deref());
     let create = |db: &Database, new, tasks, lead| match draft {
         Some(source) => {
-            claudette::factory::lead::create_draft_factory_with_lead(db, new, tasks, lead, source)
+            owlroom::factory::lead::create_draft_factory_with_lead(db, new, tasks, lead, source)
         }
-        None => claudette::factory::lead::create_factory_with_lead(db, new, tasks, lead),
+        None => owlroom::factory::lead::create_factory_with_lead(db, new, tasks, lead),
     };
     let (factory, run) = create(
         db,
@@ -633,10 +631,10 @@ fn claim_create_slot<'a, H: FactoryHost>(
 async fn roll_back<H: FactoryHost>(host: &H, workspace_id: &str) {
     if let Ok(db) = open_db(host.db_path())
         && let Ok(Some(f)) = db.get_factory_by_lead_workspace(workspace_id)
-        && let Err(e) = claudette::factory::lead::discard_new_factory(&db, &f.id)
+        && let Err(e) = owlroom::factory::lead::discard_new_factory(&db, &f.id)
     {
         tracing::error!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             factory_id = %f.id,
             error = %e,
             "could not discard the factory of a failed creation"
@@ -671,7 +669,7 @@ pub(crate) async fn create_factory_with<H: FactoryHost>(
     };
     let target_base =
         if plan.base_branch.is_empty() && plan.delivery_mode == DeliveryMode::IntegrationBranch {
-            claudette::git::default_branch(&plan.repo_path, plan.default_remote.as_deref())
+            owlroom::git::default_branch(&plan.repo_path, plan.default_remote.as_deref())
                 .await
                 .unwrap_or_else(|_| "main".to_string())
         } else {
@@ -732,7 +730,7 @@ pub(crate) async fn create_factory_with<H: FactoryHost>(
         Ok(v) => v,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 workspace_id = %ws.workspace_id,
                 error = %e,
                 "factory creation failed after the lead workspace was created; removing it"
@@ -797,7 +795,7 @@ pub(super) fn record_failed_brief<H: FactoryHost>(
     error: &str,
 ) {
     tracing::warn!(
-        target: "claudette::factory",
+        target: "owlroom::factory",
         factory_id,
         error = %error,
         "lead brief could not be sent"
@@ -827,7 +825,7 @@ pub const SETUP_FAILED_ACTION: &str = "The lead workspace's setup script failed.
 pub(super) fn best_effort(factory_id: &str, what: &str, f: impl FnOnce() -> CmdResult<()>) {
     if let Err(e) = f() {
         tracing::error!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             factory_id,
             error = %e,
             "could not {what}"
@@ -844,7 +842,7 @@ async fn stop_lead<H: FactoryHost>(host: &H, factory: &Factory) {
         && let Err(e) = host.stop_session(session).await
     {
         tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             factory_id = %factory.id,
             error = %e,
             "could not stop the lead agent"
@@ -856,7 +854,7 @@ async fn stop_lead<H: FactoryHost>(host: &H, factory: &Factory) {
 /// loop asks now, not at the next launch: an ended factory waits on no
 /// one. Never fails the end.
 async fn sweep_ended<H: FactoryHost>(host: &H, factory_id: &str) {
-    if let Err(e) = claudette::factory::review_rounds::resolve::sweep(
+    if let Err(e) = owlroom::factory::review_rounds::resolve::sweep(
         host.db_path(),
         factory_id,
         chrono::Utc::now(),
@@ -864,7 +862,7 @@ async fn sweep_ended<H: FactoryHost>(host: &H, factory_id: &str) {
     .await
     {
         tracing::warn!(
-            target: "claudette::factory",
+            target: "owlroom::factory",
             factory_id,
             error = %e,
             "could not sweep the ended factory's review rounds"
@@ -880,7 +878,7 @@ pub(crate) async fn complete_factory_with<H: FactoryHost>(
 ) -> CmdResult<Factory> {
     let factory = {
         let db = open_db(host.db_path())?;
-        claudette::factory::lead::complete_factory_with_lead(&db, factory_id)?
+        owlroom::factory::lead::complete_factory_with_lead(&db, factory_id)?
     };
     sweep_ended(host, factory_id).await;
     reload_membership(host);
@@ -918,7 +916,7 @@ pub(crate) async fn archive_factory_with<H: FactoryHost>(
         let factory = if retry {
             current
         } else {
-            claudette::factory::lead::archive_factory_with_lead(&db, factory_id)?
+            owlroom::factory::lead::archive_factory_with_lead(&db, factory_id)?
         };
         (factory, workers, retry)
     };
@@ -930,7 +928,7 @@ pub(crate) async fn archive_factory_with<H: FactoryHost>(
     for ws in workers {
         if let Err(e) = host.archive_workspace(&ws).await {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 factory_id,
                 workspace_id = %ws,
                 error = %e,
@@ -1001,7 +999,7 @@ impl FactoryHost for TauriHost<'_> {
             None,
             None,
             branch_name_override,
-            claudette::ops::project_folder::Place::OwnCopy,
+            owlroom::ops::project_folder::Place::OwnCopy,
             false,
             None,
             self.app,
@@ -1020,10 +1018,10 @@ impl FactoryHost for TauriHost<'_> {
 
     async fn branch_prefix(&self) -> String {
         let (mode, custom) = match Database::open(&self.state.db_path) {
-            Ok(db) => claudette::ops::workspace::read_branch_prefix_settings(&db),
+            Ok(db) => owlroom::ops::workspace::read_branch_prefix_settings(&db),
             Err(_) => ("username".to_string(), String::new()),
         };
-        claudette::ops::workspace::resolve_branch_prefix(&mode, &custom).await
+        owlroom::ops::workspace::resolve_branch_prefix(&mode, &custom).await
     }
 
     async fn discard_workspace(&self, workspace_id: &str) {
@@ -1036,7 +1034,7 @@ impl FactoryHost for TauriHost<'_> {
         .await
         {
             tracing::error!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 workspace_id,
                 error = %e,
                 "could not remove the lead workspace of a failed factory creation"
@@ -1140,9 +1138,7 @@ pub(crate) struct WorkerArchiveArgs {
     pub skip_archive_script: bool,
 }
 
-pub(crate) fn worker_archive_args(
-    repo: Option<&claudette::model::Repository>,
-) -> WorkerArchiveArgs {
+pub(crate) fn worker_archive_args(repo: Option<&owlroom::model::Repository>) -> WorkerArchiveArgs {
     WorkerArchiveArgs {
         delete_branch_override: Some(false),
         skip_archive_script: !repo.is_some_and(|r| r.archive_script_auto_run),
@@ -1189,8 +1185,8 @@ pub(crate) fn resume_factory_with<H: FactoryHost>(
     let db = open_db(host.db_path())?;
     let factory = state::resume_factory(&db, factory_id)?;
     // Resuming also ends a hold the owner's Stop in the lead tab started.
-    if let Err(e) = claudette::factory::lead_hold::release_wakes(&db, &factory, "resume") {
-        tracing::warn!(target: "claudette::factory", factory_id, error = %e, "could not release held wakes");
+    if let Err(e) = owlroom::factory::lead_hold::release_wakes(&db, &factory, "resume") {
+        tracing::warn!(target: "owlroom::factory", factory_id, error = %e, "could not release held wakes");
     }
     drop(db);
     host.factory_updated(factory_id);
@@ -1442,7 +1438,7 @@ pub(crate) fn list_factory_task_events_page_in(
 }
 
 pub(crate) fn get_factory_usage_in(db: &Database, factory_id: &str) -> CmdResult<FactoryUsage> {
-    Ok(claudette::factory::usage::factory_usage(db, factory_id)?)
+    Ok(owlroom::factory::usage::factory_usage(db, factory_id)?)
 }
 
 pub(crate) fn get_factory_usage_inner(
@@ -1461,7 +1457,7 @@ pub(crate) fn in_running_factory_in(db: &Database, workspace_id: &str) -> bool {
             .is_some_and(|m| matches!(m.status, FactoryStatus::Active | FactoryStatus::Paused)),
         Err(e) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 workspace_id,
                 error = %e,
                 "could not check factory membership"
@@ -1481,7 +1477,7 @@ pub(crate) fn in_running_factory(db_path: &Path, workspace_id: &str) -> bool {
         Ok(db) => in_running_factory_in(&db, workspace_id),
         Err(e) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 workspace_id,
                 error = %e,
                 "could not check factory membership"

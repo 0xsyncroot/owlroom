@@ -14,14 +14,14 @@ import {
   setEnvProviderEnabled,
 } from "../../../services/env";
 import {
-  getClaudettePluginRepoSettings,
-  listClaudettePlugins,
-  setClaudettePluginRepoSetting,
-} from "../../../services/claudettePlugins";
+  getOwlroomPluginRepoSettings,
+  listOwlroomPlugins,
+  setOwlroomPluginRepoSetting,
+} from "../../../services/owlroomPlugins";
 import type {
-  ClaudettePluginInfo,
+  OwlroomPluginInfo,
   PluginSettingField,
-} from "../../../types/claudettePlugins";
+} from "../../../types/owlroomPlugins";
 import type { EnvSourceInfo, EnvTarget } from "../../../types/env";
 import { PluginSettingInput } from "../PluginSettingInput";
 import { classifyPostActionError } from "../../modals/EnvTrustModal";
@@ -57,7 +57,7 @@ function stateColor(source: EnvSourceInfo): string {
 function stateBadge(t: TFn, source: EnvSourceInfo): string {
   // "not installed" is a system-capability state — distinct from
   // "disabled" (user toggled off) so users know whether the fix is
-  // toggling Claudette or installing the underlying tool.
+  // toggling Owlroom or installing the underlying tool.
   if (source.unavailable) return t("env_panel_state_not_installed");
   if (!source.enabled) return t("env_panel_state_disabled");
   if (source.error === CODE_BLOCKED) return t("env_panel_state_code_blocked");
@@ -75,7 +75,7 @@ function stateBadge(t: TFn, source: EnvSourceInfo): string {
  */
 function unavailableTooltip(t: TFn, pluginName: string): string {
   // CLI availability is probed once at PluginRegistry discovery; the
-  // user has to restart Claudette to pick up a newly-installed tool.
+  // user has to restart Owlroom to pick up a newly-installed tool.
   // Be explicit so the toggle's tooltip doesn't promise live recovery.
   const restartHint = t("env_panel_restart_hint");
   switch (pluginName) {
@@ -140,7 +140,7 @@ function isTrustClassError(error: string | null | undefined): boolean {
  *
  * The "Reload" footer button evicts the backend cache for every provider
  * in this workspace — useful after running `direnv allow` / `mise trust`
- * outside Claudette and wanting the new state reflected immediately.
+ * outside Owlroom and wanting the new state reflected immediately.
  */
 export function EnvPanel({ target }: EnvPanelProps) {
   const { t } = useTranslation("settings");
@@ -155,7 +155,7 @@ export function EnvPanel({ target }: EnvPanelProps) {
   // (status, enable toggle, settings overrides) in one card instead
   // of as a separate "Env provider overrides" section beneath.
   const [pluginInfo, setPluginInfo] = useState<
-    Record<string, ClaudettePluginInfo>
+    Record<string, OwlroomPluginInfo>
   >({});
   // Per-repo override values for each plugin's settings, lazily loaded
   // on first expansion of the row's settings drawer. Shape: `{ plugin
@@ -259,7 +259,7 @@ export function EnvPanel({ target }: EnvPanelProps) {
         // placeholder with the field absent / default" rather than
         // failing the whole panel.
         const [plugins, disabledNames] = await Promise.all([
-          listClaudettePlugins().catch(() => []),
+          listOwlroomPlugins().catch(() => []),
           // listEnvProviderDisabled returns []  on any error path so
           // the catch is just here to harden against an unexpected
           // throw shape from the IPC layer.
@@ -272,7 +272,7 @@ export function EnvPanel({ target }: EnvPanelProps) {
         // by name so the row JSX can do an O(1) lookup; we keep ALL
         // env-providers (even disabled) so the form's `enabled` filter
         // is the single source of truth, not an upstream slice.
-        const byName: Record<string, ClaudettePluginInfo> = {};
+        const byName: Record<string, OwlroomPluginInfo> = {};
         for (const p of plugins) {
           if (p.kind === "env-provider") {
             byName[p.name] = p;
@@ -538,7 +538,7 @@ export function EnvPanel({ target }: EnvPanelProps) {
       if (!repoIdForOverrides) return;
       if (overridesLoaded.has(pluginName)) return;
       try {
-        const overrides = await getClaudettePluginRepoSettings(
+        const overrides = await getOwlroomPluginRepoSettings(
           repoIdForOverrides,
           pluginName,
         );
@@ -579,7 +579,7 @@ export function EnvPanel({ target }: EnvPanelProps) {
     async (pluginName: string, key: string, value: unknown) => {
       if (!repoIdForOverrides) return;
       try {
-        await setClaudettePluginRepoSetting(
+        await setOwlroomPluginRepoSetting(
           repoIdForOverrides,
           pluginName,
           key,
@@ -684,7 +684,7 @@ export function EnvPanel({ target }: EnvPanelProps) {
           const isOpen = expanded.has(source.plugin_name);
           // Treat the toggle as locked-off while unavailable: visually
           // off, non-actionable, and tooltip points at the fix
-          // (install the missing CLI, then restart Claudette to
+          // (install the missing CLI, then restart Owlroom to
           // re-probe PATH). The per-repo `enabled` setting is left
           // untouched so the user's intent survives the install +
           // restart cycle without forcing them to re-toggle.
@@ -856,7 +856,7 @@ export function EnvPanel({ target }: EnvPanelProps) {
 /**
  * Inline drawer that renders a plugin's manifest settings as a form
  * scoped to one repository. Each input shows the per-repo override
- * when present, falling back to the global value Claudette would
+ * when present, falling back to the global value Owlroom would
  * otherwise apply (so the user always sees what would actually take
  * effect). A "Use global default" affordance appears next to any
  * field with an active per-repo override and clears it on click.

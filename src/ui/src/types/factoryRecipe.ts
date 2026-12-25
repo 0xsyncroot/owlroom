@@ -46,7 +46,7 @@ export interface ReviewLoopInput {
   described_as?: string;
 }
 
-/** `.claudette.json`'s `factory.review`, the editor's payload, and what "Describe it" read. */
+/** `.owlroom.json`'s `factory.review`, the editor's payload, and what "Describe it" read. */
 export interface ReviewInput {
   reviewers?: ReviewMemberInput[];
   merge?: ReviewMemberInput;

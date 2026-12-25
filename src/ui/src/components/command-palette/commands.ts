@@ -90,9 +90,9 @@ export interface CommandContext {
   // Store actions
   toggleSidebar: () => void;
   toggleTerminalPanel: () => void;
-  /** Show the selected workspace's Claudette terminal tab. Omitted while
-   *  Settings > General > Claudette terminal is off. */
-  showClaudetteTerminal?: () => void;
+  /** Show the selected workspace's Owlroom terminal tab. Omitted while
+   *  Settings > General > Owlroom terminal is off. */
+  showOwlroomTerminal?: () => void;
   toggleRightSidebar: () => void;
   toggleFuzzyFinder: () => void;
   openModal: (name: string, data?: Record<string, unknown>) => void;
@@ -289,15 +289,15 @@ export function buildCommands(ctx: CommandContext): Command[] {
     keywords: ["shell", "console", "pty"],
     execute: () => { ctx.toggleTerminalPanel(); ctx.close(); },
   });
-  if (ctx.selectedWorkspaceId && ctx.showClaudetteTerminal) {
-    const showClaudetteTerminal = ctx.showClaudetteTerminal;
+  if (ctx.selectedWorkspaceId && ctx.showOwlroomTerminal) {
+    const showOwlroomTerminal = ctx.showOwlroomTerminal;
     cmds.push({
-      id: "show-claudette-terminal",
-      name: i18n.t("palette_cmd_show_claudette_terminal"),
+      id: "show-owlroom-terminal",
+      name: i18n.t("palette_cmd_show_owlroom_terminal"),
       category: "ui",
       icon: "terminal",
       keywords: ["setup", "provisioning", "environment", "transcript", "output"],
-      execute: () => { showClaudetteTerminal(); ctx.close(); },
+      execute: () => { showOwlroomTerminal(); ctx.close(); },
     });
   }
   cmds.push({

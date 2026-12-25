@@ -263,6 +263,6 @@ setRemoteRoutingResolver({
 
 // Expose store on window in dev builds for debug_eval_js access.
 if (import.meta.env.DEV && typeof window !== "undefined") {
-  (window as unknown as Record<string, unknown>).__CLAUDETTE_STORE__ =
+  (window as unknown as Record<string, unknown>).__OWLROOM_STORE__ =
     useAppStore;
 }

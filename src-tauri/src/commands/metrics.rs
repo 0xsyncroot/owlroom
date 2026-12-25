@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use claudette::metrics::{self, MetricsRange, WorkspaceUsageTotals};
-use claudette::model::usage_breakdown::{UsageBreakdown, UsageRange};
-use claudette::model::{
+use owlroom::metrics::{self, MetricsRange, WorkspaceUsageTotals};
+use owlroom::model::usage_breakdown::{UsageBreakdown, UsageRange};
+use owlroom::model::{
     AnalyticsMetrics, DashboardMetrics, MetricDetail, MetricKind, MetricSplit, WorkspaceMetrics,
 };
-use claudette::usage::turn_usage_metrics;
+use owlroom::usage::turn_usage_metrics;
 use tauri::State;
 
 use crate::state::AppState;

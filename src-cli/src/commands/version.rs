@@ -1,4 +1,4 @@
-//! `claudette version` — print the running GUI's app version alongside
+//! `owlroom version` — print the running GUI's app version alongside
 //! the CLI's own version. Reports a mismatch as a warning so users notice
 //! when the .app bundle and the bundled CLI binary drift apart.
 
@@ -8,7 +8,7 @@ use crate::{discovery, ipc};
 
 pub async fn run() -> Result<(), Box<dyn Error>> {
     let cli_version = env!("CARGO_PKG_VERSION");
-    println!("claudette-cli {cli_version}");
+    println!("owlroom {cli_version}");
 
     match discovery::read_app_info() {
         Ok(info) => {
@@ -17,7 +17,7 @@ pub async fn run() -> Result<(), Box<dyn Error>> {
                 .get("version")
                 .and_then(|v| v.as_str())
                 .unwrap_or("unknown");
-            println!("claudette-app {app_version} (pid {})", info.pid);
+            println!("owlroom-app {app_version} (pid {})", info.pid);
             if app_version != cli_version {
                 eprintln!(
                     "warning: CLI version ({cli_version}) does not match running GUI \

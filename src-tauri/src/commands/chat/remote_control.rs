@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
-use claudette::agent::{
+use owlroom::agent::{
     AgentEvent, AgentSession, AgentSettings, ClaudeCodeHarness, PersistentSessionStart,
     StreamEvent, TokenUsage, UserContentBlock, UserEventMessage, UserMessageContent,
 };
-use claudette::agent_backend::AgentBackendRuntimeHarness;
-use claudette::chat::{
+use owlroom::agent_backend::AgentBackendRuntimeHarness;
+use owlroom::chat::{
     CheckpointArgs, PersistAssistantArgs, assistant_usage_fields_from_result,
     create_turn_checkpoint, persist_main_chat_assistant,
 };
-use claudette::db::Database;
-use claudette::env::WorkspaceEnv;
-use claudette::model::{ChatMessage, ChatRole, ChatSession, Workspace};
-use claudette::permissions::tools_for_level;
+use owlroom::db::Database;
+use owlroom::env::WorkspaceEnv;
+use owlroom::model::{ChatMessage, ChatRole, ChatSession, Workspace};
+use owlroom::permissions::tools_for_level;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::state::{
@@ -171,9 +171,9 @@ pub async fn set_claude_remote_control(
                 .unwrap_or_default()
         };
         if let Err(err) =
-            claudette::agent::persist_claude_custom_title(&worktree_path, &session_id, &title)
+            owlroom::agent::persist_claude_custom_title(&worktree_path, &session_id, &title)
         {
-            tracing::warn!(target: "claudette::remote", error = %err, "failed to pin Claude session title");
+            tracing::warn!(target: "owlroom::remote", error = %err, "failed to pin Claude session title");
         }
         emit_remote_control_status(&app, &workspace_id, &chat_session_id, &state).await;
     }
@@ -411,7 +411,7 @@ async fn ensure_persistent_session_for_remote_control(
     let repo_path = repo.as_ref().map(|r| r.path.as_str()).unwrap_or("");
     let default_branch = match repo.as_ref().and_then(|r| r.base_branch.as_deref()) {
         Some(branch) => branch.to_string(),
-        None => claudette::git::default_branch(
+        None => owlroom::git::default_branch(
             repo_path,
             repo.as_ref().and_then(|r| r.default_remote.as_deref()),
         )
@@ -419,14 +419,14 @@ async fn ensure_persistent_session_for_remote_control(
         .unwrap_or_else(|_| "main".to_string()),
     };
     let ws_env = WorkspaceEnv::from_workspace(workspace, repo_path, default_branch);
-    let ws_info_for_env = claudette::plugin_runtime::host_api::WorkspaceInfo {
+    let ws_info_for_env = owlroom::plugin_runtime::host_api::WorkspaceInfo {
         id: workspace.id.clone(),
         name: workspace.name.clone(),
-        branch: claudette::workspace_sync::branch_of(workspace),
+        branch: owlroom::workspace_sync::branch_of(workspace),
         worktree_path: worktree_path.to_string(),
         repo_path: repo_path.to_string(),
         repo_id: repo.as_ref().map(|r| r.id.clone()),
-        code_trust: Some(claudette::code_trust::for_workspace_at(
+        code_trust: Some(owlroom::code_trust::for_workspace_at(
             db_path,
             &workspace.id,
         )),
@@ -443,7 +443,7 @@ async fn ensure_persistent_session_for_remote_control(
         let registry = state.plugins_snapshot().await;
         let (progress, output) =
             crate::commands::env::make_env_sinks(app.clone(), ws_info_for_env.id.clone());
-        let mut resolved = claudette::env_provider::resolve_with_registry_streaming(
+        let mut resolved = owlroom::env_provider::resolve_with_registry_streaming(
             &registry,
             &state.env_cache,
             std::path::Path::new(worktree_path),
@@ -477,7 +477,7 @@ async fn ensure_persistent_session_for_remote_control(
         db.list_repository_mcp_servers(&workspace.repository_id)
             .map_err(|e| e.to_string())?
     };
-    let mcp_config = claudette::mcp::cli_config_from_rows(&db_rows);
+    let mcp_config = owlroom::mcp::cli_config_from_rows(&db_rows);
     let (
         send_to_user_enabled,
         interaction_enabled,
@@ -488,19 +488,19 @@ async fn ensure_persistent_session_for_remote_control(
     ) = {
         let db = Database::open(db_path).map_err(|e| e.to_string())?;
         (
-            claudette::agent_mcp::is_builtin_plugin_enabled(&db, "send_to_user"),
-            claudette::agent_mcp::claudette_mcp_enabled(&db),
+            owlroom::agent_mcp::is_builtin_plugin_enabled(&db, "send_to_user"),
+            owlroom::agent_mcp::owlroom_mcp_enabled(&db),
             super::send::team_agent_session_tabs_enabled(&db),
-            claudette::agent_mcp::rich_blocks_enabled(&db),
+            owlroom::agent_mcp::rich_blocks_enabled(&db),
             // Remote-control sessions always run the Claude Code harness.
-            claudette::agent_mcp::DocumentsNudge::from_settings(&db, true),
-            claudette::documents::settings::claude_artifact_opt_in(&db),
+            owlroom::agent_mcp::DocumentsNudge::from_settings(&db, true),
+            owlroom::documents::settings::claude_artifact_opt_in(&db),
         )
     };
     let instructions = {
         let from_config = repo.as_ref().and_then(|r| {
             let path = r.path.clone();
-            claudette::config::load_config(std::path::Path::new(&path))
+            owlroom::config::load_config(std::path::Path::new(&path))
                 .ok()
                 .flatten()
                 .and_then(|c| c.instructions)
@@ -510,7 +510,7 @@ async fn ensure_persistent_session_for_remote_control(
     // Scheduling/Monitor guidance is always on (the MCP server is injected
     // unconditionally); the send_to_user and interaction sections are gated
     // on their own toggles. Mirrors the spawn path in `commands/chat/send.rs`.
-    let nudge = claudette::agent_mcp::compose_mcp_nudge(claudette::agent_mcp::McpNudgeOptions {
+    let nudge = owlroom::agent_mcp::compose_mcp_nudge(owlroom::agent_mcp::McpNudgeOptions {
         send_to_user: send_to_user_enabled,
         interaction: interaction_enabled,
         rich_blocks: rich_blocks_enabled,
@@ -519,11 +519,11 @@ async fn ensure_persistent_session_for_remote_control(
     // Remote-control sessions always launch through Claude CLI, so the
     // Claude-Code MCP rule block applies; it steers to our interaction tools
     // when the experimental feature is on (else the native AskUserQuestion).
-    let claude_mcp_rules = claudette::agent_mcp::claude_code_mcp_rules_with_blocks(
+    let claude_mcp_rules = owlroom::agent_mcp::claude_code_mcp_rules_with_blocks(
         interaction_enabled,
         rich_blocks_enabled,
     );
-    let custom_instructions = claudette::global_prompt::compose_system_prompt(
+    let custom_instructions = owlroom::global_prompt::compose_system_prompt(
         instructions.as_deref(),
         Some(nudge.as_str()),
         Some(claude_mcp_rules.as_str()),
@@ -535,9 +535,9 @@ async fn ensure_persistent_session_for_remote_control(
         launch_options.permission_level.as_deref(),
     )?;
     let level = level.as_str();
-    if !claudette::permissions::is_known_level(level) {
+    if !owlroom::permissions::is_known_level(level) {
         tracing::warn!(
-            target: "claudette::remote",
+            target: "owlroom::remote",
             level = %level,
             "unknown permission level — falling back to readonly"
         );
@@ -560,14 +560,14 @@ async fn ensure_persistent_session_for_remote_control(
     {
         // Run as the workspace's Claude account (none = the system login).
         let db = Database::open(db_path).map_err(|e| e.to_string())?;
-        claudette::claude_accounts::apply_workspace_account(
+        owlroom::claude_accounts::apply_workspace_account(
             &db,
             &workspace.id,
             &mut backend_runtime,
         )?;
     }
     // Claude Remote Control is a Claude-CLI feature (it requires the
-    // `--remote-control` flag and the Claudette MCP bridge that ships
+    // `--remote-control` flag and the Owlroom MCP bridge that ships
     // with the CLI). If the selected backend resolves to any other
     // harness — e.g. a Codex Native card on the Codex app-server —
     // launching `ClaudeCodeHarness::start_persistent` would either fail
@@ -584,7 +584,7 @@ async fn ensure_persistent_session_for_remote_control(
             let guard = state.claude_flag_defs.read().await;
             match &*guard {
                 crate::state::ClaudeFlagDiscovery::Ok(defs) => {
-                    match claudette::claude_flags_store::resolve_for_repo(
+                    match owlroom::claude_flags_store::resolve_for_repo(
                         &db,
                         defs,
                         Some(workspace.repository_id.as_str()),
@@ -592,7 +592,7 @@ async fn ensure_persistent_session_for_remote_control(
                         Ok(v) => v,
                         Err(e) => {
                             tracing::warn!(
-                                target: "claudette::remote",
+                                target: "owlroom::remote",
                                 repo_id = %workspace.repository_id,
                                 error = %e,
                                 "failed to resolve claude flags"
@@ -602,15 +602,15 @@ async fn ensure_persistent_session_for_remote_control(
                     }
                 }
                 crate::state::ClaudeFlagDiscovery::Err(msg) => {
-                    tracing::warn!(target: "claudette::remote", error = %msg, "claude flag discovery failed");
+                    tracing::warn!(target: "owlroom::remote", error = %msg, "claude flag discovery failed");
                     Vec::new()
                 }
                 crate::state::ClaudeFlagDiscovery::Loading => Vec::new(),
             }
         };
         let dirs =
-            claudette::session_dirs::list_session_dirs(&db, &chat_session_id).unwrap_or_default();
-        let rules = claudette::pr_review::rules::session_rules(&db, &chat_session_id)
+            owlroom::session_dirs::list_session_dirs(&db, &chat_session_id).unwrap_or_default();
+        let rules = owlroom::pr_review::rules::session_rules(&db, &chat_session_id)
             .map_err(|e| e.to_string())?;
         (extra, dirs, rules)
     };
@@ -632,14 +632,14 @@ async fn ensure_persistent_session_for_remote_control(
         claude_artifact_opt_in,
         session_rules,
     };
-    // Inject the Claudette MCP server unconditionally — it carries the
+    // Inject the Owlroom MCP server unconditionally — it carries the
     // always-on scheduling tools (ScheduleWakeup / Cron*) and `Monitor`.
     // The `send_to_user_enabled` toggle gates only that tool's nudge
     // (above) and the call itself (in `agent_mcp_sink::handle_payload`),
     // not the whole server. Same wiring as the spawn / respawn blocks in
     // `chat::send::send_chat_message`.
     let (bridge, generation) = {
-        let (bridge, mcp_with_claudette, generation) = start_bridge_and_inject_mcp(
+        let (bridge, mcp_with_owlroom, generation) = start_bridge_and_inject_mcp(
             app,
             &state.db_path,
             &workspace_id,
@@ -649,7 +649,7 @@ async fn ensure_persistent_session_for_remote_control(
             interaction_enabled,
         )
         .await?;
-        agent_settings.mcp_config = mcp_with_claudette;
+        agent_settings.mcp_config = mcp_with_owlroom;
         (bridge, generation)
     };
     agent_settings.hook_bridge = Some(build_agent_hook_bridge(&bridge)?);
@@ -828,9 +828,9 @@ pub(super) fn reenable_remote_control_after_respawn(
                 .unwrap_or_default()
         };
         if let Err(err) =
-            claudette::agent::persist_claude_custom_title(&worktree_path, &session_id, &title)
+            owlroom::agent::persist_claude_custom_title(&worktree_path, &session_id, &title)
         {
-            tracing::warn!(target: "claudette::remote", error = %err, "failed to pin Claude session title");
+            tracing::warn!(target: "owlroom::remote", error = %err, "failed to pin Claude session title");
         }
 
         match ps.set_remote_control(true).await {
@@ -1036,7 +1036,7 @@ async fn ensure_remote_control_monitor(
                 }
                 // Nor is a task notification the CLI fed back to the model:
                 // that turn belongs to the detached-turn watcher.
-                if claudette::agent::detached_turn::is_task_notification(&message.content) {
+                if owlroom::agent::detached_turn::is_task_notification(&message.content) {
                     continue;
                 }
                 let Some(text) = user_visible_text(message) else {
@@ -1105,7 +1105,7 @@ async fn ensure_remote_control_monitor(
                 .await;
 
             if let AgentEvent::Stream(StreamEvent::Stream {
-                event: claudette::agent::InnerStreamEvent::MessageDelta { usage: Some(u) },
+                event: owlroom::agent::InnerStreamEvent::MessageDelta { usage: Some(u) },
             }) = &event
             {
                 latest_usage = Some(u.clone());
@@ -1119,7 +1119,7 @@ async fn ensure_remote_control_monitor(
                 && subtype == "compact_boundary"
                 && let Ok(db) = Database::open(&db_path)
             {
-                let msg = claudette::chat::build_compaction_sentinel(
+                let msg = owlroom::chat::build_compaction_sentinel(
                     &workspace_id,
                     &chat_session_id,
                     meta,
@@ -1448,8 +1448,8 @@ mod tests {
         should_pin_title_before_control_request, status_from_control_response, user_visible_text,
     };
     use crate::state::ClaudeRemoteControlLifecycle;
-    use claudette::agent::{UserContentBlock, UserEventMessage, UserMessageContent};
-    use claudette::model::{
+    use owlroom::agent::{UserContentBlock, UserEventMessage, UserMessageContent};
+    use owlroom::model::{
         AgentStatus, ChatMessage, ChatRole, ChatSession, SessionStatus, Workspace, WorkspaceStatus,
     };
 
@@ -1480,7 +1480,7 @@ mod tests {
             id: "workspace-1".to_string(),
             repository_id: "repo-1".to_string(),
             name: name.to_string(),
-            branch_name: format!("claudette/{name}"),
+            branch_name: format!("owlroom/{name}"),
             worktree_path: None,
             status: WorkspaceStatus::Active,
             agent_status: AgentStatus::Idle,
@@ -1490,7 +1490,7 @@ mod tests {
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         }
     }
 

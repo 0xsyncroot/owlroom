@@ -2,14 +2,14 @@
 //!
 //! The GUI rejects (rather than truncates) fields over its limits, so the
 //! launcher truncates on a char boundary first. Credentials are redacted
-//! before truncating: a cut through `CLAUDETTE_CHILD_AUTH=<value>` could
+//! before truncating: a cut through `OWLROOM_CHILD_AUTH=<value>` could
 //! otherwise leave a prefix of the credential that the GUI's exact-match
 //! scrub no longer recognises.
 
 use std::borrow::Cow;
 
-use claudette::child_run::redact_child_auth_text;
-use claudette::process_tree::classify_argv;
+use owlroom::child_run::redact_child_auth_text;
+use owlroom::process_tree::classify_argv;
 
 /// Marks a value the launcher shortened.
 const ELLIPSIS: char = '…';

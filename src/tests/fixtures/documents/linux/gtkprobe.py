@@ -51,7 +51,7 @@ if mode=="filter":
         wv.get_user_content_manager().add_filter(f)
         print("filter installed")
         load()
-    store.save("claudette-doc-block-ping-v1", GLib.Bytes.new(RULES.encode()), None, saved)
+    store.save("owlroom-doc-block-ping-v1", GLib.Bytes.new(RULES.encode()), None, saved)
 else:
     load()
 GLib.timeout_add(4000, finish)

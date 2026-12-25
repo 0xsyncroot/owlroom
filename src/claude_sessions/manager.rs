@@ -279,7 +279,7 @@ impl ClaudeSessions {
         let hooks = match McpBridgeSession::start(Arc::new(notes)).await {
             Ok(hooks) => Some(hooks),
             Err(e) => {
-                tracing::warn!(target: "claudette::pty", "no session hooks: {e}");
+                tracing::warn!(target: "owlroom::pty", "no session hooks: {e}");
                 None
             }
         };
@@ -426,7 +426,7 @@ impl ClaudeSessions {
                     .await
                     .is_err()
                 {
-                    tracing::warn!(target: "claudette::pty", "Claude did not end in time");
+                    tracing::warn!(target: "owlroom::pty", "Claude did not end in time");
                 }
             });
         }

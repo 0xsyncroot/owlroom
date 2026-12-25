@@ -47,12 +47,12 @@ export async function createTerminalTab(workspaceId: string): Promise<TerminalTa
 
 /** Null for a remote workspace: its setup output stays on the machine that
  *  ran it, so there is no such tab to show here. */
-export async function ensureClaudetteTerminalTab(
+export async function ensureOwlroomTerminalTab(
   workspaceId: string,
   chatSessionId: string,
 ): Promise<TerminalTab | null> {
   if (remoteConnectionForWorkspace(workspaceId)) return null;
-  return invoke("ensure_claudette_terminal_tab", { workspaceId, chatSessionId });
+  return invoke("ensure_owlroom_terminal_tab", { workspaceId, chatSessionId });
 }
 
 export async function deleteTerminalTab(id: number): Promise<void> {

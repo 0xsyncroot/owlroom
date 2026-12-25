@@ -46,7 +46,7 @@ impl Default for Timeouts {
 /// small events, and one that is skipped leaves a hole on the screen.
 const EVENT_CHANNEL_CAPACITY: usize = 4096;
 
-/// WebSocket transport connecting to a remote claudette-server over WSS.
+/// WebSocket transport connecting to a remote owlroom-server over WSS.
 pub struct WebSocketTransport {
     writer: Arc<Writer>,
     pending: Arc<Mutex<HashMap<u64, oneshot::Sender<serde_json::Value>>>>,
@@ -74,7 +74,7 @@ pub struct ConnectionResult {
 }
 
 impl WebSocketTransport {
-    /// Connect to a remote claudette-server.
+    /// Connect to a remote owlroom-server.
     ///
     /// If `expected_fingerprint` is Some, the server's certificate fingerprint is verified.
     /// Returns the transport and the server's certificate fingerprint.
@@ -161,7 +161,7 @@ impl WebSocketTransport {
                     },
                     _ = silent_for(&heard, timeouts.liveness) => {
                         tracing::warn!(
-                            target: "claudette::transport",
+                            target: "owlroom::transport",
                             "no traffic from server within the liveness timeout; closing"
                         );
                         break;

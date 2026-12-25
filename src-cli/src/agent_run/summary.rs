@@ -10,7 +10,7 @@
 //! written through, keeps no more than one capped partial line, and never
 //! reports a failure. Anything it does not recognise (plain text, other
 //! JSON) produces no summary at all, so a script that reports its own
-//! progress with `claudette agent report` is never overwritten.
+//! progress with `owlroom agent report` is never overwritten.
 //!
 //! What a summary may contain is deliberately narrow: counts, a tool name,
 //! a file path, a program's base name (never its arguments, which can hold

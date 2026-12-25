@@ -1,6 +1,6 @@
 /**
  * Frontend types for the `language-grammar` plugin kind. Mirrors
- * `claudette::grammar_provider` in the Rust backend. Frontend uses
+ * `owlroom::grammar_provider` in the Rust backend. Frontend uses
  * these to register Monaco languages and seed Shiki's known-language
  * list at app bootstrap; each grammar's TextMate JSON is fetched
  * eagerly via {@link readLanguageGrammar} during that bootstrap (see

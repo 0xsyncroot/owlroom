@@ -58,7 +58,7 @@ static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 /// that as success.
 static DELEGATE_REGISTERED: OnceLock<()> = OnceLock::new();
 
-const DELEGATE_CLASS_NAME: &str = "ClaudetteNotificationDelegate";
+const DELEGATE_CLASS_NAME: &str = "OwlroomNotificationDelegate";
 
 // `UNAuthorizationOptions` bits we care about. Notably absent: BADGE.
 // We never call `setBadge:` anywhere in `src-tauri`, so requesting badge
@@ -111,7 +111,7 @@ pub fn send(workspace_id: &str, title: &str, body: &str, sound: &str) {
         // during early setup before `notification_macos::init`. Drop it
         // rather than racing.
         tracing::debug!(
-            target: "claudette::notify",
+            target: "owlroom::notify",
             "send() called before init — dropping notification",
         );
         return;
@@ -275,7 +275,7 @@ unsafe fn install_delegate() {
     let center = unsafe { current_center() };
     if center.is_null() {
         tracing::warn!(
-            target: "claudette::notify",
+            target: "owlroom::notify",
             "UNUserNotificationCenter unavailable — native notifications disabled (unsigned dev build?)",
         );
         return;
@@ -301,13 +301,13 @@ unsafe fn request_authorization() {
         // arm64 / modern x86_64 macOS. Just pass it through.
         if !error.is_null() {
             tracing::debug!(
-                target: "claudette::notify",
+                target: "owlroom::notify",
                 granted = ?granted,
                 "UNUserNotificationCenter authorization returned an error",
             );
         } else {
             tracing::debug!(
-                target: "claudette::notify",
+                target: "owlroom::notify",
                 granted = ?granted,
                 "UNUserNotificationCenter authorization completed",
             );
@@ -388,7 +388,7 @@ unsafe fn post(workspace_id: &str, title: &str, body: &str, sound: &str) {
     let identifier = format!(
         "{}-{}",
         if workspace_id.is_empty() {
-            "claudette"
+            "owlroom"
         } else {
             workspace_id
         },
@@ -469,5 +469,5 @@ unsafe fn ns_string_to_rust(s: *mut Object) -> Option<String> {
 // objects whose lifecycle assumes an autorelease pool that the test
 // harness doesn't always provide. Coverage comes from the manual UAT
 // checklist in PR / issue #736: post 5+ unanswered toasts and confirm
-// `claudette-app` idles below ~50 % CPU with zero
+// `owlroom-app` idles below ~50 % CPU with zero
 // `mac_notification_sys` frames in `sample`.

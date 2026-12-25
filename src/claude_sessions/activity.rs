@@ -272,7 +272,7 @@ fn write(host: &dyn ClaudeHost, team: &Team, entries: Vec<(String, ClaudeSession
     let db = match host.open_db() {
         Ok(db) => db,
         Err(e) => {
-            tracing::warn!(target: "claudette::pty", "the activity is not kept: {e}");
+            tracing::warn!(target: "owlroom::pty", "the activity is not kept: {e}");
             return;
         }
     };
@@ -296,7 +296,7 @@ fn write(host: &dyn ClaudeHost, team: &Team, entries: Vec<(String, ClaudeSession
             }
             // The session may just have been deleted.
             Err(_) => {
-                tracing::debug!(target: "claudette::pty", %chat_session_id, "an entry of the activity was not kept");
+                tracing::debug!(target: "owlroom::pty", %chat_session_id, "an entry of the activity was not kept");
             }
         }
     }

@@ -280,14 +280,14 @@ mod tests {
     #[tokio::test]
     async fn reconcile_all_persists_external_rename() {
         let repo_dir = tempfile::tempdir().unwrap();
-        init_git_repo(repo_dir.path(), "claudette/original");
+        init_git_repo(repo_dir.path(), "owlroom/original");
 
         let db_dir = tempfile::tempdir().unwrap();
         let db_path = db_dir.path().join("test.db");
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&make_repo("r1", repo_dir.path()))
             .unwrap();
-        db.insert_workspace(&make_ws("w1", "r1", "claudette/original", repo_dir.path()))
+        db.insert_workspace(&make_ws("w1", "r1", "owlroom/original", repo_dir.path()))
             .unwrap();
         drop(db);
 
@@ -296,7 +296,7 @@ mod tests {
         let updates = reconcile_all_workspace_branches(&db_path).await.unwrap();
         assert_eq!(
             updates,
-            vec![("w1".to_string(), "claudette/original".to_string())]
+            vec![("w1".to_string(), "owlroom/original".to_string())]
         );
 
         // Simulate the user renaming the branch externally.
@@ -322,14 +322,14 @@ mod tests {
     #[tokio::test]
     async fn reconcile_all_skips_sleeping_workspaces() {
         let repo_dir = tempfile::tempdir().unwrap();
-        init_git_repo(repo_dir.path(), "claudette/original");
+        init_git_repo(repo_dir.path(), "owlroom/original");
 
         let db_dir = tempfile::tempdir().unwrap();
         let db_path = db_dir.path().join("test.db");
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&make_repo("r1", repo_dir.path()))
             .unwrap();
-        db.insert_workspace(&make_ws("w1", "r1", "claudette/original", repo_dir.path()))
+        db.insert_workspace(&make_ws("w1", "r1", "owlroom/original", repo_dir.path()))
             .unwrap();
         db.set_workspace_sleeping("w1", true).unwrap();
         drop(db);
@@ -341,7 +341,7 @@ mod tests {
         // The stored branch is untouched until the workspace wakes.
         let db = Database::open(&db_path).unwrap();
         let ws = db.list_workspaces().unwrap().remove(0);
-        assert_eq!(ws.branch_name, "claudette/original");
+        assert_eq!(ws.branch_name, "owlroom/original");
     }
 
     #[tokio::test]
@@ -411,14 +411,14 @@ mod tests {
     #[tokio::test]
     async fn reconcile_all_skips_archived_workspaces() {
         let repo_dir = tempfile::tempdir().unwrap();
-        init_git_repo(repo_dir.path(), "claudette/stale");
+        init_git_repo(repo_dir.path(), "owlroom/stale");
 
         let db_dir = tempfile::tempdir().unwrap();
         let db_path = db_dir.path().join("test.db");
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&make_repo("r1", repo_dir.path()))
             .unwrap();
-        db.insert_workspace(&make_ws("w1", "r1", "claudette/stale", repo_dir.path()))
+        db.insert_workspace(&make_ws("w1", "r1", "owlroom/stale", repo_dir.path()))
             .unwrap();
         // Archive the workspace — subsequent reconciles should ignore it.
         db.update_workspace_status("w1", &WorkspaceStatus::Archived, None)
@@ -439,7 +439,7 @@ mod tests {
             .into_iter()
             .find(|w| w.id == "w1")
             .unwrap();
-        assert_eq!(ws.branch_name, "claudette/stale");
+        assert_eq!(ws.branch_name, "owlroom/stale");
     }
 
     #[tokio::test]
@@ -451,7 +451,7 @@ mod tests {
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&make_repo("r1", std::path::Path::new("/tmp/nonexistent")))
             .unwrap();
-        let mut ws = make_ws("w1", "r1", "claudette/x", std::path::Path::new("/tmp"));
+        let mut ws = make_ws("w1", "r1", "owlroom/x", std::path::Path::new("/tmp"));
         ws.worktree_path = None;
         db.insert_workspace(&ws).unwrap();
         drop(db);
@@ -465,9 +465,9 @@ mod tests {
         // Level-triggered semantics (#538): both workspaces appear in the
         // result, but only the drifted one is written back to the DB.
         let stable = tempfile::tempdir().unwrap();
-        init_git_repo(stable.path(), "claudette/stable");
+        init_git_repo(stable.path(), "owlroom/stable");
         let drifted = tempfile::tempdir().unwrap();
-        init_git_repo(drifted.path(), "claudette/original");
+        init_git_repo(drifted.path(), "owlroom/original");
 
         let db_dir = tempfile::tempdir().unwrap();
         let db_path = db_dir.path().join("test.db");
@@ -476,9 +476,9 @@ mod tests {
             .unwrap();
         db.insert_repository(&make_repo("r2", drifted.path()))
             .unwrap();
-        db.insert_workspace(&make_ws("w1", "r1", "claudette/stable", stable.path()))
+        db.insert_workspace(&make_ws("w1", "r1", "owlroom/stable", stable.path()))
             .unwrap();
-        db.insert_workspace(&make_ws("w2", "r2", "claudette/original", drifted.path()))
+        db.insert_workspace(&make_ws("w2", "r2", "owlroom/original", drifted.path()))
             .unwrap();
         drop(db);
 
@@ -489,7 +489,7 @@ mod tests {
         assert_eq!(
             updates,
             vec![
-                ("w1".to_string(), "claudette/stable".to_string()),
+                ("w1".to_string(), "owlroom/stable".to_string()),
                 ("w2".to_string(), "user/renamed".to_string()),
             ]
         );
@@ -498,7 +498,7 @@ mod tests {
         let all = db.list_workspaces().unwrap();
         let w1 = all.iter().find(|w| w.id == "w1").unwrap();
         let w2 = all.iter().find(|w| w.id == "w2").unwrap();
-        assert_eq!(w1.branch_name, "claudette/stable");
+        assert_eq!(w1.branch_name, "owlroom/stable");
         assert_eq!(w2.branch_name, "user/renamed");
     }
 
@@ -519,19 +519,19 @@ mod tests {
         let mut expected_db: Vec<(String, String)> = Vec::new();
         for i in 0..total {
             let dir = tempfile::tempdir().unwrap();
-            init_git_repo(dir.path(), "claudette/orig");
+            init_git_repo(dir.path(), "owlroom/orig");
             let repo_id = format!("r{i}");
             let ws_id = format!("w{i}");
             db.insert_repository(&make_repo(&repo_id, dir.path()))
                 .unwrap();
-            db.insert_workspace(&make_ws(&ws_id, &repo_id, "claudette/orig", dir.path()))
+            db.insert_workspace(&make_ws(&ws_id, &repo_id, "owlroom/orig", dir.path()))
                 .unwrap();
             let final_branch = if i % 2 == 1 {
                 let new_branch = format!("user/r{i}");
                 rename_branch(dir.path(), &new_branch);
                 new_branch
             } else {
-                "claudette/orig".to_string()
+                "owlroom/orig".to_string()
             };
             expected_results.push((ws_id.clone(), final_branch.clone()));
             expected_db.push((ws_id, final_branch));
@@ -558,21 +558,21 @@ mod tests {
         // contain a non-empty entry per active workspace so a frontend store
         // that has somehow drifted can be overwritten on the next poll.
         let repo_dir = tempfile::tempdir().unwrap();
-        init_git_repo(repo_dir.path(), "claudette/agreed");
+        init_git_repo(repo_dir.path(), "owlroom/agreed");
 
         let db_dir = tempfile::tempdir().unwrap();
         let db_path = db_dir.path().join("test.db");
         let db = Database::open(&db_path).unwrap();
         db.insert_repository(&make_repo("r1", repo_dir.path()))
             .unwrap();
-        db.insert_workspace(&make_ws("w1", "r1", "claudette/agreed", repo_dir.path()))
+        db.insert_workspace(&make_ws("w1", "r1", "owlroom/agreed", repo_dir.path()))
             .unwrap();
         drop(db);
 
         let updates = reconcile_all_workspace_branches(&db_path).await.unwrap();
         assert_eq!(
             updates,
-            vec![("w1".to_string(), "claudette/agreed".to_string())]
+            vec![("w1".to_string(), "owlroom/agreed".to_string())]
         );
     }
 

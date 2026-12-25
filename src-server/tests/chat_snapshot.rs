@@ -12,14 +12,14 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
-use claudette::db::Database;
-use claudette::model::{
+use owlroom::db::Database;
+use owlroom::model::{
     AgentStatus, Attachment, AttachmentOrigin, AttentionKind, ChatMessage, ChatRole, Repository,
     Workspace, WorkspaceStatus,
 };
-use claudette::plugin_runtime::PluginRegistry;
-use claudette_server::snapshot::{self, PendingAgentControlKind};
-use claudette_server::ws::{AgentSessionState, PendingPermission, ServerState};
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom_server::snapshot::{self, PendingAgentControlKind};
+use owlroom_server::ws::{AgentSessionState, PendingPermission, ServerState};
 
 async fn make_state() -> (Arc<ServerState>, tempfile::TempDir) {
     let temp = tempfile::tempdir().unwrap();
@@ -66,14 +66,14 @@ fn make_workspace(id: &str, repo_id: &str) -> Workspace {
         branch_name: "main".into(),
         worktree_path: Some(format!("/tmp/{id}")),
         status: WorkspaceStatus::Active,
-        agent_status: claudette::model::AgentStatus::Idle,
+        agent_status: owlroom::model::AgentStatus::Idle,
         status_line: String::new(),
         created_at: String::new(),
         sort_order: 0,
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 

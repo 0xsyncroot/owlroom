@@ -1,4 +1,4 @@
-//! `claudette repo …` — repository registry subcommands.
+//! `owlroom repo …` — repository registry subcommands.
 //!
 //! Today only `list` is wired — the GUI is the registration surface.
 //! Future commands (add, remove, show) will land alongside the

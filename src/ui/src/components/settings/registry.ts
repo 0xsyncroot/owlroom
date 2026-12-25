@@ -134,10 +134,10 @@ export const ADVANCED_PARTS: readonly AdvancedPartDef[] = [
   },
   { id: "tray-icon", labelKey: "nav_tray_icon", descKey: "advanced_tray_icon_desc", keywords: ["menu bar"] },
   {
-    id: "coclaude-terminal",
-    labelKey: "nav_coclaude_terminal",
-    descKey: "advanced_coclaude_terminal_desc",
-    keywords: ["claudette terminal"],
+    id: "owlroom-terminal-tab",
+    labelKey: "nav_owlroom_terminal",
+    descKey: "advanced_owlroom_terminal_desc",
+    keywords: ["owlroom terminal"],
   },
   {
     id: "diagnostics",
@@ -176,7 +176,7 @@ export const FORMER_SECTIONS: readonly FormerSectionDef[] = [
     page: "general",
     anchor: "section-cli",
     labelKeys: ["nav_command_line", "nav_cli"],
-    keywords: ["claudette cli", "path", "install", "terminal command"],
+    keywords: ["owlroom cli", "path", "install", "terminal command"],
   },
   {
     id: "help",
@@ -209,9 +209,9 @@ export const FORMER_SECTIONS: readonly FormerSectionDef[] = [
   {
     id: "experimental",
     page: "other-agents",
-    anchor: "claudette-mcp",
+    anchor: "owlroom-mcp",
     labelKeys: ["nav_experimental"],
-    keywords: ["mcp", "labs", "beta", "claudette mcp"],
+    keywords: ["mcp", "labs", "beta", "owlroom mcp"],
   },
   {
     id: "storage",
@@ -334,7 +334,7 @@ export interface ResetEffects {
   setDefaultAgentBackendId(id: string): void;
   /** Keep default effort and fast mode valid after the default model changed. */
   normalizeDefaultsForModel(model: string, backendId: string): Promise<void>;
-  setClaudetteTerminalEnabled(enabled: boolean): void;
+  setOwlroomTerminalEnabled(enabled: boolean): void;
   setClaudeDefaultView(view: ClaudeView): void;
   setUiFontSize(size: number): void;
   setTerminalFontSize(size: number): void;
@@ -346,7 +346,7 @@ export interface ResetEffects {
   setEditorGitGutterBase(base: "head" | "merge_base"): void;
   setEditorMinimapEnabled(enabled: boolean): void;
   setRevealActiveFileInTree(enabled: boolean): void;
-  setClaudetteMcpEnabled(enabled: boolean): void;
+  setOwlroomMcpEnabled(enabled: boolean): void;
   setProjectViewIssuesPrsEnabled(enabled: boolean): void;
   changeLanguage(lang: string): Promise<unknown> | void;
 }
@@ -380,7 +380,7 @@ export const SETTINGS: readonly SettingDef[] = [
     section: "general",
     labelKey: "general_system_tray",
     descKey: "general_system_tray_desc",
-    keywords: ["menu bar", "minimize", "claudette"],
+    keywords: ["menu bar", "minimize", "owlroom"],
     kind: "bool",
     keys: bool("tray_enabled", "true"),
   },
@@ -549,15 +549,15 @@ export const SETTINGS: readonly SettingDef[] = [
     afterReset: (fx) => fx.setRichBlocksEnabled(true),
   },
   {
-    id: "claudette-mcp",
+    id: "owlroom-mcp",
     section: "other-agents",
     was: "experimental",
-    labelKey: "experimental_claudette_mcp",
-    descKey: "experimental_claudette_mcp_desc",
-    keywords: ["claudette mcp"],
+    labelKey: "experimental_owlroom_mcp",
+    descKey: "experimental_owlroom_mcp_desc",
+    keywords: ["owlroom mcp"],
     kind: "bool",
-    keys: bool("claudette_mcp_enabled", "false"),
-    afterReset: (fx) => fx.setClaudetteMcpEnabled(false),
+    keys: bool("owlroom_mcp_enabled", "false"),
+    afterReset: (fx) => fx.setOwlroomMcpEnabled(false),
   },
   {
     id: "agent-attachments",
@@ -872,16 +872,16 @@ export const SETTINGS: readonly SettingDef[] = [
     },
   },
   {
-    id: "claudette-terminal",
+    id: "owlroom-terminal",
     section: "advanced",
-    part: "coclaude-terminal",
+    part: "owlroom-terminal-tab",
     was: "general",
-    labelKey: "general_claudette_terminal",
-    descKey: "general_claudette_terminal_desc",
-    keywords: ["provisioning", "background tasks", "claudette terminal"],
+    labelKey: "general_owlroom_terminal",
+    descKey: "general_owlroom_terminal_desc",
+    keywords: ["provisioning", "background tasks", "owlroom terminal"],
     kind: "bool",
-    keys: bool("claudette_terminal_enabled", "true"),
-    afterReset: (fx) => fx.setClaudetteTerminalEnabled(true),
+    keys: bool("owlroom_terminal_enabled", "true"),
+    afterReset: (fx) => fx.setOwlroomTerminalEnabled(true),
   },
 ];
 

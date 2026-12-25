@@ -18,7 +18,7 @@ use super::{NOT_FOUND, Viewer};
 use crate::model::ChatSession;
 
 /// Holds the lead's token in its environment, and is nowhere else.
-const ENV_TOKEN: &str = "COCLAUDE_LEAD_TOKEN";
+const ENV_TOKEN: &str = "OWLROOM_LEAD_TOKEN";
 const LEAD: &str = "Lead";
 pub(super) const CREATED_EVENT: &str = "chat-session-created";
 /// A new session may take long to start, with servers of its own.

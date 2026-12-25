@@ -3,7 +3,7 @@ import { useAppStore } from "../../stores/useAppStore";
 import { buildModelRegistry, type Model } from "./modelRegistry";
 
 /**
- * Returns the chat-side model registry with Claudette's cross-cutting
+ * Returns the chat-side model registry with Owlroom's cross-cutting
  * visibility gates (`alternativeBackendsEnabled` / `codexEnabled` /
  * `antigravityEnabled`)
  * already applied — always pulled from the store so no consumer

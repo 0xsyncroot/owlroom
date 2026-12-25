@@ -143,7 +143,7 @@ function cost(over: Partial<CostDetail> = {}): CostDetail {
     ],
     repositories: [
       { repositoryId: "r1", name: "seed-shop", value: 610, share: 0.61 },
-      { repositoryId: "r2", name: "claudette", value: 390, share: 0.39 },
+      { repositoryId: "r2", name: "owlroom", value: 390, share: 0.39 },
     ],
     topSessions: {
       rows: [
@@ -153,7 +153,7 @@ function cost(over: Partial<CostDetail> = {}): CostDetail {
           chatSessionId: "c2",
           workspaceId: "w2",
           workspaceName: "Rich data blocks",
-          repositoryName: "claudette",
+          repositoryName: "owlroom",
           models: ["Opus 5.5", "Haiku 5.5"],
           costSource: "estimated",
           costUsd: 344.18,
@@ -543,7 +543,7 @@ describe("cost detail", () => {
       await open("cost");
       const repos = document.querySelector("[data-testid=cost-repos]")!;
       expect(repos.textContent).toContain("seed-shop$610.00 · 61%");
-      expect(repos.textContent).toContain("claudette$390.00 · 39%");
+      expect(repos.textContent).toContain("owlroom$390.00 · 39%");
       const note = document.querySelector("[data-testid=cost-note]")!;
       expect(note.textContent).toContain("How these numbers are made");
       expect(note.textContent).toContain(
@@ -620,7 +620,7 @@ describe("cost detail", () => {
       await actUi(() => radio("Project").click());
       await settle();
       const legend = [...document.querySelectorAll("li[data-series]")].map((li) => li.textContent);
-      expect(legend).toEqual(["seed-shop$610.00", "claudette$390.00"]);
+      expect(legend).toEqual(["seed-shop$610.00", "owlroom$390.00"]);
       expect(document.querySelector("[data-testid=cost-note]")?.textContent).not.toContain("no model");
     });
 

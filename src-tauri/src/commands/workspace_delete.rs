@@ -20,9 +20,9 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use claudette::db::{Database, PostDeleteHousekeeping};
-use claudette::mcp_supervisor::McpSupervisor;
-use claudette::ops::{OpsHooks, WorkspaceChangeKind, workspace as ops_workspace};
+use owlroom::db::{Database, PostDeleteHousekeeping};
+use owlroom::mcp_supervisor::McpSupervisor;
+use owlroom::ops::{OpsHooks, WorkspaceChangeKind, workspace as ops_workspace};
 
 use crate::ops_hooks::TauriHooks;
 use crate::state::{AgentSessionState, AppState};
@@ -162,7 +162,7 @@ async fn run_background_cleanup(app: AppHandle, plan: DeleteCleanupPlan) {
         for (chat_session_id, session) in removed_sessions {
             state.drain_mcp_replies_for_session(&chat_session_id).await;
             for pid in agent_pids(&session) {
-                let _ = claudette::agent::stop_agent(pid).await;
+                let _ = owlroom::agent::stop_agent(pid).await;
             }
         }
         // Re-sync tray icon now that any running agent entries for this
@@ -194,7 +194,7 @@ async fn run_background_cleanup(app: AppHandle, plan: DeleteCleanupPlan) {
     //    `worktree_base_dir`) and force-delete the branch.
     if let Some(ref repo_path) = plan.repo_path {
         let worktree_base = state.worktree_base_dir.read().await.clone();
-        claudette::git::remove_worktree_and_branch_fast(
+        owlroom::git::remove_worktree_and_branch_fast(
             repo_path,
             plan.worktree_path.as_deref(),
             &plan.branch_name,
@@ -217,7 +217,7 @@ async fn run_background_cleanup(app: AppHandle, plan: DeleteCleanupPlan) {
     }
 
     tracing::debug!(
-        target: "claudette::workspace",
+        target: "owlroom::workspace",
         workspace_id = %plan.workspace_id,
         "background workspace delete cleanup finished"
     );
@@ -226,7 +226,7 @@ async fn run_background_cleanup(app: AppHandle, plan: DeleteCleanupPlan) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::model::{Repository, Workspace, WorkspaceStatus};
+    use owlroom::model::{Repository, Workspace, WorkspaceStatus};
 
     fn make_repo(id: &str, path: &str) -> Repository {
         Repository {
@@ -255,17 +255,17 @@ mod tests {
             id: id.into(),
             repository_id: repo_id.into(),
             name: name.into(),
-            branch_name: format!("claudette/{name}"),
+            branch_name: format!("owlroom/{name}"),
             worktree_path: wt.map(String::from),
             status: WorkspaceStatus::Active,
-            agent_status: claudette::model::AgentStatus::Idle,
+            agent_status: owlroom::model::AgentStatus::Idle,
             status_line: String::new(),
             created_at: "2026-01-01T00:00:00Z".into(),
             sort_order: 0,
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         }
     }
 
@@ -288,7 +288,7 @@ mod tests {
         assert_eq!(plan.repo_id, "r1");
         assert_eq!(plan.repo_path.as_deref(), Some("/tmp/repo"));
         assert_eq!(plan.worktree_path.as_deref(), Some("/tmp/wt/a"));
-        assert_eq!(plan.branch_name, "claudette/feat-a");
+        assert_eq!(plan.branch_name, "owlroom/feat-a");
         assert!(plan.was_last_workspace);
         assert!(!plan.owed_housekeeping.is_empty());
 

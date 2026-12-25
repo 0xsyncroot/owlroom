@@ -1,10 +1,10 @@
 //! Settings → Agents → Documents. Thin wrappers over
-//! `claudette::documents::settings`, which validates every value.
+//! `owlroom::documents::settings`, which validates every value.
 
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::documents::settings as docs;
+use owlroom::db::Database;
+use owlroom::documents::settings as docs;
 
 use crate::state::AppState;
 

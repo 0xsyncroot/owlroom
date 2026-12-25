@@ -1,25 +1,23 @@
 //! The native Claude sessions of the standalone server: how to start `claude`
 //! for a chat session, and how prompts from clients reach it. The sessions
-//! themselves live in `claudette::claude_sessions`.
+//! themselves live in `owlroom::claude_sessions`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
-use claudette::agent::{AgentSettings, FileAttachment};
-use claudette::agent_backend::{
-    AgentBackendConfig, AgentBackendRuntime, AgentBackendRuntimeHarness,
-};
-use claudette::claude_sessions::activity::{ACTIVITY_EVENT, Activity};
-use claudette::claude_sessions::{
+use owlroom::agent::{AgentSettings, FileAttachment};
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendRuntime, AgentBackendRuntimeHarness};
+use owlroom::claude_sessions::activity::{ACTIVITY_EVENT, Activity};
+use owlroom::claude_sessions::{
     self as native, ActivityState, ClaudeHost, ClaudeSessions, LiveSession, NOT_CLAUDE, NOT_FOUND,
     NativeClaudeParams, NativeCommand, OPEN_MODE_SETTING, OpenMode, Viewer,
 };
-use claudette::db::Database;
-use claudette::env::WorkspaceEnv;
-use claudette::factory::orchestration::session_info;
-use claudette::model::{ChatSession, Repository, SessionStatus, Workspace};
+use owlroom::db::Database;
+use owlroom::env::WorkspaceEnv;
+use owlroom::factory::orchestration::session_info;
+use owlroom::model::{ChatSession, Repository, SessionStatus, Workspace};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -296,7 +294,7 @@ impl ClaudeHost for Host {
             }
         };
         if let Err(e) = save() {
-            tracing::warn!(target: "claudette::ws", chat_session_id = id, "could not save Claude's session id: {e}");
+            tracing::warn!(target: "owlroom::ws", chat_session_id = id, "could not save Claude's session id: {e}");
         }
     }
 
@@ -383,7 +381,7 @@ impl Plan {
         let choice = state.claude.launches().begin(id, &db)?;
         let level = limits_of(&db, id, &choice)?.level;
         let mut backend_runtime = AgentBackendRuntime::default();
-        claudette::claude_accounts::apply_workspace_account(
+        owlroom::claude_accounts::apply_workspace_account(
             &db,
             &workspace.id,
             &mut backend_runtime,
@@ -395,18 +393,17 @@ impl Plan {
             model: choice.model,
             effort: choice.effort,
             plan_mode: choice.plan_mode,
-            mcp_config: claudette::mcp::cli_config_from_rows(&mcp_rows),
+            mcp_config: owlroom::mcp::cli_config_from_rows(&mcp_rows),
             backend_runtime,
             review_session: level.as_deref() == Some("review"),
-            additional_dirs: claudette::session_dirs::list_session_dirs(&db, id)
-                .unwrap_or_default(),
-            session_rules: claudette::pr_review::rules::session_rules(&db, id).map_err(text)?,
+            additional_dirs: owlroom::session_dirs::list_session_dirs(&db, id).unwrap_or_default(),
+            session_rules: owlroom::pr_review::rules::session_rules(&db, id).map_err(text)?,
             ..Default::default()
         };
         let open_mode = db.get_app_setting(OPEN_MODE_SETTING).map_err(text)?;
         Ok(Self {
             instructions: repo.as_ref().and_then(instructions),
-            disabled_providers: claudette::env_provider::load_disabled_providers(
+            disabled_providers: owlroom::env_provider::load_disabled_providers(
                 &db,
                 repo.as_ref().map_or("", |r| r.id.as_str()),
             ),
@@ -428,7 +425,7 @@ impl Plan {
 }
 
 fn instructions(repo: &Repository) -> Option<String> {
-    claudette::config::load_config(std::path::Path::new(&repo.path))
+    owlroom::config::load_config(std::path::Path::new(&repo.path))
         .ok()
         .flatten()
         .and_then(|config| config.instructions)
@@ -511,7 +508,7 @@ async fn command(
         permission: plan
             .level
             .as_deref()
-            .map(claudette::permissions::tools_for_level),
+            .map(owlroom::permissions::tools_for_level),
         open_mode: plan.open_mode,
         custom_instructions: plan.instructions,
         settings: plan.settings,
@@ -539,7 +536,7 @@ async fn workspace_env(workspace: &Workspace, repo: Option<&Repository>) -> Work
         Some(branch) => branch,
         None => {
             let remote = repo.and_then(|r| r.default_remote.as_deref());
-            claudette::git::default_branch(repo_path, remote)
+            owlroom::git::default_branch(repo_path, remote)
                 .await
                 .unwrap_or_else(|_| "main".into())
         }

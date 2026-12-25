@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
     // a dev build have come to expect this exact prefix when a render
     // crash hits — and ALSO forward the same payload through the
     // structured log bridge so it lands in the daily log file under
-    // `claudette::frontend`. The bridge is a no-op until `installed`,
+    // `owlroom::frontend`. The bridge is a no-op until `installed`,
     // so calling it during a pre-install render error is harmless.
     console.error("React error boundary caught:", error, info.componentStack);
     log.error(

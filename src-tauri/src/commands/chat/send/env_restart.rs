@@ -15,7 +15,7 @@ pub(super) struct RunningAgent {
     pub has_process: bool,
     pub env_drifted: bool,
     /// The untrusted-code gate opened or closed
-    /// (`claudette::code_trust::gate_moved`).
+    /// (`owlroom::code_trust::gate_moved`).
     pub gate_moved: bool,
     pub background_tasks: bool,
     pub remote_control_live: bool,

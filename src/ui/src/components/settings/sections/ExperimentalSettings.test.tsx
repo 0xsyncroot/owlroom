@@ -5,9 +5,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const appStore = vi.hoisted(() => ({
-  claudetteMcpEnabled: false,
-  setClaudetteMcpEnabled: vi.fn((next: boolean) => {
-    appStore.claudetteMcpEnabled = next;
+  owlroomMcpEnabled: false,
+  setOwlroomMcpEnabled: vi.fn((next: boolean) => {
+    appStore.owlroomMcpEnabled = next;
   }),
 }));
 
@@ -49,8 +49,8 @@ async function renderSettings(): Promise<HTMLElement> {
 }
 
 beforeEach(() => {
-  appStore.claudetteMcpEnabled = false;
-  appStore.setClaudetteMcpEnabled.mockClear();
+  appStore.owlroomMcpEnabled = false;
+  appStore.setOwlroomMcpEnabled.mockClear();
   serviceMocks.setAppSetting.mockClear();
   serviceMocks.setAppSetting.mockResolvedValue(undefined);
 });
@@ -73,13 +73,13 @@ describe("ExperimentalSettings", () => {
       container.querySelectorAll('[role="switch"]'),
     ).map((s) => s.getAttribute("aria-label"));
 
-    expect(labels).toEqual(["experimental_claudette_mcp_aria"]);
+    expect(labels).toEqual(["experimental_owlroom_mcp_aria"]);
   });
 
   it("persists the Owlroom MCP toggle", async () => {
     const container = await renderSettings();
     const toggle = container.querySelector(
-      'button[aria-label="experimental_claudette_mcp_aria"]',
+      'button[aria-label="experimental_owlroom_mcp_aria"]',
     ) as HTMLButtonElement;
 
     await act(async () => {
@@ -88,7 +88,7 @@ describe("ExperimentalSettings", () => {
     });
 
     expect(serviceMocks.setAppSetting).toHaveBeenCalledWith(
-      "claudette_mcp_enabled",
+      "owlroom_mcp_enabled",
       "true",
     );
   });

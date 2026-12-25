@@ -329,7 +329,7 @@ mod tests {
         let required_clis = if cli_available {
             vec![]
         } else {
-            vec!["claudette-scm-detect-test-absent-cli".to_string()]
+            vec!["owlroom-scm-detect-test-absent-cli".to_string()]
         };
         make_plugin_with_clis(name, patterns, cli_available, required_clis)
     }

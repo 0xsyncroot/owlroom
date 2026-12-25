@@ -5,10 +5,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::state::NewFactory;
-use claudette::model::{
+use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::state::NewFactory;
+use owlroom::model::{
     AgentStatus, Factory, FactoryTask, RecipeAgent, Repository, Workspace, WorkspaceStatus,
 };
 
@@ -80,7 +80,7 @@ impl Rec {
 }
 
 impl ManageHost for Rec {
-    fn membership(&self) -> Option<&claudette::factory::membership::Membership> {
+    fn membership(&self) -> Option<&owlroom::factory::membership::Membership> {
         None
     }
 
@@ -175,7 +175,7 @@ fn workspace(id: &str) -> Workspace {
         id: id.into(),
         repository_id: "r1".into(),
         name: id.into(),
-        branch_name: format!("claudette/{id}"),
+        branch_name: format!("owlroom/{id}"),
         worktree_path: Some(format!("/tmp/{id}")),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -185,13 +185,13 @@ fn workspace(id: &str) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let db_path = dir.path().join("claudette.db");
+    let db_path = dir.path().join("owlroom.db");
     let db = Database::open(&db_path).unwrap();
     db.insert_repository(&repo("r1", &dir.path().to_string_lossy()))
         .unwrap();
@@ -1391,7 +1391,7 @@ async fn the_owner_can_request_changes_over_ipc() {
     ] {
         state::move_task(&db, &t, stage, None).unwrap();
     }
-    let ask = claudette::factory::journal::add_owner_action(&db, &f, Some(&t), "approve").unwrap();
+    let ask = owlroom::factory::journal::add_owner_action(&db, &f, Some(&t), "approve").unwrap();
     let v = fx
         .call(
             "factory_task_request_changes",
@@ -1402,7 +1402,7 @@ async fn the_owner_can_request_changes_over_ipc() {
     assert_eq!(v["kind"], "note");
     assert_eq!(v["data"]["note"], "add tests");
     assert!(
-        claudette::factory::journal::list_open_owner_actions(&db, &f)
+        owlroom::factory::journal::list_open_owner_actions(&db, &f)
             .unwrap()
             .iter()
             .all(|a| a.id != ask.id),
@@ -1429,7 +1429,7 @@ async fn a_task_added_over_ipc_wakes_the_lead_unless_an_agent_added_it() {
             .count()
     };
     let pending = |fx: &Fx| {
-        claudette::factory::orchestration::pending_wake(
+        owlroom::factory::orchestration::pending_wake(
             &Database::open(&fx.rec.db_path).unwrap(),
             &fx.factory.id,
         )
@@ -1577,7 +1577,7 @@ async fn an_agent_caller_cannot_first_start_a_draft_but_may_resume_a_paused_fact
         .default_session_id_for_workspace("draft-lead")
         .unwrap()
         .unwrap();
-    let (draft, _) = claudette::factory::lead::create_draft_factory_with_lead(
+    let (draft, _) = owlroom::factory::lead::create_draft_factory_with_lead(
         &db,
         NewFactory {
             repository_id: "r1".into(),
@@ -1627,7 +1627,7 @@ async fn an_agent_caller_cannot_first_start_a_draft_but_may_resume_a_paused_fact
         crate::commands::factory::start::AGENT_CANNOT_START
     );
     assert!(fx.rec.calls().is_empty(), "no brief sent");
-    assert!(claudette::factory::lead::never_started(&db, &draft.id).unwrap());
+    assert!(owlroom::factory::lead::never_started(&db, &draft.id).unwrap());
 
     // The owner's terminal starts it: one brief.
     fx.call("factory_resume", json!({ "factory_id": draft.id }))
@@ -1640,7 +1640,7 @@ async fn an_agent_caller_cannot_first_start_a_draft_but_may_resume_a_paused_fact
         .filter(|c| c.starts_with("send"))
         .collect();
     assert_eq!(sends.len(), 1, "{sends:?}");
-    assert!(!claudette::factory::lead::never_started(&db, &draft.id).unwrap());
+    assert!(!owlroom::factory::lead::never_started(&db, &draft.id).unwrap());
 
     // A started factory, paused, may still be resumed by an agent.
     let f = fx.factory.id.clone();
@@ -1655,7 +1655,7 @@ async fn an_agent_caller_cannot_first_start_a_draft_but_may_resume_a_paused_fact
     .unwrap();
     assert_eq!(
         state::get_factory(&db, &f).unwrap().status,
-        claudette::model::FactoryStatus::Active
+        owlroom::model::FactoryStatus::Active
     );
 }
 
@@ -1672,7 +1672,7 @@ fn the_setup_and_proposal_methods_are_dispatched_and_advertised() {
 
     // And every advertised method is handled there.
     let dir = tempfile::tempdir().unwrap();
-    let db_path = dir.path().join("claudette.db");
+    let db_path = dir.path().join("owlroom.db");
     Database::open(&db_path).unwrap();
     for m in crate::commands::factory::start::ipc_methods() {
         let handled = crate::commands::factory::start::ipc_with(&db_path, m, &json!({}), &|_| {});

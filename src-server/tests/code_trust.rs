@@ -4,17 +4,17 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use claudette::code_trust::for_workspace_at;
-use claudette::db::Database;
-use claudette::model::{CodeTrust, Repository};
-use claudette::ops::NoopHooks;
-use claudette::ops::workspace::{CreateParams, create};
-use claudette_server::handler::dispatch;
-use claudette_server::ws::ServerState;
+use owlroom::code_trust::for_workspace_at;
+use owlroom::db::Database;
+use owlroom::model::{CodeTrust, Repository};
+use owlroom::ops::NoopHooks;
+use owlroom::ops::workspace::{CreateParams, create};
+use owlroom_server::handler::dispatch;
+use owlroom_server::ws::ServerState;
 use serde_json::json;
 
 async fn run_git(cwd: &Path, args: &[&str]) {
-    let status = claudette::process::command("git")
+    let status = owlroom::process::command("git")
         .args(args)
         .current_dir(cwd)
         .status()
@@ -71,7 +71,7 @@ async fn server_with_untrusted_workspace(
             base_branch_override: None,
             branch_name_override: None,
             code_trust: CodeTrust::Untrusted,
-            place: claudette::ops::project_folder::Place::OwnCopy,
+            place: owlroom::ops::project_folder::Place::OwnCopy,
         },
     )
     .await
@@ -141,6 +141,6 @@ async fn a_server_terminal_in_untrusted_code_gets_the_git_guard() {
         tokio::time::sleep(std::time::Duration::from_millis(25)).await;
     }
     let env = std::fs::read_to_string(&out).unwrap();
-    assert!(env.contains("CLAUDETTE_CODE_UNTRUSTED=1"), "{env}");
+    assert!(env.contains("OWLROOM_CODE_UNTRUSTED=1"), "{env}");
     assert!(env.contains("=core.hooksPath"), "{env}");
 }

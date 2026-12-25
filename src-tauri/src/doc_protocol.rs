@@ -1,7 +1,7 @@
-//! Registers the `claudette-doc://` URI scheme that serves agent-written
+//! Registers the `owlroom-doc://` URI scheme that serves agent-written
 //! documents into the sandboxed `DocumentFrame`.
 //!
-//! All request handling lives in `claudette::documents::protocol`; this module
+//! All request handling lives in `owlroom::documents::protocol`; this module
 //! only adapts it to Tauri: it picks the document source, works out the app
 //! origins for `frame-ancestors`, and converts the response.
 //!
@@ -20,14 +20,14 @@ use std::sync::{Arc, OnceLock};
 
 use std::path::PathBuf;
 
-use claudette::documents::csp::SchemeShape;
-use claudette::documents::protocol::{
+use owlroom::documents::csp::SchemeShape;
+use owlroom::documents::protocol::{
     self, DocumentHtmlSource, DocumentResponse, MAIN_WEBVIEW, ServePolicy, Unavailable,
     WebviewHardening,
 };
-use claudette::documents::serve_source::StoreDocuments;
-use claudette::documents::settings;
-use claudette::model::DocumentsUnavailableReason;
+use owlroom::documents::serve_source::StoreDocuments;
+use owlroom::documents::settings;
+use owlroom::model::DocumentsUnavailableReason;
 use tauri::http::{Request, Response};
 use tauri::{Manager, Runtime};
 
@@ -78,7 +78,7 @@ fn to_http(response: DocumentResponse) -> Response<Vec<u8>> {
             .status(500)
             .header(
                 "Content-Security-Policy",
-                claudette::documents::csp::NOT_FOUND_POLICY,
+                owlroom::documents::csp::NOT_FOUND_POLICY,
             )
             .body(Vec::new())
             .expect("static response is valid")
@@ -106,14 +106,14 @@ fn to_http(response: DocumentResponse) -> Response<Vec<u8>> {
 /// frame's `src` builder makes document URLs in the UI.
 #[cfg(not(windows))]
 fn isolation_plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
-    tauri::plugin::Builder::new("claudette-doc-isolation")
+    tauri::plugin::Builder::new("owlroom-doc-isolation")
         .js_init_script_on_all_frames(protocol::FRAME_GUARD_JS)
         .on_navigation(|webview, url| {
             let allowed =
                 protocol::navigation_allowed(url.as_str(), &app_origins(webview.app_handle()));
             if !allowed {
                 tracing::warn!(
-                    target: "claudette::documents",
+                    target: "owlroom::documents",
                     scheme = url.scheme(),
                     "blocked a navigation outside the app"
                 );
@@ -123,14 +123,12 @@ fn isolation_plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         .build()
 }
 
-/// Adds the `claudette-doc` scheme, its isolation plugin and its managed
+/// Adds the `owlroom-doc` scheme, its isolation plugin and its managed
 /// state to the builder. Documents are read from the store in `db_path` and
 /// the app's documents folder.
 pub fn register<R: Runtime>(builder: tauri::Builder<R>, db_path: PathBuf) -> tauri::Builder<R> {
-    let store: Arc<dyn DocumentHtmlSource> = Arc::new(StoreDocuments::new(
-        db_path,
-        claudette::path::documents_dir(),
-    ));
+    let store: Arc<dyn DocumentHtmlSource> =
+        Arc::new(StoreDocuments::new(db_path, owlroom::path::documents_dir()));
     #[cfg(debug_assertions)]
     let (builder, source): (_, Arc<dyn DocumentHtmlSource>) = {
         let debug = Arc::new(DebugDocuments {
@@ -238,7 +236,7 @@ pub fn init_availability<R: Runtime>(app: &tauri::AppHandle<R>) {
             });
         });
         if let Err(e) = dispatched {
-            tracing::warn!(target: "claudette::documents", error = %e, "could not reach the webview to harden it");
+            tracing::warn!(target: "owlroom::documents", error = %e, "could not reach the webview to harden it");
             record(app, Err(Unavailable::WebRtcNotDisabled));
         }
     }
@@ -262,7 +260,7 @@ fn record<R: Runtime>(app: &tauri::AppHandle<R>, value: Result<(), Unavailable>)
 /// documents unavailable in storage, so agents and the CLI stop publishing
 /// for the rest of the process.
 fn mark_unavailable(reason: Unavailable) {
-    tracing::warn!(target: "claudette::documents", reason = reason.reason(), "documents are unavailable on this machine");
+    tracing::warn!(target: "owlroom::documents", reason = reason.reason(), "documents are unavailable on this machine");
     if let Some(storage_reason) = storage_reason(reason) {
         settings::mark_unavailable(storage_reason);
     }
@@ -284,9 +282,9 @@ fn storage_reason(reason: Unavailable) -> Option<DocumentsUnavailableReason> {
 mod macos {
     use super::WebviewHardening;
     use block::ConcreteBlock;
-    use claudette::documents::protocol::{BLOCK_PING_RULES, BLOCK_PING_RULES_ID};
     use objc::runtime::{BOOL, NO, Object};
     use objc::{class, msg_send, sel, sel_impl};
+    use owlroom::documents::protocol::{BLOCK_PING_RULES, BLOCK_PING_RULES_ID};
 
     /// Turns WebRTC off, then compiles and installs the `ping` rule list,
     /// and calls `done` once with what took. `done` is not called if WebKit
@@ -386,7 +384,7 @@ mod macos {
                 if ok {
                     let _: () = msg_send![controller, addContentRuleList: list];
                 } else {
-                    tracing::warn!(target: "claudette::documents", "the ping content rule list did not compile");
+                    tracing::warn!(target: "owlroom::documents", "the ping content rule list did not compile");
                 }
                 let _: () = msg_send![controller, release];
                 done(ok);
@@ -407,7 +405,7 @@ mod macos {
 #[cfg(target_os = "linux")]
 mod linux {
     use super::WebviewHardening;
-    use claudette::documents::protocol::{BLOCK_PING_RULES, BLOCK_PING_RULES_ID};
+    use owlroom::documents::protocol::{BLOCK_PING_RULES, BLOCK_PING_RULES_ID};
     use std::ffi::CString;
     use std::path::Path;
     use webkit2gtk::glib::translate::ToGlibPtr;
@@ -519,7 +517,7 @@ mod linux {
                     pending.manager.to_glib_none().0;
                 webkit2gtk_sys::webkit_user_content_manager_add_filter(manager, filter);
             } else {
-                tracing::warn!(target: "claudette::documents", "the ping content filter did not compile");
+                tracing::warn!(target: "owlroom::documents", "the ping content filter did not compile");
             }
             if !filter.is_null() {
                 webkit2gtk_sys::webkit_user_content_filter_unref(filter);
@@ -599,7 +597,7 @@ impl DocumentHtmlSource for DebugDocuments {
     }
 }
 
-/// Stores probe HTML for `claudette-doc://<documentId>/v<version>`. Dev builds
+/// Stores probe HTML for `owlroom-doc://<documentId>/v<version>`. Dev builds
 /// only.
 #[cfg(debug_assertions)]
 #[tauri::command]

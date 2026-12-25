@@ -385,9 +385,9 @@ export function ChatInputArea({
         refreshSlashCommands();
       }
     };
-    window.addEventListener("claudette:acp-commands-updated", onAcpCommands);
+    window.addEventListener("owlroom:acp-commands-updated", onAcpCommands);
     return () => {
-      window.removeEventListener("claudette:acp-commands-updated", onAcpCommands);
+      window.removeEventListener("owlroom:acp-commands-updated", onAcpCommands);
     };
   }, [sessionId, refreshSlashCommands]);
 

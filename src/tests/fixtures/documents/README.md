@@ -1,6 +1,6 @@
 # Document isolation probes
 
-Hostile documents and drivers for checking the `claudette-doc://` sandbox in
+Hostile documents and drivers for checking the `owlroom-doc://` sandbox in
 the running app. Nothing here runs in CI. Re-run the probes after changing
 `src/documents/`, `src-tauri/src/doc_protocol.rs`,
 `src/documents/frame_guard.js`, the app CSP in `tauri.conf.json`, or
@@ -67,7 +67,7 @@ Delete the built `src/ui/dist` afterwards.
 | `nested.html`, `child.html` | Child frames inherit the same restrictions. |
 | `policy.html`, `origin.html` | The response policy applies and the origin is opaque (`null`). |
 | `linkflood.html` | No confirmation appears: forged and programmatic link posts are refused. |
-| `blocks.html`, `blocks-after.html` | The block kit (`claudette-doc://kit/blocks.js`, before and after the tags). Every `cd-*` tag draws in a shadow root; `cd-code`, `cd-compare` and `cd-annotate` say "not available in this document"; the last `cd-choice` draws its validation error. The page's hostile CSS changes nothing inside the blocks. `loads` shows `claudette-doc://kit/other.js` and the document itself refused as scripts (`violations` names `script-src-elem` for both) and the kit as `type="module"` refused (CORS from the opaque origin). Needs the kit built (`make kit`). |
+| `blocks.html`, `blocks-after.html` | The block kit (`owlroom-doc://kit/blocks.js`, before and after the tags). Every `cd-*` tag draws in a shadow root; `cd-code`, `cd-compare` and `cd-annotate` say "not available in this document"; the last `cd-choice` draws its validation error. The page's hostile CSS changes nothing inside the blocks. `loads` shows `owlroom-doc://kit/other.js` and the document itself refused as scripts (`violations` names `script-src-elem` for both) and the kit as `type="module"` refused (CORS from the opaque origin). Needs the kit built (`make kit`). |
 | `linkdelay.html`, `click.html` | With the frame focused after a real gesture, the confirmation shows the normalised URL with the host in bold. |
 
 DNS prefetch to a hostname cannot be seen with these loggers; it is covered
@@ -80,9 +80,9 @@ rule:
 
 ```bash
 cd src/tests/fixtures/documents/linux
-docker build -t claudette-webkitgtk-probe .
+docker build -t owlroom-webkitgtk-probe .
 for mode in none filter; do
-  docker run --rm -v "$PWD/gtkprobe.py:/p.py:ro" claudette-webkitgtk-probe \
+  docker run --rm -v "$PWD/gtkprobe.py:/p.py:ro" owlroom-webkitgtk-probe \
     xvfb-run -a python3 /p.py "$mode"
 done
 ```

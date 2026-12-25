@@ -1,4 +1,4 @@
-//! `claudette capabilities` — fetch the running GUI's IPC capabilities
+//! `owlroom capabilities` — fetch the running GUI's IPC capabilities
 //! record. Always prints JSON regardless of `--json` flag because the
 //! contents are inherently structured. Useful for tab-completion
 //! generators, MCP-style discovery, and triage.

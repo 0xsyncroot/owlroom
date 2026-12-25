@@ -1,8 +1,8 @@
 use tauri::{AppHandle, State};
 
-use claudette::agent;
-use claudette::db::Database;
-use claudette::model::ChatSession;
+use owlroom::agent;
+use owlroom::db::Database;
+use owlroom::model::ChatSession;
 
 use crate::state::{AgentSessionState, AppState};
 
@@ -16,16 +16,16 @@ fn hydrate_session(
 ) -> ChatSession {
     if let Some(agent) = agents.get(&session.id) {
         session.agent_status = if agent.active_pid.is_some() {
-            claudette::model::AgentStatus::Running
+            owlroom::model::AgentStatus::Running
         } else if !agent.running_background_tasks.is_empty() {
-            claudette::model::AgentStatus::IdleWithBackground
+            owlroom::model::AgentStatus::IdleWithBackground
         } else {
-            claudette::model::AgentStatus::Idle
+            owlroom::model::AgentStatus::Idle
         };
         session.needs_attention = agent.needs_attention;
         session.attention_kind = agent.attention_kind.map(|k| match k {
-            crate::state::AttentionKind::Ask => claudette::model::AttentionKind::Ask,
-            crate::state::AttentionKind::Plan => claudette::model::AttentionKind::Plan,
+            crate::state::AttentionKind::Ask => owlroom::model::AttentionKind::Ask,
+            crate::state::AttentionKind::Plan => owlroom::model::AttentionKind::Plan,
         });
     }
     session
@@ -109,7 +109,7 @@ pub async fn rename_chat_session(
     name: String,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    let capped = claudette::model::validate_session_name(&name).map_err(String::from)?;
+    let capped = owlroom::model::validate_session_name(&name).map_err(String::from)?;
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
     db.rename_chat_session(&session_id, &capped)
         .map_err(|e| e.to_string())
@@ -228,8 +228,8 @@ pub async fn archive_chat_session(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
-    use claudette::plugin_runtime::PluginRegistry;
+    use owlroom::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
+    use owlroom::plugin_runtime::PluginRegistry;
     use std::path::PathBuf;
     use std::time::Duration;
     use tempfile::tempdir;
@@ -261,7 +261,7 @@ mod tests {
             id: id.into(),
             repository_id: repo_id.into(),
             name: id.into(),
-            branch_name: format!("claudette/{id}"),
+            branch_name: format!("owlroom/{id}"),
             worktree_path: None,
             status: WorkspaceStatus::Active,
             agent_status: AgentStatus::Idle,
@@ -271,7 +271,7 @@ mod tests {
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         }
     }
 
@@ -289,7 +289,7 @@ mod tests {
             name_edited: false,
             turn_count: 0,
             sort_order: 0,
-            status: claudette::model::SessionStatus::Active,
+            status: owlroom::model::SessionStatus::Active,
             created_at: String::new(),
             archived_at: None,
             cli_invocation: None,

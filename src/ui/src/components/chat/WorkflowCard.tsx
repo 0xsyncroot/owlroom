@@ -24,7 +24,7 @@ import { useNow } from "../../hooks/useNow";
 
 /** Grouping key for an agent with no phase — workflows can call `agent()`
  *  before any `phase()`, and those still need a home in the tree. */
-const UNPHASED = "__claudette_unphased__";
+const UNPHASED = "__owlroom_unphased__";
 
 /** Read the inline `script` back out of the tool input.
  *

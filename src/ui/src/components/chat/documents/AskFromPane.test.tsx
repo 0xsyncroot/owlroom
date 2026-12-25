@@ -120,7 +120,7 @@ async function postSelection(source: unknown, quote: string, v = 2) {
   await actUi(() => {
     window.dispatchEvent(
       new MessageEvent("message", {
-        data: { claudetteDoc: 1, kind: "selection", documentId: ID, version: v, quote },
+        data: { owlroomDoc: 1, kind: "selection", documentId: ID, version: v, quote },
         source: source as MessageEventSource,
         origin: "null",
       }),

@@ -676,8 +676,8 @@ fn extract_windows_icon_returns_none_for_missing_path() {
 }
 
 /// Process-global env-var lock so any future test in this binary
-/// that mutates `$CLAUDETTE_HOME` (or reads it via
-/// [`claudette::path::claudette_home`]) doesn't observe another
+/// that mutates `$OWLROOM_HOME` (or reads it via
+/// [`owlroom::path::owlroom_home`]) doesn't observe another
 /// test's override mid-run. Mirrors the `env_lock()` pattern in
 /// `src/path.rs::tests` — cargo runs tests in a thread pool by
 /// default, so a `--test-threads=1` assumption is not safe.
@@ -687,34 +687,34 @@ fn env_lock() -> &'static std::sync::Mutex<()> {
     LOCK.get_or_init(|| std::sync::Mutex::new(()))
 }
 
-/// `icon_cache_dir()` must route through `claudette_home` so the
+/// `icon_cache_dir()` must route through `owlroom_home` so the
 /// cache lands under `dev --new` / `dev --clone`'s per-PID sandbox
-/// instead of the real `~/.claudette/icon-cache/`. A direct
+/// instead of the real `~/.owlroom/icon-cache/`. A direct
 /// `dirs::home_dir()` would silently leak across sessions — this
 /// test pins the override against that regression.
 ///
-/// `$CLAUDETTE_HOME` is process-global, so we (a) hold `env_lock()`
+/// `$OWLROOM_HOME` is process-global, so we (a) hold `env_lock()`
 /// for the duration of the test to serialize against any future
 /// env-mutating test in this binary, and (b) restore the previous
 /// value before returning regardless of pass/fail.
 #[cfg(windows)]
 #[test]
-fn icon_cache_dir_honors_claudette_home_override() {
+fn icon_cache_dir_honors_owlroom_home_override() {
     let _guard = env_lock().lock().unwrap_or_else(|p| p.into_inner());
-    let prev = std::env::var_os("CLAUDETTE_HOME");
+    let prev = std::env::var_os("OWLROOM_HOME");
     let tmp = tempfile::tempdir().unwrap();
     // SAFETY: protected by env_lock() so no other test in this
-    // binary is reading CLAUDETTE_HOME (directly or via
-    // claudette_home()) while we mutate it.
+    // binary is reading OWLROOM_HOME (directly or via
+    // owlroom_home()) while we mutate it.
     unsafe {
-        std::env::set_var("CLAUDETTE_HOME", tmp.path());
+        std::env::set_var("OWLROOM_HOME", tmp.path());
     }
     let dir = icon_cache_dir().expect("home is set, dir should resolve");
     assert_eq!(dir, tmp.path().join("icon-cache"));
     unsafe {
         match prev {
-            Some(v) => std::env::set_var("CLAUDETTE_HOME", v),
-            None => std::env::remove_var("CLAUDETTE_HOME"),
+            Some(v) => std::env::set_var("OWLROOM_HOME", v),
+            None => std::env::remove_var("OWLROOM_HOME"),
         }
     }
 }
@@ -772,7 +772,7 @@ fn icon_cache_key_separates_appx_from_exe() {
 #[cfg(windows)]
 #[test]
 fn icon_cache_read_miss_returns_none() {
-    let key = "claudette-test-definitely-not-a-real-key-9q3jklm";
+    let key = "owlroom-test-definitely-not-a-real-key-9q3jklm";
     // Defensive: clean up if a prior test run left this lying.
     if let Some(dir) = icon_cache_dir() {
         let _ = std::fs::remove_file(dir.join(format!("{key}.b64")));
@@ -786,7 +786,7 @@ fn icon_cache_read_miss_returns_none() {
 #[cfg(windows)]
 #[test]
 fn icon_cache_write_then_read_roundtrips() {
-    let key = format!("claudette-roundtrip-{}", std::process::id());
+    let key = format!("owlroom-roundtrip-{}", std::process::id());
     let value = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
     write_icon_cache(&key, value);
     let got = read_icon_cache(&key).expect("just-written cache must read back");
@@ -837,7 +837,7 @@ fn extract_windows_icon_resolves_appx_package_logo_for_terminal() {
 
     // Quick gate: skip when WT isn't installed (e.g. Windows
     // Server hosts without the optional component).
-    let pkg_check = claudette::process::std_command("powershell.exe")
+    let pkg_check = owlroom::process::std_command("powershell.exe")
         .args([
             "-NoProfile",
             "-Command",
@@ -1021,7 +1021,7 @@ fn resolve_windows_icon_no_walk_without_exe_names() {
 // `image_data_url_from_file`. That mistake shipped once already
 // (PR #729's "only consumed by mac_icon_from_app_bundle" claim was
 // wrong — Linux's XDG icon walk consumes it too) and only surfaced
-// in nightly because PR CI doesn't compile `claudette-tauri` on
+// in nightly because PR CI doesn't compile `owlroom-tauri` on
 // Linux. Every test here is `#[cfg(any(target_os = "macos",
 // target_os = "linux"))]` or stricter — narrowing either gate will
 // refuse to compile this module, which is the signal we want.

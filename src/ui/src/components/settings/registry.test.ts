@@ -43,7 +43,7 @@ const LEGACY_SECTIONS: Record<string, { page: string; part?: string; anchor?: st
   models: { page: "models" },
   "new-chat-defaults": { page: "models", anchor: "default-model" },
   documents: { page: "other-agents", anchor: "documents-enabled" },
-  experimental: { page: "other-agents", anchor: "claudette-mcp" },
+  experimental: { page: "other-agents", anchor: "owlroom-mcp" },
   "pinned-prompts": { page: "pinned-prompts" },
   git: { page: "git" },
   storage: { page: "git", anchor: "section-storage" },
@@ -71,7 +71,7 @@ function effects(): ResetEffects {
   return {
     setDefaultAgentBackendId: vi.fn(),
     normalizeDefaultsForModel: vi.fn(() => Promise.resolve()),
-    setClaudetteTerminalEnabled: vi.fn(),
+    setOwlroomTerminalEnabled: vi.fn(),
     setClaudeDefaultView: vi.fn(),
     setUiFontSize: vi.fn(),
     setTerminalFontSize: vi.fn(),
@@ -83,7 +83,7 @@ function effects(): ResetEffects {
     setEditorGitGutterBase: vi.fn(),
     setEditorMinimapEnabled: vi.fn(),
     setRevealActiveFileInTree: vi.fn(),
-    setClaudetteMcpEnabled: vi.fn(),
+    setOwlroomMcpEnabled: vi.fn(),
     setProjectViewIssuesPrsEnabled: vi.fn(),
     changeLanguage: vi.fn(),
   };
@@ -113,7 +113,7 @@ describe("sections", () => {
       "factories",
       "documents-cdn",
       "tray-icon",
-      "coclaude-terminal",
+      "owlroom-terminal-tab",
       "diagnostics",
     ]);
   });
@@ -264,7 +264,7 @@ describe("registry defaults match the sections", () => {
     expect(defaultOf("archive_on_merge")).toBe("false");
     expect(defaultOf("language")).toBe("en");
     expect(store().claudeDefaultView).toBe(defaultOf("claude_session_view"));
-    expect(String(store().claudetteTerminalEnabled)).toBe(defaultOf("claudette_terminal_enabled"));
+    expect(String(store().owlroomTerminalEnabled)).toBe(defaultOf("owlroom_terminal_enabled"));
   });
 
   it("appearance (settings slice)", () => {
@@ -289,7 +289,7 @@ describe("registry defaults match the sections", () => {
   });
 
   it("experimental (settings slice)", () => {
-    expect(String(store().claudetteMcpEnabled)).toBe(defaultOf("claudette_mcp_enabled"));
+    expect(String(store().owlroomMcpEnabled)).toBe(defaultOf("owlroom_mcp_enabled"));
   });
 
   it("documents (core defaults in src/documents/settings.rs)", () => {

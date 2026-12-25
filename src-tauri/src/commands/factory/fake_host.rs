@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use futures::future::BoxFuture;
 
-use claudette::db::Database;
-use claudette::model::{AgentStatus, Workspace, WorkspaceStatus};
-use claudette::slash_commands::SlashCommand;
+use owlroom::db::Database;
+use owlroom::model::{AgentStatus, Workspace, WorkspaceStatus};
+use owlroom::slash_commands::SlashCommand;
 
 use crate::commands::workspace::OnRowCreated;
 
@@ -134,7 +134,7 @@ impl FakeHost {
     fn build(db_path: &Path, auto_advance: bool) -> Arc<Self> {
         let host = Arc::new(Self {
             db_path: db_path.to_path_buf(),
-            bad_db_path: db_path.join("no-such-dir").join("claudette.db"),
+            bad_db_path: db_path.join("no-such-dir").join("owlroom.db"),
             db_opens: Default::default(),
             fail_db_open_at: Mutex::default(),
             runtime: FactoryRuntime::new(Duration::from_millis(20)).with_auto_advance(auto_advance),
@@ -298,7 +298,7 @@ impl FactoryHost for FakeHost {
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         };
         db.insert_workspace(&ws).map_err(|e| e.to_string())?;
         let session = db
@@ -328,7 +328,7 @@ impl FactoryHost for FakeHost {
         match head {
             Some(head) => (Some(head), None),
             None => {
-                claudette::factory::review_rounds::resolve::branch_shas(worktree, base_branch).await
+                owlroom::factory::review_rounds::resolve::branch_shas(worktree, base_branch).await
             }
         }
     }
@@ -343,9 +343,9 @@ impl FactoryHost for FakeHost {
         });
         let base = self.worktree_base.lock().unwrap().clone();
         if let Some(base) = base {
-            return claudette::factory::worker_restore::restore_archived(
+            return owlroom::factory::worker_restore::restore_archived(
                 &self.db_path,
-                &claudette::ops::NoopHooks,
+                &owlroom::ops::NoopHooks,
                 &base,
                 workspace_id,
             )
@@ -512,7 +512,7 @@ impl FactoryHost for FakeHost {
         Ok(())
     }
 
-    async fn check_backend(&self, agent: &claudette::model::RecipeAgent) -> BackendCheck {
+    async fn check_backend(&self, agent: &owlroom::model::RecipeAgent) -> BackendCheck {
         let id = agent.backend_id.clone().unwrap_or_default();
         if self.unavailable.lock().unwrap().contains(&id) {
             BackendCheck::Unavailable(format!("Unknown backend `{id}`"))
@@ -523,7 +523,7 @@ impl FactoryHost for FakeHost {
         }
     }
 
-    fn lacks_slash_commands(&self, agent: &claudette::model::RecipeAgent) -> bool {
+    fn lacks_slash_commands(&self, agent: &owlroom::model::RecipeAgent) -> bool {
         let id = agent.backend_id.clone().unwrap_or_default();
         let builtin = matches!(id.as_str(), "codex" | "codex-subscription" | "antigravity");
         builtin || self.no_slash_commands.lock().unwrap().contains(&id)
@@ -542,7 +542,7 @@ impl FactoryHost for FakeHost {
         &self,
         backend_id: Option<&str>,
         model: Option<&str>,
-    ) -> Option<claudette::factory::session_identity::AgentIdentity> {
+    ) -> Option<owlroom::factory::session_identity::AgentIdentity> {
         let backend = backend_id.unwrap_or("anthropic");
         let label = match backend {
             "anthropic" => "Claude",
@@ -551,7 +551,7 @@ impl FactoryHost for FakeHost {
             "unresolvable" => return None,
             other => other,
         };
-        Some(claudette::factory::session_identity::AgentIdentity {
+        Some(owlroom::factory::session_identity::AgentIdentity {
             backend_id: backend.to_string(),
             label: label.to_string(),
             model: model.map_or_else(|| format!("{backend}-default"), str::to_string),

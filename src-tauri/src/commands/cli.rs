@@ -1,21 +1,21 @@
 //! CLI install/uninstall/status commands for the Settings → CLI panel.
 //!
-//! The `claudette` CLI binary ships inside every release artifact
+//! The `owlroom` CLI binary ships inside every release artifact
 //! (configured via `tauri.conf.json`'s `bundle.externalBin`). Tauri's
 //! bundler stages it next to the GUI binary in the resulting bundle:
-//! `Claudette.app/Contents/MacOS/claudette` on macOS, `/usr/bin/
-//! claudette` in the .deb, alongside `claudette-app` for AppImage and
+//! `Owlroom.app/Contents/MacOS/owlroom` on macOS, `/usr/bin/
+//! owlroom` in the .deb, alongside `owlroom-app` for AppImage and
 //! the Windows install dir.
 //!
 //! These commands locate that bundled binary at runtime and create a
 //! symlink (Unix) or copy (Windows) into a user-writable bin directory
-//! so `claudette` is on `PATH` for the user's shell. No network, no
+//! so `owlroom` is on `PATH` for the user's shell. No network, no
 //! version drift — the installed CLI is always the one that shipped
 //! with this GUI build.
 //!
 //! Target dirs:
-//! - macOS / Linux: `~/.local/bin/claudette` (created if missing)
-//! - Windows: `%LOCALAPPDATA%\Programs\Claudette\bin\claudette.exe`,
+//! - macOS / Linux: `~/.local/bin/owlroom` (created if missing)
+//! - Windows: `%LOCALAPPDATA%\Programs\Owlroom\bin\owlroom.exe`,
 //!   plus a `HKCU\Environment\Path` append + `WM_SETTINGCHANGE`
 //!   broadcast so new shells pick the entry up.
 
@@ -37,7 +37,7 @@ pub struct CliStatus {
     /// True if `target_path` exists and resolves to `bundled_path`.
     pub installed_current: bool,
     /// True if `target_path` exists but points elsewhere — the user has
-    /// an older Claudette's CLI on PATH and "Update" should be offered.
+    /// an older Owlroom's CLI on PATH and "Update" should be offered.
     pub installed_stale: bool,
     /// True if the directory containing `target_path` is on the user's
     /// `$PATH` / `%PATH%`. Used to render a shell-snippet hint in the UI.
@@ -59,22 +59,23 @@ pub struct InstallResult {
 }
 
 /// Resolve the bundled CLI binary path next to the running GUI binary.
-///
-/// `current_exe` is the GUI binary; the CLI sidecar lives in the same
-/// directory under the externalBin name (`claudette` / `claudette.exe`).
 fn bundled_cli_path() -> Option<PathBuf> {
     let exe = env::current_exe().ok()?;
-    let dir = exe.parent()?;
-    let candidate = if cfg!(windows) {
-        dir.join("claudette.exe")
+    bundled_cli_in(exe.parent()?)
+}
+
+/// The CLI is in the GUI's own directory, under the externalBin name. The
+/// Windows zip has it in `cli`, because there the GUI is called `Owlroom.exe`,
+/// which is the same name to Windows. So `cli` comes first.
+fn bundled_cli_in(dir: &Path) -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "owlroom.exe"
     } else {
-        dir.join("claudette")
+        "owlroom"
     };
-    if candidate.exists() {
-        Some(candidate)
-    } else {
-        None
-    }
+    [dir.join("cli").join(name), dir.join(name)]
+        .into_iter()
+        .find(|cli| cli.is_file())
 }
 
 /// User-writable bin directory the install action targets.
@@ -84,7 +85,7 @@ fn target_dir() -> Result<PathBuf, String> {
             .ok_or_else(|| "LOCALAPPDATA env var not set".to_string())?;
         Ok(PathBuf::from(local_app)
             .join("Programs")
-            .join("Claudette")
+            .join("Owlroom")
             .join("bin"))
     } else {
         let home =
@@ -96,9 +97,9 @@ fn target_dir() -> Result<PathBuf, String> {
 fn target_path() -> Result<PathBuf, String> {
     let dir = target_dir()?;
     let name = if cfg!(windows) {
-        "claudette.exe"
+        "owlroom.exe"
     } else {
-        "claudette"
+        "owlroom"
     };
     Ok(dir.join(name))
 }
@@ -178,7 +179,7 @@ fn files_equal_by_hash(a: &Path, b: &Path) -> Option<bool> {
 #[tauri::command]
 pub async fn install_cli_on_path() -> Result<InstallResult, String> {
     let bundled = bundled_cli_path()
-        .ok_or_else(|| "Bundled `claudette` CLI not found next to the GUI binary. This usually means you're running a dev build — run a `cargo tauri build` release first.".to_string())?;
+        .ok_or_else(|| "Bundled `owlroom` CLI not found next to the GUI binary. This usually means you're running a dev build — run a `cargo tauri build` release first.".to_string())?;
     let target = target_path()?;
     let dir = target
         .parent()
@@ -339,5 +340,29 @@ fn broadcast_setting_change() {
             5000,
             &mut result as *mut usize,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_command_beside_the_app_and_in_the_folder_of_the_windows_zip() {
+        let name = if cfg!(windows) {
+            "owlroom.exe"
+        } else {
+            "owlroom"
+        };
+        let app = tempfile::tempdir().unwrap();
+        assert_eq!(bundled_cli_in(app.path()), None);
+        // On Windows this name may be the app itself.
+        let beside = app.path().join(name);
+        std::fs::write(&beside, "").unwrap();
+        assert_eq!(bundled_cli_in(app.path()), Some(beside));
+        let in_zip = app.path().join("cli").join(name);
+        std::fs::create_dir(app.path().join("cli")).unwrap();
+        std::fs::write(&in_zip, "").unwrap();
+        assert_eq!(bundled_cli_in(app.path()), Some(in_zip));
     }
 }

@@ -25,7 +25,7 @@ pub mod ends_with_us;
 /// `.spawn()`/`.output()`/`.status()`:
 ///
 /// ```ignore
-/// use claudette::process::command;
+/// use owlroom::process::command;
 ///
 /// let out = command("git")
 ///     .args(["status", "--porcelain"])
@@ -156,7 +156,7 @@ fn uses_claude_gateway(cmd: &tokio::process::Command) -> bool {
 }
 
 /// Remove inherited Codex parent-session and desktop-registration environment
-/// variables so a Codex child spawned by Claudette never inherits an unrelated
+/// variables so a Codex child spawned by Owlroom never inherits an unrelated
 /// parent Codex session or Codex Desktop's Windows registered-core marker.
 pub fn sanitize_codex_subprocess_env(cmd: &mut tokio::process::Command) {
     for key in [
@@ -321,7 +321,7 @@ mod tests {
     /// where `CREATE_NO_WINDOW` *suppresses* console allocation,
     /// `CREATE_NEW_CONSOLE` *forces* a fresh one. Mixing these up
     /// silently breaks "Open in Terminal" on Windows (cmd/pwsh
-    /// launches invisibly, or gets nested into Claudette's own
+    /// launches invisibly, or gets nested into Owlroom's own
     /// console).
     #[cfg(windows)]
     #[test]

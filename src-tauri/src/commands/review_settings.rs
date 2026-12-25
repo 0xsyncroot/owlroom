@@ -1,10 +1,10 @@
-//! Thin wrappers over [`claudette::pr_review::settings`]: a repository's
+//! Thin wrappers over [`owlroom::pr_review::settings`]: a repository's
 //! pull request review prompt and model.
 
-use claudette::db::Database;
-use claudette::ops::OpsError;
-use claudette::pr_review::model::ReviewModelIssue;
-use claudette::pr_review::settings::{self as core, ReviewSettings};
+use owlroom::db::Database;
+use owlroom::ops::OpsError;
+use owlroom::pr_review::model::ReviewModelIssue;
+use owlroom::pr_review::settings::{self as core, ReviewSettings};
 use serde::Serialize;
 use tauri::State;
 
@@ -25,7 +25,7 @@ pub(crate) async fn load(state: &AppState, repo_id: String) -> Result<ReviewSett
 }
 
 /// Apply `change`, then answer with the settings as they are now. Off the
-/// async runtime, because resolving them reads `.claudette.json`.
+/// async runtime, because resolving them reads `.owlroom.json`.
 async fn change_and_read(
     state: &AppState,
     repo_id: String,

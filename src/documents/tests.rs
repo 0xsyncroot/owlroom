@@ -85,7 +85,7 @@ fn create_records_version_one_with_provenance() {
     assert_eq!(r.document.tags, vec!["CI"]);
     assert_eq!(r.version.number, 1);
     assert_eq!(r.version.source, DocumentSource::Mcp);
-    assert_eq!(r.url, format!("claudette-doc://{}/v1", r.document.id));
+    assert_eq!(r.url, format!("owlroom-doc://{}/v1", r.document.id));
     let a = &r.version.author;
     assert_eq!(a.harness.as_deref(), Some("claude_code"));
     assert_eq!(a.workspace_name.as_deref(), Some("fix-bug"));
@@ -376,7 +376,7 @@ fn stale_base_conflicts_whether_older_or_newer() {
 #[test]
 fn two_connections_writing_the_same_base_exactly_one_wins() {
     let dir = tempfile::tempdir().unwrap();
-    let db_path = dir.path().join("claudette.db");
+    let db_path = dir.path().join("owlroom.db");
     let blobs = dir.path().join("documents");
     let id = {
         let db = Database::open(&db_path).unwrap();
@@ -1127,7 +1127,7 @@ fn many_font_faces_and_urls_are_linear() {
 #[test]
 fn large_document_prepare_phase_does_not_hold_the_write_lock() {
     let dir = tempfile::tempdir().unwrap();
-    let db_path = dir.path().join("claudette.db");
+    let db_path = dir.path().join("owlroom.db");
     let db = Database::open(&db_path).unwrap();
     let store = DocumentStore::new(&db, dir.path().join("documents"));
     let id = store

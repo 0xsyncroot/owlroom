@@ -5,9 +5,9 @@ use serde::Serialize;
 use tauri::State;
 use tokio::sync::Semaphore;
 
-use claudette::db::{Database, WORKSPACE_ORDER_MODE_PREFIX};
-use claudette::git;
-use claudette::model::{ChatMessage, Repository, Workspace};
+use owlroom::db::{Database, WORKSPACE_ORDER_MODE_PREFIX};
+use owlroom::git;
+use owlroom::model::{ChatMessage, Repository, Workspace};
 
 use crate::state::AppState;
 
@@ -27,11 +27,11 @@ pub struct InitialData {
     pub last_messages: Vec<ChatMessage>,
     /// The same for native Claude sessions, whose answers Claude keeps. Not
     /// for other machines: private sessions are among them.
-    pub last_prompts: Vec<claudette::model::ClaudeLastPrompt>,
-    pub scm_cache: Vec<claudette::db::ScmStatusCacheRow>,
+    pub last_prompts: Vec<owlroom::model::ClaudeLastPrompt>,
+    pub scm_cache: Vec<owlroom::db::ScmStatusCacheRow>,
     /// Workspace -> SCM item (issue/PR) associations, for the project-view
     /// "in progress" badge and the workspace-side breadcrumb.
-    pub workspace_scm_links: Vec<claudette::ops::review_runs::ReviewLinkView>,
+    pub workspace_scm_links: Vec<owlroom::ops::review_runs::ReviewLinkView>,
     /// Repository ids whose sidebar workspace order is user-defined.
     pub manual_workspace_order_repo_ids: Vec<String>,
 }
@@ -171,7 +171,7 @@ pub async fn load_initial_data(state: State<'_, AppState>) -> Result<InitialData
     // unbounded git probes at startup.
     let workspace_branch_futures: Vec<_> = workspaces
         .iter()
-        .filter(|ws| ws.status == claudette::model::WorkspaceStatus::Active && !ws.in_project)
+        .filter(|ws| ws.status == owlroom::model::WorkspaceStatus::Active && !ws.in_project)
         .filter_map(|ws| {
             ws.worktree_path
                 .as_ref()
@@ -200,7 +200,7 @@ pub async fn load_initial_data(state: State<'_, AppState>) -> Result<InitialData
             ws.branch_name = current.clone();
         }
     }
-    claudette::workspace_sync::show_branches(&mut workspaces).await;
+    owlroom::workspace_sync::show_branches(&mut workspaces).await;
 
     Ok(InitialData {
         repositories,

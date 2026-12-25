@@ -429,7 +429,7 @@ async fn two_people_never_have_one_name() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_lead_gets_its_first_prompt_when_it_knows_its_tool() {
-    let (rig, id) = rig_with("", |host| host.args = vec!["COCLAUDE_LEAD_TOKEN".into()]);
+    let (rig, id) = rig_with("", |host| host.args = vec!["OWLROOM_LEAD_TOKEN".into()]);
     let sessions = &rig.sessions;
     let _in = enter(&rig, &id, LOCAL_VIEWER).await;
     let hello = json!({"event": "SessionStart"});

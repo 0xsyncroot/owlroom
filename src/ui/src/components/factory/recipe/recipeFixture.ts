@@ -1,5 +1,5 @@
-// A recipe that uses every recipe field, shared by the "Copy as .claudette.json"
-// test here and the Rust test that parses `claudetteJson.fixture.json` with
+// A recipe that uses every recipe field, shared by the "Copy as .owlroom.json"
+// test here and the Rust test that parses `owlroomJson.fixture.json` with
 // `config::load_config`. Edit it and regenerate the fixture together.
 import type { Recipe } from "../../../types/factory";
 

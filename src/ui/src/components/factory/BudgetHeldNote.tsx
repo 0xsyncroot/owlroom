@@ -5,7 +5,7 @@ import styles from "./FactoryView.module.css";
 
 /** The command that raises a factory's budget; there is no in-app editor. */
 export function budgetCommand(factoryId: string): string {
-  return `claudette factory settings ${factoryId} --budget <USD>`;
+  return `owlroom factory settings ${factoryId} --budget <USD>`;
 }
 
 interface BudgetHeldNoteProps {

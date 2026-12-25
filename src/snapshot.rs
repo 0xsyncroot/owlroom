@@ -331,7 +331,7 @@ mod tests {
 
     /// Return a fresh SQLite DB in a sibling tempdir to the worktree,
     /// matching production layout (the app's DB lives under
-    /// `~/.claudette/`, never inside a managed worktree). Putting the
+    /// `~/.owlroom/`, never inside a managed worktree). Putting the
     /// test DB *inside* `setup_test_repo`'s worktree would make
     /// `restore_snapshot` — which lists and deletes every non-snapshot
     /// file under the worktree — try to delete `test.db` while the test

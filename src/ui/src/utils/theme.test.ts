@@ -49,7 +49,7 @@ const {
   cacheThemePreference,
   findTheme,
   detectBase16,
-  convertBase16ToClaudette,
+  convertBase16ToOwlroom,
   applyTheme,
   USER_THEME_ATTR,
 } = await import("./theme");
@@ -215,16 +215,16 @@ describe("cacheThemePreference", () => {
 
   it("writes mode and per-mode data-theme attrs to localStorage", () => {
     cacheThemePreference("system", "default-dark", "default-light");
-    expect(lsMap.get("claudette.theme_mode")).toBe("system");
-    expect(lsMap.get("claudette.theme_dark_attr")).toBe("default-dark");
-    expect(lsMap.get("claudette.theme_light_attr")).toBe("default-light");
+    expect(lsMap.get("owlroom.theme_mode")).toBe("system");
+    expect(lsMap.get("owlroom.theme_dark_attr")).toBe("default-dark");
+    expect(lsMap.get("owlroom.theme_light_attr")).toBe("default-light");
   });
 
   it("overwrites previously cached values", () => {
     cacheThemePreference("dark", "default-dark", "default-light");
     cacheThemePreference("light", "warm-ember", "default-light");
-    expect(lsMap.get("claudette.theme_mode")).toBe("light");
-    expect(lsMap.get("claudette.theme_dark_attr")).toBe("warm-ember");
+    expect(lsMap.get("owlroom.theme_mode")).toBe("light");
+    expect(lsMap.get("owlroom.theme_dark_attr")).toBe("warm-ember");
   });
 
   it("does not throw when localStorage.setItem fails", () => {
@@ -318,7 +318,7 @@ describe("detectBase16", () => {
 
   it("treats any THEMEABLE_VARS token as an Owlroom signal, not just accent-primary", () => {
     // A hybrid that overrides only `terminal-bg` (a deep-in-the-list themeable
-    // var) must still be treated as Claudette so the author's override survives.
+    // var) must still be treated as Owlroom so the author's override survives.
     const hybridTerminal = { ...TOMORROW_NIGHT, "terminal-bg": "#abcdef" };
     expect(detectBase16(hybridTerminal)).toBe(false);
 
@@ -339,7 +339,7 @@ describe("detectBase16", () => {
   });
 });
 
-describe("convertBase16ToClaudette", () => {
+describe("convertBase16ToOwlroom", () => {
   const input = {
     id: "tomorrow-night",
     name: "Tomorrow Night",
@@ -348,7 +348,7 @@ describe("convertBase16ToClaudette", () => {
   };
 
   it("maps base16 roles onto Owlroom tokens following the canonical spec", () => {
-    const out = convertBase16ToClaudette(input).colors;
+    const out = convertBase16ToOwlroom(input).colors;
     expect(out["app-bg"]).toBe("#1d1f21");           // base00
     expect(out["terminal-bg"]).toBe("#1d1f21");      // base00
     expect(out["sidebar-bg"]).toBe("#282a2e");       // base01
@@ -365,12 +365,12 @@ describe("convertBase16ToClaudette", () => {
   });
 
   it("co-emits the -rgb companion for --accent-primary (still consumed by legacy alpha overlays)", () => {
-    const out = convertBase16ToClaudette(input).colors;
+    const out = convertBase16ToOwlroom(input).colors;
     expect(out["accent-primary-rgb"]).toBe("178, 148, 187");   // base0E
   });
 
   it("emits only the BASE color for status/UI-role accents (bg/border/hover/fg derive via color-mix in :root)", () => {
-    const out = convertBase16ToClaudette(input).colors;
+    const out = convertBase16ToOwlroom(input).colors;
     // Base colors should be set explicitly so the cascade can derive
     // the tinted companions automatically.
     expect(out["accent-success"]).toBe("#b5bd68");   // base0B
@@ -388,7 +388,7 @@ describe("convertBase16ToClaudette", () => {
   });
 
   it("derives color-scheme=dark from base00 luminance when no variant field", () => {
-    const out = convertBase16ToClaudette(input).colors;
+    const out = convertBase16ToOwlroom(input).colors;
     expect(out["color-scheme"]).toBe("dark");
   });
 
@@ -399,7 +399,7 @@ describe("convertBase16ToClaudette", () => {
       description: "",
       colors: { ...TOMORROW_NIGHT, base00: "ffffff", base01: "f5f5f5" },
     };
-    expect(convertBase16ToClaudette(light).colors["color-scheme"]).toBe("light");
+    expect(convertBase16ToOwlroom(light).colors["color-scheme"]).toBe("light");
   });
 
   it("prefers an explicit variant field over luminance detection", () => {
@@ -410,7 +410,7 @@ describe("convertBase16ToClaudette", () => {
       description: "",
       colors: { ...TOMORROW_NIGHT, variant: "light" },
     };
-    expect(convertBase16ToClaudette(tagged).colors["color-scheme"]).toBe("light");
+    expect(convertBase16ToOwlroom(tagged).colors["color-scheme"]).toBe("light");
   });
 
   it("preserves theme metadata (id, name, author, description)", () => {
@@ -421,7 +421,7 @@ describe("convertBase16ToClaudette", () => {
       description: "Dark theme",
       colors: { ...TOMORROW_NIGHT },
     };
-    const out = convertBase16ToClaudette(withMeta);
+    const out = convertBase16ToOwlroom(withMeta);
     expect(out.id).toBe("tn");
     expect(out.name).toBe("Tomorrow Night");
     expect(out.author).toBe("Chris Kempson");
@@ -435,13 +435,13 @@ describe("convertBase16ToClaudette", () => {
       description: "",
       colors: { ...TOMORROW_NIGHT, base05: "not-a-hex" },
     };
-    expect(convertBase16ToClaudette(broken)).toBe(broken);
+    expect(convertBase16ToOwlroom(broken)).toBe(broken);
   });
 
   it("maps text-muted to base04, NOT base06 — base06 is brighter than base05 in dark schemes", () => {
     // Tomorrow Night: base05=#c5c8c6 (default fg), base06=#e0e0e0 (brighter),
     // base04=#b4b7b4 (dimmer). 'muted' must be dimmer than primary.
-    const out = convertBase16ToClaudette(input).colors;
+    const out = convertBase16ToOwlroom(input).colors;
     expect(out["text-primary"]).toBe("#c5c8c6");  // base05
     expect(out["text-muted"]).toBe("#b4b7b4");    // base04 (less prominent than primary)
     expect(out["text-dim"]).toBe("#969896");      // base03
@@ -457,7 +457,7 @@ describe("convertBase16ToClaudette", () => {
     for (const [k, v] of Object.entries(TOMORROW_NIGHT)) {
       lower[k.toLowerCase()] = v;
     }
-    const out = convertBase16ToClaudette({
+    const out = convertBase16ToOwlroom({
       id: "tomorrow-lower",
       name: "Tomorrow (lowercase)",
       description: "",
@@ -505,7 +505,7 @@ describe("refresh tokens follow user and Base16 themes", () => {
   });
 
   it("derives a dark Base16 theme's refresh tokens from its own palette", () => {
-    const nord = convertBase16ToClaudette({
+    const nord = convertBase16ToOwlroom({
       id: "nord",
       name: "Nord",
       colors: {

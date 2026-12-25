@@ -550,7 +550,7 @@ fn hostile_file_content_cannot_leave_the_injected_element() {
         Some(&to_sidecar(&res)),
     );
     let start = html
-        .find("<script type=\"application/json\" data-claudette-block-resources>")
+        .find("<script type=\"application/json\" data-owlroom-block-resources>")
         .unwrap();
     let body_start = start + html[start..].find('>').unwrap() + 1;
     let end = body_start + html[body_start..].find("</script>").unwrap();
@@ -560,7 +560,7 @@ fn hostile_file_content_cannot_leave_the_injected_element() {
     assert_eq!(back["files"]["a.csv"]["content"], hostile);
     // Exactly the resources element and the bridge: nothing else opened.
     assert_eq!(html.matches("<script").count(), 2);
-    assert!(!html[..html.find("data-claudette-bridge").unwrap()].contains("<!--"));
+    assert!(!html[..html.find("data-owlroom-bridge").unwrap()].contains("<!--"));
 }
 
 #[test]
@@ -597,7 +597,7 @@ struct Env {
 fn env() -> Env {
     let (repo_dir, _) = repo();
     let db_dir = tempfile::tempdir().unwrap();
-    let db_path = db_dir.path().join("claudette.db");
+    let db_path = db_dir.path().join("owlroom.db");
     let db = Database::open(&db_path).unwrap();
     db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))
         .unwrap();
@@ -662,7 +662,7 @@ fn create_stores_a_sidecar_beside_the_html_that_the_scheme_injects() {
 
     let source = StoreDocuments::new(e.db_path.clone(), e.docs.path().to_path_buf());
     let served = serve(&source, &id, 1);
-    assert!(served.contains("data-claudette-block-resources"));
+    assert!(served.contains("data-owlroom-block-resources"));
     assert!(served.contains("Mon,120"));
 }
 
@@ -676,7 +676,7 @@ fn serve(source: &dyn DocumentHtmlSource, id: &str, n: u32) -> String {
         protocol::MAIN_WEBVIEW,
         Ok(()),
         "GET",
-        &format!("claudette-doc://{id}/v{n}"),
+        &format!("owlroom-doc://{id}/v{n}"),
         source,
         &policy,
         None,
@@ -817,7 +817,7 @@ fn a_version_without_a_sidecar_serves_as_before() {
     let source = StoreDocuments::new(e.db_path.clone(), e.docs.path().to_path_buf());
     assert_eq!(source.resources(&id, 1), None);
     let served = serve(&source, &id, 1);
-    assert!(!served.contains("data-claudette-block-resources"));
+    assert!(!served.contains("data-owlroom-block-resources"));
     assert_eq!(
         served,
         protocol::inject_bridge(
@@ -910,7 +910,7 @@ fn export_inlines_the_resources() {
         .store()
         .export_html_with_kit(&id, None, Some("/* kit */"))
         .unwrap();
-    assert!(out.html.contains("data-claudette-block-resources"));
+    assert!(out.html.contains("data-owlroom-block-resources"));
     assert!(out.html.contains("Mon,120"));
 }
 
@@ -935,7 +935,7 @@ fn export_with_a_corrupt_sidecar_goes_out_without_resources() {
         assert!(out.html.contains("<cd-table"));
         assert!(
             !out.html
-                .contains("<script type=\"application/json\" data-claudette-block-resources")
+                .contains("<script type=\"application/json\" data-owlroom-block-resources")
         );
     }
 }

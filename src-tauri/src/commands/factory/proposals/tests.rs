@@ -3,8 +3,8 @@
 
 use std::cell::RefCell;
 
-use claudette::factory::membership::Membership;
-use claudette::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
+use owlroom::factory::membership::Membership;
+use owlroom::model::{AgentStatus, Repository, Workspace, WorkspaceStatus};
 
 use super::*;
 use crate::commands::factory::ipc::{CALLER_PARAM, OWNER_ONLY};
@@ -17,7 +17,7 @@ struct Fx {
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let db_path = dir.path().join("claudette.db");
+    let db_path = dir.path().join("owlroom.db");
     let db = Database::open(&db_path).unwrap();
     db.insert_repository(&Repository {
         id: "r1".into(),
@@ -43,7 +43,7 @@ fn fx() -> Fx {
         id: "w1".into(),
         repository_id: "r1".into(),
         name: "w1".into(),
-        branch_name: "claudette/w1".into(),
+        branch_name: "owlroom/w1".into(),
         worktree_path: Some("/tmp/w1".into()),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -53,7 +53,7 @@ fn fx() -> Fx {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     })
     .unwrap();
     let chat = db.default_session_id_for_workspace("w1").unwrap().unwrap();
@@ -196,10 +196,10 @@ fn proposing_records_and_dismissing_from_an_agent_is_refused() {
 /// lead gets its tools and not `propose_factory`.
 #[test]
 fn the_real_factory_listing_gains_the_tool_only_for_an_ordinary_chat() {
-    use claudette::agent_mcp::tools::factory::LEAD_TOOLS;
-    use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-    use claudette::factory::recipe::default_recipe;
-    use claudette::factory::state::NewFactory;
+    use owlroom::agent_mcp::tools::factory::LEAD_TOOLS;
+    use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+    use owlroom::factory::recipe::default_recipe;
+    use owlroom::factory::state::NewFactory;
 
     let fx = fx();
     let db = Database::open(&fx.db_path).unwrap();
@@ -207,7 +207,7 @@ fn the_real_factory_listing_gains_the_tool_only_for_an_ordinary_chat() {
         id: "lead".into(),
         repository_id: "r1".into(),
         name: "lead".into(),
-        branch_name: "claudette/lead".into(),
+        branch_name: "owlroom/lead".into(),
         worktree_path: Some("/tmp/lead".into()),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -217,7 +217,7 @@ fn the_real_factory_listing_gains_the_tool_only_for_an_ordinary_chat() {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     })
     .unwrap();
     let lead = db

@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use chrono::Duration as Span;
 
-use claudette::agent::{AgentEvent, StreamEvent};
-use claudette::factory::orchestration as orch;
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::runs::{PlanRun, plan_run};
-use claudette::factory::state::{self as fstate, NewFactory, NewTask};
-use claudette::model::{
+use owlroom::agent::{AgentEvent, StreamEvent};
+use owlroom::factory::orchestration as orch;
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::runs::{PlanRun, plan_run};
+use owlroom::factory::state::{self as fstate, NewFactory, NewTask};
+use owlroom::model::{
     AgentStatus, Factory, FactoryPermissions, Repository, SILENCE_THRESHOLD_SETTING, Workspace,
     WorkspaceStatus,
 };
@@ -33,7 +33,7 @@ fn workspace(id: &str) -> Workspace {
         id: id.into(),
         repository_id: "r1".into(),
         name: id.into(),
-        branch_name: format!("claudette/{id}"),
+        branch_name: format!("owlroom/{id}"),
         worktree_path: Some(format!("/tmp/{id}")),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -43,13 +43,13 @@ fn workspace(id: &str) -> Workspace {
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     }
 }
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&Repository {
         id: "r1".into(),
@@ -524,7 +524,7 @@ fn the_snapshot_reads_steerability_from_the_last_tick() {
 
 #[tokio::test]
 async fn a_lead_turn_that_just_started_is_not_silent() {
-    use claudette::factory::status::factory_status_with;
+    use owlroom::factory::status::factory_status_with;
     let f = fx();
     let db = f.db();
     let lead = plan_run(
@@ -566,13 +566,13 @@ async fn a_lead_turn_that_just_started_is_not_silent() {
     supervisor::tick(&f.host, later).await;
     let snap = factory_status_with(&f.db(), &f.factory.id, later, &inputs).unwrap();
     let stall = snap.lead_stall.unwrap();
-    assert_eq!(stall.actions, [claudette::model::StallAction::OpenSession]);
+    assert_eq!(stall.actions, [owlroom::model::StallAction::OpenSession]);
 }
 
 #[tokio::test]
 async fn a_never_started_draft_reports_no_stall_and_wakes_nobody() {
-    use claudette::factory::lead::{NewLeadRun, create_draft_factory_with_lead};
-    use claudette::factory::status::factory_status_with;
+    use owlroom::factory::lead::{NewLeadRun, create_draft_factory_with_lead};
+    use owlroom::factory::status::factory_status_with;
     let f = fx();
     let db = f.db();
     db.insert_workspace(&workspace("draft-lead")).unwrap();
@@ -636,7 +636,7 @@ async fn a_never_started_draft_reports_no_stall_and_wakes_nobody() {
 
 #[tokio::test]
 async fn unflushed_stream_activity_keeps_snapshot_from_reporting_stalled() {
-    use claudette::factory::status::factory_status_with;
+    use owlroom::factory::status::factory_status_with;
     let f = fx();
     let run = f.running();
     let started = parse(run.last_activity_at.as_deref().unwrap());
@@ -675,7 +675,7 @@ async fn unflushed_stream_activity_keeps_snapshot_from_reporting_stalled() {
         .find(|t| t.id == task_id)
         .unwrap();
     let stall = task.stall.as_ref().unwrap();
-    assert_eq!(stall.cause, claudette::model::StallCause::RunSilent);
+    assert_eq!(stall.cause, owlroom::model::StallCause::RunSilent);
     assert_eq!(stall.since, stall::stamp(recent));
     assert_eq!(stall.detail.silent_seconds, Some(650));
 }

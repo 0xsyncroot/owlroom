@@ -1,10 +1,10 @@
 /**
  * Shiki syntax-highlighting worker.
  *
- * Holds a single Shiki highlighter loaded with the Claudette theme (see
- * `../styles/shikiClaudetteTheme.ts`). The theme's `foreground` values are
+ * Holds a single Shiki highlighter loaded with the Owlroom theme (see
+ * `../styles/shikiOwlroomTheme.ts`). The theme's `foreground` values are
  * `var(--syntax-*)` references, so emitted spans inherit per-theme colors
- * from the active Claudette theme without the worker needing to know which
+ * from the active Owlroom theme without the worker needing to know which
  * theme is active. No more dual-theme (`github-light` + `github-dark`)
  * machinery — light/dark switching happens entirely via the CSS cascade.
  *
@@ -37,9 +37,9 @@ import { createOnigurumaEngine } from "shiki/engine/oniguruma";
 import { toHtml } from "hast-util-to-html";
 import type { Element, ElementContent, Root } from "hast";
 import {
-  buildClaudetteShikiTheme,
-  CLAUDETTE_SHIKI_THEME_NAME,
-} from "../styles/shikiClaudetteTheme";
+  buildOwlroomShikiTheme,
+  OWLROOM_SHIKI_THEME_NAME,
+} from "../styles/shikiOwlroomTheme";
 
 // Each entry imports a single grammar. Vite code-splits each into its own
 // chunk; only languages actually used are downloaded.
@@ -110,10 +110,10 @@ const failedLangs = new Set<string>();
 function getHighlighter(): Promise<HighlighterCore> {
   if (!highlighterPromise) {
     highlighterPromise = createHighlighterCore({
-      // Single Claudette theme whose token colors are `var(--syntax-*)`
+      // Single Owlroom theme whose token colors are `var(--syntax-*)`
       // references. The cascade resolves them per-theme at render time —
       // no separate light/dark themes needed.
-      themes: [buildClaudetteShikiTheme()],
+      themes: [buildOwlroomShikiTheme()],
       langs: [],
       engine: createOnigurumaEngine(import("shiki/wasm")),
     });
@@ -210,7 +210,7 @@ async function highlight(code: string, lang: string): Promise<string | null> {
     const useLang = lang ? await ensureLang(hl, lang) : "text";
     const root = hl.codeToHast(code, {
       lang: useLang,
-      theme: CLAUDETTE_SHIKI_THEME_NAME,
+      theme: OWLROOM_SHIKI_THEME_NAME,
     });
     const codeEl = findCodeElement(root);
     if (!codeEl) return null;

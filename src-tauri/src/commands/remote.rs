@@ -1,13 +1,13 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
-use claudette::db::Database;
+use owlroom::db::Database;
 
 use crate::remote::{DiscoveredServer, RemoteConnectionInfo, RemoteConnectionManager};
 use crate::state::AppState;
 #[cfg(feature = "server")]
 use crate::state::LocalServerState;
-use claudette::transport::ws::WebSocketTransport;
+use owlroom::transport::ws::WebSocketTransport;
 
 #[derive(Serialize)]
 pub struct PairResult {
@@ -16,7 +16,7 @@ pub struct PairResult {
     pub initial_data: Option<serde_json::Value>,
 }
 
-fn connection_info(c: claudette::model::RemoteConnection) -> RemoteConnectionInfo {
+fn connection_info(c: owlroom::model::RemoteConnection) -> RemoteConnectionInfo {
     RemoteConnectionInfo {
         id: c.id,
         name: c.name,
@@ -101,7 +101,7 @@ pub async fn pair_with_server(
         .filter(|p| !p.is_empty())
         && !cert_fingerprint.starts_with(prefix)
     {
-        use claudette::transport::Transport;
+        use owlroom::transport::Transport;
         let _ = transport.close().await;
         return Err(format!(
             "The server's certificate ({}) doesn't match the one it advertised on the \
@@ -135,7 +135,7 @@ pub async fn pair_with_server(
         }
         None => {
             let id = uuid::Uuid::new_v4().to_string();
-            db.insert_remote_connection(&claudette::model::RemoteConnection {
+            db.insert_remote_connection(&owlroom::model::RemoteConnection {
                 id: id.clone(),
                 name: auth.server_name.clone(),
                 host: host.clone(),
@@ -159,7 +159,7 @@ pub async fn pair_with_server(
     let info = connection_info(saved);
 
     // Load remote data before handing off the transport.
-    use claudette::transport::Transport;
+    use owlroom::transport::Transport;
     let remote_data = transport
         .send(serde_json::json!({
             "method": "load_initial_data",
@@ -215,7 +215,7 @@ pub async fn connect_remote(
     };
 
     // Load remote data.
-    use claudette::transport::Transport;
+    use owlroom::transport::Transport;
     let remote_data = crate::remote::rpc_result(
         transport
             .send(serde_json::json!({
@@ -254,7 +254,7 @@ pub struct RemoveResult {
 
 /// Ask the server to forget the session `transport` authenticated with.
 async fn revoke_over(transport: &WebSocketTransport) -> Result<(), String> {
-    use claudette::transport::Transport;
+    use owlroom::transport::Transport;
     let response = transport
         .send(serde_json::json!({ "method": "revoke_session", "params": {} }))
         .await?;
@@ -272,10 +272,10 @@ async fn revoke_over(transport: &WebSocketTransport) -> Result<(), String> {
 /// is closed: only the network steps are bounded by [`REVOKE_TIMEOUT`],
 /// so a timeout can't leave a taken connection open.
 async fn revoke_saved_session(
-    conn: &claudette::model::RemoteConnection,
+    conn: &owlroom::model::RemoteConnection,
     manager: &RemoteConnectionManager,
 ) -> Result<(), String> {
-    use claudette::transport::Transport;
+    use owlroom::transport::Transport;
     let deadline = tokio::time::Instant::now() + REVOKE_TIMEOUT;
     let timed_out = || "timed out".to_string();
 
@@ -371,10 +371,9 @@ pub async fn add_remote_connection(
     state: State<'_, AppState>,
     manager: State<'_, RemoteConnectionManager>,
 ) -> Result<PairResult, String> {
-    // Parse connection string: claudette://host:port/token
-    let stripped = connection_string
-        .strip_prefix("claudette://")
-        .ok_or("Invalid connection string — must start with claudette://")?;
+    // Parse connection string: owlroom://host:port/token
+    let stripped = owlroom::old_names::strip_link_scheme(&connection_string)
+        .ok_or("Invalid connection string — must start with owlroom://")?;
 
     let (host_port, token) = stripped
         .split_once('/')
@@ -441,7 +440,7 @@ pub async fn start_local_server(
         // sessions (and see them live) rather than a second runtime.
         let host = crate::remote_host::TauriRpcHost::attach(app.clone());
         let handle =
-            match claudette_server::start(claudette_server::ServerOptions::default(), host.clone())
+            match owlroom_server::start(owlroom_server::ServerOptions::default(), host.clone())
                 .await
             {
                 Ok(handle) => handle,
@@ -517,8 +516,8 @@ pub async fn reset_local_server_pairing(
         // First, so that a failure leaves nothing half done: they could
         // still open sessions here after their pairing is gone.
         super::scheduling::end_pairing(&app, None)?;
-        let config_path = claudette_server::default_config_path();
-        let mut config = claudette_server::auth::ServerConfig::load_or_create(&config_path)
+        let config_path = owlroom_server::default_config_path();
+        let mut config = owlroom_server::auth::ServerConfig::load_or_create(&config_path)
             .map_err(|e| e.to_string())?;
         config.regenerate_token();
         config.save(&config_path).map_err(|e| e.to_string())?;

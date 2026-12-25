@@ -49,7 +49,7 @@ pub(super) async fn refresh_base(repo: &Repository, base: Option<&str>) -> Optio
         .await
         .unwrap_or_else(|_| {
             tracing::warn!(
-                target: "claudette::git",
+                target: "owlroom::git",
                 repo_path = %repo.path, refspec,
                 "fetching a review's base branch timed out"
             );
@@ -86,7 +86,7 @@ async fn fetch_once(repo_path: &str, remote: &str, refspec: &str) -> bool {
     }
     if let Err(e) = &result {
         tracing::warn!(
-            target: "claudette::git",
+            target: "owlroom::git",
             repo_path, refspec, error = %e,
             "could not fetch a review's base branch"
         );

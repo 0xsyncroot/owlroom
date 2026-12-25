@@ -2,7 +2,7 @@
 //! that comes along into the lead's first brief, starting a draft on its
 //! first resume, the setup sheet's per-step checks and its estimate.
 //!
-//! Policy lives in `claudette::factory::{setup, lead, estimate}`.
+//! Policy lives in `owlroom::factory::{setup, lead, estimate}`.
 
 use std::path::{Path, PathBuf};
 
@@ -10,13 +10,13 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, State};
 
-use claudette::db::Database;
-use claudette::factory::estimate::{self, Estimate};
-use claudette::factory::lead::{self, DraftStartOutcome};
-use claudette::factory::recipe;
-use claudette::factory::setup::{self, SetupCheck, SetupIssue};
-use claudette::factory::{FactoryError, journal, state};
-use claudette::model::{Factory, RoleKind, RunStatus};
+use owlroom::db::Database;
+use owlroom::factory::estimate::{self, Estimate};
+use owlroom::factory::lead::{self, DraftStartOutcome};
+use owlroom::factory::recipe;
+use owlroom::factory::setup::{self, SetupCheck, SetupIssue};
+use owlroom::factory::{FactoryError, journal, state};
+use owlroom::model::{Factory, RoleKind, RunStatus};
 
 use super::manage::{
     CmdResult, CommandError, CreateFactoryInput, DEFAULT_MAX_WORKERS, FactoryHost, LEAD_PERMISSION,
@@ -45,7 +45,7 @@ pub(crate) fn record_source_chat<H: FactoryHost>(
                 factory_id,
                 None,
                 None,
-                claudette::model::FactoryEventKind::Note,
+                owlroom::model::FactoryEventKind::Note,
                 "Started from a chat",
                 Some(&json!({ "event": "source_chat", "chat_session_id": chat_session_id })),
             )
@@ -199,9 +199,9 @@ async fn send_first_brief<H: FactoryHost>(host: &H, factory_id: &str) {
         }
     };
     let target_base = if brief.base_branch.trim().is_empty()
-        && brief.factory.delivery_mode == claudette::model::DeliveryMode::IntegrationBranch
+        && brief.factory.delivery_mode == owlroom::model::DeliveryMode::IntegrationBranch
     {
-        claudette::git::default_branch(
+        owlroom::git::default_branch(
             &brief.repo_path.to_string_lossy(),
             brief.default_remote.as_deref(),
         )
@@ -216,7 +216,7 @@ async fn send_first_brief<H: FactoryHost>(host: &H, factory_id: &str) {
         &brief.branch_name,
         &target_base,
     );
-    let skills = claudette::slash_commands::discover_slash_commands(Some(&brief.repo_path));
+    let skills = owlroom::slash_commands::discover_slash_commands(Some(&brief.repo_path));
     let sent = match recipe::render_prompt(&brief.role, &vars, &skills) {
         Ok(prompt) => {
             let text = with_source_chat(host, prompt.text, brief.source_chat.as_deref());
@@ -304,7 +304,7 @@ pub(crate) fn validate_factory_setup_in(
     Ok(issues)
 }
 
-/// The Plan step's estimate (see `claudette::factory::estimate`); `None`
+/// The Plan step's estimate (see `owlroom::factory::estimate`); `None`
 /// until the repository has enough finished factory tasks.
 pub(crate) fn factory_setup_estimate_in(
     db: &Database,
@@ -397,7 +397,7 @@ pub(crate) fn ipc_with(
     db_path: &Path,
     method: &str,
     params: &Value,
-    on_dismissed: &dyn Fn(&claudette::model::factory_proposal::FactoryProposal),
+    on_dismissed: &dyn Fn(&owlroom::model::factory_proposal::FactoryProposal),
 ) -> Option<CmdResult<Value>> {
     ipc_here(db_path, method, params)
         .or_else(|| super::proposals::ipc(db_path, method, params, on_dismissed))
@@ -410,7 +410,7 @@ pub(crate) fn dispatch(
     method: &str,
     params: &Value,
 ) -> Option<CmdResult<Value>> {
-    let emit = |p: &claudette::model::factory_proposal::FactoryProposal| {
+    let emit = |p: &owlroom::model::factory_proposal::FactoryProposal| {
         let _ = app.emit(super::proposals::FACTORY_PROPOSAL_UPDATED_EVENT, p);
     };
     ipc_with(db_path, method, params, &emit)

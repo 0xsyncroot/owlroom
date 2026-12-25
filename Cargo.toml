@@ -3,7 +3,7 @@ members = ["src-tauri", "src-server", "src-cli", "src-mobile"]
 resolver = "2"
 
 [package]
-name = "claudette"
+name = "owlroom"
 version = "0.0.1"
 edition = "2024"
 description = "Core library of Owlroom, a desktop app for many Claude Code sessions"
@@ -46,9 +46,9 @@ rand = "0.8"
 sha2 = "0.10"
 tar = "0.4"
 tempfile = "3"
-# WSS client transport shared between the desktop binary (`claudette-tauri`)
-# and the mobile binary (`claudette-mobile`). Lives in `src/transport/`.
-# `rustls-tls-webpki-roots` matches the existing `claudette-tauri` setup so
+# WSS client transport shared between the desktop binary (`owlroom-tauri`)
+# and the mobile binary (`owlroom-mobile`). Lives in `src/transport/`.
+# `rustls-tls-webpki-roots` matches the existing `owlroom-tauri` setup so
 # feature unification keeps a single tokio-tungstenite build across the
 # workspace.
 tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
@@ -61,7 +61,7 @@ async-trait = "0.1"
 futures-util = "0.3"
 # Cross-platform local IPC: Unix domain sockets on macOS/Linux, Named Pipes
 # on Windows. One async API for both, used by `agent_mcp::bridge` to talk to
-# the Claudette-hosted MCP grandchild that the Claude CLI spawns over stdio.
+# the Owlroom-hosted MCP grandchild that the Claude CLI spawns over stdio.
 interprocess = { version = "2", features = ["tokio"] }
 # Dated, source-cited per-model API prices (OpenAI, Anthropic, ...). Backs
 # `usage::pricing::lookup` so the Codex / OpenRouter cost estimate tracks the
@@ -69,10 +69,10 @@ interprocess = { version = "2", features = ["tokio"] }
 llm-prices = "1.8.0"
 # Structured, span-aware logging. We use `tracing` macros across the
 # library and binary crates and configure the subscriber from
-# `claudette::logging::init` (called once from src-tauri/src/main.rs).
+# `owlroom::logging::init` (called once from src-tauri/src/main.rs).
 # `tracing-subscriber` provides the layered filter + format pipeline;
 # `tracing-appender` adds non-blocking, daily-rotated file output that
-# `claudette::logging` pairs with a startup retention sweep so old log
+# `owlroom::logging` pairs with a startup retention sweep so old log
 # files are reaped without an external cron.
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json", "registry"] }
@@ -94,12 +94,12 @@ portable-pty = { version = "0.8", optional = true }
 
 [features]
 # Run Claude's interactive CLI in a PTY on this host. Enabled by the desktop
-# app and `claudette-server`.
+# app and `owlroom-server`.
 native-pty = ["dep:portable-pty"]
 
 [target.'cfg(windows)'.dependencies]
 # Read fresh PATH from HKCU + HKLM Environment registry keys so we pick up
-# PATH updates made after claudette started (winget/installer edits) without
+# PATH updates made after owlroom started (winget/installer edits) without
 # forcing the user to log out and back in.
 winreg = "0.55"
 # `PlaySoundW` for Windows notification audio (see `audio.rs`); plus

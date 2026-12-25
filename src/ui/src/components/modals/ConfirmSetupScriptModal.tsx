@@ -60,7 +60,7 @@ export function ConfirmSetupScriptModal() {
     closeModal();
   };
 
-  const label = source === "repo" ? ".claudette.json" : t("setup_script_source_repo_settings");
+  const label = source === "repo" ? ".owlroom.json" : t("setup_script_source_repo_settings");
 
   return (
     <Modal title={t("setup_script_title")} onClose={closeModal}>

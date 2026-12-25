@@ -8,10 +8,10 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
-use claudette::agent::{AgentEvent, parse_stream_line};
-use claudette::claude_sessions::{ActivityState, LiveSession, WaitReason};
-use claudette::db::Database;
-use claudette::model::{AgentStatus, ChatSession};
+use owlroom::agent::{AgentEvent, parse_stream_line};
+use owlroom::claude_sessions::{ActivityState, LiveSession, WaitReason};
+use owlroom::db::Database;
+use owlroom::model::{AgentStatus, ChatSession};
 
 use crate::commands::factory::notifications as factory_notifications;
 use crate::commands::review_workspace::ReviewTurn;
@@ -290,8 +290,8 @@ pub(crate) fn overlay(row: &mut ChatSession, live: Option<&LiveSession>) {
     let kind = live.waiting.as_ref().and_then(|w| attention_kind(w.reason));
     row.needs_attention = kind.is_some();
     row.attention_kind = kind.map(|kind| match kind {
-        AttentionKind::Ask => claudette::model::AttentionKind::Ask,
-        AttentionKind::Plan => claudette::model::AttentionKind::Plan,
+        AttentionKind::Ask => owlroom::model::AttentionKind::Ask,
+        AttentionKind::Plan => owlroom::model::AttentionKind::Plan,
     });
 }
 
@@ -327,7 +327,7 @@ pub(crate) fn needs_you(session: &LiveSession) -> Option<AttentionKind> {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use claudette::claude_sessions::{FIRST_PTY_ID, Waiting};
+    use owlroom::claude_sessions::{FIRST_PTY_ID, Waiting};
 
     use super::*;
 
@@ -473,7 +473,7 @@ pub(crate) mod tests {
         let (mut row, mut session) = (row(), live("s", Idle, None));
         assert_eq!(row.name, UNTITLED);
         assert_eq!(shown_name(Some(&row), &session), None);
-        session.first_prompt = Some(claudette::claude_sessions::LastPrompt {
+        session.first_prompt = Some(owlroom::claude_sessions::LastPrompt {
             id: 1,
             at_ms: 1,
             name: "Mai".into(),
@@ -494,7 +494,7 @@ pub(crate) mod tests {
         assert!(row.needs_attention);
         assert_eq!(
             row.attention_kind,
-            Some(claudette::model::AttentionKind::Plan)
+            Some(owlroom::model::AttentionKind::Plan)
         );
 
         overlay(&mut row, Some(&live("s", Running, None)));

@@ -100,7 +100,7 @@ fn setup_runs_only_when_it_may_run_unasked() {
     assert!(has_setup_script(dir.path(), Some("make")));
     assert!(!has_setup_script(dir.path(), None));
     std::fs::write(
-        dir.path().join(".claudette.json"),
+        dir.path().join(".owlroom.json"),
         r#"{ "scripts": { "setup": "make" } }"#,
     )
     .unwrap();
@@ -111,7 +111,7 @@ fn setup_runs_only_when_it_may_run_unasked() {
 /// "running" for good.
 #[test]
 fn a_turn_dropped_before_its_end_gives_the_review_up() {
-    use claudette::ops::review_runs::ReviewRunState;
+    use owlroom::ops::review_runs::ReviewRunState;
     let (session, workspace) = (
         uuid::Uuid::new_v4().to_string(),
         uuid::Uuid::new_v4().to_string(),
@@ -173,7 +173,7 @@ fn a_stopped_review_is_no_longer_claimable() {
 #[test]
 fn the_initial_load_carries_the_running_review() {
     use crate::ipc::tests::{make_repo, make_workspace};
-    use claudette::db::NewReviewLink;
+    use owlroom::db::NewReviewLink;
     let db = Database::open_in_memory().unwrap();
     db.insert_repository(&make_repo("r1")).unwrap();
     let workspace = uuid::Uuid::new_v4().to_string();
@@ -321,7 +321,7 @@ fn repository(dir: &std::path::Path) -> Repository {
 
 fn settings_db(config: &str) -> (Database, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join(".claudette.json"), config).unwrap();
+    std::fs::write(dir.path().join(".owlroom.json"), config).unwrap();
     let db = Database::open_in_memory().unwrap();
     db.insert_repository(&repository(dir.path())).unwrap();
     (db, dir)
@@ -332,7 +332,7 @@ fn settings_db(config: &str) -> (Database, tempfile::TempDir) {
 #[test]
 fn a_click_uses_the_setting_or_its_own_choice_or_fails() {
     let (db, _dir) = settings_db(r#"{"review": {"model": "m", "backend_id": "gone"}}"#);
-    let settings = claudette::pr_review::settings::review_settings(&db, "r").unwrap();
+    let settings = owlroom::pr_review::settings::review_settings(&db, "r").unwrap();
     let mut request = ReviewRequest::default();
     let refused = choose_agent(&db, &settings, &request).unwrap_err();
     assert!(refused.contains("gone"), "{refused}");
@@ -367,8 +367,8 @@ fn reviewed_with(
         name: "review-7".into(),
         branch_name: "review-7".into(),
         worktree_path: None,
-        status: claudette::model::WorkspaceStatus::Active,
-        agent_status: claudette::model::AgentStatus::Idle,
+        status: owlroom::model::WorkspaceStatus::Active,
+        agent_status: owlroom::model::AgentStatus::Idle,
         status_line: String::new(),
         created_at: String::new(),
         sort_order: 0,
@@ -380,11 +380,11 @@ fn reviewed_with(
     db.insert_workspace(&workspace).unwrap();
     let session = db.default_session_id_for_workspace("w").unwrap().unwrap();
     db.save_chat_session_state(&session, "old-id", 1).unwrap();
-    db.insert_chat_message(&claudette::model::ChatMessage {
+    db.insert_chat_message(&owlroom::model::ChatMessage {
         id: "m".into(),
         workspace_id: "w".into(),
         chat_session_id: session.clone(),
-        role: claudette::model::ChatRole::Assistant,
+        role: owlroom::model::ChatRole::Assistant,
         content: "The parser drops tabs.".into(),
         cost_usd: None,
         duration_ms: None,
@@ -512,16 +512,16 @@ async fn going_back_to_the_default_model_forgets_the_old_one() {
 #[tokio::test]
 async fn changing_the_harness_stops_the_idle_agent_first() {
     let (_dir, state, session) = reviewed_with(None, &CODEX);
-    let mut child = claudette::process::std_command("sleep")
+    let mut child = owlroom::process::std_command("sleep")
         .arg("60")
         .spawn()
         .unwrap();
     let (ps, _stdin, _events) =
-        claudette::agent::PersistentSession::new_in_memory_for_test(child.id());
+        owlroom::agent::PersistentSession::new_in_memory_for_test(child.id());
     let mut agent = crate::ipc::tests::fresh_agent_state("old-id", None);
     agent.workspace_id = "w".into();
     agent.persistent_session = Some(std::sync::Arc::new(
-        claudette::agent::AgentSession::from_claude_code(ps),
+        owlroom::agent::AgentSession::from_claude_code(ps),
     ));
     state.agents.write().await.insert(session.clone(), agent);
 
@@ -556,7 +556,7 @@ fn a_paired_machine_can_not_review_in_a_private_session() {
     (workspace.id, workspace.name) = ("w2".into(), "again".into());
     workspace.branch_name = "again".into();
     workspace.worktree_path = Some(dir.path().join("w2").to_string_lossy().into());
-    let link = claudette::db::NewReviewLink {
+    let link = owlroom::db::NewReviewLink {
         number: 7,
         url: "u",
         title: "t",

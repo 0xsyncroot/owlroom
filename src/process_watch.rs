@@ -82,18 +82,18 @@ impl ChildProcessSnapshot {
 }
 
 /// Codex config overrides whose values are handed to the agent's shell
-/// commands (Claudette passes its child credential this way).
+/// commands (Owlroom passes its child credential this way).
 const SHELL_ENV_SET_PREFIX: &str = "shell_environment_policy.set.";
 /// Env var carrying a chat's child-run credential.
-const CHILD_AUTH_VAR: &str = "CLAUDETTE_CHILD_AUTH";
+const CHILD_AUTH_VAR: &str = "OWLROOM_CHILD_AUTH";
 const REDACTED: &str = "…";
 
-/// Hide credentials Claudette itself puts on agent command lines:
+/// Hide credentials Owlroom itself puts on agent command lines:
 /// - the value of a `-c` / `--config` override whose key starts with
 ///   `shell_environment_policy.set.` (`-c k=v`, `-ck=v`, `--config k=v`,
 ///   `--config=k=v`) becomes `k=…`;
 /// - any other argument mentioning `shell_environment_policy.set.` (for
-///   example a whole `sh -c "codex -c …"` script) or `CLAUDETTE_CHILD_AUTH`
+///   example a whole `sh -c "codex -c …"` script) or `OWLROOM_CHILD_AUTH`
 ///   becomes `…`.
 ///
 /// Wrappers (npm `codex.js`, `nix develop --command`, bash scripts) repeat
@@ -426,14 +426,14 @@ mod tests {
     fn child_credential_never_reaches_summary() {
         const SECRET: &str = "s3cr3t-child-token";
         let fixtures = [
-            // Codex app-server as Claudette launches it.
+            // Codex app-server as Owlroom launches it.
             args(&[
                 "codex",
                 "app-server",
                 "-c",
-                &format!("shell_environment_policy.set.CLAUDETTE_CHILD_AUTH='{SECRET}'"),
+                &format!("shell_environment_policy.set.OWLROOM_CHILD_AUTH='{SECRET}'"),
                 "-c",
-                &format!("shell_environment_policy.set.CLAUDETTE_CHAT_SESSION_ID={SECRET}"),
+                &format!("shell_environment_policy.set.OWLROOM_CHAT_SESSION_ID={SECRET}"),
                 "--config",
                 &format!("shell_environment_policy.set.OTHER=\"{SECRET}\""),
                 &format!("--config=shell_environment_policy.set.X={SECRET}"),
@@ -463,7 +463,7 @@ mod tests {
                 "develop",
                 "--command",
                 "env",
-                &format!("CLAUDETTE_CHILD_AUTH={SECRET}"),
+                &format!("OWLROOM_CHILD_AUTH={SECRET}"),
             ]),
         ];
         for argv in fixtures {

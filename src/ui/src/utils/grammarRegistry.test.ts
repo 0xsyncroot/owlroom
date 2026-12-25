@@ -414,7 +414,7 @@ describe("applyGrammarsToMonaco", () => {
     expect(shikiToMonacoMock).toHaveBeenCalledTimes(1);
   });
 
-  it("restores the original setTheme after shikiToMonaco wraps it (claudette theme race fix)", async () => {
+  it("restores the original setTheme after shikiToMonaco wraps it (owlroom theme race fix)", async () => {
     invokeMock.mockImplementation(async (cmd: string) => {
       if (cmd === "list_language_grammars") {
         return {
@@ -440,7 +440,7 @@ describe("applyGrammarsToMonaco", () => {
 
     // After the bind, setTheme should have been restored to the original.
     expect(monaco.editor.setTheme).toBe(originalSetTheme);
-    // applyMonacoTheme is re-invoked so our claudette theme wins on
+    // applyMonacoTheme is re-invoked so our owlroom theme wins on
     // first paint.
     expect(applyMonacoThemeMock).toHaveBeenCalledTimes(1);
   });
@@ -471,8 +471,8 @@ describe("applyGrammarsToMonaco", () => {
     // Order matters: if production captured AFTER shikiToMonaco ran,
     // the captured reference would be the wrapper, restore would be a
     // no-op, and `applyMonacoTheme` would route through the wrapper to
-    // `highlighter.setTheme("claudette")` — which crashes because
-    // "claudette" isn't a Shiki theme.
+    // `highlighter.setTheme("owlroom")` — which crashes because
+    // "owlroom" isn't a Shiki theme.
     nixGrammarBackend();
 
     const monaco = makeMonacoStub();
@@ -531,12 +531,12 @@ describe("applyGrammarsToMonaco", () => {
     expect(monaco.editor.setTheme).toHaveBeenCalledWith("any-theme");
   });
 
-  it("applies 'claudette' as the final theme even when the wrapper would crash on it", async () => {
+  it("applies 'owlroom' as the final theme even when the wrapper would crash on it", async () => {
     // Realistic shikiToMonaco mock: the wrapper throws for any theme
     // name not pre-loaded into the highlighter — exactly what the real
     // library does (highlighter.setTheme(name) propagates the missing-
     // theme error). Without restore, applyMonacoTheme's call to
-    // setTheme("claudette") goes through the wrapper, throws, gets
+    // setTheme("owlroom") goes through the wrapper, throws, gets
     // swallowed by applyGrammarsToMonaco's outer try/catch, and the
     // user sees a flash of github-dark with no error surfaced.
     nixGrammarBackend();
@@ -545,7 +545,7 @@ describe("applyGrammarsToMonaco", () => {
     // Capture the original spy now — we read its call log at the end
     // rather than monaco.editor.setTheme's, because if production
     // forgot to restore, the wrapper would still be at
-    // monaco.editor.setTheme and "claudette" would show up in the
+    // monaco.editor.setTheme and "owlroom" would show up in the
     // wrapper's log even though it never reached the real setTheme.
     const originalSetTheme = monaco.editor.setTheme;
     const SHIKI_THEMES = new Set(["github-dark", "github-light"]);
@@ -562,28 +562,28 @@ describe("applyGrammarsToMonaco", () => {
       m.editor.setTheme("github-dark");
     });
 
-    // Realistic applyMonacoTheme: defines + selects "claudette" via
+    // Realistic applyMonacoTheme: defines + selects "owlroom" via
     // monaco.editor.setTheme — the call that would crash if production
     // forgot to restore.
     applyMonacoThemeMock.mockImplementation((m: typeof monaco) => {
-      m.editor.setTheme("claudette");
+      m.editor.setTheme("owlroom");
     });
 
     await applyGrammarsToMonaco(monaco as unknown as typeof import("monaco-editor"));
 
     // The ORIGINAL spy received both calls — the wrapper delegated
     // "github-dark" through to it, then production's restore put it
-    // back so applyMonacoTheme's "claudette" call landed on it directly.
-    // If restore was missing, "claudette" would have hit the throwing
+    // back so applyMonacoTheme's "owlroom" call landed on it directly.
+    // If restore was missing, "owlroom" would have hit the throwing
     // wrapper, the throw would have been swallowed by the outer
     // try/catch, and the original spy would only see "github-dark".
     const calls = originalSetTheme.mock.calls.map(
       (c: unknown[]) => c[0],
     );
-    expect(calls).toEqual(["github-dark", "claudette"]);
-    // Most importantly: the LAST theme set on monaco is "claudette" —
+    expect(calls).toEqual(["github-dark", "owlroom"]);
+    // Most importantly: the LAST theme set on monaco is "owlroom" —
     // not themeIds[0]. This is what guarantees no flash on first paint.
-    expect(calls[calls.length - 1]).toBe("claudette");
+    expect(calls[calls.length - 1]).toBe("owlroom");
   });
 
   it("restore tolerates an alternate wrap mechanism (Object.defineProperty)", async () => {
@@ -609,7 +609,7 @@ describe("applyGrammarsToMonaco", () => {
     });
 
     applyMonacoThemeMock.mockImplementation((m: typeof monaco) => {
-      m.editor.setTheme("claudette");
+      m.editor.setTheme("owlroom");
     });
 
     await applyGrammarsToMonaco(monaco as unknown as typeof import("monaco-editor"));
@@ -619,7 +619,7 @@ describe("applyGrammarsToMonaco", () => {
     const calls = monaco.editor.setTheme.mock.calls.map(
       (c: unknown[]) => c[0],
     );
-    expect(calls[calls.length - 1]).toBe("claudette");
+    expect(calls[calls.length - 1]).toBe("owlroom");
   });
 
   it("re-evaluates open Monaco models so plaintext-fallback files pick up plugin languages", async () => {

@@ -27,7 +27,7 @@ export function getEnvTargetWorktree(target: EnvTarget): Promise<string> {
  *
  * Typical use: after the user runs `direnv allow` / `mise trust` on a
  * worktree that previously errored, they hit "Reload" to pick up the
- * freshly-allowed config without restarting Claudette.
+ * freshly-allowed config without restarting Owlroom.
  */
 export function reloadEnv(
   target: EnvTarget,
@@ -67,7 +67,7 @@ export function listEnvProviderDisabled(target: EnvTarget): Promise<string[]> {
 
 /**
  * Run a plugin's trust command (`direnv allow`, `mise trust`) against
- * the target's worktree. Inherits `HOME`/`PATH` from Claudette so the
+ * the target's worktree. Inherits `HOME`/`PATH` from Owlroom so the
  * trust cache update lands in the user's normal location. Invalidates
  * the provider's cache entry on success so the next resolve picks up
  * the freshly-trusted state.

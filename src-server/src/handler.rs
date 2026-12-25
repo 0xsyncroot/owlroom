@@ -1,22 +1,22 @@
 use std::sync::Arc;
 
-use claudette::agent::headless::CLAUDE_HEADLESS_ENABLED;
-use claudette::agent::{
+use owlroom::agent::headless::CLAUDE_HEADLESS_ENABLED;
+use owlroom::agent::{
     self, AgentEvent, AgentSettings, InnerStreamEvent, PersistentSession, StreamEvent,
 };
-use claudette::chat::{
+use owlroom::chat::{
     CheckpointArgs, PersistAssistantArgs, create_turn_checkpoint, persist_main_chat_assistant,
 };
-use claudette::claude_sessions::{Viewer, spawn_reader};
-use claudette::db::Database;
-use claudette::model::{ChatMessage, ChatRole};
+use owlroom::claude_sessions::{Viewer, spawn_reader};
+use owlroom::db::Database;
+use owlroom::model::{ChatMessage, ChatRole};
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use serde_json::json;
 
 use crate::claude_host;
 use crate::ws::{AgentSessionState, PtyHandle, QueuedMessage, ServerState};
 
-use claudette::permissions::tools_for_level;
+use owlroom::permissions::tools_for_level;
 
 /// Dispatch a JSON-RPC request and return a JSON-RPC response.
 pub async fn handle_request(
@@ -47,7 +47,7 @@ pub fn rpc_envelope(
 /// `data` the envelope is the same as [`rpc_envelope`]'s.
 pub fn rpc_envelope_with_data(
     id: serde_json::Value,
-    result: Result<serde_json::Value, claudette::rpc::RpcError>,
+    result: Result<serde_json::Value, owlroom::rpc::RpcError>,
 ) -> serde_json::Value {
     match result {
         Ok(value) => json!({"id": id, "result": value}),
@@ -239,7 +239,7 @@ pub async fn dispatch_as(
         "list_session_additional_dirs" => {
             let chat_session_id = param_chat_session_id(&params);
             let db = open_db(state)?;
-            let dirs = claudette::session_dirs::list_session_dirs(&db, &chat_session_id)?;
+            let dirs = owlroom::session_dirs::list_session_dirs(&db, &chat_session_id)?;
             serde_json::to_value(dirs).map_err(|e| e.to_string())
         }
         "add_session_additional_dir" => {
@@ -247,7 +247,7 @@ pub async fn dispatch_as(
             let path = param_str(&params, "path");
             let db = open_db(state)?;
             let wt = worktree_path_for_session(&db, &chat_session_id);
-            let res = claudette::session_dirs::add_session_dir(
+            let res = owlroom::session_dirs::add_session_dir(
                 &db,
                 &chat_session_id,
                 &path,
@@ -260,7 +260,7 @@ pub async fn dispatch_as(
             let path = param_str(&params, "path");
             let db = open_db(state)?;
             let wt = worktree_path_for_session(&db, &chat_session_id);
-            let res = claudette::session_dirs::remove_session_dir(
+            let res = owlroom::session_dirs::remove_session_dir(
                 &db,
                 &chat_session_id,
                 &path,
@@ -271,7 +271,7 @@ pub async fn dispatch_as(
         "clear_session_additional_dirs" => {
             let chat_session_id = param_chat_session_id(&params);
             let db = open_db(state)?;
-            let count = claudette::session_dirs::clear_session_dirs(&db, &chat_session_id)?;
+            let count = owlroom::session_dirs::clear_session_dirs(&db, &chat_session_id)?;
             serde_json::to_value(count).map_err(|e| e.to_string())
         }
         "reset_agent_session" => {
@@ -350,7 +350,7 @@ pub async fn dispatch_as(
         "workspace_code_head" => {
             let workspace_id = param_str(&params, "workspace_id");
             let mut db = open_db(state)?;
-            let head = claudette::ops::code_trust::head(&mut db, &workspace_id).await;
+            let head = owlroom::ops::code_trust::head(&mut db, &workspace_id).await;
             Ok(json!({ "head_sha": head.map_err(|e| e.to_string())? }))
         }
         "load_diff_files" => {
@@ -501,8 +501,8 @@ pub async fn dispatch_as(
 fn env_drift_requires_reset(
     has_running_process: bool,
     turn_count: u32,
-    spawned_env: &claudette::env_provider::types::EnvMap,
-    current_env: &claudette::env_provider::types::EnvMap,
+    spawned_env: &owlroom::env_provider::types::EnvMap,
+    current_env: &owlroom::env_provider::types::EnvMap,
 ) -> bool {
     has_running_process && turn_count > 0 && spawned_env != current_env
 }
@@ -571,7 +571,7 @@ fn param_str(params: &serde_json::Value, key: &str) -> String {
 /// `chat_session_id` key (which the multi-session UI sends) and falls back
 /// to the legacy `session_id` key so older clients keep working.
 fn param_chat_session_id(params: &serde_json::Value) -> String {
-    claudette::rpc::chat_session_id(params)
+    owlroom::rpc::chat_session_id(params)
         .unwrap_or("")
         .to_string()
 }
@@ -580,7 +580,7 @@ fn open_db(state: &ServerState) -> Result<Database, String> {
     Database::open(&state.db_path).map_err(|e| e.to_string())
 }
 
-use claudette::env_provider::load_disabled_providers;
+use owlroom::env_provider::load_disabled_providers;
 
 /// Resolve the merged env-provider activation for a workspace turn.
 /// When the server's plugin registry is `None` (no bundled or
@@ -597,28 +597,28 @@ use claudette::env_provider::load_disabled_providers;
 /// future tree must stay `Send`.
 pub async fn resolve_workspace_env(
     state: &ServerState,
-    ws: &claudette::model::Workspace,
-    repo: Option<&claudette::model::Repository>,
+    ws: &owlroom::model::Workspace,
+    repo: Option<&owlroom::model::Repository>,
     worktree_path: &str,
     disabled: std::collections::HashSet<String>,
-) -> claudette::env_provider::ResolvedEnv {
-    let ws_info = claudette::plugin_runtime::host_api::WorkspaceInfo {
+) -> owlroom::env_provider::ResolvedEnv {
+    let ws_info = owlroom::plugin_runtime::host_api::WorkspaceInfo {
         id: ws.id.clone(),
         name: ws.name.clone(),
-        branch: claudette::workspace_sync::branch_of(ws),
+        branch: owlroom::workspace_sync::branch_of(ws),
         worktree_path: worktree_path.to_string(),
         repo_path: repo.map(|r| r.path.clone()).unwrap_or_default(),
         repo_id: Some(ws.repository_id.clone()),
-        code_trust: Some(claudette::code_trust::for_workspace_at(
+        code_trust: Some(owlroom::code_trust::for_workspace_at(
             &state.db_path,
             &ws.id,
         )),
     };
     let Some(plugins_lock) = state.plugins.as_ref() else {
-        return claudette::env_provider::resolve_without_plugins(&ws_info).await;
+        return owlroom::env_provider::resolve_without_plugins(&ws_info).await;
     };
     let registry = plugins_lock.read().await;
-    claudette::env_provider::resolve_with_registry(
+    owlroom::env_provider::resolve_with_registry(
         &registry,
         &state.env_cache,
         std::path::Path::new(worktree_path),
@@ -688,7 +688,7 @@ async fn handle_load_initial_data(state: &ServerState) -> Result<serde_json::Val
             async move {
                 let branch = match base {
                     Some(b) => Some(b),
-                    None => claudette::git::default_branch(&path, remote.as_deref())
+                    None => owlroom::git::default_branch(&path, remote.as_deref())
                         .await
                         .ok(),
                 };
@@ -703,7 +703,7 @@ async fn handle_load_initial_data(state: &ServerState) -> Result<serde_json::Val
     // Resolve current branch for each active workspace with a valid worktree path.
     let workspace_branch_futures: Vec<_> = workspaces
         .iter()
-        .filter(|ws| ws.status == claudette::model::WorkspaceStatus::Active && !ws.in_project)
+        .filter(|ws| ws.status == owlroom::model::WorkspaceStatus::Active && !ws.in_project)
         .filter_map(|ws| {
             ws.worktree_path
                 .as_ref()
@@ -712,7 +712,7 @@ async fn handle_load_initial_data(state: &ServerState) -> Result<serde_json::Val
                     let id = ws.id.clone();
                     let path = path.clone();
                     async move {
-                        match claudette::git::current_branch(&path).await {
+                        match owlroom::git::current_branch(&path).await {
                             Ok(branch) => (id, branch),
                             Err(_) => (id, "(detached)".to_string()),
                         }
@@ -730,7 +730,7 @@ async fn handle_load_initial_data(state: &ServerState) -> Result<serde_json::Val
             ws.branch_name = current.clone();
         }
     }
-    claudette::workspace_sync::show_branches(&mut workspaces).await;
+    owlroom::workspace_sync::show_branches(&mut workspaces).await;
 
     Ok(json!({
         "repositories": repositories,
@@ -793,9 +793,9 @@ async fn handle_send_chat_message(
     // this server shares the app's database (D31). Read before anything is
     // written; a failed read fails the send.
     let capped_level =
-        claudette::factory::orchestration::send_level(&db, &chat_session_id, permission_level)
+        owlroom::factory::orchestration::send_level(&db, &chat_session_id, permission_level)
             .map_err(|e| e.to_string())?;
-    let session_rules = claudette::pr_review::rules::session_rules(&db, &chat_session_id)
+    let session_rules = owlroom::pr_review::rules::session_rules(&db, &chat_session_id)
         .map_err(|e| e.to_string())?;
 
     // Save user message.
@@ -826,7 +826,7 @@ async fn handle_send_chat_message(
         .map_err(|e| e.to_string())?;
 
     // Expand @-file mentions into inline file content for the agent prompt.
-    let prompt = claudette::file_expand::expand_file_mentions(
+    let prompt = owlroom::file_expand::expand_file_mentions(
         std::path::Path::new(&worktree_path),
         content,
         mentioned_files.as_deref().unwrap_or(&[]),
@@ -837,14 +837,14 @@ async fn handle_send_chat_message(
     let repo_path = repo.as_ref().map(|r| r.path.as_str()).unwrap_or("");
     let default_branch = match repo.as_ref().and_then(|r| r.base_branch.as_deref()) {
         Some(b) => b.to_string(),
-        None => claudette::git::default_branch(
+        None => owlroom::git::default_branch(
             repo_path,
             repo.as_ref().and_then(|r| r.default_remote.as_deref()),
         )
         .await
         .unwrap_or_else(|_| "main".to_string()),
     };
-    let ws_env = claudette::env::WorkspaceEnv::from_workspace(ws, repo_path, default_branch);
+    let ws_env = owlroom::env::WorkspaceEnv::from_workspace(ws, repo_path, default_branch);
 
     // Resolve the env-provider layer (direnv / mise / dotenv / nix-devshell)
     // once per turn. Mirrors the Tauri path in src-tauri/src/commands/chat.rs:
@@ -878,7 +878,7 @@ async fn handle_send_chat_message(
         let instructions = {
             let from_config = repo.as_ref().and_then(|r| {
                 let path = r.path.clone();
-                claudette::config::load_config(std::path::Path::new(&path))
+                owlroom::config::load_config(std::path::Path::new(&path))
                     .ok()
                     .flatten()
                     .and_then(|c| c.instructions)
@@ -914,7 +914,7 @@ async fn handle_send_chat_message(
     // the process started: restart it on the same conversation. Checked
     // before the env drift below, which would start a new conversation.
     if session.persistent_session.is_some()
-        && claudette::code_trust::gate_moved(&session.session_resolved_env, &resolved_env.vars)
+        && owlroom::code_trust::gate_moved(&session.session_resolved_env, &resolved_env.vars)
     {
         session.persistent_session = None;
         session.active_pid = None;
@@ -941,7 +941,7 @@ async fn handle_send_chat_message(
         &resolved_env.vars,
     ) {
         tracing::info!(
-            target: "claudette::ws",
+            target: "owlroom::ws",
             workspace_id = %workspace_id,
             vars_before = session.session_resolved_env.len(),
             vars_after = resolved_env.vars.len(),
@@ -957,11 +957,11 @@ async fn handle_send_chat_message(
     }
 
     let additional_dirs =
-        claudette::session_dirs::list_session_dirs(&db, &chat_session_id).unwrap_or_default();
+        owlroom::session_dirs::list_session_dirs(&db, &chat_session_id).unwrap_or_default();
 
     // Run as the workspace's Claude account (none = the system login).
-    let mut backend_runtime = claudette::agent_backend::AgentBackendRuntime::default();
-    claudette::claude_accounts::apply_workspace_account(&db, &ws.id, &mut backend_runtime)?;
+    let mut backend_runtime = owlroom::agent_backend::AgentBackendRuntime::default();
+    owlroom::claude_accounts::apply_workspace_account(&db, &ws.id, &mut backend_runtime)?;
 
     // The CLI's model, permission and mode flags are fixed at spawn. When
     // the client changes any of them (e.g. plan mode turning off after a
@@ -983,7 +983,7 @@ async fn handle_send_chat_message(
         + &backend_runtime.hash;
     if session.persistent_session.is_some() && session.spawn_signature != spawn_signature {
         tracing::info!(
-            target: "claudette::ws",
+            target: "owlroom::ws",
             chat_session_id = %chat_session_id,
             "agent settings changed — restarting session with resume"
         );
@@ -1004,7 +1004,7 @@ async fn handle_send_chat_message(
         let db_rows = db
             .list_repository_mcp_servers(&ws.repository_id)
             .unwrap_or_default();
-        claudette::mcp::cli_config_from_rows(&db_rows)
+        owlroom::mcp::cli_config_from_rows(&db_rows)
     };
 
     // Lazily resolve user-toggled `claude --help` flags. The server has no
@@ -1025,7 +1025,7 @@ async fn handle_send_chat_message(
         chrome_enabled: chrome_enabled.unwrap_or(false),
         mcp_config,
         disable_1m_context: disable_1m_context.unwrap_or(false),
-        // The standalone server binary does not implement Claudette's teammate
+        // The standalone server binary does not implement Owlroom's teammate
         // bridge child-mode args, so do not ask Claude Code to launch it as the
         // teammate command from headless remote sessions.
         team_agent_session_tabs_enabled: false,
@@ -1034,12 +1034,12 @@ async fn handle_send_chat_message(
         extra_claude_flags,
         review_session: level == "review",
         additional_dirs,
-        claude_artifact_opt_in: claudette::documents::settings::claude_artifact_opt_in(&db),
+        claude_artifact_opt_in: owlroom::documents::settings::claude_artifact_opt_in(&db),
         session_rules,
     };
     if backend_id.as_deref().is_some_and(|id| id != "anthropic") {
         tracing::warn!(
-            target: "claudette::ws",
+            target: "owlroom::ws",
             backend_id = backend_id.as_deref(),
             "alternate backends are not supported over remote transport yet"
         );
@@ -1055,7 +1055,7 @@ async fn handle_send_chat_message(
         Some(existing) => Arc::clone(existing),
         None => {
             tracing::info!(
-                target: "claudette::ws",
+                target: "owlroom::ws",
                 chat_session_id = %chat_session_id,
                 workspace_id = %workspace_id,
                 session_id = %session_id,
@@ -1176,7 +1176,7 @@ pub struct TurnBridgeContext {
 pub fn spawn_turn_event_bridge(
     state: Arc<ServerState>,
     ctx: TurnBridgeContext,
-    turn_handle: claudette::agent::TurnHandle,
+    turn_handle: owlroom::agent::TurnHandle,
 ) {
     let TurnBridgeContext {
         workspace_id: ws_id,
@@ -1193,13 +1193,13 @@ pub fn spawn_turn_event_bridge(
         // event. Written into the next persisted assistant ChatMessage and
         // reset to None after each persistence so per-message counts stay
         // distinct across multi-message turns. Mirrors the Tauri bridge.
-        let mut latest_usage: Option<claudette::agent::TokenUsage> = None;
+        let mut latest_usage: Option<owlroom::agent::TokenUsage> = None;
         // Tracks the most recently persisted assistant message id so the
         // Result-event arm can update its cost/duration and use it as the
         // checkpoint anchor without re-querying the DB. Mirrors the Tauri
         // bridge.
         let mut last_assistant_msg_id: Option<String> = None;
-        let mut turn_usage = claudette::usage::turn_attribution::TurnUsageRecorder::new(
+        let mut turn_usage = owlroom::usage::turn_attribution::TurnUsageRecorder::new(
             server_turn_context(&ws_id, &chat_session_id_for_stream),
         );
         while let Some(event) = rx.recv().await {
@@ -1233,7 +1233,7 @@ pub fn spawn_turn_event_bridge(
                 && let Err(e) =
                     db.set_chat_session_cli_invocation(&chat_session_id_for_stream, line)
             {
-                tracing::warn!(target: "claudette::ws", error = %e, "persist cli_invocation failed");
+                tracing::warn!(target: "owlroom::ws", error = %e, "persist cli_invocation failed");
             }
 
             // Route `can_use_tool` requests: interactive prompts queue into
@@ -1263,7 +1263,7 @@ pub fn spawn_turn_event_bridge(
                 // `got_init` / `code` are kept for the trace-level log
                 // so a regression in process startup is still visible.
                 tracing::info!(
-                    target: "claudette::ws",
+                    target: "owlroom::ws",
                     chat_session_id = %chat_session_id_for_stream,
                     got_init,
                     exit_code = ?code,
@@ -1331,7 +1331,7 @@ pub fn spawn_turn_event_bridge(
                     .await
                 {
                     tracing::warn!(
-                        target: "claudette::ws",
+                        target: "owlroom::ws",
                         error = %e,
                         "failed to dispatch queued message after turn end"
                     );
@@ -1383,14 +1383,14 @@ pub fn spawn_turn_event_bridge(
 /// Write a finished turn's `turn_usage` row after its `Result` went to the
 /// clients, on the blocking pool so the turn bridge goes on at once.
 fn write_turn_usage_after_forward(
-    write: Option<claudette::usage::turn_attribution::PendingTurnUsage>,
+    write: Option<owlroom::usage::turn_attribution::PendingTurnUsage>,
     db_path: &std::path::Path,
 ) {
     let Some(write) = write else { return };
     let db_path = db_path.to_path_buf();
     tokio::task::spawn_blocking(move || {
         if let Err(e) = write.write_to(&db_path) {
-            tracing::warn!(target: "claudette::ws", error = %e, "failed to record turn usage");
+            tracing::warn!(target: "owlroom::ws", error = %e, "failed to record turn usage");
         }
     });
 }
@@ -1402,14 +1402,14 @@ fn write_turn_usage_after_forward(
 fn server_turn_context(
     workspace_id: &str,
     chat_session_id: &str,
-) -> claudette::usage::turn_attribution::TurnAttributionContext {
-    claudette::usage::turn_attribution::TurnAttributionContext {
+) -> owlroom::usage::turn_attribution::TurnAttributionContext {
+    owlroom::usage::turn_attribution::TurnAttributionContext {
         workspace_id: workspace_id.to_string(),
         chat_session_id: chat_session_id.to_string(),
         repository_id: None,
         backend_id: None,
         backend_kind: None,
-        harness: claudette::agent_backend::AgentBackendRuntimeHarness::ClaudeCode,
+        harness: owlroom::agent_backend::AgentBackendRuntimeHarness::ClaudeCode,
         model: None,
         effort: None,
     }
@@ -1523,7 +1523,7 @@ pub async fn handle_submit_agent_answer(
         updated_input = serde_json::Value::Object(serde_json::Map::new());
     }
     if pending.child_owned {
-        claudette::agent::strip_subagent_run_id_in_place(&mut updated_input);
+        owlroom::agent::strip_subagent_run_id_in_place(&mut updated_input);
     }
     if let Some(obj) = updated_input.as_object_mut() {
         let answers_value =
@@ -1597,7 +1597,7 @@ pub async fn handle_submit_approval(
     // shares the app's database (the same decision as the desktop). Read
     // before any lock, and refuse before the pending entry is removed.
     if approved
-        && let Some(refusal) = claudette::factory::orchestration::review_approval_refusal(
+        && let Some(refusal) = owlroom::factory::orchestration::review_approval_refusal(
             &open_db(state)?,
             chat_session_id,
         )
@@ -1608,7 +1608,7 @@ pub async fn handle_submit_approval(
     // So does a pull request review. This server queues no post for approval,
     // so there only a plan can be approved.
     let project_review = approved
-        && claudette::factory::orchestration::session_info(&open_db(state)?, chat_session_id)
+        && owlroom::factory::orchestration::session_info(&open_db(state)?, chat_session_id)
             .map_err(|e| format!("Failed to check review ceiling: {e}"))?
             .project_review
             .is_some();
@@ -1621,7 +1621,7 @@ pub async fn handle_submit_approval(
                 .get(tool_use_id)
                 .is_some_and(|p| p.tool_name != "ExitPlanMode")
         {
-            return Err(claudette::agent::review_gate::PROJECT_REVIEW_REFUSED.to_string());
+            return Err(owlroom::agent::review_gate::PROJECT_REVIEW_REFUSED.to_string());
         }
         let ps = session
             .persistent_session
@@ -1652,7 +1652,7 @@ pub async fn handle_submit_approval(
 
     let response = if approved {
         let updated_input = if pending.child_owned {
-            claudette::agent::strip_subagent_run_id(&pending.original_input)
+            owlroom::agent::strip_subagent_run_id(&pending.original_input)
         } else {
             pending.original_input.clone()
         };
@@ -1773,7 +1773,7 @@ async fn dispatch_queued_message(
         .map_err(|e| e.to_string())?;
 
     // Expand @-mentions against the worktree, as an interactive send does.
-    let prompt = claudette::file_expand::expand_file_mentions(
+    let prompt = owlroom::file_expand::expand_file_mentions(
         std::path::Path::new(&worktree_path),
         &queued.content,
         &queued.mentioned_files,
@@ -1810,7 +1810,7 @@ async fn handle_create_workspace(
     preserve_supplied_name: bool,
     input_values: Option<std::collections::HashMap<String, String>>,
 ) -> Result<serde_json::Value, String> {
-    use claudette::ops::{NoopHooks, workspace as ops_workspace};
+    use owlroom::ops::{NoopHooks, workspace as ops_workspace};
 
     let mut db = open_db(state)?;
     let worktree_base_dir = state.worktree_base_dir.read().await.clone();
@@ -1822,8 +1822,8 @@ async fn handle_create_workspace(
         input_values: input_values.as_ref(),
         base_branch_override: None,
         branch_name_override: None,
-        code_trust: claudette::model::CodeTrust::Trusted,
-        place: claudette::ops::project_folder::Place::Project,
+        code_trust: owlroom::model::CodeTrust::Trusted,
+        place: owlroom::ops::project_folder::Place::Project,
     };
     let out = if preserve_supplied_name {
         ops_workspace::create_preserving_supplied_name(
@@ -1852,7 +1852,7 @@ async fn handle_archive_workspace(
     workspace_id: &str,
     delete_branch_override: Option<bool>,
 ) -> Result<serde_json::Value, String> {
-    use claudette::ops::{NoopHooks, workspace as ops_workspace};
+    use owlroom::ops::{NoopHooks, workspace as ops_workspace};
 
     let db = open_db(state)?;
     ops_workspace::check_removable(&db, workspace_id).map_err(|e| e.to_string())?;
@@ -1917,7 +1917,7 @@ pub async fn handle_restore_workspace(
     state: &ServerState,
     workspace_id: &str,
 ) -> Result<serde_json::Value, String> {
-    use claudette::ops::{NoopHooks, workspace as ops_workspace};
+    use owlroom::ops::{NoopHooks, workspace as ops_workspace};
 
     let mut db = open_db(state)?;
     let worktree_base = state.worktree_base_dir.read().await.clone();
@@ -1944,7 +1944,7 @@ pub async fn handle_allow_workspace_code(
     workspace_id: &str,
     head_sha: &str,
 ) -> Result<serde_json::Value, String> {
-    use claudette::ops::{NoopHooks, code_trust};
+    use owlroom::ops::{NoopHooks, code_trust};
 
     let mut db = open_db(state)?;
     let changed = code_trust::allow(&mut db, &NoopHooks, workspace_id, head_sha)
@@ -1985,7 +1985,7 @@ async fn handle_load_diff_files(
         .worktree_path
         .as_ref()
         .ok_or("Workspace has no worktree")?;
-    if claudette::git::is_outside(std::path::Path::new(worktree_path)) {
+    if owlroom::git::is_outside(std::path::Path::new(worktree_path)) {
         return Ok(json!({ "files": [], "merge_base": "", "staged_files": null }));
     }
 
@@ -1996,18 +1996,18 @@ async fn handle_load_diff_files(
 
     let base_branch = match repo.base_branch.as_deref() {
         Some(b) => b.to_string(),
-        None => claudette::git::default_branch(&repo.path, repo.default_remote.as_deref())
+        None => owlroom::git::default_branch(&repo.path, repo.default_remote.as_deref())
             .await
             .map_err(|e| format!("{e:?}"))?,
     };
 
-    let merge_base = claudette::diff::merge_base(worktree_path, "HEAD", &base_branch)
+    let merge_base = owlroom::diff::merge_base(worktree_path, "HEAD", &base_branch)
         .await
         .map_err(|e| format!("{e:?}"))?;
 
     let (files, staged_files) = tokio::join!(
-        claudette::diff::changed_files(worktree_path, &merge_base),
-        claudette::diff::staged_changed_files(worktree_path, &merge_base),
+        owlroom::diff::changed_files(worktree_path, &merge_base),
+        owlroom::diff::staged_changed_files(worktree_path, &merge_base),
     );
 
     let files = files.map_err(|e| format!("{e:?}"))?;
@@ -2026,11 +2026,10 @@ async fn handle_load_file_diff(
     merge_base: &str,
     diff_layer: Option<&str>,
 ) -> Result<serde_json::Value, String> {
-    let raw =
-        claudette::diff::file_diff_for_layer(worktree_path, merge_base, file_path, diff_layer)
-            .await
-            .map_err(|e| format!("{e:?}"))?;
-    let parsed = claudette::diff::parse_unified_diff(&raw, file_path);
+    let raw = owlroom::diff::file_diff_for_layer(worktree_path, merge_base, file_path, diff_layer)
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    let parsed = owlroom::diff::parse_unified_diff(&raw, file_path);
     Ok(serde_json::to_value(parsed).unwrap_or_default())
 }
 
@@ -2039,10 +2038,10 @@ async fn handle_load_commit_file_diff(
     commit_hash: &str,
     file_path: &str,
 ) -> Result<serde_json::Value, String> {
-    let raw = claudette::diff::commit_file_diff(worktree_path, commit_hash, file_path)
+    let raw = owlroom::diff::commit_file_diff(worktree_path, commit_hash, file_path)
         .await
         .map_err(|e| format!("{e:?}"))?;
-    let parsed = claudette::diff::parse_unified_diff(&raw, file_path);
+    let parsed = owlroom::diff::parse_unified_diff(&raw, file_path);
     Ok(serde_json::to_value(parsed).unwrap_or_default())
 }
 
@@ -2068,8 +2067,8 @@ async fn handle_spawn_pty(
     cmd.cwd(cwd);
 
     // Inject workspace context env vars (best-effort — DB lookup may fail).
-    let stored_trust = open_db(state).map_or(claudette::model::CodeTrust::Untrusted, |db| {
-        claudette::code_trust::for_workspace(&db, workspace_id)
+    let stored_trust = open_db(state).map_or(owlroom::model::CodeTrust::Untrusted, |db| {
+        owlroom::code_trust::for_workspace(&db, workspace_id)
     });
     if let Ok(db) = open_db(state)
         && let Ok(wss) = db.list_workspaces()
@@ -2079,23 +2078,23 @@ async fn handle_spawn_pty(
         let repo_path = repo.as_ref().map(|r| r.path.as_str()).unwrap_or_default();
         let default_branch = match repo.as_ref().and_then(|r| r.base_branch.as_deref()) {
             Some(b) => b.to_string(),
-            None => claudette::git::default_branch(
+            None => owlroom::git::default_branch(
                 repo_path,
                 repo.as_ref().and_then(|r| r.default_remote.as_deref()),
             )
             .await
             .unwrap_or_else(|_| "main".into()),
         };
-        let ws_env = claudette::env::WorkspaceEnv::from_workspace(ws, repo_path, default_branch);
+        let ws_env = owlroom::env::WorkspaceEnv::from_workspace(ws, repo_path, default_branch);
         for (k, v) in ws_env.vars() {
             cmd.env(k, v);
         }
     }
 
     let dir = std::path::Path::new(cwd);
-    if claudette::code_trust::effective(stored_trust, dir).is_untrusted() {
+    if owlroom::code_trust::effective(stored_trust, dir).is_untrusted() {
         let overlay =
-            claudette::code_trust::git_guard::env_overlay(dir, |key| std::env::var(key).ok()).await;
+            owlroom::code_trust::git_guard::env_overlay(dir, |key| std::env::var(key).ok()).await;
         for (k, v) in overlay {
             if let Some(v) = v {
                 cmd.env(k, v);
@@ -2269,7 +2268,7 @@ fn handle_rename_chat_session(
     chat_session_id: &str,
     name: &str,
 ) -> Result<serde_json::Value, String> {
-    let capped = claudette::model::validate_session_name(name).map_err(String::from)?;
+    let capped = owlroom::model::validate_session_name(name).map_err(String::from)?;
     let db = open_db(state)?;
     db.rename_chat_session(chat_session_id, &capped)
         .map_err(|e| e.to_string())?;
@@ -2338,14 +2337,14 @@ pub(crate) async fn extra_claude_flags(
 /// `Send`, which `tokio::spawn` requires.
 async fn cached_claude_flag_defs(
     state: &Arc<crate::ws::ServerState>,
-) -> Result<Vec<claudette::claude_help::ClaudeFlagDef>, String> {
+) -> Result<Vec<owlroom::claude_help::ClaudeFlagDef>, String> {
     {
         let guard = state.claude_flag_defs.read().await;
         if let Some(cached) = guard.as_ref() {
             return cached.clone();
         }
     }
-    let result = claudette::claude_help::discover_claude_flags().await;
+    let result = owlroom::claude_help::discover_claude_flags().await;
     let mut guard = state.claude_flag_defs.write().await;
     if guard.is_none() {
         *guard = Some(result.clone());
@@ -2358,27 +2357,25 @@ async fn cached_claude_flag_defs(
 /// feed into `AgentSettings.extra_claude_flags`. Pulled out so the call
 /// site can keep the `!Send` `Database` reference off the await stack.
 fn resolve_extra_claude_flags(
-    defs: &Result<Vec<claudette::claude_help::ClaudeFlagDef>, String>,
+    defs: &Result<Vec<owlroom::claude_help::ClaudeFlagDef>, String>,
     db: &Database,
     repo_id: &str,
 ) -> Vec<(String, Option<String>)> {
     match defs {
-        Ok(defs) => {
-            match claudette::claude_flags_store::resolve_for_repo(db, defs, Some(repo_id)) {
-                Ok(v) => v,
-                Err(e) => {
-                    tracing::warn!(
-                        target: "claudette::ws",
-                        repo_id = %repo_id,
-                        error = %e,
-                        "failed to resolve claude flags"
-                    );
-                    Vec::new()
-                }
+        Ok(defs) => match owlroom::claude_flags_store::resolve_for_repo(db, defs, Some(repo_id)) {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(
+                    target: "owlroom::ws",
+                    repo_id = %repo_id,
+                    error = %e,
+                    "failed to resolve claude flags"
+                );
+                Vec::new()
             }
-        }
+        },
         Err(msg) => {
-            tracing::warn!(target: "claudette::ws", error = %msg, "claude flag discovery failed");
+            tracing::warn!(target: "owlroom::ws", error = %msg, "claude flag discovery failed");
             Vec::new()
         }
     }
@@ -2421,7 +2418,7 @@ mod tests {
         let body = &src[src.find("async fn handle_send_chat_message(").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
         let cap = body
-            .find("claudette::factory::orchestration::send_level(")
+            .find("owlroom::factory::orchestration::send_level(")
             .unwrap();
         assert!(cap < body.find("db.insert_chat_message(&user_msg)").unwrap());
         assert_eq!(body.matches("permission_level").count(), 2, "{body}");
@@ -2474,15 +2471,15 @@ mod tests {
         let ctx = server_turn_context("w", "c");
         assert_eq!(
             ctx.harness,
-            claudette::agent_backend::AgentBackendRuntimeHarness::ClaudeCode
+            owlroom::agent_backend::AgentBackendRuntimeHarness::ClaudeCode
         );
     }
 
     #[test]
     fn restored_session_without_a_process_is_not_reset_for_env_drift() {
-        let mut current = claudette::env_provider::types::EnvMap::default();
+        let mut current = owlroom::env_provider::types::EnvMap::default();
         current.insert("PATH".into(), Some("/usr/bin".into()));
-        let empty = claudette::env_provider::types::EnvMap::default();
+        let empty = owlroom::env_provider::types::EnvMap::default();
         // After a server restart the entry is rebuilt from the DB with an
         // empty env snapshot and no process: resume, don't reset.
         assert!(!env_drift_requires_reset(false, 3, &empty, &current));
@@ -2509,12 +2506,12 @@ mod tests {
     /// session is not active".
     #[tokio::test]
     async fn server_approvals_respect_the_review_permission_ceiling() {
-        use claudette::db::Database;
-        use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-        use claudette::factory::recipe::default_recipe;
-        use claudette::factory::runs::{PlanRun, mark_running, plan_run};
-        use claudette::factory::state::{NewFactory, NewTask, create_task, move_task};
-        use claudette::model::{
+        use owlroom::db::Database;
+        use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+        use owlroom::factory::recipe::default_recipe;
+        use owlroom::factory::runs::{PlanRun, mark_running, plan_run};
+        use owlroom::factory::state::{NewFactory, NewTask, create_task, move_task};
+        use owlroom::model::{
             AgentStatus, Repository, RoleKind, TaskStage, Workspace, WorkspaceStatus,
         };
 
@@ -2556,7 +2553,7 @@ mod tests {
                 input_values: None,
                 sleeping: false,
                 in_project: false,
-                code_trust: claudette::model::CodeTrust::Trusted,
+                code_trust: owlroom::model::CodeTrust::Trusted,
             })
             .unwrap();
         }
@@ -2619,7 +2616,7 @@ mod tests {
         pr_ws.id = "pr-ws".into();
         pr_ws.name = "review-7".into();
         pr_ws.branch_name = "review-7".into();
-        let link = claudette::db::NewReviewLink {
+        let link = owlroom::db::NewReviewLink {
             number: 7,
             url: "u",
             title: "t",
@@ -2717,7 +2714,7 @@ mod tests {
             assert!(err.contains(expected), "{id} approved={approved}: {err}");
         }
         assert_eq!(
-            claudette::factory::orchestration::REVIEW_APPROVAL_REFUSED,
+            owlroom::factory::orchestration::REVIEW_APPROVAL_REFUSED,
             handle_submit_approval(
                 &state,
                 rev_session,

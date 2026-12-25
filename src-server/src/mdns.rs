@@ -1,6 +1,6 @@
 use mdns_sd::{ServiceDaemon, ServiceInfo};
 
-const SERVICE_TYPE: &str = "_claudette._tcp.local.";
+const SERVICE_TYPE: &str = "_owlroom._tcp.local.";
 
 /// Advertise this server via mDNS on the local network.
 pub fn advertise(

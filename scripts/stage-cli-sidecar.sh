@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Stage the `claudette` CLI binary at the path Tauri's `bundle.externalBin`
-# expects: `src-tauri/binaries/claudette-<TARGET_TRIPLE>` (with a `.exe`
+# Stage the `owlroom` CLI binary at the path Tauri's `bundle.externalBin`
+# expects: `src-tauri/binaries/owlroom-<TARGET_TRIPLE>` (with a `.exe`
 # suffix on Windows). Tauri strips the suffix at bundle time and places
 # the binary alongside the GUI binary in the resulting artifact (.app /
 # .deb / AppImage / Windows install dir).
@@ -10,8 +10,8 @@
 #   scripts/stage-cli-sidecar.sh <triple>                # explicit triple (CI)
 #   scripts/stage-cli-sidecar.sh --profile debug         # dev builds
 #   scripts/stage-cli-sidecar.sh <triple> --release-built
-#       # don't rebuild; assume `target/<triple>/release/claudette` already
-#       # exists (CI flow where claudette-cli was built in a separate step).
+#       # don't rebuild; assume `target/<triple>/release/owlroom` already
+#       # exists (CI flow where owlroom-cli was built in a separate step).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -89,8 +89,8 @@ if [ "$triple" = "" ]; then
 fi
 
 case "$triple" in
-  *windows*) bin_name="claudette.exe" ;;
-  *)         bin_name="claudette" ;;
+  *windows*) bin_name="owlroom.exe" ;;
+  *)         bin_name="owlroom" ;;
 esac
 
 if [ "$profile" = "debug" ] && [ "$triple_explicit" != "true" ]; then
@@ -100,13 +100,13 @@ else
 fi
 
 if [ "$release_built" != "true" ]; then
-  echo "▸ Building claudette-cli (${profile}) for ${triple}"
-  cargo_args=(build -p claudette-cli)
+  echo "▸ Building owlroom-cli (${profile}) for ${triple}"
+  cargo_args=(build -p owlroom-cli)
   if [ "$profile" = "release" ] || [ "$triple_explicit" = "true" ]; then
     cargo_args+=(--target "${triple}")
   fi
   if [ "$profile" = "release" ]; then
-    cargo_args=(build --release --target "${triple}" -p claudette-cli)
+    cargo_args=(build --release --target "${triple}" -p owlroom-cli)
   fi
   cargo "${cargo_args[@]}"
 fi
@@ -120,8 +120,8 @@ dest_dir="src-tauri/binaries"
 mkdir -p "$dest_dir"
 
 case "$triple" in
-  *windows*) dest="${dest_dir}/claudette-${triple}.exe" ;;
-  *)         dest="${dest_dir}/claudette-${triple}" ;;
+  *windows*) dest="${dest_dir}/owlroom-${triple}.exe" ;;
+  *)         dest="${dest_dir}/owlroom-${triple}" ;;
 esac
 
 cp "$target_bin" "$dest"

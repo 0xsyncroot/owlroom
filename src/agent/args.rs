@@ -153,7 +153,7 @@ pub fn build_claude_args(
 
     // The Claude CLI accepts --model during --resume startup and applies it
     // before loading the transcript. Keep passing the UI-selected model so
-    // restored Claudette sessions do not silently fall back to Claude Code's
+    // restored Owlroom sessions do not silently fall back to Claude Code's
     // saved/default model, especially for custom backend model IDs.
     if let Some(ref model) = settings.model {
         args.push("--model".to_string());
@@ -268,7 +268,7 @@ pub fn build_claude_args(
 /// Always explicit: without the flag the CLI falls back to the user's
 /// `permissions.defaultMode` from their own Claude settings, so a
 /// `"auto"`, `"acceptEdits"` or `"bypassPermissions"` default there would
-/// silently widen a readonly/standard Claudette session past its
+/// silently widen a readonly/standard Owlroom session past its
 /// `--allowedTools` list. `"default"` is the CLI's prompt-for-everything
 /// mode (newer CLIs also call it `"manual"` but still accept `"default"`,
 /// which older CLIs require).
@@ -284,14 +284,14 @@ pub(crate) fn permission_mode(plan_mode: bool, bypass_permissions: bool) -> &'st
 
 /// Claude Code's built-in scheduling tools. They keep their schedules inside
 /// the CLI process (session-only), so a wakeup or cron created through them
-/// never reaches Claudette's scheduler store and can't be monitored, paused,
-/// or survive a restart. The Claudette MCP server exposes durable tools under
-/// the same names (`mcp__claudette__ScheduleWakeup`, …).
+/// never reaches Owlroom's scheduler store and can't be monitored, paused,
+/// or survive a restart. The Owlroom MCP server exposes durable tools under
+/// the same names (`mcp__owlroom__ScheduleWakeup`, …).
 pub(crate) const NATIVE_SCHEDULING_TOOLS: &[&str] =
     &["ScheduleWakeup", "CronCreate", "CronList", "CronDelete"];
 
 /// `--disallowedTools` value hiding [`NATIVE_SCHEDULING_TOOLS`] when the
-/// Claudette MCP server is part of `mcp_config`, so the model can only reach
+/// Owlroom MCP server is part of `mcp_config`, so the model can only reach
 /// the durable variants. `None` when the server isn't injected — then the
 /// native tools are the only scheduling path and stay available.
 pub(super) fn native_scheduling_disallow(mcp_config: Option<&str>) -> Option<String> {
@@ -527,17 +527,17 @@ mod tests {
     fn ask_rules_coexist_with_the_reporting_tool_grant() {
         let settings = AgentSettings {
             hook_bridge: Some(crate::agent::AgentHookBridge {
-                command: "claudette --agent-hook".into(),
+                command: "owlroom --agent-hook".into(),
                 socket_addr: "test.sock".into(),
                 hook_token: "test-hook".into(),
                 mcp_server_token: "test-token".into(),
             }),
             mcp_config: Some(
-                serde_json::json!({"mcpServers":{"claudette":{
+                serde_json::json!({"mcpServers":{"owlroom":{
                     "type":"stdio",
                     "command":std::env::current_exe().unwrap().to_string_lossy(),
                     "args":["--agent-mcp"],
-                    "env":{"CLAUDETTE_MCP_SOCKET":"test.sock","CLAUDETTE_MCP_TOKEN":"test-token"}
+                    "env":{"OWLROOM_MCP_SOCKET":"test.sock","OWLROOM_MCP_TOKEN":"test-token"}
                 }}})
                 .to_string(),
             ),
@@ -550,8 +550,8 @@ mod tests {
         assert_eq!(
             json["permissions"]["allow"],
             serde_json::json!([
-                "mcp__claudette__report_agent_progress",
-                "mcp__claudette__report_submit",
+                "mcp__owlroom__report_agent_progress",
+                "mcp__owlroom__report_submit",
             ])
         );
         assert!(
@@ -578,8 +578,8 @@ mod tests {
                 serde_json::json!({
                     "ask": ["Bash", "PowerShell", "Write", "Edit", "MultiEdit", "NotebookEdit"],
                     "allow": [
-                        "mcp__claudette__report_agent_progress",
-                        "mcp__claudette__report_submit",
+                        "mcp__owlroom__report_agent_progress",
+                        "mcp__owlroom__report_submit",
                     ],
                 }),
                 "{tools:?}"
@@ -590,7 +590,7 @@ mod tests {
     /// The eight doc tools are pre-approved with the reporting tool when the
     /// entry was launched with documents enabled (the Settings toggle is the
     /// consent), and not when documents were off or unavailable (both give
-    /// `CLAUDETTE_MCP_DOCUMENTS=false`) or the entry is not Claudette's own.
+    /// `OWLROOM_MCP_DOCUMENTS=false`) or the entry is not Owlroom's own.
     #[test]
     fn doc_tools_are_preapproved_only_when_documents_are_enabled() {
         use crate::agent_mcp::bridge::BridgeHandle;
@@ -613,7 +613,7 @@ mod tests {
             let settings = AgentSettings {
                 mcp_config: Some(merge_into_mcp_config(None, entry).unwrap()),
                 hook_bridge: Some(crate::agent::AgentHookBridge::new(
-                    "claudette --agent-hook".into(),
+                    "owlroom --agent-hook".into(),
                     &handle,
                 )),
                 ..Default::default()
@@ -626,23 +626,23 @@ mod tests {
         assert_eq!(
             allow(true, &exe),
             serde_json::json!([
-                "mcp__claudette__report_agent_progress",
-                "mcp__claudette__report_submit",
-                "mcp__claudette__doc_search",
-                "mcp__claudette__doc_guide",
-                "mcp__claudette__doc_create",
-                "mcp__claudette__doc_edit",
-                "mcp__claudette__doc_replace",
-                "mcp__claudette__doc_get",
-                "mcp__claudette__doc_versions",
-                "mcp__claudette__doc_update_meta",
+                "mcp__owlroom__report_agent_progress",
+                "mcp__owlroom__report_submit",
+                "mcp__owlroom__doc_search",
+                "mcp__owlroom__doc_guide",
+                "mcp__owlroom__doc_create",
+                "mcp__owlroom__doc_edit",
+                "mcp__owlroom__doc_replace",
+                "mcp__owlroom__doc_get",
+                "mcp__owlroom__doc_versions",
+                "mcp__owlroom__doc_update_meta",
             ])
         );
         assert_eq!(
             allow(false, &exe),
             serde_json::json!([
-                "mcp__claudette__report_agent_progress",
-                "mcp__claudette__report_submit",
+                "mcp__owlroom__report_agent_progress",
+                "mcp__owlroom__report_submit",
             ])
         );
         assert!(allow(true, "/somewhere/else").is_null());
@@ -652,7 +652,7 @@ mod tests {
     fn only_the_injected_reporting_tool_is_preapproved() {
         let mut settings = AgentSettings {
             hook_bridge: Some(crate::agent::AgentHookBridge {
-                command: "claudette --agent-hook".into(),
+                command: "owlroom --agent-hook".into(),
                 socket_addr: "test.sock".into(),
                 hook_token: "test-hook".into(),
                 mcp_server_token: "test-token".into(),
@@ -661,7 +661,7 @@ mod tests {
         };
         let mut server = serde_json::json!({
             "type":"stdio", "command":std::env::current_exe().unwrap().to_string_lossy(),
-            "args":["--agent-mcp"], "env":{"CLAUDETTE_MCP_SOCKET":"test.sock","CLAUDETTE_MCP_TOKEN":"test-token"}
+            "args":["--agent-mcp"], "env":{"OWLROOM_MCP_SOCKET":"test.sock","OWLROOM_MCP_TOKEN":"test-token"}
         });
         let grants = |settings: &AgentSettings| {
             serde_json::from_str::<serde_json::Value>(&build_settings_json(settings, &[]).unwrap())
@@ -669,20 +669,20 @@ mod tests {
                 .clone()
         };
         let config =
-            |server| Some(serde_json::json!({"mcpServers":{"claudette":server}}).to_string());
+            |server| Some(serde_json::json!({"mcpServers":{"owlroom":server}}).to_string());
         assert!(grants(&settings).is_null());
         settings.mcp_config = config(server.clone());
         assert_eq!(
             grants(&settings),
             serde_json::json!({"allow":[
-                "mcp__claudette__report_agent_progress",
-                "mcp__claudette__report_submit",
+                "mcp__owlroom__report_agent_progress",
+                "mcp__owlroom__report_submit",
             ]})
         );
 
-        // An entry carrying the hook-only credential is not Claudette's own.
+        // An entry carrying the hook-only credential is not Owlroom's own.
         let mut hook_only = server.clone();
-        hook_only["env"]["CLAUDETTE_MCP_TOKEN"] = serde_json::json!("test-hook");
+        hook_only["env"]["OWLROOM_MCP_TOKEN"] = serde_json::json!("test-hook");
         settings.mcp_config = config(hook_only);
         assert!(grants(&settings).is_null());
 
@@ -692,7 +692,7 @@ mod tests {
     }
 
     #[test]
-    fn native_scheduling_disallow_requires_claudette_server() {
+    fn native_scheduling_disallow_requires_owlroom_server() {
         assert_eq!(native_scheduling_disallow(None), None);
         assert_eq!(native_scheduling_disallow(Some("not json")), None);
         assert_eq!(
@@ -700,7 +700,7 @@ mod tests {
             None
         );
         assert_eq!(
-            native_scheduling_disallow(Some(r#"{"mcpServers":{"claudette":{}}}"#)).as_deref(),
+            native_scheduling_disallow(Some(r#"{"mcpServers":{"owlroom":{}}}"#)).as_deref(),
             Some("ScheduleWakeup,CronCreate,CronList,CronDelete")
         );
     }
@@ -740,7 +740,7 @@ mod tests {
                 "--print --output-format stream-json --verbose --include-partial-messages \
                  --permission-mode default --settings {ASK_ALL} \
                  --allowedTools Read,Glob,Grep,WebSearch,WebFetch,AskUserQuestion,ExitPlanMode,\
-                 mcp__claudette__report_submit --session-id sid hi"
+                 mcp__owlroom__report_submit --session-id sid hi"
             )
         );
         assert_eq!(
@@ -749,7 +749,7 @@ mod tests {
                 "--print --output-format stream-json --verbose --include-partial-messages \
                  --permission-mode default --settings {ASK_STANDARD} \
                  --allowedTools Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,AskUserQuestion,\
-                 ExitPlanMode,mcp__claudette__report_submit --session-id sid hi"
+                 ExitPlanMode,mcp__owlroom__report_submit --session-id sid hi"
             )
         );
         assert_eq!(
@@ -795,7 +795,7 @@ mod tests {
              --permission-mode default --settings {ASK_ALL} --allowedTools \
              Read,Glob,Grep,WebSearch,WebFetch,AskUserQuestion,ExitPlanMode,\
              Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),\
-             Bash(gh issue view:*),mcp__claudette__report_submit --session-id sid hi"
+             Bash(gh issue view:*),mcp__owlroom__report_submit --session-id sid hi"
         )
     }
 
@@ -843,13 +843,13 @@ mod tests {
     /// even when its tool list is not the review list, including the bypass
     /// sentinel: default mode, no bypass, no `*` allowlist, no extra flags.
     /// Argv only: with a `["*"]` list, `chat::build_permission_response`
-    /// would still allow the tool requests that reach Claudette. That is
+    /// would still allow the tool requests that reach Owlroom. That is
     /// unreachable today, because every caller derives the tools and
     /// `review_session` from the same level.
     #[test]
     fn review_session_flag_alone_keeps_protections() {
         for tools in [
-            vec!["Read".to_string(), "mcp__claudette__extra".to_string()],
+            vec!["Read".to_string(), "mcp__owlroom__extra".to_string()],
             vec!["*".to_string()],
         ] {
             let settings = AgentSettings {

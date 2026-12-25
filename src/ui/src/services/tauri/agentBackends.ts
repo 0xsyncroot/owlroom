@@ -28,7 +28,7 @@ export interface AgentBackendModel {
 }
 
 /**
- * Which subprocess Claudette spawns for a chat turn on this backend.
+ * Which subprocess Owlroom spawns for a chat turn on this backend.
  * Mirrors the Rust `AgentBackendRuntimeHarness` enum.
  *
  *  - `claude_code` — the bundled Claude CLI (with `ANTHROPIC_BASE_URL` /
@@ -47,7 +47,7 @@ export type AgentBackendRuntimeHarness =
  * Wire protocol an `openai_api` endpoint is spoken to with. Mirrors the
  * Rust `AgentBackendApiProtocol` enum.
  *
- *  - `openai_responses` — `/v1/responses`, through Claudette's gateway.
+ *  - `openai_responses` — `/v1/responses`, through Owlroom's gateway.
  *  - `anthropic_messages` — `/v1/messages`, by Claude Code directly.
  */
 export type AgentBackendApiProtocol = "openai_responses" | "anthropic_messages";

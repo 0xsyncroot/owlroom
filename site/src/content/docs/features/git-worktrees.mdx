@@ -11,10 +11,10 @@ A git worktree is a feature of git that lets you check out multiple branches of 
 
 ## Automatic management
 
-[Factories](/owlroom/features/factories/), pull request reviews, forks from a turn, `claudette workspace create` and `claudette batch` make worktrees. For each one:
+[Factories](/owlroom/features/factories/), pull request reviews, forks from a turn, `owlroom workspace create` and `owlroom batch` make worktrees. For each one:
 
 1. A new **branch** is created from your repository's default branch
-2. A **worktree** is checked out to a directory under your configured worktree base path (default: `~/.claudette/workspaces`)
+2. A **worktree** is checked out to a directory under your configured worktree base path (default: `~/.owlroom/workspaces`)
 3. Your **setup script** runs in the new worktree (if configured)
 
 When you archive such a workspace, its worktree is cleaned up automatically. The project's own folder is never cleaned up.
@@ -65,20 +65,20 @@ From the CLI:
 
 ```bash
 # Dry-run: show which IDs would be deleted
-claudette workspace purge --repo <repo-id> --older-than-days 90 --dry-run
+owlroom workspace purge --repo <repo-id> --older-than-days 90 --dry-run
 
 # Actually delete archived workspaces older than 90 days in this repo
-claudette workspace purge --repo <repo-id> --older-than-days 90
+owlroom workspace purge --repo <repo-id> --older-than-days 90
 
 # Delete every archived workspace in the repo
-claudette workspace purge --repo <repo-id>
+owlroom workspace purge --repo <repo-id>
 ```
 
 The CLI rejects non-Archived IDs at the server, so an Active workspace can never be removed via this path even if its ID accidentally slips into the resolved list.
 
 ## Worktree base directory
 
-By default, worktrees are created under `~/.claudette/workspaces`. You can change this in `Settings > General > Folder for copies`.
+By default, worktrees are created under `~/.owlroom/workspaces`. You can change this in `Settings > General > Folder for copies`.
 
 ## Checkpoints and forking
 

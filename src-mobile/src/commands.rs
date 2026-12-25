@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use claudette::transport::Transport;
-use claudette::transport::ws::WebSocketTransport;
+use owlroom::transport::Transport;
+use owlroom::transport::ws::WebSocketTransport;
 use serde::Serialize;
 use tauri::Emitter;
 
@@ -37,7 +37,7 @@ fn spawn_event_forwarder(
                     });
                     if let Err(e) = app.emit(&event.event, payload) {
                         tracing::warn!(
-                            target: "claudette::mobile",
+                            target: "owlroom::mobile",
                             event = %event.event,
                             error = %e,
                             "failed to emit server event to webview"
@@ -46,7 +46,7 @@ fn spawn_event_forwarder(
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => {
                     tracing::info!(
-                        target: "claudette::mobile",
+                        target: "owlroom::mobile",
                         connection_id = %connection_id,
                         "event stream closed"
                     );
@@ -54,7 +54,7 @@ fn spawn_event_forwarder(
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
                     tracing::warn!(
-                        target: "claudette::mobile",
+                        target: "owlroom::mobile",
                         dropped = n,
                         "event stream lag — receiver dropped events"
                     );
@@ -74,11 +74,11 @@ pub struct VersionInfo {
 pub fn version() -> VersionInfo {
     VersionInfo {
         version: env!("CARGO_PKG_VERSION"),
-        commit: option_env!("CLAUDETTE_GIT_SHA"),
+        commit: option_env!("OWLROOM_GIT_SHA"),
     }
 }
 
-/// Parsed components of a `claudette://host:port/token` connection
+/// Parsed components of an `owlroom://host:port/token` connection
 /// string. Lives here (rather than as a generic URL parse) so the
 /// error messages are tuned to the pairing UX — "Invalid scheme",
 /// "Missing token", etc. — rather than a generic url-crate error.
@@ -90,10 +90,8 @@ struct ParsedConnectionString {
 }
 
 fn parse_connection_string(input: &str) -> Result<ParsedConnectionString, String> {
-    let stripped = input
-        .trim()
-        .strip_prefix("claudette://")
-        .ok_or_else(|| "Invalid connection string — must start with claudette://".to_string())?;
+    let stripped = owlroom::old_names::strip_link_scheme(input.trim())
+        .ok_or_else(|| "Invalid connection string — must start with owlroom://".to_string())?;
 
     let (host_port, token) = stripped
         .split_once('/')
@@ -104,7 +102,7 @@ fn parse_connection_string(input: &str) -> Result<ParsedConnectionString, String
     }
     // The server-issued pairing token is base64-URL-safe (no `/`) — see
     // `src-server/src/auth.rs::generate_pairing_token`. Reject embedded
-    // slashes so a malformed string like `claudette://host/abc/def`
+    // slashes so a malformed string like `owlroom://host/abc/def`
     // doesn't silently parse with `abc/def` as the token (split_once
     // stops at the first `/`).
     if token.contains('/') {
@@ -121,7 +119,7 @@ fn parse_connection_string(input: &str) -> Result<ParsedConnectionString, String
         (h.to_string(), port)
     } else {
         // Bare host with no `:port` — fall back to the documented
-        // default port. Mirrors `claudette-tauri/src/commands/remote.rs`
+        // default port. Mirrors `owlroom-tauri/src/commands/remote.rs`
         // so the parsing is consistent across desktop and mobile.
         (host_port.to_string(), 7683)
     };
@@ -138,8 +136,8 @@ pub struct PairResult {
     pub connection: SavedConnection,
 }
 
-/// Pair this phone with a Claudette server. Parses the
-/// `claudette://host:port/token` string, opens a WSS connection, calls
+/// Pair this phone with an Owlroom server. Parses the
+/// `owlroom://host:port/token` string, opens a WSS connection, calls
 /// `authenticate_pairing` to exchange the one-time pairing token for a
 /// long-lived session token, persists the pair (host + port + session
 /// token + cert fingerprint) to local storage, and registers the live
@@ -243,7 +241,7 @@ pub async fn connect_saved(
         && let Err(e) = old.transport.close().await
     {
         tracing::warn!(
-            target: "claudette::mobile",
+            target: "owlroom::mobile",
             error = %e,
             "failed to close prior transport on reconnect"
         );
@@ -309,7 +307,7 @@ pub async fn send_rpc(
 /// Forget a paired server — closes the live transport (if any) and
 /// removes the persisted entry. The session token cannot be revoked
 /// from the phone side; if you suspect compromise, also run
-/// `claudette-server regenerate-token` on the host.
+/// `owlroom-server regenerate-token` on the host.
 #[tauri::command]
 pub async fn forget_connection(
     app: tauri::AppHandle,
@@ -319,7 +317,7 @@ pub async fn forget_connection(
     if let Some(conn) = manager.remove(&id).await
         && let Err(e) = conn.transport.close().await
     {
-        tracing::warn!(target: "claudette::mobile", error = %e, "close transport on forget");
+        tracing::warn!(target: "owlroom::mobile", error = %e, "close transport on forget");
     }
     storage::remove(&app, &id)
 }
@@ -330,7 +328,7 @@ mod tests {
 
     #[test]
     fn parses_standard_connection_string() {
-        let parsed = parse_connection_string("claudette://host.local:7683/sometoken").unwrap();
+        let parsed = parse_connection_string("owlroom://host.local:7683/sometoken").unwrap();
         assert_eq!(parsed.host, "host.local");
         assert_eq!(parsed.port, 7683);
         assert_eq!(parsed.token, "sometoken");
@@ -338,7 +336,7 @@ mod tests {
 
     #[test]
     fn parses_with_default_port() {
-        let parsed = parse_connection_string("claudette://my-host/abc123").unwrap();
+        let parsed = parse_connection_string("owlroom://my-host/abc123").unwrap();
         assert_eq!(parsed.host, "my-host");
         assert_eq!(parsed.port, 7683);
         assert_eq!(parsed.token, "abc123");
@@ -352,7 +350,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_token() {
-        assert!(parse_connection_string("claudette://host:7683/").is_err());
+        assert!(parse_connection_string("owlroom://host:7683/").is_err());
     }
 
     #[test]
@@ -360,23 +358,23 @@ mod tests {
         // A malformed string with extra slashes must error rather than
         // silently parsing `abc/def` as the token — matches the server's
         // base64-URL-safe token guarantee.
-        let err = parse_connection_string("claudette://host:7683/abc/def").unwrap_err();
+        let err = parse_connection_string("owlroom://host:7683/abc/def").unwrap_err();
         assert!(err.contains("must not contain '/'"), "unexpected: {err}");
     }
 
     #[test]
     fn rejects_missing_token() {
-        assert!(parse_connection_string("claudette://host:7683").is_err());
+        assert!(parse_connection_string("owlroom://host:7683").is_err());
     }
 
     #[test]
     fn rejects_bad_port() {
-        assert!(parse_connection_string("claudette://host:notaport/token").is_err());
+        assert!(parse_connection_string("owlroom://host:notaport/token").is_err());
     }
 
     #[test]
     fn trims_whitespace() {
-        let parsed = parse_connection_string("  claudette://h:1/t  \n").unwrap();
+        let parsed = parse_connection_string("  owlroom://h:1/t  \n").unwrap();
         assert_eq!(parsed.host, "h");
         assert_eq!(parsed.port, 1);
     }

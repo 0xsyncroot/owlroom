@@ -101,7 +101,7 @@ pub fn claude_subagent_hook(input: &Value) -> Option<SubagentRunUpdate> {
             } else {
                 "completed"
             },
-            field("last_assistant_message").or_else(|| field("claudette_agent_final_result")),
+            field("last_assistant_message").or_else(|| field("owlroom_agent_final_result")),
         ),
         _ => return None,
     };

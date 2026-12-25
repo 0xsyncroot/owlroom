@@ -42,7 +42,7 @@ impl ChildRunStatus {
     }
 }
 
-/// A durable run registered by `claudette agent run` from inside a chat.
+/// A durable run registered by `owlroom agent run` from inside a chat.
 /// `pid` is display-only: the host never signals or opens anything based on
 /// it. `log_path` is assigned by the host under its data directory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

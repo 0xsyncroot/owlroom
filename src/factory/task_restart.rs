@@ -67,7 +67,7 @@ impl std::fmt::Display for RestartRefusal {
             Self::Done => "it is done",
             Self::Approved => {
                 "the owner approved it. Move it to done, or ask the owner: only they can start \
-                 an approved task over (`claudette factory task restart` in their own terminal)"
+                 an approved task over (`owlroom factory task restart` in their own terminal)"
             }
             Self::ReviewOpen => {
                 "its review round is still open (the reviewers' reports are being merged); \

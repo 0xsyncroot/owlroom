@@ -1,7 +1,7 @@
 //! Commands behind the factory view's Overview, Tracks and Dashboard tabs,
 //! the task drawer's story, the app dashboard's factories tile and the
 //! all-factories table, and the card's "Request changes". Thin:
-//! parse, call `claudette::factory`, map errors to `{code, message}`.
+//! parse, call `owlroom::factory`, map errors to `{code, message}`.
 
 use std::path::Path;
 
@@ -9,16 +9,16 @@ use chrono::{DateTime, Utc};
 
 use tauri::{AppHandle, State};
 
-use claudette::db::Database;
-use claudette::factory::FactoryError;
-use claudette::factory::insights::{
+use owlroom::db::Database;
+use owlroom::factory::FactoryError;
+use owlroom::factory::insights::{
     FactoriesPortfolio, FactoryInsights, FactoryOverviewRow, factories_overview_with,
     factories_portfolio_with, factory_insights,
 };
-use claudette::factory::overview::{factory_overview_with, task_story_with};
-use claudette::factory::owner_review::request_task_changes;
-use claudette::model::FactoryEvent;
-use claudette::model::factory_overview::{FactoryOverview, TaskStory};
+use owlroom::factory::overview::{factory_overview_with, task_story_with};
+use owlroom::factory::owner_review::request_task_changes;
+use owlroom::model::FactoryEvent;
+use owlroom::model::factory_overview::{FactoryOverview, TaskStory};
 
 use super::manage::{CmdResult, CommandError, FactoryHost, TauriHost};
 use crate::state::AppState;

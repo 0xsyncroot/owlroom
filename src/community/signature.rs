@@ -2,7 +2,7 @@
 //!
 //! Trust model: the only trust anchor for `registry.json` is a
 //! [minisign](https://jedisct1.github.io/minisign/) signature produced
-//! by a key whose public half is **embedded in the Claudette binary**
+//! by a key whose public half is **embedded in the Owlroom binary**
 //! at compile time (see `trust/community-registry.pub`). The fetched
 //! `registry.json.sig` is verified against this embedded key before
 //! `registry.json` is parsed; nothing about the network response or
@@ -19,7 +19,7 @@
 //! Actions Secrets.
 //!
 //! Note on attack surface: an attacker who can swap `registry.json`
-//! and `registry.json.sig` on the network can at most cause Claudette
+//! and `registry.json.sig` on the network can at most cause Owlroom
 //! to refuse the install (if the sig doesn't verify) or replay an
 //! older signed registry (if they captured one previously). The first
 //! is a denial-of-service, not a code-execution path; the second is
@@ -128,7 +128,7 @@ pub enum SignatureError {
     MalformedSignature(minisign_verify::Error),
     /// Signature parsed cleanly but doesn't verify against any embedded
     /// public key — either the message was tampered with, the signature
-    /// was forged, or it was signed with a key Claudette doesn't trust.
+    /// was forged, or it was signed with a key Owlroom doesn't trust.
     InvalidSignature {
         embedded_fingerprint: String,
         underlying: minisign_verify::Error,

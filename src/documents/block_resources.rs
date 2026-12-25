@@ -9,7 +9,7 @@
 //! pinned to `src/tests/fixtures/documents/block-resources.json`.
 //!
 //! Injection contract: one
-//! `<script type="application/json" data-claudette-block-resources>` element
+//! `<script type="application/json" data-owlroom-block-resources>` element
 //! holding this object as JSON (with `<`, `>` and `&` escaped as `<`,
 //! `>`, `&` so it cannot close its script), placed with the bridge
 //! before `</body>`. The kit reads the last such element once the document
@@ -26,7 +26,7 @@ use serde::Serialize;
 use crate::model::code_excerpt::{ExcerptDiff, ExcerptLine};
 
 /// The attribute that marks the injected element.
-pub const RESOURCES_ATTR: &str = "data-claudette-block-resources";
+pub const RESOURCES_ATTR: &str = "data-owlroom-block-resources";
 
 /// Everything the file-backed blocks of one version read.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]

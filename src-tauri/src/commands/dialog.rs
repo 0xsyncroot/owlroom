@@ -57,7 +57,7 @@ async fn probe() -> bool {
     // unresponsive (cold-boot races). On timeout we report "no
     // picker" — Browse hides, app stays alive, no crash.
     let probe_fut = async {
-        claudette::process::command("gdbus")
+        owlroom::process::command("gdbus")
             .args([
                 "introspect",
                 "--session",

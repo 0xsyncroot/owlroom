@@ -1,5 +1,5 @@
 [package]
-name = "claudette-tauri"
+name = "owlroom-tauri"
 version = "0.0.1"
 edition = "2024"
 description = "Many Claude Code sessions in one place, shared with your team"
@@ -9,23 +9,22 @@ repository = "https://github.com/0xsyncroot/owlroom"
 homepage = "https://github.com/0xsyncroot/owlroom"
 
 [[bin]]
-# Renamed from "claudette" to "claudette-app" so the new `claudette-cli`
-# crate can claim the user-facing `claudette` binary name. The .app
+# The `owlroom-cli` crate has the name people type, `owlroom`. The .app
 # bundle is called Owlroom.app via tauri.conf.json's
 # productName + mainBinaryName.
-name = "claudette-app"
+name = "owlroom-app"
 path = "src/main.rs"
 
 [dependencies]
-claudette = { path = "..", features = ["native-pty"] }
-claudette-server = { path = "../src-server", optional = true }
+owlroom = { path = "..", features = ["native-pty"] }
+owlroom-server = { path = "../src-server", optional = true }
 tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
 tauri-plugin-dialog = "2"
 base64 = "0.22"
 trash = "5"
 
 tauri-plugin-clipboard-manager = "2"
-# Local IPC server for the `claudette` CLI — same crate the lib uses for
+# Local IPC server for the `owlroom` CLI — same crate the lib uses for
 # the `agent_mcp` bridge, so we reuse the established socket/pipe pattern.
 interprocess = { version = "2", features = ["tokio"] }
 # Token generation for IPC client auth.
@@ -87,7 +86,7 @@ webkit2gtk-sys = { version = "=2.0.2", features = ["v2_38"] }
 
 [target.'cfg(windows)'.dependencies]
 # Registry probe for WebView2 Runtime + MessageBoxW fallback. Kept as direct
-# deps (not transitive via `claudette`) so main.rs can run the probe before
+# deps (not transitive via `owlroom`) so main.rs can run the probe before
 # any lib-crate code that might depend on a working webview.
 winreg = "0.55"
 windows-sys = { version = "0.61", features = [
@@ -140,7 +139,7 @@ windows-core = "0.61"
 default = ["server", "voice", "devtools", "alternative-backends"]
 alternative-backends = []
 devtools = ["tauri/devtools"]
-server = ["dep:claudette-server"]
+server = ["dep:owlroom-server"]
 voice = [
     "dep:cpal",
     "dep:candle-core",

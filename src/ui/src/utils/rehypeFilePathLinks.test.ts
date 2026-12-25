@@ -41,7 +41,7 @@ describe("rehypeFilePathLinks", () => {
     expect(p.children[0]).toEqual({ type: "text", value: "open " });
     const link = p.children[1] as Element;
     expect(link.tagName).toBe("a");
-    expect(link.properties?.href).toBe("claudettepath:/tmp/foo.csv");
+    expect(link.properties?.href).toBe("owlroompath:/tmp/foo.csv");
     expect(link.properties?.className).toEqual(["cc-file-path-link"]);
     expect(link.children).toEqual([{ type: "text", value: "/tmp/foo.csv" }]);
     expect(p.children[2]).toEqual({ type: "text", value: " now" });
@@ -55,7 +55,7 @@ describe("rehypeFilePathLinks", () => {
     expect(p.children[0]).toEqual({ type: "text", value: "Edit " });
     const link = p.children[1] as Element;
     expect(link.tagName).toBe("a");
-    expect(link.properties?.href).toBe("claudettepath:README.md");
+    expect(link.properties?.href).toBe("owlroompath:README.md");
     expect(link.children).toEqual([{ type: "text", value: "README.md" }]);
     expect(p.children[2]).toEqual({ type: "text", value: " next" });
   });
@@ -68,7 +68,7 @@ describe("rehypeFilePathLinks", () => {
     expect(p.children[0]).toEqual({ type: "text", value: "Edit " });
     const link = p.children[1] as Element;
     expect(link.tagName).toBe("a");
-    expect(link.properties?.href).toBe("claudettepath:README.md");
+    expect(link.properties?.href).toBe("owlroompath:README.md");
     expect(link.children).toEqual([{ type: "text", value: "@README.md" }]);
     expect(p.children[2]).toEqual({ type: "text", value: " next" });
   });
@@ -85,7 +85,7 @@ describe("rehypeFilePathLinks", () => {
 
     const p = tree.children[0] as Element;
     const link = p.children[1] as Element;
-    expect(link.properties?.href).toBe("claudettepath:README.md");
+    expect(link.properties?.href).toBe("owlroompath:README.md");
     expect(link.properties?.className).toEqual(["cc-file-path-link"]);
   });
 
@@ -119,7 +119,7 @@ describe("rehypeFilePathLinks", () => {
     expect(p.children).toHaveLength(3);
     const link = p.children[1] as Element;
     expect(link.tagName).toBe("a");
-    expect(link.properties?.href).toBe("claudettepath:/tmp/foo.csv");
+    expect(link.properties?.href).toBe("owlroompath:/tmp/foo.csv");
     expect(link.properties?.className).toEqual(["cc-file-path-link"]);
     const innerCode = link.children[0] as Element;
     expect(innerCode.tagName).toBe("code");
@@ -141,7 +141,7 @@ describe("rehypeFilePathLinks", () => {
     const p = tree.children[0] as Element;
     const link = p.children[1] as Element;
     expect(link.tagName).toBe("a");
-    expect(link.properties?.href).toBe("claudettepath:src/main.rs");
+    expect(link.properties?.href).toBe("owlroompath:src/main.rs");
     const innerCode = link.children[0] as Element;
     expect(innerCode.tagName).toBe("code");
   });
@@ -159,7 +159,7 @@ describe("rehypeFilePathLinks", () => {
     const p = tree.children[0] as Element;
     const link = p.children[0] as Element;
     expect(link.tagName).toBe("a");
-    expect(link.properties?.href).toBe("claudettepath:/tmp/foo.csv");
+    expect(link.properties?.href).toBe("owlroompath:/tmp/foo.csv");
   });
 
   it("leaves inline <code> alone when it contains more than a single path", () => {
@@ -260,8 +260,8 @@ describe("rehypeFilePathLinks", () => {
       (c): c is Element => c.type === "element" && c.tagName === "a",
     );
     expect(links).toHaveLength(2);
-    expect(links[0]?.properties?.href).toBe("claudettepath:/tmp/in.csv");
-    expect(links[1]?.properties?.href).toBe("claudettepath:/tmp/out.csv");
+    expect(links[0]?.properties?.href).toBe("owlroompath:/tmp/in.csv");
+    expect(links[1]?.properties?.href).toBe("owlroompath:/tmp/out.csv");
   });
 
   it("does not absorb a trailing sentence period into the link", () => {

@@ -292,7 +292,7 @@ fn a_claim_for_a_budget_that_no_longer_holds_claims_nothing() {
 }
 
 /// Raising or clearing the budget so the factory is no longer over it
-/// closes the open "budget reached" action, as Claudette: it is not the
+/// closes the open "budget reached" action, as Owlroom: it is not the
 /// owner's completion, so it approves nothing and wakes nobody.
 #[test]
 fn a_budget_change_that_ends_the_hold_closes_its_owner_action() {

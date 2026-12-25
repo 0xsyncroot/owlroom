@@ -18,7 +18,7 @@ export type UsageIndicatorMode = "active" | "hidden";
  *
  *  - `anthropic` / `custom_anthropic` read Claude Pro/Max subscription
  *    quotas from the Anthropic OAuth Usage API, falling back to
- *    Claudette's local token aggregate when there is no OAuth login
+ *    Owlroom's local token aggregate when there is no OAuth login
  *    (API-key sessions). Mirrors `is_claude_family` in
  *    `src-tauri/src/commands/usage.rs`.
  *  - `codex_*` / `antigravity` read live plan quotas from their CLIs when

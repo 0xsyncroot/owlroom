@@ -15,7 +15,7 @@ import { setRemoteRoutingResolver } from "./remoteRouting";
 import {
   createTerminalTab,
   deleteTerminalTab,
-  ensureClaudetteTerminalTab,
+  ensureOwlroomTerminalTab,
   listTerminalTabs,
   updateTerminalTabOrder,
 } from "./terminal";
@@ -69,7 +69,7 @@ describe("terminal tabs in a remote workspace", () => {
   });
 
   it("has no setup terminal to show", async () => {
-    expect(await ensureClaudetteTerminalTab(REMOTE, "s1")).toBeNull();
+    expect(await ensureOwlroomTerminalTab(REMOTE, "s1")).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
   });
 

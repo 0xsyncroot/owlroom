@@ -68,7 +68,7 @@
     "error": "Konnte nicht gelesen werden: {{message}}"
   },
   "copy": {
-    "label": "Als .claudette.json kopieren",
+    "label": "Als .owlroom.json kopieren",
     "hint": "Eingecheckt starten alle Factorys des Projekts mit diesem Review-Aufbau.",
     "done": "Review-Block kopiert.",
     "failed": "Kopieren fehlgeschlagen: {{message}}"

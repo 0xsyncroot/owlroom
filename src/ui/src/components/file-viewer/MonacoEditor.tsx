@@ -204,7 +204,7 @@ export const MonacoEditor = memo(function MonacoEditor({
         range,
         options: {
           isWholeLine: true,
-          className: "claudette-reveal-line",
+          className: "owlroom-reveal-line",
           overviewRuler: {
             color: "rgba(var(--accent-primary-rgb), 0.65)",
             position: monacoInstance.editor.OverviewRulerLane.Center,
@@ -215,7 +215,7 @@ export const MonacoEditor = memo(function MonacoEditor({
     onRevealTargetApplied?.(revealTarget.nonce);
   }, [onRevealTargetApplied, revealTarget]);
 
-  // Define the 'claudette' theme before the editor instance is created so
+  // Define the 'owlroom' theme before the editor instance is created so
   // the theme prop resolves immediately and there's no flash of vs-dark.
   const handleBeforeMount: BeforeMount = (monacoInstance) => {
     applyMonacoTheme(monacoInstance);
@@ -235,7 +235,7 @@ export const MonacoEditor = memo(function MonacoEditor({
     gutterCollectionRef.current = editor.createDecorationsCollection();
     revealCollectionRef.current = editor.createDecorationsCollection();
     // Start live theme sync: re-derives the Monaco theme whenever the
-    // Claudette theme changes (data-theme attribute or inline CSS vars).
+    // Owlroom theme changes (data-theme attribute or inline CSS vars).
     cleanupThemeSyncRef.current = initMonacoThemeSync(monacoInstance);
     // Bind Cmd/Ctrl+S as an editor command. Monaco scopes these to the
     // editor's focus, so the shortcut won't fire from outside the editor —
@@ -307,7 +307,7 @@ export const MonacoEditor = memo(function MonacoEditor({
         height="100%"
         path={filename}
         value={value}
-        theme="claudette"
+        theme="owlroom"
         beforeMount={handleBeforeMount}
         onMount={handleMount}
         onChange={handleEditorChange}

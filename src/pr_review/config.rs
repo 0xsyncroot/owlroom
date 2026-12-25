@@ -1,4 +1,4 @@
-//! The `review` block of `.claudette.json`.
+//! The `review` block of `.owlroom.json`.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -24,7 +24,7 @@ struct Probe {
 /// Nothing in it can fail the file: a value of the wrong type is ignored and
 /// named in `problems`, and unknown keys are ignored.
 pub fn read_review(contents: &str) -> Option<ReviewConfig> {
-    let problem = |text: String| format!("Ignoring {text} in .claudette.json");
+    let problem = |text: String| format!("Ignoring {text} in .owlroom.json");
     let block = match serde_json::from_str::<Probe>(contents) {
         Ok(probe) => probe.review?,
         Err(e) => {
@@ -73,9 +73,9 @@ pub fn read_review(contents: &str) -> Option<ReviewConfig> {
 mod tests {
     use crate::config::load_config;
 
-    fn load(json: &str) -> crate::config::ClaudetteConfig {
+    fn load(json: &str) -> crate::config::OwlroomConfig {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(".claudette.json"), json).unwrap();
+        std::fs::write(dir.path().join(".owlroom.json"), json).unwrap();
         load_config(dir.path()).unwrap().unwrap()
     }
 

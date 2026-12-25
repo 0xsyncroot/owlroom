@@ -1,7 +1,7 @@
 //! Tauri-side glue for the missing-CLI dialog.
 //!
-//! The `claudette` crate reports missing-CLI failures via the sentinel
-//! [`claudette::missing_cli::format_err`] string so its error signatures stay
+//! The `owlroom` crate reports missing-CLI failures via the sentinel
+//! [`owlroom::missing_cli::format_err`] string so its error signatures stay
 //! simple (`Result<_, String>` / `GitError::CliNotFound`). This module
 //! intercepts those sentinels at the Tauri boundary, emits a structured
 //! `missing-dependency` event that the frontend listens for, and rewrites
@@ -24,7 +24,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use claudette::missing_cli::{self, MissingCli};
+use owlroom::missing_cli::{self, MissingCli};
 
 /// Event name the frontend listens for. Payload: [`MissingCli`].
 pub const MISSING_DEPENDENCY_EVENT: &str = "missing-dependency";
@@ -64,7 +64,7 @@ pub fn handle_err(app: &AppHandle, err: &str) -> Option<String> {
 fn emit_missing_cli(app: &AppHandle, guidance: &MissingCli) {
     if let Err(e) = app.emit(MISSING_DEPENDENCY_EVENT, guidance) {
         tracing::warn!(
-            target: "claudette::missing-cli",
+            target: "owlroom::missing-cli",
             event = MISSING_DEPENDENCY_EVENT,
             error = %e,
             "failed to emit missing-cli event"
@@ -75,7 +75,7 @@ fn emit_missing_cli(app: &AppHandle, guidance: &MissingCli) {
 fn emit_missing_worktree(app: &AppHandle, payload: &MissingWorktree) {
     if let Err(e) = app.emit(MISSING_WORKTREE_EVENT, payload) {
         tracing::warn!(
-            target: "claudette::missing-cli",
+            target: "owlroom::missing-cli",
             event = MISSING_WORKTREE_EVENT,
             error = %e,
             "failed to emit missing-worktree event"

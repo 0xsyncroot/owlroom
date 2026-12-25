@@ -560,7 +560,7 @@ export interface NewFactoryRecipe {
   repo_review?: boolean;
   /** The repository's worker limit, when the backend reports one. */
   max_workers?: number | null;
-  /** The repository's `.claudette.json` `factory.delivery_mode`, or `null` when unset. */
+  /** The repository's `.owlroom.json` `factory.delivery_mode`, or `null` when unset. */
   delivery_mode?: DeliveryMode | null;
 }
 

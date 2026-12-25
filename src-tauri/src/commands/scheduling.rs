@@ -4,17 +4,17 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use claudette::claude_sessions::{
+use owlroom::claude_sessions::{
     ClaudeSessions, NOT_TAKEN, SOMEONE_IS_TYPING, Viewer, WAITING_FOR_ANSWER,
 };
-use claudette::db::Database;
-use claudette::model::{ChatMessage, ChatRole};
-use claudette::scheduling::{
+use owlroom::db::Database;
+use owlroom::model::{ChatMessage, ChatRole};
+use owlroom::scheduling::{
     RemoteSender, ScheduleTarget, ScheduledTask, ScheduledTaskKind, ScheduledTaskRun,
     ScheduledTaskUpdate, cron_to_human, resume_fire_time,
 };
 
-use claudette::scheduling_calendar::{ScheduleCalendar, build_calendar, parse_range};
+use owlroom::scheduling_calendar::{ScheduleCalendar, build_calendar, parse_range};
 
 use crate::commands::chat::native;
 use crate::commands::claude_session::open_to_paired;
@@ -110,7 +110,7 @@ fn build_schedule_target(
 /// schema so unattended workspace creation succeeds whenever every required
 /// field has a default. Returns `None` when the repository declares no inputs.
 fn default_repository_inputs(
-    repo: &claudette::model::Repository,
+    repo: &owlroom::model::Repository,
 ) -> Option<std::collections::HashMap<String, String>> {
     let schema = repo.required_inputs.as_ref()?;
     if schema.is_empty() {
@@ -119,7 +119,7 @@ fn default_repository_inputs(
     let mut map = std::collections::HashMap::new();
     for field in schema {
         match field {
-            claudette::model::RepositoryInputField::Boolean { key, default, .. } => {
+            owlroom::model::RepositoryInputField::Boolean { key, default, .. } => {
                 map.insert(
                     key.clone(),
                     if default.unwrap_or(false) {
@@ -129,12 +129,12 @@ fn default_repository_inputs(
                     },
                 );
             }
-            claudette::model::RepositoryInputField::String { key, default, .. } => {
+            owlroom::model::RepositoryInputField::String { key, default, .. } => {
                 if let Some(val) = default {
                     map.insert(key.clone(), val.clone());
                 }
             }
-            claudette::model::RepositoryInputField::Number { key, default, .. } => {
+            owlroom::model::RepositoryInputField::Number { key, default, .. } => {
                 if let Some(val) = default {
                     map.insert(key.clone(), val.to_string());
                 }
@@ -155,7 +155,7 @@ fn validate_new_workspace_target(db: &Database, target: &ScheduleTarget) -> Resu
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "Repository not found".to_string())?;
     let defaults = default_repository_inputs(&repo);
-    claudette::ops::workspace::validate_repository_inputs(&repo, defaults.as_ref())?;
+    owlroom::ops::workspace::validate_repository_inputs(&repo, defaults.as_ref())?;
     Ok(())
 }
 
@@ -504,7 +504,7 @@ async fn run_due_tasks_once(app: AppHandle) -> Duration {
         let db = match Database::open(&state.db_path) {
             Ok(db) => db,
             Err(err) => {
-                tracing::warn!(target: "claudette::scheduling", error = %err, "failed to open db for scheduler");
+                tracing::warn!(target: "owlroom::scheduling", error = %err, "failed to open db for scheduler");
                 return Duration::from_secs(60);
             }
         };
@@ -515,7 +515,7 @@ async fn run_due_tasks_once(app: AppHandle) -> Duration {
         ) {
             Ok(count) if count > 0 => {
                 tracing::info!(
-                    target: "claudette::scheduling",
+                    target: "owlroom::scheduling",
                     count,
                     "paused scheduled tasks for unavailable workspaces"
                 );
@@ -524,14 +524,14 @@ async fn run_due_tasks_once(app: AppHandle) -> Duration {
             Ok(_) => {}
             Err(err) => {
                 tracing::warn!(
-                    target: "claudette::scheduling",
+                    target: "owlroom::scheduling",
                     error = %err,
                     "failed to pause scheduled tasks for unavailable workspaces"
                 );
             }
         }
         let due = db.due_agent_scheduled_tasks(now).unwrap_or_else(|err| {
-            tracing::warn!(target: "claudette::scheduling", error = %err, "failed to load due scheduled tasks");
+            tracing::warn!(target: "owlroom::scheduling", error = %err, "failed to load due scheduled tasks");
             Vec::new()
         });
         due
@@ -539,7 +539,7 @@ async fn run_due_tasks_once(app: AppHandle) -> Duration {
 
     for task in due {
         if let Err(err) = mark_and_dispatch_due_task(app.clone(), task, now).await {
-            tracing::warn!(target: "claudette::scheduling", error = %err, "failed to fire scheduled task");
+            tracing::warn!(target: "owlroom::scheduling", error = %err, "failed to fire scheduled task");
         }
     }
 
@@ -597,7 +597,7 @@ async fn mark_and_dispatch_due_task(
                 };
                 if let Err(db_err) = result {
                     tracing::warn!(
-                        target: "claudette::scheduling",
+                        target: "owlroom::scheduling",
                         task_id = %task.id,
                         error = %db_err,
                         "failed to record scheduled task dispatch failure"
@@ -630,7 +630,7 @@ fn record_run(app: &AppHandle, task_id: &str, source: &str, fired: &Fired) {
     });
     if let Err(err) = recorded {
         tracing::warn!(
-            target: "claudette::scheduling",
+            target: "owlroom::scheduling",
             task_id = %task_id,
             error = %err,
             "failed to record scheduled task run"
@@ -720,7 +720,7 @@ async fn dispatch_task_prompt_inner(app: AppHandle, task: ScheduledTask, source:
             Ok(repo) => repo,
             Err(err) => return (None, None, Err(err)),
         };
-        let slug = claudette::names::NameGenerator::new().generate().slug();
+        let slug = owlroom::names::NameGenerator::new().generate().slug();
         let input_values = default_repository_inputs(&repo);
         let created = match crate::commands::workspace::create_workspace_inner(
             &task.repository_id,
@@ -730,7 +730,7 @@ async fn dispatch_task_prompt_inner(app: AppHandle, task: ScheduledTask, source:
             input_values,
             None,
             None,
-            claudette::ops::project_folder::Place::Project,
+            owlroom::ops::project_folder::Place::Project,
             false,
             None,
             &app,
@@ -763,8 +763,7 @@ async fn dispatch_task_prompt_inner(app: AppHandle, task: ScheduledTask, source:
             // The fire never started — tear down the empty workspace we just
             // created so a persistently-failing cron doesn't accrete blank
             // worktrees on disk.
-            let supervisor =
-                app.state::<std::sync::Arc<claudette::mcp_supervisor::McpSupervisor>>();
+            let supervisor = app.state::<std::sync::Arc<owlroom::mcp_supervisor::McpSupervisor>>();
             let _ = crate::commands::workspace::delete_workspaces_bulk_inner(
                 std::slice::from_ref(&workspace_id),
                 None,
@@ -870,7 +869,7 @@ async fn dispatch_prompt_to_session_inner(
     backend_id: Option<String>,
     model: Option<String>,
     scheduled_task_id: Option<String>,
-    announce_session: Option<claudette::model::ChatSession>,
+    announce_session: Option<owlroom::model::ChatSession>,
 ) -> Result<(), String> {
     dispatch_prompt_with(
         app,
@@ -899,7 +898,7 @@ pub(crate) struct DispatchOptions {
     /// Override plan mode for this turn (`None` defaults to `false`).
     pub plan_mode: Option<bool>,
     pub scheduled_task_id: Option<String>,
-    pub announce_session: Option<claudette::model::ChatSession>,
+    pub announce_session: Option<owlroom::model::ChatSession>,
     /// Suppress clean `Finished` completion notifications (still alerts on
     /// `Error`). Used for autonomous factory lead wake turns.
     pub quiet_completion: bool,
@@ -1034,7 +1033,7 @@ fn post_creation_note(
         }
         Err(err) => {
             tracing::warn!(
-                target: "claudette::scheduling",
+                target: "owlroom::scheduling",
                 error = %err,
                 "failed to persist schedule confirmation message"
             );

@@ -6,16 +6,16 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use claudette::agent::PersistentSession;
-use claudette::claude_help::ClaudeFlagDef;
-use claudette::claude_sessions::team::Personal;
-use claudette::claude_sessions::{OutSink, Viewer, out_channel};
-use claudette::env_provider::EnvCache;
-use claudette::env_provider::types::EnvMap;
-use claudette::plugin_runtime::PluginRegistry;
-use claudette::transport::MAX_REQUEST_BYTES;
-use claudette::transport::heard::{Heard, Listening};
 use futures_util::{SinkExt, StreamExt};
+use owlroom::agent::PersistentSession;
+use owlroom::claude_help::ClaudeFlagDef;
+use owlroom::claude_sessions::team::Personal;
+use owlroom::claude_sessions::{OutSink, Viewer, out_channel};
+use owlroom::env_provider::EnvCache;
+use owlroom::env_provider::types::EnvMap;
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom::transport::MAX_REQUEST_BYTES;
+use owlroom::transport::heard::{Heard, Listening};
 use tokio::net::TcpStream;
 use tokio::sync::{RwLock, broadcast, mpsc, oneshot};
 use tokio_rustls::server::TlsStream;
@@ -273,14 +273,14 @@ pub async fn handle_connection(
                 Ok(Some(established)) => established,
                 Ok(None) => return,
                 Err(_) => {
-                    tracing::warn!(target: "claudette::ws", peer = %addr, "authentication timed out");
+                    tracing::warn!(target: "owlroom::ws", peer = %addr, "authentication timed out");
                     return;
                 }
             }
         }
         _ = stopped(&mut shutdown) => return,
         _ = &mut replaced => {
-            tracing::warn!(target: "claudette::ws", peer = %addr, "too many connections wait to authenticate, dropping this one");
+            tracing::warn!(target: "owlroom::ws", peer = %addr, "too many connections wait to authenticate, dropping this one");
             return;
         }
     };
@@ -320,7 +320,7 @@ async fn establish(
     let tls_stream = match acceptor.accept(stream).await {
         Ok(tls) => tls,
         Err(e) => {
-            tracing::warn!(target: "claudette::ws", peer = %addr, error = %e, "TLS handshake failed");
+            tracing::warn!(target: "owlroom::ws", peer = %addr, error = %e, "TLS handshake failed");
             return None;
         }
     };
@@ -335,12 +335,12 @@ async fn establish(
     {
         Ok(ws) => ws,
         Err(e) => {
-            tracing::warn!(target: "claudette::ws", peer = %addr, error = %e, "WebSocket handshake failed");
+            tracing::warn!(target: "owlroom::ws", peer = %addr, error = %e, "WebSocket handshake failed");
             return None;
         }
     };
 
-    tracing::info!(target: "claudette::ws", peer = %addr, "new connection");
+    tracing::info!(target: "owlroom::ws", peer = %addr, "new connection");
 
     let (write, mut read) = ws_stream.split();
     let writer = Arc::new(tokio::sync::Mutex::new(write));
@@ -350,11 +350,11 @@ async fn establish(
         let msg = match read.next().await {
             Some(Ok(Message::Text(text))) => text,
             Some(Ok(Message::Close(_))) | None => {
-                tracing::info!(target: "claudette::ws", peer = %addr, "connection closed during auth");
+                tracing::info!(target: "owlroom::ws", peer = %addr, "connection closed during auth");
                 return None;
             }
             Some(Err(e)) => {
-                tracing::warn!(target: "claudette::ws", peer = %addr, error = %e, "connection error during auth");
+                tracing::warn!(target: "owlroom::ws", peer = %addr, error = %e, "connection error during auth");
                 return None;
             }
             Some(Ok(_)) => continue,
@@ -467,7 +467,7 @@ async fn establish(
     }
 
     tracing::warn!(
-        target: "claudette::ws",
+        target: "owlroom::ws",
         peer = %addr,
         attempts = MAX_AUTH_ATTEMPTS,
         "auth failed, dropping connection"
@@ -494,7 +494,7 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
         viewer,
     } = established;
 
-    tracing::info!(target: "claudette::ws", peer = %addr, "authenticated connection");
+    tracing::info!(target: "owlroom::ws", peer = %addr, "authenticated connection");
 
     // Phase 2: Command loop. Subscribe before reading the first request so
     // no event emitted by that request can slip past this connection.
@@ -552,7 +552,7 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                         }
                         Err(broadcast::error::RecvError::Lagged(skipped)) => {
                             tracing::warn!(
-                                target: "claudette::ws",
+                                target: "owlroom::ws",
                                 peer = %addr,
                                 skipped,
                                 "client fell behind; events dropped"
@@ -596,7 +596,7 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                     &handler::rpc_envelope(id, Ok(serde_json::json!({ "revoked": revoked }))),
                 )
                 .await;
-                tracing::info!(target: "claudette::ws", peer = %addr, "client revoked its session");
+                tracing::info!(target: "owlroom::ws", peer = %addr, "client revoked its session");
                 break;
             }
 
@@ -678,11 +678,11 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
         biased;
         _ = stopped(&mut shutdown) => true,
         () = revoked => {
-            tracing::info!(target: "claudette::ws", peer = %addr, "session revoked; closing connection");
+            tracing::info!(target: "owlroom::ws", peer = %addr, "session revoked; closing connection");
             true
         }
         () = liveness::gone(&heard, liveness, &writer) => {
-            tracing::info!(target: "claudette::ws", peer = %addr, "client is silent; closing connection");
+            tracing::info!(target: "owlroom::ws", peer = %addr, "client is silent; closing connection");
             false
         }
         () = serving => false,
@@ -709,10 +709,10 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
         close_pty(host.as_ref(), Some(pty_id)).await;
     }
 
-    tracing::info!(target: "claudette::ws", peer = %addr, "disconnected");
+    tracing::info!(target: "owlroom::ws", peer = %addr, "disconnected");
 }
 
-type RpcResult = Result<serde_json::Value, claudette::rpc::RpcError>;
+type RpcResult = Result<serde_json::Value, owlroom::rpc::RpcError>;
 
 /// The request id and the result of a `spawn_pty`.
 type Spawned = (serde_json::Value, RpcResult);

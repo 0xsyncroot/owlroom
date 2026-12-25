@@ -1,4 +1,4 @@
-//! Thin commands over `claudette::documents` for the library, the pane and
+//! Thin commands over `owlroom::documents` for the library, the pane and
 //! the review view. Each one opens a fresh connection, calls the core and
 //! maps the result; the rules live in the core crate. Restore, pin, archive
 //! and metadata edits are user actions and are not gated by the publish
@@ -8,12 +8,12 @@ use std::path::PathBuf;
 
 use tauri::{AppHandle, State};
 
-use claudette::agent_mcp::documents::{DocumentChange, DocumentChangeKind};
-use claudette::db::Database;
-use claudette::documents::error::DocumentError;
-use claudette::documents::export::{ExportedDocument, clear_temp_dir, export_dir};
-use claudette::documents::store::DocumentStore;
-use claudette::model::{
+use owlroom::agent_mcp::documents::{DocumentChange, DocumentChangeKind};
+use owlroom::db::Database;
+use owlroom::documents::error::DocumentError;
+use owlroom::documents::export::{ExportedDocument, clear_temp_dir, export_dir};
+use owlroom::documents::store::DocumentStore;
+use owlroom::model::{
     DecisionFilter, DiffKind, Document, DocumentAcceptResult, DocumentDecision, DocumentDiff,
     DocumentFacets, DocumentMetaResult, DocumentMetaUpdate, DocumentSearch, DocumentSearchHit,
     DocumentVersion, DocumentVersionContent, DocumentWriteResult,
@@ -320,19 +320,19 @@ pub fn spawn_startup_sweep(
                     let store = DocumentStore::open_default(&db);
                     match store.sweep_orphans() {
                         Ok(0) => {}
-                        Ok(n) => tracing::info!(target: "claudette::documents", removed = n, "swept orphaned document files"),
-                        Err(e) => tracing::warn!(target: "claudette::documents", error = %e, "orphaned document sweep failed"),
+                        Ok(n) => tracing::info!(target: "owlroom::documents", removed = n, "swept orphaned document files"),
+                        Err(e) => tracing::warn!(target: "owlroom::documents", error = %e, "orphaned document sweep failed"),
                     }
                     match store.index_pending_decisions() {
                         Ok(o) if o.indexed == 0 && o.failed == 0 => {}
-                        Ok(o) => tracing::info!(target: "claudette::documents", indexed = o.indexed, failed = o.failed, "indexed document decisions"),
-                        Err(e) => tracing::warn!(target: "claudette::documents", error = %e, "indexing document decisions failed"),
+                        Ok(o) => tracing::info!(target: "owlroom::documents", indexed = o.indexed, failed = o.failed, "indexed document decisions"),
+                        Err(e) => tracing::warn!(target: "owlroom::documents", error = %e, "indexing document decisions failed"),
                     }
                 }
-                Err(e) => tracing::warn!(target: "claudette::documents", error = %e, "orphaned document sweep could not open the database"),
+                Err(e) => tracing::warn!(target: "owlroom::documents", error = %e, "orphaned document sweep could not open the database"),
             }
             if let Err(e) = clear_temp_dir(&export_dir()) {
-                tracing::warn!(target: "claudette::documents", error = %e, "could not clear exported files");
+                tracing::warn!(target: "owlroom::documents", error = %e, "could not clear exported files");
             }
         })
         .await;
@@ -342,7 +342,7 @@ pub fn spawn_startup_sweep(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::model::{
+    use owlroom::model::{
         DocumentAuthor, DocumentEdit, DocumentSource, NewDocument, WriteOrigin, WriteSource,
     };
 
@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn restore_is_a_user_authored_restore_version_with_one_restored_change() {
         let dir = tempfile::tempdir().unwrap();
-        let db = Database::open(&dir.path().join("claudette.db")).unwrap();
+        let db = Database::open(&dir.path().join("owlroom.db")).unwrap();
         let store = DocumentStore::new(&db, dir.path().join("documents"));
         let created = store
             .create(
@@ -416,7 +416,7 @@ mod tests {
     #[test]
     fn accept_announces_both_documents() {
         let dir = tempfile::tempdir().unwrap();
-        let db = Database::open(&dir.path().join("claudette.db")).unwrap();
+        let db = Database::open(&dir.path().join("owlroom.db")).unwrap();
         let store = DocumentStore::new(&db, dir.path().join("documents"));
         let create = |title: &str| {
             store

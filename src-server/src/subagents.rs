@@ -1,10 +1,10 @@
 use crate::ws::{PendingPermission, ServerState};
-use claudette::agent::{
+use owlroom::agent::{
     AgentEvent, ChildControlReplay, ControlRequestInner, StreamEvent, is_codex_approval_tool_name,
     strip_subagent_run_id, subagent_model, subagent_tracking::SubagentTracker,
 };
-use claudette::chat::build_permission_response;
-use claudette::db::Database;
+use owlroom::chat::build_permission_response;
+use owlroom::db::Database;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -68,8 +68,8 @@ pub(crate) async fn stop_agent_background_task(
         None,
     );
     if let Ok(Some(tab)) = db.get_terminal_tab_by_agent_task(chat_session_id, task_id) {
-        let event = claudette::agent::background::AgentBackgroundTaskEvent {
-            kind: claudette::agent::background::AgentBackgroundTaskEventKind::Status,
+        let event = owlroom::agent::background::AgentBackgroundTaskEvent {
+            kind: owlroom::agent::background::AgentBackgroundTaskEventKind::Status,
             workspace_id: tab.workspace_id.clone(),
             chat_session_id: chat_session_id.to_string(),
             tab,
@@ -107,7 +107,7 @@ pub async fn route_control_request(
     } = request
     else {
         tracing::warn!(
-            target: "claudette::ws",
+            target: "owlroom::ws",
             chat_session_id = %chat_session_id,
             request_id = %request_id,
             "ignoring unhandled control_request subtype"
@@ -130,7 +130,7 @@ pub async fn route_control_request(
                 .is_none_or(|ps| ps.pid() != owner)
         {
             tracing::warn!(
-                target: "claudette::ws",
+                target: "owlroom::ws",
                 chat_session_id = %chat_session_id,
                 request_id = %request_id,
                 tool_name = %tool_name,
@@ -171,7 +171,7 @@ pub async fn route_control_request(
                 permission_response = session.persistent_session.clone().map(|ps| (ps, response));
                 if permission_response.is_none() {
                     tracing::warn!(
-                        target: "claudette::ws",
+                        target: "owlroom::ws",
                         chat_session_id = %chat_session_id,
                         request_id = %request_id,
                         tool_name = %tool_name,
@@ -183,7 +183,7 @@ pub async fn route_control_request(
             emit_prompt = true;
         } else {
             tracing::warn!(
-                target: "claudette::ws",
+                target: "owlroom::ws",
                 chat_session_id = %chat_session_id,
                 request_id = %request_id,
                 tool_name = %tool_name,
@@ -209,7 +209,7 @@ pub async fn route_control_request(
         && let Err(e) = ps.send_control_response(request_id, response).await
     {
         tracing::warn!(
-            target: "claudette::ws",
+            target: "owlroom::ws",
             chat_session_id = %chat_session_id,
             tool_name = %tool_name,
             error = %e,
@@ -296,7 +296,7 @@ fn persist(
     state: &ServerState,
     session: &str,
     generation: i64,
-    update: &claudette::agent::SubagentRunUpdate,
+    update: &owlroom::agent::SubagentRunUpdate,
 ) {
     match Database::open(&state.db_path)
         .and_then(|db| db.observe_subagent(session, generation, update))

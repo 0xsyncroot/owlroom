@@ -3,9 +3,9 @@
 //! else the default backend, else one inferred from the model; the Claude
 //! CLI when alternative backends are off), read from the database only.
 
-use claudette::agent_backend::{AgentBackendKind, AgentBackendRuntimeHarness};
-use claudette::db::Database;
-use claudette::factory::session_identity::AgentIdentity;
+use owlroom::agent_backend::{AgentBackendKind, AgentBackendRuntimeHarness};
+use owlroom::db::Database;
+use owlroom::factory::session_identity::AgentIdentity;
 
 use super::codex_gate::{alternative_backends_enabled, is_always_on_alt_backend};
 use super::runtime_dispatch::{resolve_backend_request_defaults, select_runtime_backend};

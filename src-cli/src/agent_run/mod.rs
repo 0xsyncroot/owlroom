@@ -1,8 +1,8 @@
-//! `claudette agent run` and `claudette agent report`.
+//! `owlroom agent run` and `owlroom agent report`.
 //!
 //! `run` wraps a command as a tracked child run of the chat whose agent
 //! started it: it registers the run with the GUI (`child_run.start`), runs
-//! the command with `CLAUDETTE_CHILD_RUN_ID` set, passes stdout and stderr
+//! the command with `OWLROOM_CHILD_RUN_ID` set, passes stdout and stderr
 //! through byte for byte while copying them into a capped log, honours a
 //! stop request from the GUI, and reports the exit status
 //! (`child_run.finish`).
@@ -10,7 +10,7 @@
 //! Whenever tracking is unavailable (no chat identity in the environment,
 //! GUI not running, any `child_run.start` failure such as an older GUI) the
 //! launcher degrades to a plain exec with no output of its own: same stdio,
-//! same exit code. Claudette being unavailable never fails the command.
+//! same exit code. Owlroom being unavailable never fails the command.
 //!
 //! The run's `pid` is the launcher's own: the GUI marks a run `lost` once
 //! its pid dies, and only the launcher can still finish the run after the
@@ -38,7 +38,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use claudette::child_run::{
+use owlroom::child_run::{
     ENV_CHAT_SESSION_ID, ENV_CHILD_AUTH, MAX_COMMAND_CHARS, MAX_HARNESS_CHARS, MAX_NAME_CHARS,
     MAX_SUMMARY_CHARS,
 };
@@ -52,7 +52,7 @@ use tail_log::TailLog;
 
 /// Set on the wrapped command: the id of its run, which `agent report`
 /// defaults to.
-pub const ENV_CHILD_RUN_ID: &str = "CLAUDETTE_CHILD_RUN_ID";
+pub const ENV_CHILD_RUN_ID: &str = "OWLROOM_CHILD_RUN_ID";
 
 /// Log size cap; the newest output is kept.
 const LOG_CAP_BYTES: u64 = 16 * 1024 * 1024;
@@ -97,10 +97,10 @@ struct Started {
     log_path: String,
 }
 
-/// `claudette agent run [--name N] -- <argv…>`. Returns the exit code.
+/// `owlroom agent run [--name N] -- <argv…>`. Returns the exit code.
 pub async fn run(name: Option<String>, argv: Vec<String>) -> i32 {
     if argv.is_empty() {
-        eprintln!("claudette: agent run: missing command");
+        eprintln!("owlroom: agent run: missing command");
         return 2;
     }
     let Some(identity) = Identity::from_env() else {
@@ -125,7 +125,7 @@ pub async fn run(name: Option<String>, argv: Vec<String>) -> i32 {
     tracked(&info, &identity, &started, &argv).await
 }
 
-/// `claudette agent report [--id ID] <summary>`. A quiet no-op outside a
+/// `owlroom agent report [--id ID] <summary>`. A quiet no-op outside a
 /// tracked context (no chat identity, no run id, GUI not running); a call
 /// the GUI rejects is noted on stderr. Always exits 0 so a script's
 /// reporting never fails the script.
@@ -144,7 +144,7 @@ pub async fn report(id: Option<String>, summary: &str) -> i32 {
     };
     let params = update_params(&identity.child_auth, &id, summary);
     if let Err(e) = call(&info, "child_run.update", params).await {
-        eprintln!("claudette: agent report not recorded: {e}");
+        eprintln!("owlroom: agent report not recorded: {e}");
     }
     0
 }
@@ -219,13 +219,13 @@ async fn stop_requested(info: &AppInfo, identity: &Identity, run_id: &str) -> bo
 }
 
 fn report_spawn_failure(program: &str, err: &std::io::Error) -> i32 {
-    eprintln!("claudette: {program}: {err}");
+    eprintln!("owlroom: {program}: {err}");
     platform::spawn_failure_code(err)
 }
 
 /// Run `argv` exactly as a shell would, with no tracking.
 async fn degrade(argv: &[String]) -> i32 {
-    let mut cmd = claudette::process::std_command(resolve::program_for(&argv[0]));
+    let mut cmd = owlroom::process::std_command(resolve::program_for(&argv[0]));
     cmd.args(&argv[1..]);
     #[cfg(unix)]
     {
@@ -266,7 +266,7 @@ async fn tracked(info: &AppInfo, identity: &Identity, started: &Started, argv: &
     // kill the launcher and leave its child unreported.
     let mut signals = platform::Signals::install();
 
-    let mut cmd = claudette::process::std_command(resolve::program_for(&argv[0]));
+    let mut cmd = owlroom::process::std_command(resolve::program_for(&argv[0]));
     cmd.args(&argv[1..])
         .env(ENV_CHILD_RUN_ID, &started.id)
         .stdin(Stdio::inherit())

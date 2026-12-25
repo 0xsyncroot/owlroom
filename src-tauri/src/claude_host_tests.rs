@@ -106,7 +106,7 @@ async fn an_explicit_choice_reaches_the_cli() {
     assert!(plan.settings.plan_mode);
     assert_eq!(
         plan.permission(),
-        Some(claudette::permissions::tools_for_level("readonly"))
+        Some(owlroom::permissions::tools_for_level("readonly"))
     );
     let args = args(plan).await;
     assert!(

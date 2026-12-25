@@ -1,9 +1,9 @@
-//! Local IPC server the running GUI exposes for the `claudette` CLI.
+//! Local IPC server the running GUI exposes for the `owlroom` CLI.
 //!
-//! Mirrors [`claudette::agent_mcp::bridge`] in shape: a long-running
+//! Mirrors [`owlroom::agent_mcp::bridge`] in shape: a long-running
 //! `interprocess` listener bound to a Unix domain socket (or Windows
 //! named pipe), line-delimited JSON-RPC-inspired framing (see
-//! [`claudette::rpc`] — request/response shapes match JSON-RPC 2.0 but
+//! [`owlroom::rpc`] — request/response shapes match JSON-RPC 2.0 but
 //! intentionally omit the `"jsonrpc": "2.0"` discriminator), and a
 //! per-connection task that authenticates via a shared bearer token
 //! before dispatching.
@@ -15,7 +15,7 @@
 //! permissions, not the token.
 //!
 //! Method dispatch lives in [`dispatch`]; each method maps to a handler
-//! that calls into [`claudette::ops`] (or the relevant DB query for
+//! that calls into [`owlroom::ops`] (or the relevant DB query for
 //! pure-read operations). The `capabilities` method advertises the full
 //! method list so CLI users can discover available operations without
 //! out-of-band documentation.
@@ -23,21 +23,21 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use claudette::base64_encode;
-use claudette::db::Database;
-use claudette::model::{
-    AgentStatus, Attachment, AttachmentOrigin, ChatMessage, ChatRole, ChatSession,
-    CompletedTurnData,
-};
-use claudette::plugin_runtime::host_api::WorkspaceInfo;
-use claudette::rpc::{Capabilities, RpcRequest, RpcResponse};
-use claudette::scm::detect;
 use interprocess::local_socket::tokio::{Stream, prelude::*};
 #[cfg(unix)]
 use interprocess::local_socket::{GenericFilePath, ToFsName};
 #[cfg(windows)]
 use interprocess::local_socket::{GenericNamespaced, ToNsName};
 use interprocess::local_socket::{ListenerOptions, Name};
+use owlroom::base64_encode;
+use owlroom::db::Database;
+use owlroom::model::{
+    AgentStatus, Attachment, AttachmentOrigin, ChatMessage, ChatRole, ChatSession,
+    CompletedTurnData,
+};
+use owlroom::plugin_runtime::host_api::WorkspaceInfo;
+use owlroom::rpc::{Capabilities, RpcRequest, RpcResponse};
+use owlroom::scm::detect;
 use rand::RngCore;
 use serde::Serialize;
 use serde_json::json;
@@ -51,9 +51,9 @@ use crate::ipc_documents::Caller;
 use crate::state::AppState;
 
 /// Wire-protocol identifier sent in the `capabilities` response. Distinct
-/// from the WS server's `"claudette-ws"` so a single client can detect
+/// from the WS server's `"owlroom-ws"` so a single client can detect
 /// which surface it's talking to.
-const PROTOCOL_NAME: &str = "claudette-ipc";
+const PROTOCOL_NAME: &str = "owlroom-ipc";
 /// Bumps when the IPC wire format changes in a backwards-incompatible way.
 const PROTOCOL_VERSION: u32 = 1;
 
@@ -207,7 +207,7 @@ impl IpcServer {
             use std::os::unix::fs::PermissionsExt;
             if let Err(e) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)) {
                 tracing::warn!(
-                    target: "claudette::ipc",
+                    target: "owlroom::ipc",
                     path = %path.display(),
                     error = %e,
                     "chmod 0600 failed"
@@ -253,7 +253,7 @@ fn generate_token() -> String {
 }
 
 /// Decide the socket address. Unix: short file under
-/// `${TMPDIR}/cclt-<uid>/` — `claudette-cli` would push past macOS's
+/// `${TMPDIR}/cclt-<uid>/` — `owlroom-cli` would push past macOS's
 /// 104-byte `sun_path` limit when TMPDIR is the long
 /// `/var/folders/.../T/` form, so a terse directory + 8-char id is used.
 /// The uid suffix scopes the directory to a single user even when
@@ -286,7 +286,7 @@ fn make_socket_address(app_uuid: &str) -> Result<(String, Option<PathBuf>), Stri
     }
     #[cfg(windows)]
     {
-        let name = format!("claudette-cli-{app_uuid}");
+        let name = format!("owlroom-cli-{app_uuid}");
         Ok((name, None))
     }
 }
@@ -444,7 +444,7 @@ struct TokenedRequest {
     request: RpcRequest,
 }
 
-/// Method router. Each arm calls into `claudette::ops` (or a direct DB
+/// Method router. Each arm calls into `owlroom::ops` (or a direct DB
 /// query for pure-read operations) and returns an `RpcResponse`. Any
 /// unknown method returns an error that the client surfaces as-is.
 async fn dispatch(app: &AppHandle, req: RpcRequest) -> RpcResponse {
@@ -503,7 +503,7 @@ async fn dispatch_method(
         "list_workspaces" => with_db(app, |db| {
             let mut all = db.list_workspaces().map_err(|e| e.to_string())?;
             all.iter_mut()
-                .for_each(claudette::workspace_sync::show_branch);
+                .for_each(owlroom::workspace_sync::show_branch);
             serde_json::to_value(all).map_err(|e| e.to_string())
         }),
         "list_chat_sessions" => handle_list_chat_sessions(app, params).await,
@@ -579,7 +579,7 @@ async fn dispatch_method(
         "list_session_additional_dirs" => {
             let sid = param_chat_session_id(params)?;
             with_db(app, |db| {
-                let dirs = claudette::session_dirs::list_session_dirs(db, &sid)?;
+                let dirs = owlroom::session_dirs::list_session_dirs(db, &sid)?;
                 serde_json::to_value(dirs).map_err(|e| e.to_string())
             })
         }
@@ -588,7 +588,7 @@ async fn dispatch_method(
             let path = string_param(params, "path")?;
             with_db(app, |db| {
                 let wt = crate::commands::session_dirs::worktree_path_for_session(db, &sid);
-                let res = claudette::session_dirs::add_session_dir(db, &sid, &path, wt.as_deref())?;
+                let res = owlroom::session_dirs::add_session_dir(db, &sid, &path, wt.as_deref())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             })
         }
@@ -598,14 +598,14 @@ async fn dispatch_method(
             with_db(app, |db| {
                 let wt = crate::commands::session_dirs::worktree_path_for_session(db, &sid);
                 let res =
-                    claudette::session_dirs::remove_session_dir(db, &sid, &path, wt.as_deref())?;
+                    owlroom::session_dirs::remove_session_dir(db, &sid, &path, wt.as_deref())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             })
         }
         "clear_session_additional_dirs" => {
             let sid = param_chat_session_id(params)?;
             with_db(app, |db| {
-                let count = claudette::session_dirs::clear_session_dirs(db, &sid)?;
+                let count = owlroom::session_dirs::clear_session_dirs(db, &sid)?;
                 serde_json::to_value(count).map_err(|e| e.to_string())
             })
         }
@@ -638,7 +638,7 @@ async fn dispatch_method(
 }
 
 /// `Capabilities.methods` is documented as a sorted list (see
-/// `claudette::rpc`). `METHODS` and the factory group are in declaration
+/// `owlroom::rpc`). `METHODS` and the factory group are in declaration
 /// order for readability, so sort here.
 pub(crate) fn capability_methods() -> Vec<String> {
     let mut m: Vec<String> = METHODS
@@ -713,9 +713,9 @@ async fn handle_create_workspace(
         input_values,
         None,
         None,
-        // `claudette batch` lets many work at the same time, each on files of
+        // `owlroom batch` lets many work at the same time, each on files of
         // its own.
-        claudette::ops::project_folder::Place::OwnCopy,
+        owlroom::ops::project_folder::Place::OwnCopy,
         false,
         None,
         app,
@@ -732,7 +732,7 @@ async fn handle_create_workspace(
 }
 
 fn param_chat_session_id(params: &serde_json::Value) -> Result<String, String> {
-    claudette::rpc::chat_session_id(params)
+    owlroom::rpc::chat_session_id(params)
         .map(String::from)
         .ok_or_else(|| "missing session_id".to_string())
 }
@@ -759,8 +759,8 @@ fn hydrate_session(
         };
         session.needs_attention = agent.needs_attention;
         session.attention_kind = agent.attention_kind.map(|k| match k {
-            crate::state::AttentionKind::Ask => claudette::model::AttentionKind::Ask,
-            crate::state::AttentionKind::Plan => claudette::model::AttentionKind::Plan,
+            crate::state::AttentionKind::Ask => owlroom::model::AttentionKind::Ask,
+            crate::state::AttentionKind::Plan => owlroom::model::AttentionKind::Plan,
         });
     }
     session
@@ -797,8 +797,8 @@ fn pending_controls_for_session(
             } else if pending.tool_name == "ExitPlanMode" {
                 PendingAgentControlKind::ExitPlanMode
             } else if pending.tool_name == "Bash"
-                || claudette::agent::is_codex_approval_tool_name(&pending.tool_name)
-                || claudette::agent::is_antigravity_acp_control_input(&pending.original_input)
+                || owlroom::agent::is_codex_approval_tool_name(&pending.tool_name)
+                || owlroom::agent::is_antigravity_acp_control_input(&pending.original_input)
             {
                 PendingAgentControlKind::Approval
             } else {
@@ -1315,7 +1315,7 @@ async fn handle_routine_update(
 ) -> Result<serde_json::Value, String> {
     let id = string_param(params, "id")?;
     let kind_raw = string_param(params, "kind")?;
-    let kind: claudette::scheduling::ScheduledTaskKind = kind_raw.parse()?;
+    let kind: owlroom::scheduling::ScheduledTaskKind = kind_raw.parse()?;
     let session_id = string_param(params, "session_id")
         .or_else(|_| string_param(params, "chat_session_id"))
         .or_else(|_| string_param(params, "session"))
@@ -1439,7 +1439,7 @@ async fn handle_routine_run(
 }
 
 /// Every agent setting the GUI's chat input bar can flip, modeled here
-/// so the IPC surface (and therefore the `claudette` CLI) can drive a
+/// so the IPC surface (and therefore the `owlroom` CLI) can drive a
 /// turn with the same fidelity as the GUI's "Send" button. Mirrors
 /// `AgentSettings` 1:1 — a new field there should grow a field here.
 #[derive(Default)]
@@ -1558,7 +1558,7 @@ async fn handle_reset_agent_session(
 }
 
 /// Refuse prompt-answering and attention-clearing IPC calls from any active
-/// factory session's shell (`caller_session_id` / `CLAUDETTE_SESSION_ID`):
+/// factory session's shell (`caller_session_id` / `OWLROOM_SESSION_ID`):
 /// - subagents (workers/fixers/reviewers) cannot self-approve or clear
 ///   attention via CLI IPC;
 /// - leads must use their audited MCP `run_respond` tool rather than bypassing
@@ -1569,19 +1569,19 @@ async fn handle_reset_agent_session(
 fn check_interaction_caller(db: &Database, params: &serde_json::Value) -> Result<(), String> {
     let caller_id = params
         .get(crate::commands::factory::ipc::CALLER_PARAM)
-        .or_else(|| params.get("CLAUDETTE_SESSION_ID"))
+        .or_else(|| params.get("OWLROOM_SESSION_ID"))
         .and_then(|v| v.as_str())
         .map(str::trim)
         .filter(|s| !s.is_empty());
     let Some(caller_id) = caller_id else {
         return Ok(());
     };
-    let info = claudette::factory::orchestration::session_info(db, caller_id)
-        .map_err(|e| e.to_string())?;
+    let info =
+        owlroom::factory::orchestration::session_info(db, caller_id).map_err(|e| e.to_string())?;
     if info
         .active_run
         .as_ref()
-        .is_some_and(|run| run.role_kind == claudette::model::RoleKind::Lead)
+        .is_some_and(|run| run.role_kind == owlroom::model::RoleKind::Lead)
     {
         return Err(
             "factory lead sessions cannot answer prompts or clear attention via raw CLI IPC; \
@@ -1727,7 +1727,7 @@ async fn handle_submit_agent_approval(
 /// helper so CLI-driven archives perform the same agent process
 /// teardown, env-watcher cleanup, and MCP supervisor shutdown the GUI
 /// does. The optional `delete_branch` payload field overrides the GUI's
-/// `git_delete_branch_on_archive` setting per-call — `claudette workspace
+/// `git_delete_branch_on_archive` setting per-call — `owlroom workspace
 /// archive --delete-branch` must work even when the GUI setting is off.
 /// Omit the field to let the GUI setting decide.
 async fn handle_archive_workspace(
@@ -1746,7 +1746,7 @@ async fn handle_archive_workspace(
 
     let state = app_state(app)?;
     let supervisor = app
-        .try_state::<Arc<claudette::mcp_supervisor::McpSupervisor>>()
+        .try_state::<Arc<owlroom::mcp_supervisor::McpSupervisor>>()
         .ok_or_else(|| "McpSupervisor not initialised".to_string())?;
 
     let out = crate::commands::workspace::archive_workspace_inner(
@@ -1785,7 +1785,7 @@ async fn handle_delete_workspaces_bulk(
 
     let state = app_state(app)?;
     let supervisor = app
-        .try_state::<Arc<claudette::mcp_supervisor::McpSupervisor>>()
+        .try_state::<Arc<owlroom::mcp_supervisor::McpSupervisor>>()
         .ok_or_else(|| "McpSupervisor not initialised".to_string())?;
 
     let result = crate::commands::workspace::delete_workspaces_bulk_inner(
@@ -1803,7 +1803,7 @@ async fn handle_delete_workspaces_bulk(
 /// `plugin.list` IPC method — snapshot of every discovered Lua plugin
 /// the running GUI knows about. The CLI uses this to populate generic
 /// `plugin invoke` tab-completion hints and to surface friendly per-kind
-/// shortcuts (`claudette pr …`) only when a matching provider is loaded.
+/// shortcuts (`owlroom pr …`) only when a matching provider is loaded.
 async fn handle_plugin_list(app: &AppHandle) -> Result<serde_json::Value, String> {
     let state = app_state(app)?;
     let registry = state.plugins.read().await;
@@ -1840,7 +1840,7 @@ async fn handle_plugin_list(app: &AppHandle) -> Result<serde_json::Value, String
 /// surface (`workspace.path`, `workspace.branch`, …) reads from
 /// [`WorkspaceInfo`].
 ///
-/// Errors propagate verbatim from [`claudette::plugin_runtime::PluginError`]
+/// Errors propagate verbatim from [`owlroom::plugin_runtime::PluginError`]
 /// — `CliNotFound`, `NeedsReconsent`, `OperationNotSupported`, etc. are
 /// already serialized via `Display`, so the CLI surfaces them unchanged.
 async fn handle_plugin_invoke(
@@ -1911,7 +1911,7 @@ async fn handle_scm_detect_provider(
         return Ok(json!({ "provider": provider, "source": "manual" }));
     }
 
-    let remote_url = claudette::git::get_remote_url(&repo_path, default_remote.as_deref())
+    let remote_url = owlroom::git::get_remote_url(&repo_path, default_remote.as_deref())
         .await
         .ok();
     let detected = if let Some(url) = remote_url {
@@ -1946,21 +1946,21 @@ fn build_workspace_info(
     Ok(WorkspaceInfo {
         id: workspace.id.clone(),
         name: workspace.name.clone(),
-        branch: claudette::workspace_sync::branch_of(&workspace),
+        branch: owlroom::workspace_sync::branch_of(&workspace),
         worktree_path: workspace
             .worktree_path
             .clone()
             .unwrap_or_else(|| repo.path.clone()),
         repo_path: repo.path,
         repo_id: Some(workspace.repository_id.clone()),
-        code_trust: Some(claudette::code_trust::for_workspace(&db, &workspace.id)),
+        code_trust: Some(owlroom::code_trust::for_workspace(&db, &workspace.id)),
     })
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use claudette::model::{Repository, Workspace, WorkspaceStatus};
+    use owlroom::model::{Repository, Workspace, WorkspaceStatus};
     use serde_json::json;
     use std::collections::HashMap;
 
@@ -1991,7 +1991,7 @@ pub(crate) mod tests {
             id: id.into(),
             repository_id: repo_id.into(),
             name: id.into(),
-            branch_name: format!("claudette/{id}"),
+            branch_name: format!("owlroom/{id}"),
             worktree_path: Some(format!("/tmp/{id}")),
             status: WorkspaceStatus::Active,
             agent_status: AgentStatus::Idle,
@@ -2001,7 +2001,7 @@ pub(crate) mod tests {
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         }
     }
 
@@ -2273,7 +2273,7 @@ pub(crate) mod tests {
             name_edited: false,
             turn_count: 0,
             sort_order: 0,
-            status: claudette::model::SessionStatus::Active,
+            status: owlroom::model::SessionStatus::Active,
             created_at: String::new(),
             archived_at: None,
             cli_invocation: None,
@@ -2294,7 +2294,7 @@ pub(crate) mod tests {
         assert!(session.needs_attention);
         assert_eq!(
             session.attention_kind,
-            Some(claudette::model::AttentionKind::Ask)
+            Some(owlroom::model::AttentionKind::Ask)
         );
     }
 
@@ -2376,11 +2376,11 @@ pub(crate) mod tests {
 
     #[test]
     fn check_interaction_caller_blocks_all_factory_sessions() {
-        use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-        use claudette::factory::recipe::default_recipe;
-        use claudette::factory::runs::{PlanRun, mark_running, plan_run};
-        use claudette::factory::state::{NewFactory, NewTask, create_task};
-        use claudette::model::{Repository, RoleKind, Workspace, WorkspaceStatus};
+        use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+        use owlroom::factory::recipe::default_recipe;
+        use owlroom::factory::runs::{PlanRun, mark_running, plan_run};
+        use owlroom::factory::state::{NewFactory, NewTask, create_task};
+        use owlroom::model::{Repository, RoleKind, Workspace, WorkspaceStatus};
 
         let db = Database::open_in_memory().unwrap();
         db.insert_repository(&Repository {
@@ -2418,7 +2418,7 @@ pub(crate) mod tests {
                 input_values: None,
                 sleeping: false,
                 in_project: false,
-                code_trust: claudette::model::CodeTrust::Trusted,
+                code_trust: owlroom::model::CodeTrust::Trusted,
             })
             .unwrap();
         }
@@ -2493,11 +2493,11 @@ pub(crate) mod tests {
         assert!(lead_err.contains("run_respond"), "{lead_err}");
         let lead_env_err = check_interaction_caller(
             &db,
-            &json!({ "session_id": "worker-s", "CLAUDETTE_SESSION_ID": "lead-s" }),
+            &json!({ "session_id": "worker-s", "OWLROOM_SESSION_ID": "lead-s" }),
         )
         .unwrap_err();
         assert!(lead_env_err.contains("run_respond"), "{lead_env_err}");
-        // Factory subagent session (via caller_session_id or CLAUDETTE_SESSION_ID): refused!
+        // Factory subagent session (via caller_session_id or OWLROOM_SESSION_ID): refused!
         assert!(
             check_interaction_caller(
                 &db,
@@ -2508,7 +2508,7 @@ pub(crate) mod tests {
         assert!(
             check_interaction_caller(
                 &db,
-                &json!({ "session_id": "worker-s", "CLAUDETTE_SESSION_ID": "worker-s" })
+                &json!({ "session_id": "worker-s", "OWLROOM_SESSION_ID": "worker-s" })
             )
             .is_err()
         );

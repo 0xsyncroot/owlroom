@@ -96,7 +96,7 @@ pub enum AccountUsageProvider {
 // The ClaudeCodeUsage shape from `anthropic_oauth` is still consumed by
 // the Usage panel's Claude card (plan tier, extra usage) through
 // `get_claude_code_usage`. Re-export the types it uses at the
-// module root so existing callers can keep `claudette::usage::{...}`
+// module root so existing callers can keep `owlroom::usage::{...}`
 // imports unchanged through the refactor.
 pub use anthropic_oauth::{
     ClaudeCodeUsage, CredentialFile, ExtraUsage, NamedUsageLimit, OAuthCredentials,

@@ -1,14 +1,14 @@
 //! Tauri command for reading agent-managed files (plans, memory, …).
 //!
-//! Thin wrapper over the [`claudette::agent_files`] allow-list. The heavy
+//! Thin wrapper over the [`owlroom::agent_files`] allow-list. The heavy
 //! lifting — canonicalization, component-wise root matching, symlink-escape
 //! rejection — lives in the library crate; this command just bridges it to
 //! the frontend file viewer.
 
 use std::path::Path;
 
-use claudette::agent_files::classify_agent_file;
-use claudette::file_expand;
+use owlroom::agent_files::classify_agent_file;
+use owlroom::file_expand;
 
 use super::files::FileContent;
 
@@ -21,7 +21,7 @@ const MAX_AGENT_FILE_SIZE: usize = 10 * 1024 * 1024;
 /// read-only Monaco viewer.
 ///
 /// `path` must resolve, after canonicalization, to a file under one of the
-/// allow-listed agent directories (see [`claudette::agent_files`]). Any
+/// allow-listed agent directories (see [`owlroom::agent_files`]). Any
 /// other absolute path is rejected — this is a narrow, separately
 /// allow-listed route and does **not** relax the worktree file-read
 /// boundary enforced by `normalize_relative_path`.

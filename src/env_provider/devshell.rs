@@ -3,7 +3,7 @@
 //! When a workspace has a Nix flake (or legacy `shell.nix`) and the
 //! `env-nix-devshell` provider is enabled, the integrated terminal is
 //! spawned as plain `nix develop` so it lands inside *that workspace's*
-//! devshell — rather than inheriting whichever devshell the Claudette
+//! devshell — rather than inheriting whichever devshell the Owlroom
 //! process itself happens to be running in. See issue #915.
 //!
 //! Crucially the terminal runs `nix develop` with **no `--command`**, so

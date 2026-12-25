@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 /** Which layer a value came from: the user's own setting, the repository's
- *  `.claudette.json`, or the built-in default. */
+ *  `.owlroom.json`, or the built-in default. */
 export type ReviewSettingSource = "settings" | "repo" | "default";
 
 export interface ReviewPromptSetting {

@@ -1,5 +1,5 @@
 #[cfg(target_os = "windows")]
-use claudette::process::CommandWindowExt as _;
+use owlroom::process::CommandWindowExt as _;
 #[cfg(target_os = "macos")]
 use std::process::Stdio;
 
@@ -11,7 +11,7 @@ use super::model::{AppCategory, AppEntry, DetectedApp};
 /// Launch an app using macOS `open -a` command.
 #[cfg(target_os = "macos")]
 async fn open_macos_app(app_name: &str, target_path: &str) -> Result<(), String> {
-    claudette::process::command("open")
+    owlroom::process::command("open")
         .args(["-a", app_name, target_path])
         .spawn()
         .map(crate::commands::settings::spawn_tokio_and_reap)
@@ -57,7 +57,7 @@ end run"#
         other => return Err(format!("No AppleScript handler for app '{other}'")),
     };
 
-    claudette::process::command("osascript")
+    owlroom::process::command("osascript")
         .arg("-e")
         .arg(script)
         .arg("--")
@@ -141,7 +141,7 @@ end run"#,
         )
     };
 
-    claudette::process::command("osascript")
+    owlroom::process::command("osascript")
         .arg("-e")
         .arg(script)
         .arg("--")
@@ -201,7 +201,7 @@ async fn open_in_terminal(
         .ok_or_else(|| format!("Terminal '{}' not found in config", terminal.id))?;
 
     // Build: terminal_binary [terminal_open_args with {} -> path] [exec_separator] editor_binary [editor_open_args]
-    let mut cmd = claudette::process::command(&terminal.detected_path);
+    let mut cmd = owlroom::process::command(&terminal.detected_path);
     #[cfg(target_os = "windows")]
     cmd.new_console_window();
 
@@ -257,7 +257,7 @@ pub(crate) async fn open_workspace_in_app_inner(
 
     #[cfg(target_os = "macos")]
     if entry.open_args.first().is_some_and(|a| a == "__open__") {
-        claudette::process::command("open")
+        owlroom::process::command("open")
             .arg(worktree_path)
             .spawn()
             .map(crate::commands::settings::spawn_tokio_and_reap)
@@ -305,7 +305,7 @@ pub(crate) async fn open_workspace_in_app_inner(
         .map(|a| a.replace("{}", worktree_path))
         .collect();
 
-    let mut cmd = claudette::process::command(&detected.detected_path);
+    let mut cmd = owlroom::process::command(&detected.detected_path);
     // Windows console terminals (cmd.exe, powershell.exe, pwsh.exe)
     // need a fresh, visible console of their own. The process helper
     // suppresses console allocation by default for everything else.

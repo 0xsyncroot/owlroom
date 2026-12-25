@@ -1,5 +1,5 @@
 //! The supervisor's pass over member prompts the lead left unanswered
-//! (`claudette::factory::prompt_escalation`): each due prompt still pending
+//! (`owlroom::factory::prompt_escalation`): each due prompt still pending
 //! on its session is claimed (one `prompt_escalated` note per
 //! `(run_id, request_id)`), then the owner is notified once.
 //!
@@ -9,8 +9,8 @@
 
 use chrono::{DateTime, Utc};
 
-use claudette::factory::prompt_escalation as pe;
-use claudette::model::FactoryStatus;
+use owlroom::factory::prompt_escalation as pe;
+use owlroom::model::FactoryStatus;
 
 use super::host::Host;
 use super::orchestrator::{OrchResult, db_ok, open};
@@ -54,7 +54,7 @@ pub(crate) async fn watch(host: &Host, now: DateTime<Utc>) -> OrchResult<()> {
                     host.notify_prompt_escalated(ws, &item.prompt.kind);
                 }
                 tracing::info!(
-                    target: "claudette::factory",
+                    target: "owlroom::factory",
                     run_id = %item.run.id,
                     key = %item.prompt.key,
                     "member prompt escalated to the owner"
@@ -63,7 +63,7 @@ pub(crate) async fn watch(host: &Host, now: DateTime<Utc>) -> OrchResult<()> {
             Ok(false) => {}
             // One prompt's failure must not skip the rest.
             Err(e) => tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 run_id = %item.run.id,
                 error = %e,
                 "could not escalate a member prompt"

@@ -1,5 +1,5 @@
 //! Glue between the chat stream loop and per-turn usage attribution
-//! (`claudette::usage::turn_attribution`). Gathers inputs, writes the row,
+//! (`owlroom::usage::turn_attribution`). Gathers inputs, writes the row,
 //! announces it. The rules live in the core crate.
 
 use std::collections::HashMap;
@@ -8,11 +8,11 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
 
-use claudette::agent::{AgentEvent, AgentSettings};
-use claudette::agent_backend::AgentBackendRuntimeHarness;
-use claudette::db::Database;
-use claudette::model::TurnUsage;
-use claudette::usage::turn_attribution::{
+use owlroom::agent::{AgentEvent, AgentSettings};
+use owlroom::agent_backend::AgentBackendRuntimeHarness;
+use owlroom::db::Database;
+use owlroom::model::TurnUsage;
+use owlroom::usage::turn_attribution::{
     PendingTurnUsage, TurnAttributionContext, TurnUsageRecorder,
 };
 use tauri::{AppHandle, Emitter};
@@ -51,7 +51,7 @@ impl TurnUsageTracker {
         Self::from_context(ctx)
     }
 
-    /// A tracker for a turn the agent runs on a process Claudette already
+    /// A tracker for a turn the agent runs on a process Owlroom already
     /// started, outside `send_chat_message`: a background-task completion
     /// turn or a Claude Remote Control turn. It uses the settings that last
     /// launched or sent into the session; with none remembered (not expected:
@@ -207,7 +207,7 @@ fn announce<E: std::fmt::Display>(
         }),
         Ok(None) => {}
         Err(e) => tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             chat_session_id = %chat_session_id,
             error = %e,
             "failed to record turn usage"
@@ -218,7 +218,7 @@ fn announce<E: std::fmt::Display>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::agent::StreamEvent;
+    use owlroom::agent::StreamEvent;
 
     /// One event through the tracker, then its write (if any) inline, as
     /// the loop does after the forward.
@@ -233,8 +233,8 @@ mod tests {
             write.run(path, emit);
         }
     }
-    use claudette::agent_backend::{AgentBackendKind, AgentBackendRuntimeHarness};
-    use claudette::model::{
+    use owlroom::agent_backend::{AgentBackendKind, AgentBackendRuntimeHarness};
+    use owlroom::model::{
         AgentStatus, ChatMessage, ChatRole, Repository, Workspace, WorkspaceStatus,
     };
 
@@ -267,7 +267,7 @@ mod tests {
     /// default chat session. Returns the dir guard, path and session id.
     fn db_with_message() -> (tempfile::TempDir, std::path::PathBuf, String) {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         let db = Database::open(&path).unwrap();
         db.insert_repository(&Repository {
             id: "r1".into(),
@@ -293,7 +293,7 @@ mod tests {
             id: "w1".into(),
             repository_id: "r1".into(),
             name: "w1".into(),
-            branch_name: "claudette/w1".into(),
+            branch_name: "owlroom/w1".into(),
             worktree_path: Some("/tmp/w1".into()),
             status: WorkspaceStatus::Active,
             agent_status: AgentStatus::Idle,
@@ -303,7 +303,7 @@ mod tests {
             input_values: None,
             sleeping: false,
             in_project: false,
-            code_trust: claudette::model::CodeTrust::Trusted,
+            code_trust: owlroom::model::CodeTrust::Trusted,
         })
         .unwrap();
         let session = db.default_session_id_for_workspace("w1").unwrap().unwrap();
@@ -375,8 +375,8 @@ mod tests {
         c.model = Some("gpt-5.4".into());
         let mut tracker = TurnUsageTracker::from_context(c);
         let delta = AgentEvent::Stream(StreamEvent::Stream {
-            event: claudette::agent::InnerStreamEvent::MessageDelta {
-                usage: Some(claudette::agent::TokenUsage {
+            event: owlroom::agent::InnerStreamEvent::MessageDelta {
+                usage: Some(owlroom::agent::TokenUsage {
                     total_tokens: None,
                     input_tokens: 1_000,
                     output_tokens: 100,
@@ -428,7 +428,7 @@ mod tests {
     #[test]
     fn a_failed_write_emits_nothing() {
         let dir = tempfile::tempdir().unwrap();
-        let bad_path = dir.path().join("missing-dir").join("claudette.db");
+        let bad_path = dir.path().join("missing-dir").join("owlroom.db");
         let mut tracker = TurnUsageTracker::from_context(ctx("s1"));
         let mut emits = 0;
         record(&mut tracker, &bad_path, &result(), Some("m1"), |_| {

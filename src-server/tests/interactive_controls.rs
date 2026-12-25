@@ -11,17 +11,17 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
-use claudette::plugin_runtime::PluginRegistry;
-use claudette_server::handler::{
+use owlroom::plugin_runtime::PluginRegistry;
+use owlroom_server::handler::{
     ApprovalKind, handle_steer_queued_chat_message, handle_submit_agent_answer,
     handle_submit_approval,
 };
-use claudette_server::ws::{AgentSessionState, PendingPermission, ServerState};
+use owlroom_server::ws::{AgentSessionState, PendingPermission, ServerState};
 
 async fn make_state() -> Arc<ServerState> {
     let temp = tempfile::tempdir().unwrap();
     let db_path = temp.path().join("test.db");
-    let _ = claudette::db::Database::open(&db_path).unwrap();
+    let _ = owlroom::db::Database::open(&db_path).unwrap();
     let worktree_base = temp.path().join("workspaces");
     std::fs::create_dir_all(&worktree_base).unwrap();
     let plugins = PluginRegistry::discover(temp.path());
@@ -255,8 +255,8 @@ async fn assert_no_extra_stdin_line(reader: &mut tokio::io::BufReader<tokio::io:
 
 #[tokio::test]
 async fn idle_subagent_bash_in_full_mode_sends_single_clean_allow_response() {
-    use claudette::agent::{AgentEvent, PersistentSession, parse_stream_line};
-    use claudette_server::subagents::observe_process;
+    use owlroom::agent::{AgentEvent, PersistentSession, parse_stream_line};
+    use owlroom_server::subagents::observe_process;
 
     let state = std::sync::Arc::new(make_state().await);
     let (ps, stdin_reader, in_tx) = PersistentSession::new_in_memory_for_test(4242);
@@ -310,9 +310,9 @@ async fn idle_subagent_bash_in_full_mode_sends_single_clean_allow_response() {
 
 #[tokio::test]
 async fn idle_subagent_ask_user_question_registers_child_control_and_unblocks_on_answer() {
-    use claudette::agent::{AgentEvent, PersistentSession, parse_stream_line};
-    use claudette_server::snapshot::pending_controls_for_session;
-    use claudette_server::subagents::observe_process;
+    use owlroom::agent::{AgentEvent, PersistentSession, parse_stream_line};
+    use owlroom_server::snapshot::pending_controls_for_session;
+    use owlroom_server::subagents::observe_process;
 
     let state = std::sync::Arc::new(make_state().await);
     let mut ws_events = state.events.subscribe();
@@ -412,9 +412,9 @@ async fn idle_subagent_ask_user_question_registers_child_control_and_unblocks_on
 
 #[tokio::test]
 async fn hosted_turn_and_post_turn_idle_requests_each_receive_exactly_one_response() {
-    use claudette::agent::{AgentEvent, PersistentSession, parse_stream_line};
-    use claudette_server::handler::{TurnBridgeContext, spawn_turn_event_bridge};
-    use claudette_server::subagents::observe_process;
+    use owlroom::agent::{AgentEvent, PersistentSession, parse_stream_line};
+    use owlroom_server::handler::{TurnBridgeContext, spawn_turn_event_bridge};
+    use owlroom_server::subagents::observe_process;
 
     let state = std::sync::Arc::new(make_state().await);
     let (ps, stdin_reader, in_tx) = PersistentSession::new_in_memory_for_test(4244);
@@ -523,15 +523,15 @@ async fn hosted_turn_and_post_turn_idle_requests_each_receive_exactly_one_respon
 /// to post while the parent is idle is refused, its reads still run.
 #[tokio::test]
 async fn idle_review_posts_are_refused_without_a_prompt() {
-    use claudette::agent::{AgentEvent, PersistentSession, parse_stream_line};
-    use claudette_server::subagents::observe_process;
+    use owlroom::agent::{AgentEvent, PersistentSession, parse_stream_line};
+    use owlroom_server::subagents::observe_process;
 
     let state = make_state().await;
     let (ps, stdin_reader, in_tx) = PersistentSession::new_in_memory_for_test(4250);
     let (rx, replay) = (ps.subscribe(), ps.child_control_replay());
     let mut session = session_empty("ws-1");
     session.persistent_session = Some(Arc::new(ps));
-    session.session_allowed_tools = claudette::permissions::tools_for_level("review");
+    session.session_allowed_tools = owlroom::permissions::tools_for_level("review");
     state.agents.write().await.insert("chat-r".into(), session);
     observe_process(
         Arc::clone(&state),

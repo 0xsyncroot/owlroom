@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
-use claudette::db::Database;
-use claudette::model::RoleKind;
+use owlroom::db::Database;
+use owlroom::model::RoleKind;
 
 use crate::state::AppState;
 use crate::tray::NotificationEvent;
@@ -69,7 +69,7 @@ pub(crate) fn should_suppress_session_notification_in(
         Ok(runs) => runs.first().is_some_and(|r| is_subagent_role(r.role_kind)),
         Err(e) => {
             tracing::warn!(
-                target: "claudette::factory",
+                target: "owlroom::factory",
                 chat_session_id,
                 error = %e,
                 "could not check factory session notification policy"
@@ -264,10 +264,10 @@ pub(crate) fn notify_factory_completed(app: &AppHandle, factory_id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claudette::factory::lead::{NewLeadRun, create_factory_with_lead};
-    use claudette::factory::runs::{PlanRun, RunOutcome, mark_running, plan_run, settle_run};
-    use claudette::factory::state::{NewFactory, NewTask, create_task};
-    use claudette::model::{
+    use owlroom::factory::lead::{NewLeadRun, create_factory_with_lead};
+    use owlroom::factory::runs::{PlanRun, RunOutcome, mark_running, plan_run, settle_run};
+    use owlroom::factory::state::{NewFactory, NewTask, create_task};
+    use owlroom::model::{
         AgentStatus, Recipe, RecipeAgent, RecipeRole, Repository, Workspace, WorkspaceStatus,
     };
 
@@ -334,7 +334,7 @@ mod tests {
                 input_values: None,
                 sleeping: false,
                 in_project: false,
-                code_trust: claudette::model::CodeTrust::Trusted,
+                code_trust: owlroom::model::CodeTrust::Trusted,
             })
             .unwrap();
         }
@@ -525,7 +525,7 @@ mod tests {
     #[test]
     fn worker_workspace_sound_suppressed_by_default_and_honors_opt_in() {
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("claudette.db");
+        let db_path = dir.path().join("owlroom.db");
         let db = Database::open(&db_path).unwrap();
         assert!(should_suppress_worker_workspace_sound(&db_path));
 

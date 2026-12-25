@@ -316,7 +316,7 @@ impl FileWatcher {
                     // (permission denied, OS watch limit) are louder.
                     if !is_path_not_found(&err) {
                         tracing::warn!(
-                            target: "claudette::file-watcher",
+                            target: "owlroom::file-watcher",
                             path = %path.display(),
                             error = %err,
                             "failed to watch path"

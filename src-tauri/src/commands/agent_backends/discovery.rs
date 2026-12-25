@@ -13,13 +13,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use claudette::agent::{
+use owlroom::agent::{
     AcpDialect, AcpSession, AcpSessionOptions, AntigravityAcpOptions, AntigravityAcpSession,
     CodexAppServerOptions, CodexAppServerSession, apply_antigravity_acp_env,
     parse_agy_model_listing, resolve_agy_path, resolve_codex_path, stop_agent_graceful,
 };
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendKind, AgentBackendModel};
-use claudette::plugin::load_secure_secret;
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendKind, AgentBackendModel};
+use owlroom::plugin::load_secure_secret;
 use serde_json::Value;
 
 use super::config::{BackendStatus, SECRET_BUCKET};
@@ -268,7 +268,7 @@ async fn discover_codex_native_models(
 
 pub(super) fn codex_native_models_from_app_server(
     backend: &AgentBackendConfig,
-    models: Vec<claudette::agent::codex_app_server::CodexAppServerModel>,
+    models: Vec<owlroom::agent::codex_app_server::CodexAppServerModel>,
     catalog_models: &[AgentBackendModel],
 ) -> Vec<AgentBackendModel> {
     let mut seen = HashSet::new();
@@ -317,7 +317,7 @@ fn models_backend_default_rank(
 }
 
 pub(super) fn ensure_codex_native_authenticated(
-    account: &claudette::agent::codex_app_server::CodexAppServerAccountStatus,
+    account: &owlroom::agent::codex_app_server::CodexAppServerAccountStatus,
 ) -> Result<(), String> {
     if account.authenticated {
         Ok(())
@@ -373,18 +373,18 @@ pub(super) async fn codex_login_status() -> Result<String, String> {
 }
 
 pub(super) fn codex_cli_command(program: impl AsRef<std::ffi::OsStr>) -> tokio::process::Command {
-    let mut command = claudette::process::command(program);
-    claudette::process::sanitize_codex_subprocess_env(&mut command);
-    command.env("PATH", claudette::env::enriched_path());
+    let mut command = owlroom::process::command(program);
+    owlroom::process::sanitize_codex_subprocess_env(&mut command);
+    command.env("PATH", owlroom::env::enriched_path());
     command
 }
 
 pub(super) fn agy_cli_command(program: impl AsRef<std::ffi::OsStr>) -> tokio::process::Command {
-    let mut command = claudette::process::command(program);
-    command.env("PATH", claudette::env::enriched_path());
+    let mut command = owlroom::process::command(program);
+    command.env("PATH", owlroom::env::enriched_path());
     apply_antigravity_acp_env(
         &mut command,
-        claudette::agent::antigravity_acp::agy_uses_api_key(dirs::home_dir().as_deref()),
+        owlroom::agent::antigravity_acp::agy_uses_api_key(dirs::home_dir().as_deref()),
     );
     command
 }
@@ -395,7 +395,7 @@ pub(super) async fn discover_antigravity_models(
     let agy_path = resolve_agy_path().await;
     let mut command = agy_cli_command(agy_path);
     let output = command.arg("models").output().await.map_err(|e| {
-        claudette::missing_cli::map_spawn_err(&e, "agy", || {
+        owlroom::missing_cli::map_spawn_err(&e, "agy", || {
             format!("Failed to run `agy models`: {e}")
         })
     })?;
@@ -503,7 +503,7 @@ pub(super) async fn discover_custom_acp_models(
         Ok(_) => Ok(backend.manual_models.clone()),
         Err(err) if !backend.manual_models.is_empty() => {
             tracing::debug!(
-                target: "claudette::agent",
+                target: "owlroom::agent",
                 backend_id = %backend.id,
                 error = %err,
                 "custom ACP model discovery failed; falling back to manual models"

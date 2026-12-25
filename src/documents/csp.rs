@@ -1,7 +1,7 @@
 //! Content-Security-Policy and response headers for agent-written documents.
 //!
 //! Documents are untrusted HTML and JavaScript. They are served from the
-//! `claudette-doc://` scheme into a frame sandboxed with exactly
+//! `owlroom-doc://` scheme into a frame sandboxed with exactly
 //! [`SANDBOX`] (no `allow-same-origin`, so the frame's origin is opaque).
 //! The policy here closes every network path (`connect-src 'none'`,
 //! `form-action 'none'`, no image or font hosts beyond the CDN allowlist),
@@ -10,7 +10,7 @@
 //! `frame-ancestors`. WKWebView was observed not to enforce `frame-ancestors`
 //! on a custom-scheme response (even `'none'` still framed), so it is defence
 //! in depth there; what keeps other pages from framing a document is that
-//! only the app's webview can resolve `claudette-doc://` at all.
+//! only the app's webview can resolve `owlroom-doc://` at all.
 //!
 //! Both the protocol handler and HTML export build their policy here, so the
 //! two cannot drift apart. The allowlist and its host rule (D5) belong to
@@ -26,13 +26,13 @@ pub const SANDBOX: &str = "allow-scripts allow-popups";
 use super::scan::{KIT_BLOCKS_URL, KIT_BLOCKS_URL_WINDOWS};
 use super::settings::is_valid_host;
 
-/// How the webview addresses the `claudette-doc` scheme, which decides the
+/// How the webview addresses the `owlroom-doc` scheme, which decides the
 /// one `script-src` source that admits the block kit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SchemeShape {
-    /// macOS and Linux: `claudette-doc://kit/blocks.js`.
+    /// macOS and Linux: `owlroom-doc://kit/blocks.js`.
     Custom,
-    /// Windows (WebView2): `http://claudette-doc.localhost/kit/blocks.js`.
+    /// Windows (WebView2): `http://owlroom-doc.localhost/kit/blocks.js`.
     WebView2,
 }
 
@@ -180,7 +180,7 @@ pub fn meta_policy<S: AsRef<str>>(cdn_hosts: &[S]) -> String {
     fetch_directives(&cdn_sources(cdn_hosts), None).join("; ")
 }
 
-/// The security headers every `claudette-doc://` response carries, given its
+/// The security headers every `owlroom-doc://` response carries, given its
 /// policy. Content-Type is set by the caller.
 pub fn security_headers(policy: &str) -> Vec<(&'static str, String)> {
     vec![
@@ -229,10 +229,10 @@ mod tests {
     #[test]
     fn the_kit_adds_exactly_one_script_source() {
         for (shape, token) in [
-            (SchemeShape::Custom, "claudette-doc://kit/blocks.js"),
+            (SchemeShape::Custom, "owlroom-doc://kit/blocks.js"),
             (
                 SchemeShape::WebView2,
-                "http://claudette-doc.localhost/kit/blocks.js",
+                "http://owlroom-doc.localhost/kit/blocks.js",
             ),
         ] {
             let before = directives(BEFORE_KIT);
@@ -255,13 +255,10 @@ mod tests {
 
     #[test]
     fn kit_urls_per_shape() {
-        assert_eq!(
-            SchemeShape::Custom.kit_url(),
-            "claudette-doc://kit/blocks.js"
-        );
+        assert_eq!(SchemeShape::Custom.kit_url(), "owlroom-doc://kit/blocks.js");
         assert_eq!(
             SchemeShape::WebView2.kit_url(),
-            "http://claudette-doc.localhost/kit/blocks.js"
+            "http://owlroom-doc.localhost/kit/blocks.js"
         );
         assert_eq!(
             SchemeShape::current(),
@@ -278,7 +275,7 @@ mod tests {
         assert_eq!(
             header_policy(DEFAULT_CDN_ALLOWLIST, &APP_ORIGINS, MAC),
             "default-src 'none'; \
-             script-src 'unsafe-inline' 'unsafe-eval' claudette-doc://kit/blocks.js https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com; \
+             script-src 'unsafe-inline' 'unsafe-eval' owlroom-doc://kit/blocks.js https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com; \
              style-src 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://fonts.googleapis.com; \
              font-src data: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://fonts.gstatic.com; \
              img-src data: blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com; \
@@ -293,7 +290,7 @@ mod tests {
         assert_eq!(
             header_policy(&["esm.sh"], &["http://localhost:14253"], MAC),
             "default-src 'none'; \
-             script-src 'unsafe-inline' 'unsafe-eval' claudette-doc://kit/blocks.js https://esm.sh; \
+             script-src 'unsafe-inline' 'unsafe-eval' owlroom-doc://kit/blocks.js https://esm.sh; \
              style-src 'unsafe-inline' https://esm.sh https://fonts.googleapis.com; \
              font-src data: https://esm.sh https://fonts.gstatic.com; \
              img-src data: blob: https://esm.sh; \
@@ -307,9 +304,8 @@ mod tests {
     fn empty_allowlist_leaves_no_stray_spaces() {
         let policy = header_policy::<&str, &str>(&[], &APP_ORIGINS, MAC);
         assert!(
-            policy.contains(
-                "script-src 'unsafe-inline' 'unsafe-eval' claudette-doc://kit/blocks.js; "
-            )
+            policy
+                .contains("script-src 'unsafe-inline' 'unsafe-eval' owlroom-doc://kit/blocks.js; ")
         );
         assert!(policy.contains("img-src data: blob:; "));
         assert!(!policy.contains("  "));
@@ -387,10 +383,10 @@ mod tests {
         assert!(!meta.contains("sandbox"));
         // The export inlines the kit, so the meta policy has no kit source;
         // otherwise it is the header's prefix.
-        assert!(!meta.contains("claudette-doc"));
+        assert!(!meta.contains("owlroom-doc"));
         assert!(
             header
-                .replace(" claudette-doc://kit/blocks.js", "")
+                .replace(" owlroom-doc://kit/blocks.js", "")
                 .starts_with(&meta)
         );
         assert!(meta.contains("connect-src 'none'"));

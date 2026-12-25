@@ -4,7 +4,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use claudette::file_watcher::FileWatcher;
+use owlroom::file_watcher::FileWatcher;
 
 use crate::state::AppState;
 
@@ -50,7 +50,7 @@ pub fn setup_file_watcher(app: AppHandle) {
         Ok(w) => Arc::new(w),
         Err(err) => {
             tracing::warn!(
-                target: "claudette::file-watcher",
+                target: "owlroom::file-watcher",
                 error = %err,
                 "failed to start — realtime buffer refresh disabled"
             );

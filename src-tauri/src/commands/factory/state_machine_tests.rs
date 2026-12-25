@@ -5,13 +5,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use claudette::db::Database;
-use claudette::factory::journal;
-use claudette::factory::recipe::default_recipe;
-use claudette::factory::runs::{self, PlanRun};
-use claudette::factory::state::{self as fstate, NewFactory, NewTask};
-use claudette::model::factory_review_loop::{LoopThen, ReviewLoop};
-use claudette::model::{
+use owlroom::db::Database;
+use owlroom::factory::journal;
+use owlroom::factory::recipe::default_recipe;
+use owlroom::factory::runs::{self, PlanRun};
+use owlroom::factory::state::{self as fstate, NewFactory, NewTask};
+use owlroom::model::factory_review_loop::{LoopThen, ReviewLoop};
+use owlroom::model::{
     AgentStatus, DeliveryMode, Factory, FactoryPermissions, FactoryRun, FactoryTask, Repository,
     RoleKind, RunStatus, TaskRisk, TaskStage, Workspace, WorkspaceStatus,
 };
@@ -103,7 +103,7 @@ fn auto_fx(
     with_review_loop: bool,
 ) -> AutoFx {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     db.insert_repository(&Repository {
         id: "r1".into(),
@@ -129,7 +129,7 @@ fn auto_fx(
         id: "lead".into(),
         repository_id: "r1".into(),
         name: "lead".into(),
-        branch_name: "claudette/lead".into(),
+        branch_name: "owlroom/lead".into(),
         worktree_path: Some("/tmp/lead".into()),
         status: WorkspaceStatus::Active,
         agent_status: AgentStatus::Idle,
@@ -139,7 +139,7 @@ fn auto_fx(
         input_values: None,
         sleeping: false,
         in_project: false,
-        code_trust: claudette::model::CodeTrust::Trusted,
+        code_trust: owlroom::model::CodeTrust::Trusted,
     })
     .unwrap();
     let lead_session = db

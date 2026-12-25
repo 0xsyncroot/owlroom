@@ -231,9 +231,9 @@ async fn a_lead_has_a_name_and_one_tool() {
         .collect();
     // The person's own servers stay as they are.
     assert_eq!(configs[0], json!({ "mcpServers": { "own": {} } }));
-    let server = &configs[1]["mcpServers"]["coclaude"];
+    let server = &configs[1]["mcpServers"]["owlroom-lead"];
     assert_eq!(server["type"], "http");
-    let authorization = "Bearer ${COCLAUDE_LEAD_TOKEN}";
+    let authorization = "Bearer ${OWLROOM_LEAD_TOKEN}";
     assert_eq!(server["headers"]["Authorization"], authorization);
 
     let child = with(Some("Analysis"), false).await;
@@ -265,7 +265,7 @@ async fn a_default_session_passes_only_its_id_and_the_hooks() {
     assert_eq!(cmd.cwd, dir.path());
 
     let mut p = params(dir.path(), &[]);
-    p.settings.mcp_config = Some(r#"{"mcpServers":{"claudette":{}}}"#.into());
+    p.settings.mcp_config = Some(r#"{"mcpServers":{"owlroom":{}}}"#.into());
     p.session.resume = true;
     let got = args(&build(p).await);
     assert_eq!(got.len(), 6, "{got:?}");
@@ -299,9 +299,6 @@ async fn the_environment_is_the_users_own() {
     let expected = [
         "ANTHROPIC_UNIX_SOCKET",
         "CLAUDECODE",
-        "CLAUDETTE_CHAT_SESSION_ID",
-        "CLAUDETTE_CHILD_AUTH",
-        "CLAUDETTE_MCP_TOKEN",
         "CLAUDE_AGENT_SDK_VERSION",
         "CLAUDE_BRIDGE_OAUTH_TOKEN",
         "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR",
@@ -322,6 +319,9 @@ async fn the_environment_is_the_users_own() {
         "CLAUDE_PID",
         "CLAUDE_SESSION_INGRESS_TOKEN_FILE",
         "CLAUDE_TRUSTED_DEVICE_TOKEN",
+        "OWLROOM_CHAT_SESSION_ID",
+        "OWLROOM_CHILD_AUTH",
+        "OWLROOM_MCP_TOKEN",
     ];
     assert_eq!(removed, expected);
 }

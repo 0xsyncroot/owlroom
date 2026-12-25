@@ -94,7 +94,7 @@ describe.skipIf(!existsSync(DIST_HTML))("built dist/index.html", () => {
 
   it("preserves the x-tauri-app-id identity meta tag", () => {
     expect(html).toMatch(
-      /<meta\s+name="x-tauri-app-id"\s+content="com\.claudette\.app"\s*\/?>/,
+      /<meta\s+name="x-tauri-app-id"\s+content="com\.owlroom\.app"\s*\/?>/,
     );
   });
 
@@ -117,11 +117,11 @@ describe.skipIf(!existsSync(DIST_HTML))("built dist/index.html", () => {
     // Find the inline script tagged with our hijack-blocked marker; both
     // its IIFE opener and closer must survive the build pipeline.
     const guard = inlineScripts.find((s) =>
-      s.includes("__claudetteHijackBlocked"),
+      s.includes("__owlroomHijackBlocked"),
     );
     expect(
       guard,
-      "no inline <script> with __claudetteHijackBlocked marker found",
+      "no inline <script> with __owlroomHijackBlocked marker found",
     ).toBeDefined();
     // Allow arbitrary whitespace and an optional trailing semicolon —
     // we only care that the IIFE structure survives the build, not

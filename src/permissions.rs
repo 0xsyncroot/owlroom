@@ -6,7 +6,7 @@
 // here is a correctness policy statement and a guard against future CLI
 // changes that might drop the requiresUserInteraction short-circuit.
 //
-// `mcp__claudette__report_submit` is on every list (D33): a factory worker
+// `mcp__owlroom__report_submit` is on every list (D33): a factory worker
 // at any level must be able to hand in its report, or its run is a certain
 // `missing_report`. Pre-approving it grants nothing else: the app decides
 // from the calling session whether there is a run to report for, and
@@ -21,7 +21,7 @@ const TOOLS_STANDARD: &[&str] = &[
     "WebFetch",
     "AskUserQuestion",
     "ExitPlanMode",
-    "mcp__claudette__report_submit",
+    "mcp__owlroom__report_submit",
 ];
 
 const TOOLS_READONLY: &[&str] = &[
@@ -32,7 +32,7 @@ const TOOLS_READONLY: &[&str] = &[
     "WebFetch",
     "AskUserQuestion",
     "ExitPlanMode",
-    "mcp__claudette__report_submit",
+    "mcp__owlroom__report_submit",
 ];
 
 /// The `review` level: the `readonly` set plus read-only GitHub CLI
@@ -50,7 +50,7 @@ const TOOLS_READONLY: &[&str] = &[
 ///
 /// Since #1050 a review spawn also carries a `Bash` ask rule
 /// ([`ask_rules_for_session`]), which beats every allow rule and Claude
-/// Code's built-in read-only list. So every Bash call goes to Claudette's
+/// Code's built-in read-only list. So every Bash call goes to Owlroom's
 /// permission handler, which allows only the `gh` and `git` reads that
 /// [`is_review_read_command`] accepts, each with an explicit list of
 /// print-only flags (D39), and denies the rest (`ls`, `rg`, `cat`: use Read,
@@ -70,7 +70,7 @@ const TOOLS_REVIEW: &[&str] = &[
     "Bash(gh pr diff:*)",
     "Bash(gh pr checks:*)",
     "Bash(gh issue view:*)",
-    "mcp__claudette__report_submit",
+    "mcp__owlroom__report_submit",
 ];
 
 /// True when `tools` is exactly the `review` list. A secondary signal only:
@@ -105,7 +105,7 @@ pub fn extra_flags_for_session(
             .map(|(name, _)| name.split_once('=').map_or(name.as_str(), |(flag, _)| flag))
             .collect();
         tracing::info!(
-            target: "claudette::permissions",
+            target: "owlroom::permissions",
             flags = %names.join(","),
             "ignored all extra Claude flags for a review session"
         );
@@ -116,11 +116,11 @@ pub fn extra_flags_for_session(
 /// Test fixture for the skip-permissions flag. Kept out of `agent/args.rs`
 /// and `agent/session.rs` so `claude_help::all_emitted_flags_are_reserved`,
 /// which scans those files for flag literals, does not mistake a fixture for
-/// a flag Claudette emits.
+/// a flag Owlroom emits.
 #[cfg(test)]
 pub(crate) const SKIP_PERMISSIONS_FLAG: &str = "--dangerously-skip-permissions";
 
-/// Every permission level Claudette understands, in display order. The
+/// Every permission level Owlroom understands, in display order. The
 /// factory recipe validator uses this list as its allowed permissions.
 pub const KNOWN_LEVELS: &[&str] = &["readonly", "standard", "full", "review"];
 
@@ -155,7 +155,7 @@ pub fn is_bypass_tools(tools: &[String]) -> bool {
 
 /// Built-in tools that change the machine or the worktree. A restricted
 /// level must route every call of these it doesn't pre-approve through
-/// Claudette's permission handler (which denies with the escalation path).
+/// Owlroom's permission handler (which denies with the escalation path).
 ///
 /// `--allowedTools` alone can't guarantee that: the Claude CLI merges it
 /// with `allow` rules from the user's own settings files, and it runs
@@ -312,7 +312,7 @@ mod tests {
                 "WebFetch",
                 "AskUserQuestion",
                 "ExitPlanMode",
-                "mcp__claudette__report_submit",
+                "mcp__owlroom__report_submit",
             ])
         );
     }
@@ -333,7 +333,7 @@ mod tests {
                 "WebFetch",
                 "AskUserQuestion",
                 "ExitPlanMode",
-                "mcp__claudette__report_submit",
+                "mcp__owlroom__report_submit",
             ])
         );
     }
@@ -371,7 +371,7 @@ mod tests {
                 "Bash(gh pr diff:*)",
                 "Bash(gh pr checks:*)",
                 "Bash(gh issue view:*)",
-                "mcp__claudette__report_submit",
+                "mcp__owlroom__report_submit",
             ])
         );
     }

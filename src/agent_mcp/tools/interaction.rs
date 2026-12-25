@@ -1,6 +1,6 @@
 //! `ask_user`, `request_review`, `present_conclusion` — agent-callable MCP
 //! tools that let *any* backend surface an interactive prompt to the user
-//! through Claudette's own UI (not the Claude-CLI-only `AskUserQuestion` /
+//! through Owlroom's own UI (not the Claude-CLI-only `AskUserQuestion` /
 //! `ExitPlanMode` controls).
 //!
 //! This module owns only the validation + input-shaping policy. The blocking
@@ -129,8 +129,8 @@ pub fn ask_card_input(questions: Value) -> Value {
 /// `PlanApprovalCard` renders. The card's inline preview reads the plan text
 /// from `codexPlanContent` (see the `ExitPlanMode` branch in
 /// `useAgentStream.ts`), so the merged summary/detail goes there — using `plan`
-/// would leave the card with no visible content. The `claudetteReview` marker
-/// lets the frontend distinguish a Claudette-native review (approve / deny /
+/// would leave the card with no visible content. The `owlroomReview` marker
+/// lets the frontend distinguish an Owlroom-native review (approve / deny /
 /// suggest) from a native `ExitPlanMode`. Note we do NOT set `codexSyntheticPlan`,
 /// so the card keeps `source: "claude"` and skips Codex's auto-message flow.
 pub fn review_card_input(summary: &str, detail: Option<&str>) -> Value {
@@ -140,7 +140,7 @@ pub fn review_card_input(summary: &str, detail: Option<&str>) -> Value {
     };
     json!({
         "codexPlanContent": plan,
-        "claudetteReview": true,
+        "owlroomReview": true,
     })
 }
 
@@ -221,7 +221,7 @@ mod tests {
         // PlanApprovalCard inline preview actually renders. Using `plan` would
         // leave the card blank.
         let input = review_card_input("Summary", Some("Detail"));
-        assert_eq!(input["claudetteReview"], true);
+        assert_eq!(input["owlroomReview"], true);
         let plan = input["codexPlanContent"].as_str().unwrap();
         assert!(plan.contains("Summary"));
         assert!(plan.contains("Detail"));

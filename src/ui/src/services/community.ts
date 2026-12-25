@@ -96,7 +96,7 @@ export function fetchRegistry(force = false): Promise<Registry> {
 /**
  * Install a contribution by `(kind, ident)`. The backend re-fetches
  * the registry, downloads the codeload tarball at the entry's SHA,
- * verifies the content hash, writes to `~/.claudette/{plugins,themes}/`,
+ * verifies the content hash, writes to `~/.owlroom/{plugins,themes}/`,
  * and reloads the plugin runtime so the new plugin is usable without
  * an app restart. Theme runtime loading lands in PR 3 of TDD 567.
  */

@@ -70,7 +70,7 @@ pub struct CodexAppServerOptions {
     pub mcp_config: Option<String>,
     pub workspace_env: Option<crate::env::WorkspaceEnv>,
     pub resolved_env: Option<crate::env_provider::ResolvedEnv>,
-    /// Chat identity for `claudette agent run`. Also forwarded to Codex
+    /// Chat identity for `owlroom agent run`. Also forwarded to Codex
     /// shell commands through `shell_environment_policy.set` in each
     /// thread's `config` (never argv, which other local users can read).
     pub agent_identity: Option<crate::child_run::AgentIdentity>,
@@ -272,7 +272,7 @@ impl CodexAppServerSession {
             fail_pending_requests(&session.pending, "Codex app-server initialize failed").await;
             if let Err(stop_err) = super::process::stop_agent_graceful(pid).await {
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     subsystem = "codex-app-server",
                     pid,
                     error = %stop_err,
@@ -287,7 +287,7 @@ impl CodexAppServerSession {
             fail_pending_requests(&session.pending, "Codex app-server resume failed").await;
             if let Err(stop_err) = super::process::stop_agent_graceful(pid).await {
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     subsystem = "codex-app-server",
                     pid,
                     error = %stop_err,
@@ -377,7 +377,7 @@ impl CodexAppServerSession {
             }
             Err(err) => {
                 tracing::debug!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     subsystem = "codex-app-server",
                     pid = self.pid,
                     error = %err,
@@ -454,7 +454,7 @@ impl CodexAppServerSession {
                     Err(broadcast::error::RecvError::Closed) => break,
                     Err(broadcast::error::RecvError::Lagged(n)) => {
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem = "codex-app-server",
                             dropped_events = n,
                             "broadcast lag — codex per-turn receiver missed events"
@@ -587,7 +587,7 @@ impl CodexAppServerSession {
                     Err(broadcast::error::RecvError::Closed) => break,
                     Err(broadcast::error::RecvError::Lagged(n)) => {
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem = "codex-app-server",
                             dropped_events = n,
                             "broadcast lag — codex compact pump missed events"
@@ -857,7 +857,7 @@ impl CodexAppServerSession {
                     }
                     Err(err) => {
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem = "codex-app-server",
                             pid,
                             error = %err,
@@ -909,7 +909,7 @@ impl CodexAppServerSession {
                         // consumed (e.g. another `codex login` session
                         // rotated it) and the websocket to ChatGPT 401s
                         // before any notification flows back through stdout.
-                        // From Claudette's side this looks like a silent
+                        // From Owlroom's side this looks like a silent
                         // hang on `turn/start`. Detect once, fail in-flight
                         // RPCs with a user-readable hint, then mute further
                         // matching lines so we don't WARN-flood the log at
@@ -927,7 +927,7 @@ impl CodexAppServerSession {
                                     .is_ok()
                             {
                                 tracing::warn!(
-                                    target: "claudette::agent",
+                                    target: "owlroom::agent",
                                     subsystem = "codex-app-server",
                                     pid,
                                     line,
@@ -943,7 +943,7 @@ impl CodexAppServerSession {
                             continue;
                         }
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem = "codex-app-server",
                             pid,
                             line,
@@ -953,7 +953,7 @@ impl CodexAppServerSession {
                     }
                     Err(err) => {
                         tracing::warn!(
-                            target: "claudette::agent",
+                            target: "owlroom::agent",
                             subsystem = "codex-app-server",
                             pid,
                             error = %err,
@@ -1016,7 +1016,7 @@ async fn route_app_server_message(
                 let method = request.method.clone();
                 if request.tx.send(Ok(response)).is_err() {
                     tracing::warn!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         subsystem = "codex-app-server",
                         pid,
                         method,
@@ -1025,7 +1025,7 @@ async fn route_app_server_message(
                 }
             } else {
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     subsystem = "codex-app-server",
                     pid,
                 id = ?response.id,
@@ -1042,7 +1042,7 @@ async fn route_app_server_message(
                 let method = request.method.clone();
                 if request.tx.send(Err(error)).is_err() {
                     tracing::warn!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         subsystem = "codex-app-server",
                         pid,
                         method,
@@ -1051,7 +1051,7 @@ async fn route_app_server_message(
                 }
             } else {
                 tracing::warn!(
-                    target: "claudette::agent",
+                    target: "owlroom::agent",
                     subsystem = "codex-app-server",
                     pid,
                 id = ?error.id,
@@ -1113,7 +1113,7 @@ async fn route_app_server_message(
                 Ok(Some(event)) => {
                     let _ = event_tx.send(event);
                     tracing::debug!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         subsystem = "codex-app-server",
                         pid,
                         method = %method,
@@ -1135,7 +1135,7 @@ async fn route_app_server_message(
                         });
                         if let Err(err) = write_jsonrpc_message(&mut *stdin, &error).await {
                             tracing::warn!(
-                                target: "claudette::agent",
+                                target: "owlroom::agent",
                                 subsystem = "codex-app-server",
                                 pid,
                                 error = %err,
@@ -1149,7 +1149,7 @@ async fn route_app_server_message(
                 }
                 Err(err) => {
                     tracing::warn!(
-                        target: "claudette::agent",
+                        target: "owlroom::agent",
                         subsystem = "codex-app-server",
                         pid,
                         error = %err,
@@ -1420,7 +1420,7 @@ pub struct CodexPermissionMapping {
 }
 
 impl CodexPermissionLevel {
-    pub fn from_claudette_level(level: &str) -> Self {
+    pub fn from_owlroom_level(level: &str) -> Self {
         match level {
             // `review` (factory reviewers) uses the read-only sandbox, like
             // `readonly`. Codex has no tool allowlist: a review session relies
@@ -1509,7 +1509,7 @@ where
                 ));
             }
             tracing::debug!(
-                target: "claudette::agent",
+                target: "owlroom::agent",
                 line = %truncate_protocol_line(trimmed),
                 "skipping non-JSON Codex app-server stdout preamble"
             );
@@ -1889,7 +1889,7 @@ pub fn build_initialize_request(id: i64, client_version: &str) -> JsonRpcRequest
         method: "initialize".to_string(),
         params: Some(json!({
             "clientInfo": {
-                "name": "claudette",
+                "name": "owlroom",
                 "title": "Owlroom",
                 "version": client_version,
             },
@@ -2934,7 +2934,7 @@ fn normalize_codex_plan_status(status: &str) -> String {
         "in_progress" | "inProgress" | "InProgress" => "in_progress".to_string(),
         other => {
             tracing::warn!(
-                target: "claudette::codex",
+                target: "owlroom::codex",
                 status = %other,
                 "unknown Codex plan step status"
             );
@@ -3511,7 +3511,7 @@ mod tests {
 
         assert_eq!(value["id"], 1);
         assert_eq!(value["method"], "initialize");
-        assert_eq!(value["params"]["clientInfo"]["name"], "claudette");
+        assert_eq!(value["params"]["clientInfo"]["name"], "owlroom");
         assert_eq!(value["params"]["capabilities"]["experimentalApi"], true);
         assert!(value.get("jsonrpc").is_none());
     }
@@ -3964,8 +3964,8 @@ mod tests {
     /// pre-T27 `review_level_maps_like_readonly`.
     #[test]
     fn review_level_is_distinct_but_maps_like_readonly() {
-        let review = CodexPermissionLevel::from_claudette_level("review");
-        let readonly = CodexPermissionLevel::from_claudette_level("readonly");
+        let review = CodexPermissionLevel::from_owlroom_level("review");
+        let readonly = CodexPermissionLevel::from_owlroom_level("readonly");
         assert_eq!(review, CodexPermissionLevel::Review);
         assert_eq!(readonly, CodexPermissionLevel::Readonly);
         let dirs = vec!["/extra".to_string()];
@@ -3989,7 +3989,7 @@ mod tests {
     #[test]
     fn permission_levels_map_to_codex_policy_and_sandbox() {
         assert_eq!(
-            CodexPermissionLevel::from_claudette_level("readonly").mapping(),
+            CodexPermissionLevel::from_owlroom_level("readonly").mapping(),
             CodexPermissionMapping {
                 approval_policy: CodexApprovalPolicy::UnlessTrusted,
                 thread_sandbox: CodexSandboxMode::ReadOnly,
@@ -3999,7 +3999,7 @@ mod tests {
             }
         );
         assert_eq!(
-            CodexPermissionLevel::from_claudette_level("standard").mapping(),
+            CodexPermissionLevel::from_owlroom_level("standard").mapping(),
             CodexPermissionMapping {
                 approval_policy: CodexApprovalPolicy::OnRequest,
                 thread_sandbox: CodexSandboxMode::WorkspaceWrite,
@@ -4010,7 +4010,7 @@ mod tests {
             }
         );
         assert_eq!(
-            CodexPermissionLevel::from_claudette_level("full").mapping(),
+            CodexPermissionLevel::from_owlroom_level("full").mapping(),
             CodexPermissionMapping {
                 approval_policy: CodexApprovalPolicy::Never,
                 thread_sandbox: CodexSandboxMode::DangerFullAccess,
@@ -4239,17 +4239,17 @@ mod tests {
                 reasoning_effort: Some("high"),
                 custom_instructions: None,
                 mcp_config: Some(
-                    r#"{"mcpServers":{"claudette":{"type":"stdio","command":"/app","args":["--agent-mcp"],"env":{"CLAUDETTE_AGENT_MCP_TOKEN":"secret"}}}}"#,
+                    r#"{"mcpServers":{"owlroom":{"type":"stdio","command":"/app","args":["--agent-mcp"],"env":{"OWLROOM_AGENT_MCP_TOKEN":"secret"}}}}"#,
                 ),
                 agent_identity: None,
             },
         );
         let value = serde_json::to_value(request).unwrap();
 
-        let server = &value["params"]["config"]["mcp_servers"]["claudette"];
+        let server = &value["params"]["config"]["mcp_servers"]["owlroom"];
         assert_eq!(server["command"], "/app");
         assert_eq!(server["args"][0], "--agent-mcp");
-        assert_eq!(server["env"]["CLAUDETTE_AGENT_MCP_TOKEN"], "secret");
+        assert_eq!(server["env"]["OWLROOM_AGENT_MCP_TOKEN"], "secret");
         assert!(server.get("type").is_none());
         assert_eq!(value["params"]["config"]["model_reasoning_effort"], "high");
     }
@@ -4741,7 +4741,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_token_usage_notification_to_claudette_usage() {
+    fn maps_token_usage_notification_to_owlroom_usage() {
         let event = decode_notification(JsonRpcNotification {
             method: "thread/tokenUsage/updated".to_string(),
             params: Some(json!({
@@ -4867,7 +4867,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_agent_message_delta_to_claudette_text_delta() {
+    fn maps_agent_message_delta_to_owlroom_text_delta() {
         let events = map_notification_to_agent_events(CodexNotificationEvent::AgentMessageDelta {
             thread_id: "thread-1".to_string(),
             turn_id: "turn-1".to_string(),
@@ -4892,7 +4892,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_reasoning_delta_to_claudette_thinking_delta() {
+    fn maps_reasoning_delta_to_owlroom_thinking_delta() {
         let events = map_notification_to_agent_events(CodexNotificationEvent::ReasoningTextDelta {
             thread_id: "thread-1".to_string(),
             turn_id: "turn-1".to_string(),
@@ -6182,13 +6182,14 @@ mod tests {
                 "{arg}"
             );
         }
-        // Workspace vars stay as global flags before the subcommand.
-        assert_eq!(args.len(), 12 + 3);
+        // Workspace vars, under both names, stay as global flags before the
+        // subcommand.
+        assert_eq!(args.len(), 24 + 3);
         assert_eq!(
             args[1],
-            "shell_environment_policy.set.CLAUDETTE_WORKSPACE_NAME='ws'"
+            "shell_environment_policy.set.OWLROOM_WORKSPACE_NAME='ws'"
         );
-        assert_eq!(&args[12..], &["app-server", "--listen", "stdio://"]);
+        assert_eq!(&args[24..], &["app-server", "--listen", "stdio://"]);
         // The chat banner never shows the credential.
         assert!(!codex_invocation_line().contains(identity.child_auth()));
 
@@ -6217,7 +6218,7 @@ mod tests {
             fast_mode: false,
             reasoning_effort: Some("high"),
             custom_instructions: None,
-            mcp_config: Some(r#"{"mcpServers":{"claudette":{"command":"/app"}}}"#),
+            mcp_config: Some(r#"{"mcpServers":{"owlroom":{"command":"/app"}}}"#),
             agent_identity: identity,
         }
     }
@@ -6233,17 +6234,17 @@ mod tests {
             let value = serde_json::to_value(&request).unwrap();
             let config = &value["params"]["config"];
             assert_eq!(
-                config["shell_environment_policy.set.CLAUDETTE_CHAT_SESSION_ID"], "chat-1",
+                config["shell_environment_policy.set.OWLROOM_CHAT_SESSION_ID"], "chat-1",
                 "{}",
                 request.method
             );
             assert_eq!(
-                config["shell_environment_policy.set.CLAUDETTE_CHILD_AUTH"],
+                config["shell_environment_policy.set.OWLROOM_CHILD_AUTH"],
                 identity.child_auth()
             );
             // Coexists with the other per-thread overrides.
             assert_eq!(config["model_reasoning_effort"], "high");
-            assert_eq!(config["mcp_servers"]["claudette"]["command"], "/app");
+            assert_eq!(config["mcp_servers"]["owlroom"]["command"], "/app");
             // Dotted keys only: a nested `shell_environment_policy` object
             // would replace the argv workspace vars' `set` table in Codex.
             assert!(config.get("shell_environment_policy").is_none());
@@ -6265,7 +6266,7 @@ mod tests {
                     .keys()
                     .all(|k| !k.starts_with("shell_environment_policy"))
             );
-            assert!(!value.to_string().contains("CLAUDETTE_CHILD_AUTH"));
+            assert!(!value.to_string().contains("OWLROOM_CHILD_AUTH"));
         }
     }
 
@@ -6283,7 +6284,7 @@ mod tests {
         let secret = "f00dfeed";
         let message = codex_request_error_message(
             "thread/start",
-            "invalid config: shell_environment_policy.set.CLAUDETTE_CHILD_AUTH = \"f00dfeed\"",
+            "invalid config: shell_environment_policy.set.OWLROOM_CHILD_AUTH = \"f00dfeed\"",
             Some(secret),
         );
         assert!(!message.contains(secret), "{message}");
@@ -6299,8 +6300,8 @@ mod tests {
     fn child_run_codex_stderr_is_scrubbed_before_logging_or_forwarding() {
         let secret = "f00dfeed";
         for line in [
-            "error: invalid override shell_environment_policy.set.CLAUDETTE_CHILD_AUTH='f00dfeed'",
-            "access token could not be refreshed (env CLAUDETTE_CHILD_AUTH=f00dfeed)",
+            "error: invalid override shell_environment_policy.set.OWLROOM_CHILD_AUTH='f00dfeed'",
+            "access token could not be refreshed (env OWLROOM_CHILD_AUTH=f00dfeed)",
             "warning: saw f00dfeed in config",
         ] {
             let scrubbed = scrub_codex_stderr_line(line, Some(secret));

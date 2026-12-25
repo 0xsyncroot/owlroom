@@ -139,7 +139,7 @@ pub fn persist_repo_list_entry(
     });
     if let Err(e) = result {
         tracing::warn!(
-            target: "claudette::scm",
+            target: "owlroom::scm",
             repo_id = %repo_id,
             list_kind = %list_kind,
             error = %e,
@@ -167,7 +167,7 @@ pub async fn seed_repo_lists_from_db(
         Ok(rows) => rows,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::scm",
+                target: "owlroom::scm",
                 error = %e,
                 "failed to load repo SCM list cache from DB on seed"
             );
@@ -228,7 +228,7 @@ mod tests {
 
     fn database() -> (tempfile::TempDir, std::path::PathBuf) {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         Database::open(&path)
             .unwrap()
             .insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))

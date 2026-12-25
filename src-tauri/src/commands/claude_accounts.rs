@@ -1,11 +1,11 @@
 //! Tauri wrappers for multiple Claude accounts. Logic lives in
-//! `claudette::claude_accounts`.
+//! `owlroom::claude_accounts`.
 
 use serde::Serialize;
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::model::{ClaudeAccount, RepositoryClaudeAccounts, WorkspaceClaudeAccountChoice};
+use owlroom::db::Database;
+use owlroom::model::{ClaudeAccount, RepositoryClaudeAccounts, WorkspaceClaudeAccountChoice};
 
 use crate::state::AppState;
 
@@ -27,7 +27,7 @@ pub async fn create_claude_account(
     label: String,
     state: State<'_, AppState>,
 ) -> Result<ClaudeAccount, String> {
-    claudette::claude_accounts::create_account(&open(&state)?, &label)
+    owlroom::claude_accounts::create_account(&open(&state)?, &label)
 }
 
 #[tauri::command]
@@ -36,12 +36,12 @@ pub async fn rename_claude_account(
     label: String,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    claudette::claude_accounts::rename_account(&open(&state)?, &id, &label)
+    owlroom::claude_accounts::rename_account(&open(&state)?, &id, &label)
 }
 
 #[tauri::command]
 pub async fn delete_claude_account(id: String, state: State<'_, AppState>) -> Result<(), String> {
-    claudette::claude_accounts::delete_account(&state.db_path, &id).await
+    owlroom::claude_accounts::delete_account(&state.db_path, &id).await
 }
 
 #[tauri::command]
@@ -90,7 +90,7 @@ pub async fn get_workspace_claude_account(
     let choice = db
         .get_workspace_claude_account(&workspace_id)
         .map_err(|e| e.to_string())?;
-    let effective = claudette::claude_accounts::resolve_workspace_account(&db, &workspace_id)
+    let effective = owlroom::claude_accounts::resolve_workspace_account(&db, &workspace_id)
         .map_err(|e| e.to_string())?;
     Ok(WorkspaceClaudeAccount {
         choice,

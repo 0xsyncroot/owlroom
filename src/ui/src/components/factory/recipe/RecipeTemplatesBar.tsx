@@ -11,7 +11,7 @@ import {
   saveFactoryRecipeTemplate,
 } from "../../../services/tauri";
 import { factoryErrorCode, factoryErrorMessage } from "../../../utils/factoryError";
-import { claudetteJson, cloneRecipe } from "./recipeModel";
+import { owlroomJson, cloneRecipe } from "./recipeModel";
 import styles from "./RecipeEditor.module.css";
 
 interface RecipeTemplatesBarProps {
@@ -27,7 +27,7 @@ interface RecipeTemplatesBarProps {
 /**
  * Templates and shortcuts for the edited recipe: save it as a named app
  * template, apply or delete a template, reset to the built-in default, and
- * copy it as the `.claudette.json` text a repository commits (D7).
+ * copy it as the `.owlroom.json` text a repository commits (D7).
  */
 export function RecipeTemplatesBar({
   recipe,
@@ -115,7 +115,7 @@ export function RecipeTemplatesBar({
 
   const copy = () =>
     run(async () => {
-      await writeText(claudetteJson(recipe));
+      await writeText(owlroomJson(recipe));
       setNotice(t("templates.copied"));
     });
 

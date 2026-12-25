@@ -93,7 +93,7 @@ pub(crate) fn db_with_factory() -> (Database, Factory) {
 /// [`seed`] and a factory. Keep the returned dir alive.
 pub(crate) fn file_db_with_factory() -> (tempfile::TempDir, PathBuf, Factory) {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("claudette.db");
+    let path = dir.path().join("owlroom.db");
     let db = Database::open(&path).unwrap();
     seed(&db);
     let f = create_factory(&db, new_factory("lead")).unwrap();

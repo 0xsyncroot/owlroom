@@ -1,7 +1,7 @@
-//! Persist and stream turns that no Claudette prompt started.
+//! Persist and stream turns that no Owlroom prompt started.
 //!
 //! The Claude CLI answers a finished background task's `<task-notification>`
-//! by starting a turn by itself once it is idle. `claudette::agent::
+//! by starting a turn by itself once it is idle. `owlroom::agent::
 //! detached_turn` routes those turns' events to a per-process channel; the
 //! watcher here persists their assistant messages and emits them to the
 //! webview, as the per-turn loop in `send.rs` does for a turn the user sent.
@@ -14,12 +14,12 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use claudette::agent::detached_turn::{DetachedTurnEnd, DetachedTurnSignal};
-use claudette::agent::{AgentEvent, AgentSession, InnerStreamEvent, StreamEvent, TokenUsage};
-use claudette::chat::{
+use owlroom::agent::detached_turn::{DetachedTurnEnd, DetachedTurnSignal};
+use owlroom::agent::{AgentEvent, AgentSession, InnerStreamEvent, StreamEvent, TokenUsage};
+use owlroom::chat::{
     PersistAssistantArgs, assistant_usage_fields_from_result, persist_main_chat_assistant,
 };
-use claudette::db::Database;
+use owlroom::db::Database;
 
 use super::background_tasks::apply_stream_task_notification;
 use super::turn_usage::TurnUsageTracker;
@@ -191,7 +191,7 @@ pub(crate) fn watch(
                         break;
                     }
                     tracing::info!(
-                        target: "claudette::chat",
+                        target: "owlroom::chat",
                         chat_session_id = %chat_session_id,
                         pid,
                         "agent started a turn on its own; recording it"

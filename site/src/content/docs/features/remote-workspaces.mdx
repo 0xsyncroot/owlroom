@@ -27,7 +27,7 @@ Click **Share this machine** at the bottom of the sidebar. The app then accepts 
 The **Share this machine** window shows the connection string. It also shows it as a QR code, for the [mobile app](/owlroom/features/mobile-app/):
 
 ```
-claudette://work-laptop.local:7683/aBcDeFgH1234...
+owlroom://work-laptop.local:7683/aBcDeFgH1234...
 ```
 
 - **Stop sharing** disconnects every paired device.
@@ -42,20 +42,20 @@ For a machine without a screen, run the server on its own:
 cargo install --path src-server
 
 # Start it (generates a TLS certificate and pairing token on first run)
-claudette-server
+owlroom-server
 ```
 
 On startup it prints the connection string:
 
 ```
-claudette-server vX.Y.Z listening on wss://0.0.0.0:7683
+owlroom-server vX.Y.Z listening on wss://0.0.0.0:7683
 Name: Work Laptop
 
 Connection string (paste into Owlroom):
-  claudette://work-laptop.local:7683/aBcDeFgH1234...
+  owlroom://work-laptop.local:7683/aBcDeFgH1234...
 ```
 
-The standalone server reads the same database as the desktop app on that machine. Add repositories with the desktop app (or the [`claudette` CLI](/owlroom/features/cli-client/)) on the server machine; connected machines can't add repositories. The server has no Remote switch: **every paired machine sees every Claude session on it**, and anybody who is connected can answer **Trust this folder?**.
+The standalone server reads the same database as the desktop app on that machine. Add repositories with the desktop app (or the [`owlroom` CLI](/owlroom/features/cli-client/)) on the server machine; connected machines can't add repositories. The server has no Remote switch: **every paired machine sees every Claude session on it**, and anybody who is connected can answer **Trust this folder?**.
 
 At startup the standalone server also captures the user's login-shell environment, so agents and terminals get the same `PATH` and toolchains as an interactive shell.
 
@@ -103,16 +103,16 @@ Terminals you open on another machine belong to this window: nobody else sees th
 
 ```bash
 # Regenerate the pairing token (revokes all existing sessions)
-claudette-server regenerate-token
+owlroom-server regenerate-token
 
 # Print the current connection string
-claudette-server show-connection-string
+owlroom-server show-connection-string
 
 # Bind to a specific interface or port
-claudette-server --bind 192.168.1.50 --port 9000
+owlroom-server --bind 192.168.1.50 --port 9000
 
 # Disable mDNS advertisement
-claudette-server --no-mdns
+owlroom-server --no-mdns
 ```
 
 ## Security

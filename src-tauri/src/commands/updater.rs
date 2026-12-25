@@ -16,7 +16,7 @@ const NIGHTLY_URL: &str =
 const GITHUB_RELEASES_API: &str =
     "https://api.github.com/repos/0xsyncroot/owlroom/releases?per_page=10";
 const NIGHTLY_CANDIDATE_LIMIT: usize = 3;
-const USER_AGENT: &str = concat!("claudette-updater/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("owlroom-updater/", env!("CARGO_PKG_VERSION"));
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(8);
 
 /// Off while this project has no releases of its own: the addresses above
@@ -53,7 +53,7 @@ fn endpoint_for(channel: &str) -> &'static str {
         "stable" => STABLE_URL,
         "nightly" => NIGHTLY_URL,
         other => {
-            tracing::warn!(target: "claudette::updater", channel = %other, "unknown channel — falling back to stable");
+            tracing::warn!(target: "owlroom::updater", channel = %other, "unknown channel — falling back to stable");
             STABLE_URL
         }
     }
@@ -133,7 +133,7 @@ async fn discover_nightly_endpoints() -> Vec<Url> {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::updater",
+                target: "owlroom::updater",
                 error = %e,
                 "nightly discovery request failed — falling back to static URL"
             );
@@ -144,7 +144,7 @@ async fn discover_nightly_endpoints() -> Vec<Url> {
     let status = resp.status();
     if !status.is_success() {
         tracing::warn!(
-            target: "claudette::updater",
+            target: "owlroom::updater",
             status = %status,
             "nightly discovery returned non-success HTTP status — falling back to static URL"
         );
@@ -155,7 +155,7 @@ async fn discover_nightly_endpoints() -> Vec<Url> {
         Ok(b) => b,
         Err(e) => {
             tracing::warn!(
-                target: "claudette::updater",
+                target: "owlroom::updater",
                 error = %e,
                 "nightly discovery body read failed — falling back to static URL"
             );
@@ -248,7 +248,7 @@ async fn check(
         Err(e) => match classify_check_error(e) {
             Ok(()) => {
                 tracing::info!(
-                    target: "claudette::updater",
+                    target: "owlroom::updater",
                     channel = %channel,
                     "release manifest unavailable — treating as no update available"
                 );
@@ -316,7 +316,7 @@ async fn install(app: AppHandle, state: State<'_, AppState>) -> Result<(), Strin
     // so other commands and event listeners stay responsive while the
     // backup is created.
     let _ = app.emit("updater://preparing", "backup");
-    let data_dir = claudette::path::data_dir();
+    let data_dir = owlroom::path::data_dir();
     let current_version = update.current_version.clone();
     let next_version = update.version.clone();
     let download_url = update.download_url.as_str().to_string();

@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::State;
 
-use claudette::db::Database;
-use claudette::file_expand;
+use owlroom::db::Database;
+use owlroom::file_expand;
 
 use crate::state::AppState;
 
@@ -175,7 +175,7 @@ pub async fn read_workspace_file_at_revision(
     state: State<'_, AppState>,
 ) -> Result<BlobAtRevisionContent, String> {
     let worktree_path = resolve_worktree_path(&workspace_id, &state)?;
-    let result = claudette::git::read_blob_at_revision(&worktree_path, &relative_path, &revision)
+    let result = owlroom::git::read_blob_at_revision(&worktree_path, &relative_path, &revision)
         .await
         .map_err(|e| e.to_string())?;
     Ok(BlobAtRevisionContent {

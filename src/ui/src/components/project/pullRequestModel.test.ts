@@ -203,7 +203,7 @@ describe("isWebUrl", () => {
   it("passes only http and https", () => {
     expect(isWebUrl("https://example.com/1")).toBe(true);
     expect(isWebUrl("HTTP://example.com/1")).toBe(true);
-    for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "claudette://x", ""]) {
+    for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "owlroom://x", ""]) {
       expect(isWebUrl(bad)).toBe(false);
     }
   });

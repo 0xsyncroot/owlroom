@@ -109,7 +109,7 @@ describe("preprocessCallouts — fenced code blocks", () => {
   it("leaves a fence that mixes a callout with other content untouched", () => {
     const src = [
       "```",
-      "$ claudette ws list",
+      "$ owlroom ws list",
       `★ Insight ${HEADER_RULE}`,
       "Part of a larger sample.",
       RULE,

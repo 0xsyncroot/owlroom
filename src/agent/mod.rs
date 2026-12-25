@@ -104,7 +104,7 @@ pub struct AgentSettings {
     /// selected model runs at its 200k window. Derived frontend-side from
     /// the model registry's `contextWindowTokens`.
     pub disable_1m_context: bool,
-    /// When true, redirect Claude Code agent-team teammates into Claudette
+    /// When true, redirect Claude Code agent-team teammates into Owlroom
     /// session tabs. Defaults to true for new users; settings can opt out.
     pub team_agent_session_tabs_enabled: bool,
     /// Provider-specific env for alternate Claude Code backends.
@@ -117,7 +117,7 @@ pub struct AgentSettings {
     /// User-toggled extra `claude` CLI flags discovered from `claude --help`
     /// and resolved via `claude_flags_store`. Each entry is `(flag_name,
     /// optional_value)`; boolean flags carry `None`. Appended to argv on
-    /// every turn after Claudette's own args.
+    /// every turn after Owlroom's own args.
     pub extra_claude_flags: Vec<(String, Option<String>)>,
     /// True when the session runs at the `review` permission level. Set from
     /// the level by every caller (not inferred from the tool list), so the
@@ -129,7 +129,7 @@ pub struct AgentSettings {
     /// and forwarded to other harnesses via their native mechanisms.
     #[serde(default)]
     pub additional_dirs: Vec<String>,
-    /// When false, Claudette does not set `CLAUDE_CODE_ARTIFACT=1` (Settings →
+    /// When false, Owlroom does not set `CLAUDE_CODE_ARTIFACT=1` (Settings →
     /// Agents → Documents → "Turn Claude artifacts off"). True keeps the
     /// pre-documents behavior.
     #[serde(default = "default_claude_artifact_opt_in")]
@@ -191,7 +191,7 @@ pub struct AgentHookBridge {
     /// Hook-only credential. This is what goes on the agent process env.
     #[serde(default)]
     pub hook_token: String,
-    /// The bridge's full token, used only to recognise Claudette's own entry
+    /// The bridge's full token, used only to recognise Owlroom's own entry
     /// in `--mcp-config`. Never put it in a process env.
     #[serde(alias = "token")]
     pub mcp_server_token: String,

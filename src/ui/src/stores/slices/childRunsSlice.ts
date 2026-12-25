@@ -6,7 +6,7 @@ import { mergeChildRuns } from "../../utils/childRuns";
 import type { AppState } from "../useAppStore";
 
 export interface ChildRunsSlice {
-  /** Runs registered by `claudette agent run`, keyed by
+  /** Runs registered by `owlroom agent run`, keyed by
    * `subagentSessionKey(connectionId, sessionId)`, oldest first. A cache of
    * the host's `child_runs` table; never persisted on this side. */
   childRuns: Record<string, readonly ChildRun[]>;

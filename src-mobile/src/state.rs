@@ -1,17 +1,17 @@
 //! Mobile-side connection registry. Holds the active `Transport` for each
 //! paired server so the webview can issue RPC calls without re-establishing
 //! the WSS connection on every invoke. Tiny by design — the heavy lifting
-//! lives in `claudette::transport::ws::WebSocketTransport`.
+//! lives in `owlroom::transport::ws::WebSocketTransport`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use claudette::transport::Transport;
+use owlroom::transport::Transport;
 use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
 
 /// One live remote connection on the phone — either to a desktop GUI's
-/// embedded server or to a standalone `claudette-server`. The
+/// embedded server or to a standalone `owlroom-server`. The
 /// `event_forwarder` field holds a background task that consumes the
 /// transport's broadcast stream and re-emits each `ServerEvent` to the
 /// webview via `app_handle.emit`. Cancelled on drop so reconnecting

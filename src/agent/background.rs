@@ -6,10 +6,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-/// Workspace-scoped output file for the Claudette Terminal tab. This is
+/// Workspace-scoped output file for the Owlroom Terminal tab. This is
 /// the single destination for the workspace's unified provisioning +
 /// agent-shell transcript: env-provider stdout/stderr, the
-/// `.claudette.json` setup script, every chat session's Bash tool
+/// `.owlroom.json` setup script, every chat session's Bash tool
 /// commands (foreground and the mirror of background tasks). xterm.js
 /// tails this one file; the tab created on workspace create/fork
 /// points here from the start and never rebinds, so users can scroll
@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 /// for the rationale.
 pub fn workspace_terminal_output_path(workspace_id: &str) -> PathBuf {
     std::env::temp_dir()
-        .join("claudette-workspace-terminal")
+        .join("owlroom-workspace-terminal")
         .join(workspace_id)
         .join("terminal.output")
 }
@@ -32,7 +32,7 @@ pub fn workspace_terminal_output_path(workspace_id: &str) -> PathBuf {
 /// exceed this size on the next append, the writer rotates it in place to
 /// keep only the most recent [`TERMINAL_OUTPUT_TAIL_BYTES`] (preceded by a
 /// truncation banner) so a chatty long-running background bash cannot grow
-/// the file unbounded. The Claudette Terminal tail reader already handles
+/// the file unbounded. The Owlroom Terminal tail reader already handles
 /// in-place shrinkage (`tail_agent_task_file` resets when `len < offset`).
 ///
 /// 64 MiB / 32 MiB is enough scrollback for any practical debugging session
@@ -68,7 +68,7 @@ fn terminal_output_lock_for(path: &Path) -> Arc<Mutex<()>> {
 
 fn terminal_output_truncation_banner() -> String {
     format!(
-        "\r\n[claudette: terminal output truncated, keeping last {} MiB]\r\n",
+        "\r\n[owlroom: terminal output truncated, keeping last {} MiB]\r\n",
         TERMINAL_OUTPUT_TAIL_BYTES / (1024 * 1024)
     )
 }
@@ -528,7 +528,7 @@ mod tests {
         // appender must rotate the file when it exceeds the hard cap so the
         // tail-emit pipeline can't blow up memory.
         let path = std::env::temp_dir().join(format!(
-            "claudette-cap-{}.terminal.output",
+            "owlroom-cap-{}.terminal.output",
             uuid::Uuid::new_v4()
         ));
         // Seed the file just past the cap so the next append triggers
@@ -551,7 +551,7 @@ mod tests {
             after.len()
         );
         let after_str = String::from_utf8_lossy(&after);
-        assert!(after_str.starts_with("\r\n[claudette: terminal output truncated"));
+        assert!(after_str.starts_with("\r\n[owlroom: terminal output truncated"));
         // The marker we appended *just before* rotation must survive — the
         // rotator keeps the tail of the file, not the head.
         assert!(
@@ -576,7 +576,7 @@ mod tests {
         // bash result could land the file well past the documented hard
         // ceiling before any future write triggers rotation.
         let path = std::env::temp_dir().join(format!(
-            "claudette-cap-post-{}.terminal.output",
+            "owlroom-cap-post-{}.terminal.output",
             uuid::Uuid::new_v4()
         ));
         let seed = vec![b'B'; TERMINAL_OUTPUT_MAX_BYTES as usize];
@@ -604,7 +604,7 @@ mod tests {
         // so a single massive ToolResult (or env-resolve burst) cannot
         // push the file past the hard ceiling on one write.
         let path = std::env::temp_dir().join(format!(
-            "claudette-oversized-{}.terminal.output",
+            "owlroom-oversized-{}.terminal.output",
             uuid::Uuid::new_v4()
         ));
         std::fs::write(&path, b"existing content that should be discarded\n").unwrap();
@@ -645,7 +645,7 @@ mod tests {
         // be dropped. Hammer the helper from many threads around the cap
         // boundary and assert that every line we wrote survives.
         let path = std::env::temp_dir().join(format!(
-            "claudette-shared-{}.terminal.output",
+            "owlroom-shared-{}.terminal.output",
             uuid::Uuid::new_v4()
         ));
         let seed = vec![b'A'; TERMINAL_OUTPUT_MAX_BYTES as usize - 4096];

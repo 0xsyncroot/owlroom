@@ -72,7 +72,7 @@ fn enrich_subagent_stop(input: &mut serde_json::Value) {
 
     if !snapshot.thinking_blocks.is_empty() {
         obj.insert(
-            "claudette_agent_thinking_blocks".to_string(),
+            "owlroom_agent_thinking_blocks".to_string(),
             serde_json::json!(snapshot.thinking_blocks),
         );
     }
@@ -83,7 +83,7 @@ fn enrich_subagent_stop(input: &mut serde_json::Value) {
         && let Some(result) = snapshot.final_result
     {
         obj.insert(
-            "claudette_agent_final_result".to_string(),
+            "owlroom_agent_final_result".to_string(),
             serde_json::Value::String(result),
         );
     }
@@ -239,10 +239,10 @@ mod tests {
 
         assert_eq!(input["last_assistant_message"], "from hook");
         assert_eq!(
-            input["claudette_agent_thinking_blocks"],
+            input["owlroom_agent_thinking_blocks"],
             serde_json::json!(["plan"])
         );
-        assert!(input.get("claudette_agent_final_result").is_none());
+        assert!(input.get("owlroom_agent_final_result").is_none());
     }
 
     #[test]
@@ -262,7 +262,7 @@ mod tests {
         enrich_subagent_stop(&mut input);
 
         assert_eq!(input["last_assistant_message"], "   ");
-        assert_eq!(input["claudette_agent_final_result"], "from transcript");
+        assert_eq!(input["owlroom_agent_final_result"], "from transcript");
     }
 
     #[test]

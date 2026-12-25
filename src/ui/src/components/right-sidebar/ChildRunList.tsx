@@ -13,7 +13,7 @@ import { useNow } from "../../hooks/useNow";
 
 const NO_RUNS: readonly ChildRun[] = [];
 
-/** The selected chat's child runs (`claudette agent run`), oldest first. */
+/** The selected chat's child runs (`owlroom agent run`), oldest first. */
 export function useActiveChildRuns(): readonly ChildRun[] {
   const sessionId = useAppStore(selectActiveSessionId);
   const connectionId = useAppStore((s) =>
@@ -111,7 +111,7 @@ function ChildRunRow({ run, now }: { run: ChildRun; now: number }) {
   );
 }
 
-/** "Launched agents": runs a chat's scripts registered with `claudette
+/** "Launched agents": runs a chat's scripts registered with `owlroom
  * agent run`, in the sub-agent row pattern. Renders nothing when there are
  * none. A remote chat's runs come from its paired host, without log paths. */
 export function ChildRunList() {

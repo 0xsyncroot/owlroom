@@ -71,7 +71,7 @@ async fn stopping_a_workspace_closes_its_terminals_only() {
     let state = crate::state::AppState::new(
         dir.path().join("db"),
         dir.path().join("worktrees"),
-        claudette::plugin_runtime::PluginRegistry::discover(dir.path()),
+        owlroom::plugin_runtime::PluginRegistry::discover(dir.path()),
     );
     let mut pids = Vec::new();
     for (id, workspace_id) in [(1, "w1"), (2, "other")] {
@@ -93,7 +93,7 @@ async fn stopping_a_workspace_closes_its_terminals_only() {
     WorkspaceSessions(&state).stop_sessions("w1").await.unwrap();
 
     let alive = |pid: u32| {
-        let probe = claudette::process::std_command("kill")
+        let probe = owlroom::process::std_command("kill")
             .args(["-0", &pid.to_string()])
             .stderr(std::process::Stdio::null())
             .status();

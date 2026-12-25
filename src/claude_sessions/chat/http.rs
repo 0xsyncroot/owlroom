@@ -19,7 +19,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
 use tokio::time::timeout;
 
 /// Holds the session's token in Claude's environment.
-pub(super) const ENV_AUTH: &str = "CLAUDETTE_CHAT_HOOK_AUTH";
+pub(super) const ENV_AUTH: &str = "OWLROOM_CHAT_HOOK_AUTH";
 /// Where the hooks of a chat arrive.
 pub(super) const PATH: &str = "/claude-hook";
 /// Where the tool of a lead is.
@@ -109,7 +109,7 @@ pub(in super::super) fn port() -> Option<u16> {
     *PORT.get_or_init(|| match start() {
         Ok(port) => Some(port),
         Err(e) => {
-            tracing::warn!(target: "claudette::pty", "no live chat: {e}");
+            tracing::warn!(target: "owlroom::pty", "no live chat: {e}");
             None
         }
     })

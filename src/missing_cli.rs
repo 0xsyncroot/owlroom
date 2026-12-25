@@ -165,7 +165,7 @@ pub fn precheck_cwd(path: &Path) -> Result<(), String> {
             } else {
                 // Regular file or other non-directory — chdir will ENOTDIR.
                 // From the user's perspective this is the same recovery
-                // case as "worktree missing": the path Claudette has
+                // case as "worktree missing": the path Owlroom has
                 // recorded is no longer a usable working directory.
                 Err(format_cwd_err(path))
             }
@@ -213,7 +213,7 @@ pub struct MissingCli {
     pub tool: String,
     /// Human-friendly name for the dialog title — `"Claude CLI"`.
     pub display_name: String,
-    /// One-sentence explanation of why Claudette needs this tool.
+    /// One-sentence explanation of why Owlroom needs this tool.
     pub purpose: String,
     /// `"macos"`, `"linux"`, or `"windows"` — drives which install options the
     /// frontend shows most prominently.

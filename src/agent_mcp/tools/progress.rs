@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub const NAME: &str = "report_agent_progress";
-pub(crate) const CLAUDE_TOOL_NAME: &str = "mcp__claudette__report_agent_progress";
+pub(crate) const CLAUDE_TOOL_NAME: &str = "mcp__owlroom__report_agent_progress";
 pub const GUIDANCE: &str = "When delegated work reaches a meaningful milestone, needs user input, or produces a result, use the Owlroom MCP tool `report_agent_progress` with the known child run ID and one short, user-facing summary. The parent can report for a child. Routine tool activity needs no report.";
 
 const MAX_SUMMARY: usize = 512;

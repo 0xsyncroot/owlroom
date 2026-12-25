@@ -54,7 +54,7 @@ function hasRunningActiveSession(state: AppState, workspaceId: string): boolean 
 }
 
 /** Whether an agent task tab is a background task still in flight. The
- *  shared Claudette terminal also reports the agent's foreground commands,
+ *  shared Owlroom terminal also reports the agent's foreground commands,
  *  unbound (no `agent_task_id`); those never mean "running in the
  *  background", and the Agents tab's process list skips them too. */
 export function isRunningBackgroundTask(tab: TerminalTab): boolean {

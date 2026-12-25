@@ -1,4 +1,4 @@
-//! `claudette batch …` — declarative fan-out for multi-workspace
+//! `owlroom batch …` — declarative fan-out for multi-workspace
 //! workflows. The flagship use case: a phase-of-work plan that
 //! creates 8 workspaces and dispatches a prompt to each.
 

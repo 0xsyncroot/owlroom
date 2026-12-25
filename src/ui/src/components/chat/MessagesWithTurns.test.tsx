@@ -456,7 +456,7 @@ describe("MessagesWithTurns edit summaries", () => {
       { path: "README.md", is_directory: false },
     ] as never);
     const worktreePath =
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger";
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger";
     useAppStore.setState({
       fileTreeRefreshNonceByWorkspace: { [WORKSPACE_ID]: 3 },
       workspaces: [
@@ -518,7 +518,7 @@ describe("MessagesWithTurns edit summaries", () => {
       { path: "simple-wave.svg", is_directory: false },
     ] as never);
     const worktreePath =
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger";
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger";
     useAppStore.setState({
       fileTreeRefreshNonceByWorkspace: { [WORKSPACE_ID]: 4 },
       workspaces: [
@@ -583,7 +583,7 @@ describe("MessagesWithTurns edit summaries", () => {
 
   it("reopens a chat file link after its Monaco tab was closed", async () => {
     const worktreePath =
-      "/Users/jamesbrink/.claudette/workspaces/claudex/copper-ginger";
+      "/Users/jamesbrink/.owlroom/workspaces/claudex/copper-ginger";
     useAppStore.setState({
       workspaces: [
         {
@@ -811,7 +811,7 @@ describe("MessagesWithTurns conclusion gating", () => {
 
   it("renders conclusion cards when the Owlroom MCP flag is on", async () => {
     useAppStore.setState({
-      claudetteMcpEnabled: true,
+      owlroomMcpEnabled: true,
       chatConclusions: { [SESSION_ID]: [conclusion("Shipped the migration.")] },
     });
 
@@ -833,7 +833,7 @@ describe("MessagesWithTurns conclusion gating", () => {
     // Mirrors flipping the experimental flag off mid-session: the conclusions
     // are still in the store, but the feature must stay fully dark.
     useAppStore.setState({
-      claudetteMcpEnabled: false,
+      owlroomMcpEnabled: false,
       chatConclusions: { [SESSION_ID]: [conclusion("Shipped the migration.")] },
     });
 

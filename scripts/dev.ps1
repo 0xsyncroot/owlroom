@@ -11,32 +11,32 @@
 #   2. Refresh PATH from the registry so clang/llvm (Scoop-installed) and
 #      cargo are visible — required for `ring` to compile its ARM64 asm.
 #   3. Probe a free Vite port (default base 14253) and a free debug-eval port
-#      (default base 19432). Same ports as dev.sh so /claudette-debug
+#      (default base 19432). Same ports as dev.sh so /owlroom-debug
 #      discovery works the same way on Windows.
-#   4. Stage the `claudette-cli` binary at the path Tauri's
-#      `bundle.externalBin` expects (`src-tauri/binaries/claudette-<triple>.exe`).
+#   4. Stage the `owlroom-cli` binary at the path Tauri's
+#      `bundle.externalBin` expects (`src-tauri/binaries/owlroom-<triple>.exe`).
 #      Necessary because `tauri.conf.json`'s `beforeDevCommand` script — the
 #      .sh that does this on Unix — can't run here. We override
 #      `beforeDevCommand` below to bypass that step.
 #   5. `bun install` in `src/ui` (cheap if up-to-date).
-#   6. Write the per-PID discovery file at `$env:TEMP\claudette-dev\<pid>.json`
-#      so /claudette-debug helpers can find this instance.
-#   7. Start Vite (forced to 127.0.0.1) and `cargo run` claudette-tauri.
+#   6. Write the per-PID discovery file at `$env:TEMP\owlroom-dev\<pid>.json`
+#      so /owlroom-debug helpers can find this instance.
+#   7. Start Vite (forced to 127.0.0.1) and `cargo run` owlroom-tauri.
 #
 # Env overrides (same names as dev.sh):
 #   $env:VITE_PORT_BASE             start port for Vite probe (default 14253)
-#   $env:CLAUDETTE_DEBUG_PORT_BASE  start port for debug probe (default 19432)
+#   $env:OWLROOM_DEBUG_PORT_BASE  start port for debug probe (default 19432)
 #   $env:CARGO_TAURI_FEATURES       features (default devtools,server,voice,alternative-backends — matches scripts/dev.sh)
 #
 # Flags:
-#   --new                Run as a fresh user — points CLAUDETTE_HOME,
-#                        CLAUDETTE_DATA_DIR, and CLAUDE_CONFIG_DIR at
+#   --new                Run as a fresh user — points OWLROOM_HOME,
+#                        OWLROOM_DATA_DIR, and CLAUDE_CONFIG_DIR at
 #                        per-PID tmp dirs so the launch sees no existing
 #                        repos, settings, plugins, or Claude auth, and
 #                        nothing it does writes back to the real user
 #                        state. Cleaned up on exit. See -h for details.
 #   --clean              Top-level NUKE action — blasts everything under
-#                        $env:TEMP\claudette-dev\ (per-PID sandboxes and
+#                        $env:TEMP\owlroom-dev\ (per-PID sandboxes and
 #                        discovery files) and exits without launching.
 #                        No PID check — running dev sessions lose their
 #                        sandbox too. Use to reset state after SIGKILL'd
@@ -52,7 +52,7 @@
 # To get bare `dev` like the Nix devshell, add this to your PowerShell
 # profile (`$PROFILE`):
 #   function dev {
-#       $repo = "C:\Users\brink\Projects\claudette"
+#       $repo = "C:\Users\brink\Projects\owlroom"
 #       & "$repo\scripts\dev.ps1" @args
 #   }
 
@@ -68,7 +68,7 @@ Usage: scripts\dev.ps1 [FLAGS] [-- CARGO_PASSTHROUGH_ARGS...]
 
 Launch the Owlroom Tauri dev build with port discovery, sidecar staging,
 and the IPv4-bound Vite + custom-protocol-off configuration that Windows
-needs for the WebView2 + /claudette-debug combination to work.
+needs for the WebView2 + /owlroom-debug combination to work.
 
 Flags:
   --new                Run as a fresh user — points three env vars at a
@@ -76,9 +76,9 @@ Flags:
                        state and nothing it writes leaks back to the
                        real user:
 
-                         CLAUDETTE_HOME      ~/.claudette/ (workspaces,
+                         OWLROOM_HOME      ~/.owlroom/ (workspaces,
                                              themes, logs, packs)
-                         CLAUDETTE_DATA_DIR  OS data dir for claudette.db
+                         OWLROOM_DATA_DIR  OS data dir for owlroom.db
                          CLAUDE_CONFIG_DIR   ~/.claude/ (Claude CLI
                                              settings, credentials,
                                              plugins, marketplaces)
@@ -87,7 +87,7 @@ Flags:
                        UX (welcome card, onboarding) and plugin/auth
                        flows without nuking real user data.
   --clean              Top-level NUKE action — does not launch the app.
-                       Wipes everything under `$env:TEMP\claudette-dev\
+                       Wipes everything under `$env:TEMP\owlroom-dev\
                        (per-PID sandboxes and discovery files) without
                        checking PIDs. If you have a dev session running,
                        its sandbox is removed too — the dev app will
@@ -100,7 +100,7 @@ Flags:
 Env vars (each consulted at process start):
   `$env:VITE_PORT_BASE
                        First Vite port to probe.            Default 14253
-  `$env:CLAUDETTE_DEBUG_PORT_BASE
+  `$env:OWLROOM_DEBUG_PORT_BASE
                        First debug-eval port to probe.      Default 19432
   `$env:CARGO_TAURI_FEATURES
                        Features to forward to ``cargo run``.
@@ -114,22 +114,22 @@ Env vars (each consulted at process start):
                        concatenates ``-C target-feature`` directives so
                        multiple sources compose cleanly). See the
                        comment block lower in this script for why.
-  `$env:CLAUDETTE_HOME Override the ~/.claudette/ tree (workspaces,
+  `$env:OWLROOM_HOME Override the ~/.owlroom/ tree (workspaces,
                        plugins, themes, logs, models, packs, apps.json).
-  `$env:CLAUDETTE_DATA_DIR
-                       Override the OS data dir holding claudette.db.
+  `$env:OWLROOM_DATA_DIR
+                       Override the OS data dir holding owlroom.db.
   `$env:CLAUDE_CONFIG_DIR
                        Override the Claude CLI's ~/.claude/ tree
                        (settings.json, .credentials.json, plugins,
                        marketplaces). Read by both the Claude CLI itself
                        and Owlroom's plugin / auth code paths.
-  `$env:CLAUDETTE_LOG_DIR
+  `$env:OWLROOM_LOG_DIR
                        Per-instance log dir (otherwise derived from
-                       CLAUDETTE_HOME).
+                       OWLROOM_HOME).
 
 Discovery file:
-  Each invocation writes `$env:TEMP\claudette-dev\<pid>.json so the
-  /claudette-debug skill (and similar tools) find the matching dev
+  Each invocation writes `$env:TEMP\owlroom-dev\<pid>.json so the
+  /owlroom-debug skill (and similar tools) find the matching dev
   build when multiple are running. Removed on exit.
 "@ | Write-Host
 }
@@ -166,9 +166,9 @@ if ($cleanAction) {
         Write-Error "[dev.ps1] --clean is a standalone nuke action — don't combine it with --new"
         exit 2
     }
-    $discoveryDir = Join-Path $env:TEMP 'claudette-dev'
+    $discoveryDir = Join-Path $env:TEMP 'owlroom-dev'
     if (-not (Test-Path $discoveryDir)) {
-        Write-Host "[dev.ps1] no claudette-dev state at $discoveryDir — nothing to clean"
+        Write-Host "[dev.ps1] no owlroom-dev state at $discoveryDir — nothing to clean"
         exit 0
     }
     Write-Host "▸ Nuking $discoveryDir"
@@ -219,13 +219,13 @@ function Find-FreePort {
 }
 
 $viteBase  = if ($env:VITE_PORT_BASE)            { [int]$env:VITE_PORT_BASE }            else { 14253 }
-$debugBase = if ($env:CLAUDETTE_DEBUG_PORT_BASE) { [int]$env:CLAUDETTE_DEBUG_PORT_BASE } else { 19432 }
+$debugBase = if ($env:OWLROOM_DEBUG_PORT_BASE) { [int]$env:OWLROOM_DEBUG_PORT_BASE } else { 19432 }
 
 $vitePort  = Find-FreePort -Start $viteBase
 $debugPort = Find-FreePort -Start $debugBase
 
 $env:VITE_PORT             = $vitePort
-$env:CLAUDETTE_DEBUG_PORT  = $debugPort
+$env:OWLROOM_DEBUG_PORT  = $debugPort
 
 # Opt in to upstream Claude Code's agent-teams (TeamCreate / TeamDelete +
 # SendMessage between teammates). External Claude Code builds gate the
@@ -259,18 +259,18 @@ Write-Host "▸ Debug eval port:  $debugPort"
 
 # Stage debug sidecar. dev.sh delegates to scripts/stage-cli-sidecar.sh; we
 # inline the equivalent because the .sh can't run on Windows.
-Write-Host "▸ Building claudette-cli (debug) for $triple"
-& cargo build -p claudette-cli
+Write-Host "▸ Building owlroom-cli (debug) for $triple"
+& cargo build -p owlroom-cli
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$srcExe = Join-Path $repoRoot 'target\debug\claudette.exe'
+$srcExe = Join-Path $repoRoot 'target\debug\owlroom.exe'
 if (-not (Test-Path $srcExe)) {
-    Write-Error "claudette-cli build did not produce $srcExe"
+    Write-Error "owlroom-cli build did not produce $srcExe"
     exit 66
 }
 $destDir = Join-Path $repoRoot 'src-tauri\binaries'
 New-Item -ItemType Directory -Force -Path $destDir | Out-Null
-$destExe = Join-Path $destDir "claudette-$triple.exe"
+$destExe = Join-Path $destDir "owlroom-$triple.exe"
 Copy-Item $srcExe $destExe -Force
 Write-Host "▸ Staged sidecar:   $destExe"
 
@@ -291,10 +291,10 @@ if ($bunInstall.ExitCode -ne 0) {
     exit $bunInstall.ExitCode
 }
 
-# 6) Discovery file — same shape as dev.sh's so /claudette-debug picks
+# 6) Discovery file — same shape as dev.sh's so /owlroom-debug picks
 #    up Windows dev instances identically. Use $env:TEMP since
 #    $TMPDIR isn't set on Windows by default.
-$discoveryDir = Join-Path $env:TEMP 'claudette-dev'
+$discoveryDir = Join-Path $env:TEMP 'owlroom-dev'
 New-Item -ItemType Directory -Force -Path $discoveryDir | Out-Null
 $discoveryFile = Join-Path $discoveryDir "$PID.json"
 
@@ -328,10 +328,10 @@ Write-Host "▸ Discovery file:   $discoveryFile"
 # but it's under $env:TEMP and `dev --clean` will nuke it later.
 #
 # Three env vars get pointed at the sandbox — only the first two are
-# Claudette-specific:
+# Owlroom-specific:
 #
-#   CLAUDETTE_HOME      ~/.claudette/ tree (workspaces, themes, logs, packs)
-#   CLAUDETTE_DATA_DIR  OS data dir holding claudette.db
+#   OWLROOM_HOME      ~/.owlroom/ tree (workspaces, themes, logs, packs)
+#   OWLROOM_DATA_DIR  OS data dir holding owlroom.db
 #   CLAUDE_CONFIG_DIR   ~/.claude/ tree, owned by the *Claude CLI* but
 #                       actively read+written by Owlroom: settings.json,
 #                       .credentials.json, plugins/, plugins/marketplaces/.
@@ -345,32 +345,32 @@ Write-Host "▸ Discovery file:   $discoveryFile"
 # `$env:NAME = ...` mutates the *caller's* process environment because
 # `&` runs the script in the same process. Without restoring the
 # original values on exit, the user's shell would still have
-# CLAUDE_CONFIG_DIR / CLAUDETTE_HOME / CLAUDETTE_DATA_DIR pointing at
+# CLAUDE_CONFIG_DIR / OWLROOM_HOME / OWLROOM_DATA_DIR pointing at
 # the now-deleted sandbox after `dev --new` completes — silently
 # affecting any subsequent Owlroom CLI usage from that prompt. We
 # therefore snapshot the prior values (or absence) up front and put
 # the unset/restore in the same PowerShell.Exiting handler that
 # removes the temp tree.
 $newRoot = $null
-$prevClaudetteHome     = $null
-$prevClaudetteDataDir  = $null
+$prevOwlroomHome     = $null
+$prevOwlroomDataDir  = $null
 $prevClaudeConfigDir   = $null
 $sandboxEnvVarsActive  = $false
 if ($newSession) {
     $newRoot = Join-Path $discoveryDir "new-$PID"
-    $prevClaudetteHome    = if (Test-Path Env:\CLAUDETTE_HOME)     { $env:CLAUDETTE_HOME }     else { $null }
-    $prevClaudetteDataDir = if (Test-Path Env:\CLAUDETTE_DATA_DIR) { $env:CLAUDETTE_DATA_DIR } else { $null }
+    $prevOwlroomHome    = if (Test-Path Env:\OWLROOM_HOME)     { $env:OWLROOM_HOME }     else { $null }
+    $prevOwlroomDataDir = if (Test-Path Env:\OWLROOM_DATA_DIR) { $env:OWLROOM_DATA_DIR } else { $null }
     $prevClaudeConfigDir  = if (Test-Path Env:\CLAUDE_CONFIG_DIR)  { $env:CLAUDE_CONFIG_DIR }  else { $null }
     $sandboxEnvVarsActive = $true
-    $env:CLAUDETTE_HOME      = Join-Path $newRoot 'home'
-    $env:CLAUDETTE_DATA_DIR  = Join-Path $newRoot 'data'
+    $env:OWLROOM_HOME      = Join-Path $newRoot 'home'
+    $env:OWLROOM_DATA_DIR  = Join-Path $newRoot 'data'
     $env:CLAUDE_CONFIG_DIR   = Join-Path $newRoot 'claude-config'
-    New-Item -ItemType Directory -Force -Path $env:CLAUDETTE_HOME | Out-Null
-    New-Item -ItemType Directory -Force -Path $env:CLAUDETTE_DATA_DIR | Out-Null
+    New-Item -ItemType Directory -Force -Path $env:OWLROOM_HOME | Out-Null
+    New-Item -ItemType Directory -Force -Path $env:OWLROOM_DATA_DIR | Out-Null
     New-Item -ItemType Directory -Force -Path $env:CLAUDE_CONFIG_DIR | Out-Null
     Write-Host "▸ Fresh-user session: $newRoot"
-    Write-Host "▸ CLAUDETTE_HOME:     $env:CLAUDETTE_HOME"
-    Write-Host "▸ CLAUDETTE_DATA_DIR: $env:CLAUDETTE_DATA_DIR"
+    Write-Host "▸ OWLROOM_HOME:     $env:OWLROOM_HOME"
+    Write-Host "▸ OWLROOM_DATA_DIR: $env:OWLROOM_DATA_DIR"
     Write-Host "▸ CLAUDE_CONFIG_DIR:  $env:CLAUDE_CONFIG_DIR"
 }
 
@@ -392,8 +392,8 @@ if ($newSession) {
 # string" — both legal pre-states, but they need different handling.
 $cleanRootForCleanup = if ($null -eq $newRoot) { '' } else { $newRoot }
 $envScrubFlag        = if ($sandboxEnvVarsActive) { '1' } else { '' }
-$prevHomeForCleanup       = if ($null -eq $prevClaudetteHome)    { '__UNSET__' } else { $prevClaudetteHome }
-$prevDataDirForCleanup    = if ($null -eq $prevClaudetteDataDir) { '__UNSET__' } else { $prevClaudetteDataDir }
+$prevHomeForCleanup       = if ($null -eq $prevOwlroomHome)    { '__UNSET__' } else { $prevOwlroomHome }
+$prevDataDirForCleanup    = if ($null -eq $prevOwlroomDataDir) { '__UNSET__' } else { $prevOwlroomDataDir }
 $prevConfigDirForCleanup  = if ($null -eq $prevClaudeConfigDir)  { '__UNSET__' } else { $prevClaudeConfigDir }
 $cleanupBody = @'
 if (Test-Path -LiteralPath '{0}') {{
@@ -403,10 +403,10 @@ if ('{1}' -ne '' -and (Test-Path -LiteralPath '{1}')) {{
     Remove-Item -LiteralPath '{1}' -Recurse -Force -ErrorAction SilentlyContinue
 }}
 if ('{2}' -ne '') {{
-    if ('{3}' -eq '__UNSET__') {{ Remove-Item Env:\CLAUDETTE_HOME -ErrorAction SilentlyContinue }}
-    else {{ $env:CLAUDETTE_HOME = '{3}' }}
-    if ('{4}' -eq '__UNSET__') {{ Remove-Item Env:\CLAUDETTE_DATA_DIR -ErrorAction SilentlyContinue }}
-    else {{ $env:CLAUDETTE_DATA_DIR = '{4}' }}
+    if ('{3}' -eq '__UNSET__') {{ Remove-Item Env:\OWLROOM_HOME -ErrorAction SilentlyContinue }}
+    else {{ $env:OWLROOM_HOME = '{3}' }}
+    if ('{4}' -eq '__UNSET__') {{ Remove-Item Env:\OWLROOM_DATA_DIR -ErrorAction SilentlyContinue }}
+    else {{ $env:OWLROOM_DATA_DIR = '{4}' }}
     if ('{5}' -eq '__UNSET__') {{ Remove-Item Env:\CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue }}
     else {{ $env:CLAUDE_CONFIG_DIR = '{5}' }}
 }}
@@ -437,8 +437,8 @@ Register-EngineEvent -SourceIdentifier PowerShell.Exiting -Action $cleanupAction
 #   * `tauri/custom-protocol` is intentionally NOT enabled. With it
 #     on, Tauri's build.rs sets `cfg(dev) = false`, the binary loads
 #     embedded HTML instead of devUrl, AND `import.meta.env.DEV` in
-#     the frontend is false — which leaves `window.__CLAUDETTE_INVOKE__`
-#     unset, breaking the `/claudette-debug` TCP eval server. We want
+#     the frontend is false — which leaves `window.__OWLROOM_INVOKE__`
+#     unset, breaking the `/owlroom-debug` TCP eval server. We want
 #     hot-reload AND the eval server, so we keep Vite + dev URL.
 #
 # Feature parity with scripts/dev.sh: both default to
@@ -537,13 +537,13 @@ if (-not $ready) {
 }
 Write-Host "▸ Vite ready"
 
-Write-Host "▸ Launching claudette-app (debug; first build is slow, incremental builds are fast)"
+Write-Host "▸ Launching owlroom-app (debug; first build is slow, incremental builds are fast)"
 if ($passthrough.Count -gt 0) {
     Write-Host "▸ Passthrough args: $($passthrough -join ' ')"
 }
 Write-Host ""
 
-& cargo run -p claudette-tauri --no-default-features --features $features @passthrough
+& cargo run -p owlroom-tauri --no-default-features --features $features @passthrough
 $cargoExit = $LASTEXITCODE
 
 # Best-effort cleanup so the next `dev` doesn't hit "Port 14253 in use".

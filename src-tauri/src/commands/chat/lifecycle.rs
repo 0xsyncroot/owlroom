@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, State};
 
-use claudette::agent::{self, AgentSession};
-use claudette::db::Database;
-use claudette::model::{ChatMessage, ChatRole, EndReason};
+use owlroom::agent::{self, AgentSession};
+use owlroom::db::Database;
+use owlroom::model::{ChatMessage, ChatRole, EndReason};
 
 use crate::state::{AgentSessionState, AppState};
 
@@ -68,7 +68,7 @@ where
     if let Some(interrupt) = interrupt {
         if let Err(err) = interrupt.await {
             tracing::warn!(
-                target: "claudette::chat",
+                target: "owlroom::chat",
                 error = %err,
                 "agent protocol interrupt failed; falling back to process kill"
             );
@@ -88,7 +88,7 @@ where
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::chat",
+    target = "owlroom::chat",
     skip(app, state),
     fields(chat_session_id = %session_id),
 )]
@@ -181,7 +181,7 @@ pub async fn stop_agent(
 
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::chat",
+    target = "owlroom::chat",
     skip(app, state),
     fields(chat_session_id = %session_id),
 )]
@@ -310,7 +310,7 @@ pub(super) fn apply_migration_to_session(
 /// helper, which decides itself whether the harness changes.
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::chat",
+    target = "owlroom::chat",
     skip(app, state),
     fields(chat_session_id = %session_id),
 )]
@@ -472,7 +472,7 @@ pub(crate) async fn migrate_session_harness(
 mod tests {
     use super::{apply_migration_to_session, halt_turn_then_end, take_stop_snapshot};
     use crate::state::AgentSessionState;
-    use claudette::agent::{AgentHarnessKind, AgentSession, CodexAppServerSession};
+    use owlroom::agent::{AgentHarnessKind, AgentSession, CodexAppServerSession};
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -686,7 +686,7 @@ mod tests {
     fn apply_migration_forgets_the_killed_process_background_tasks() {
         // The migration kills the old process, so its background tasks never
         // report back; a leftover entry would pin the session
-        // `IdleWithBackground` and hold the shared Claudette terminal tab.
+        // `IdleWithBackground` and hold the shared Owlroom terminal tab.
         let mut session = fresh_session("sess-bg", 2, Some(77));
         session.running_background_tasks.insert("task-1".into());
         session

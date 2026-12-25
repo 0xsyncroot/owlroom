@@ -30,7 +30,7 @@ function sessionRow(over: Partial<SessionRow> = {}): SessionRow {
     workspaceName: "seed-shop",
     workspaceDeleted: false,
     repositoryId: "repo-1",
-    repositoryName: "claudette",
+    repositoryName: "owlroom",
     startedAt: "2026-12-20T10:00:00Z",
     endedAt: null,
     turnCount: 7,
@@ -47,7 +47,7 @@ function commitSession(over: Partial<CommitSessionRow> = {}): CommitSessionRow {
     workspaceName: "seed-shop",
     workspaceDeleted: false,
     repositoryId: "repo-1",
-    repositoryName: "claudette",
+    repositoryName: "owlroom",
     day: "2026-12-20",
     commits: 3,
     additions: 40,
@@ -87,7 +87,7 @@ describe("sessionsDetailData", () => {
   const detail: SessionsDetail = {
     total: 4,
     daily: [point("2026-12-20", 4, { opus: 2, codex_native: 1, "": 1 })],
-    repositories: [{ repositoryId: "repo-1", name: "claudette", value: 4, share: 1 }],
+    repositories: [{ repositoryId: "repo-1", name: "owlroom", value: 4, share: 1 }],
     sessions: { rows: [sessionRow(), sessionRow({ agentSessionId: "agent-2", chatSessionId: null })], total: 9 },
   };
 
@@ -101,7 +101,7 @@ describe("sessionsDetailData", () => {
       workspaceId: "ws-1",
       date: "2026-12-20",
       openable: true,
-      cells: { session: "seed-shop", repository: "claudette", turns: 7 },
+      cells: { session: "seed-shop", repository: "owlroom", turns: 7 },
     });
     expect(d.rows[1]).toMatchObject({ openable: false, hint: "detail_hint_unlinked" });
     expect(d.rowTotal).toBe(9);
@@ -116,7 +116,7 @@ describe("sessionsDetailData", () => {
   it("splits by repository with repository names", () => {
     const byRepo = { ...detail, daily: [point("2026-12-20", 4, { "repo-1": 4 })] };
     expect(sessionsDetailData(byRepo, "repository", t, instant).series).toEqual([
-      { key: "repo-1", label: "claudette" },
+      { key: "repo-1", label: "owlroom" },
     ]);
   });
 });

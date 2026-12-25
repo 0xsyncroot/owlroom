@@ -193,7 +193,7 @@ export function useClaudeAuthRecovery() {
 }
 
 /**
- * Drive `claude auth login`. `accountId` signs in one of Claudette's extra
+ * Drive `claude auth login`. `accountId` signs in one of Owlroom's extra
  * Claude accounts instead of the system login. The login events are global,
  * so a controller only reacts to them while its own sign-in is in flight;
  * otherwise every mounted controller would report another's result.

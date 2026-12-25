@@ -30,7 +30,7 @@ Codex sessions use Codex's `collaborationMode: plan` workflow. Codex may still r
 From the [CLI](/owlroom/features/cli-client/):
 
 ```sh
-claudette chat send <session-id> "Refactor the auth middleware" --plan
+owlroom chat send <session-id> "Refactor the auth middleware" --plan
 ```
 
 The CLI's `--plan` / `--no-plan` flags are tri-state: pass `--plan` to force on, `--no-plan` to force off, or omit both to inherit the GUI default.
@@ -66,11 +66,11 @@ Plan mode and the broader **AskUserQuestion** mechanism share the same approval 
 Resolve it by clicking your answer, or via the CLI:
 
 ```sh
-claudette chat answer <session-id> <tool-use-id> \
+owlroom chat answer <session-id> <tool-use-id> \
   --answers-json '{"Which library should we use?":"date-fns"}'
 ```
 
-`tool_use_id` is in the `pending_controls` field returned by `claudette chat show <session-id>`.
+`tool_use_id` is in the `pending_controls` field returned by `owlroom chat show <session-id>`.
 
 ## Resolving from the CLI
 
@@ -78,13 +78,13 @@ Both plan approvals and AskUserQuestion answers can be resolved without opening 
 
 ```sh
 # Approve a plan
-claudette chat approve-plan <session-id> <tool-use-id>
+owlroom chat approve-plan <session-id> <tool-use-id>
 
 # Deny with feedback
-claudette chat deny-plan <session-id> <tool-use-id> "Try the composition approach instead"
+owlroom chat deny-plan <session-id> <tool-use-id> "Try the composition approach instead"
 
 # Answer a structured question
-claudette chat answer <session-id> <tool-use-id> \
+owlroom chat answer <session-id> <tool-use-id> \
   --answers-json '{"Question text exactly as displayed":"Selected answer"}'
 ```
 

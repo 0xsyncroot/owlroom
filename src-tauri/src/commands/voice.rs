@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 #[cfg(feature = "voice")]
-use claudette::db::Database;
+use owlroom::db::Database;
 #[cfg(feature = "voice")]
 use tauri::{AppHandle, State};
 #[cfg(all(feature = "voice", debug_assertions))]
@@ -87,7 +87,7 @@ struct VoiceStartLatencyEvent {
 #[cfg(feature = "voice")]
 #[tauri::command]
 #[tracing::instrument(
-    target = "claudette::voice",
+    target = "owlroom::voice",
     skip(app, state),
     fields(
         provider_id = tracing::field::Empty,
@@ -119,7 +119,7 @@ pub async fn voice_start_recording(
     span.record("total_ms", total_ms);
     span.record("stream_open_ms", stream_open_ms);
     tracing::info!(
-        target: "claudette::voice",
+        target: "owlroom::voice",
         total_ms,
         stream_open_ms,
         "voice start recording latency"

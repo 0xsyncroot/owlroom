@@ -72,7 +72,7 @@ describe("bootIdentityGuard", () => {
   afterAll(restoreDom);
 
   it("returns true when the meta tag matches the expected app id", () => {
-    metas = [{ name: "x-tauri-app-id", content: "com.claudette.app" }];
+    metas = [{ name: "x-tauri-app-id", content: "com.owlroom.app" }];
     expect(bootIdentityGuard()).toBe(true);
     // Caller mounts React; root left untouched.
     expect(root?.innerHTML).toBe("");

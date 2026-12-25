@@ -1,7 +1,7 @@
 {
   "productName": "Owlroom",
-  "mainBinaryName": "claudette-app",
-  "identifier": "com.claudette.app",
+  "mainBinaryName": "owlroom-app",
+  "identifier": "com.owlroom.app",
   "build": {
     "beforeDevCommand": { "script": "../../scripts/stage-cli-sidecar.sh --profile debug && bun install && bun run build:kit && bun run dev", "cwd": "../src/ui" },
     "beforeBuildCommand": { "script": "bun install && bun run build && bun run build:kit", "cwd": "../src/ui" },
@@ -30,7 +30,7 @@
     ],
     "macOSPrivateApi": true,
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://github.com; img-src 'self' asset: http://asset.localhost data: blob:; media-src 'self' blob:; font-src 'self' data:; frame-src claudette-doc:",
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://github.com; img-src 'self' asset: http://asset.localhost data: blob:; media-src 'self' blob:; font-src 'self' data:; frame-src owlroom-doc:",
       "capabilities": [
         {
           "identifier": "main-capability",
@@ -60,7 +60,7 @@
     "license": "MIT",
     "copyright": "Copyright (c) 2026 0xsyncroot",
     "shortDescription": "Many Claude Code sessions in one place, shared with your team",
-    "externalBin": ["binaries/claudette"],
+    "externalBin": ["binaries/owlroom"],
     "resources": [],
     "icon": [
       "icons/32x32.png",

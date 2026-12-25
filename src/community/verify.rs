@@ -3,8 +3,8 @@
 //! The trust anchor for a contribution is its `sha256` — a hash
 //! computed from the *content of the directory*, independent of any
 //! tarball framing. Both `claudette-community/scripts/generate-registry.ts`
-//! and Claudette compute the same value, so the registry's published
-//! `sha256` can be checked against bytes Claudette has on disk after
+//! and Owlroom compute the same value, so the registry's published
+//! `sha256` can be checked against bytes Owlroom has on disk after
 //! extraction.
 //!
 //! ## Hash format

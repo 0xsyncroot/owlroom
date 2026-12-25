@@ -12,7 +12,7 @@ all 3 agents and run them again. Loop them 3 times without asking, after 3 ask m
 continue to iterate.";
 
 const BOARD_JSON: &str =
-    include_str!("../../ui/src/components/factory/recipe/claudetteJsonReview.fixture.json");
+    include_str!("../../ui/src/components/factory/recipe/owlroomJsonReview.fixture.json");
 
 fn input(json: serde_json::Value) -> ReviewInput {
     serde_json::from_value(json).unwrap()
@@ -83,9 +83,9 @@ fn sentence_board_json_and_editor_payload_yield_the_same_review_role() {
     assert_eq!(described.issues, vec![], "{described:#?}");
     let from_sentence = patched(&normalize(&described.review).unwrap().patch);
 
-    // 2. The board's `.claudette.json`, read the way a repository's is.
+    // 2. The board's `.owlroom.json`, read the way a repository's is.
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join(".claudette.json"), BOARD_JSON).unwrap();
+    std::fs::write(dir.path().join(".owlroom.json"), BOARD_JSON).unwrap();
     let config = crate::config::load_config(dir.path()).unwrap().unwrap();
     assert_eq!(config.warnings, Vec::<String>::new());
     assert!(config.factory.as_ref().unwrap().recipe.is_none());
@@ -1251,7 +1251,7 @@ fn carry_forward_matches_by_id_or_location_and_keeps_history() {
 #[test]
 fn the_existing_fixture_parses_and_reserializes_unchanged() {
     const FIXTURE: &str =
-        include_str!("../../ui/src/components/factory/recipe/claudetteJson.fixture.json");
+        include_str!("../../ui/src/components/factory/recipe/owlroomJson.fixture.json");
     let file: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
     let written = file["factory"]["recipe"].clone();
     let recipe: Recipe = serde_json::from_value(written.clone()).unwrap();
@@ -1283,7 +1283,7 @@ fn a_recipe_with_a_loop_round_trips() {
 fn builtin_templates_never_become_the_new_factory_default() {
     assert_eq!(recipe::recipe_for_new_factory(None, &[]), default_recipe());
     let dir = tempfile::tempdir().unwrap();
-    let db = crate::db::Database::open(&dir.path().join("claudette.db")).unwrap();
+    let db = crate::db::Database::open(&dir.path().join("owlroom.db")).unwrap();
     assert!(recipe::load_recipe_templates(&db).unwrap().is_empty());
 }
 
@@ -1328,7 +1328,7 @@ fn a_repo_review_section_patches_the_owners_template_not_the_default() {
     }];
 
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join(".claudette.json"), BOARD_JSON).unwrap();
+    std::fs::write(dir.path().join(".owlroom.json"), BOARD_JSON).unwrap();
     let config = crate::config::load_config(dir.path()).unwrap().unwrap();
     let picked = recipe::recipe_for_new_factory(Some(&config), &templates);
 
@@ -1353,6 +1353,6 @@ fn a_repo_review_section_patches_the_owners_template_not_the_default() {
     // No template: the default, patched the same way.
     let picked = recipe::recipe_for_new_factory(Some(&config), &[]);
     assert_eq!(review_role(&picked).agents.len(), 3);
-    // No `.claudette.json`: the template untouched.
+    // No `.owlroom.json`: the template untouched.
     assert_eq!(recipe::recipe_for_new_factory(None, &templates), template);
 }

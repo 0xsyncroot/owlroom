@@ -9,7 +9,7 @@
 //! while it is still the built-in default or the name derived from the
 //! card's current Base URL. Anything else is the user's and is left alone.
 
-use claudette::agent_backend::{AgentBackendConfig, AgentBackendKind};
+use owlroom::agent_backend::{AgentBackendConfig, AgentBackendKind};
 
 use super::discovery::is_official_openai_base;
 
@@ -74,7 +74,7 @@ mod tests {
     use super::super::api_protocol::detects_api_protocol;
     use super::super::config::{load_backend_configs, save_backend_configs};
     use super::*;
-    use claudette::db::Database;
+    use owlroom::db::Database;
 
     fn card(base_url: &str, label: &str) -> AgentBackendConfig {
         let mut backend = AgentBackendConfig::builtin_openai_api();

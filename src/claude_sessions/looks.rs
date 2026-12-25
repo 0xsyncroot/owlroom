@@ -181,7 +181,7 @@ impl ClaudeSessions {
                 if let Ok(mut seen) = one.seen.try_lock()
                     && let Err(e) = sessions.look_at(&*host, &id, &one, &mut seen)
                 {
-                    tracing::debug!(target: "claudette::pty", chat_session_id = %id, "overview: {e}");
+                    tracing::debug!(target: "owlroom::pty", chat_session_id = %id, "overview: {e}");
                 }
                 if sessions.running(&id).is_none() {
                     *lock(&one.steps) = None;

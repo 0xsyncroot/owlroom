@@ -1176,8 +1176,8 @@ mod tests {
         #[cfg(unix)]
         {
             let mut env = EnvMap::new();
-            env.insert("CLAUDETTE_TEST_SET".into(), Some("yes".into()));
-            env.insert("CLAUDETTE_TEST_UNSET".into(), None);
+            env.insert("OWLROOM_TEST_SET".into(), Some("yes".into()));
+            env.insert("OWLROOM_TEST_UNSET".into(), None);
             let resolved = ResolvedEnv {
                 vars: env,
                 sources: vec![],
@@ -1185,11 +1185,11 @@ mod tests {
 
             let mut cmd = crate::process::std_command("sh");
             cmd.arg("-c")
-                .arg("echo set=$CLAUDETTE_TEST_SET; echo unset=${CLAUDETTE_TEST_UNSET:-MISSING}");
+                .arg("echo set=$OWLROOM_TEST_SET; echo unset=${OWLROOM_TEST_UNSET:-MISSING}");
             // Pre-set the unset var in the parent env so we can observe
             // env_remove actually taking effect.
             unsafe {
-                std::env::set_var("CLAUDETTE_TEST_UNSET", "from-parent");
+                std::env::set_var("OWLROOM_TEST_UNSET", "from-parent");
             }
             resolved.apply_std(&mut cmd);
 
@@ -1641,7 +1641,7 @@ mod tests {
         // a binary with our hardcoded sentinel name happens to exist.
         // No image we ship to / build on uses uuid-suffixed names, so
         // collision is mathematically impossible here.
-        let fake_cli = format!("claudette-test-{}", uuid::Uuid::new_v4());
+        let fake_cli = format!("owlroom-test-{}", uuid::Uuid::new_v4());
         let manifest = serde_json::json!({
             "name": "env-fakecli",
             "display_name": "Fake CLI",
@@ -1754,7 +1754,7 @@ mod tests {
         // guard this would resolve as "unavailable" and hide the
         // capability-grant prompt entirely.
         let plugin = registry.plugins.get_mut("env-community").unwrap();
-        plugin.manifest.required_clis = vec!["claudette-test-not-on-path".to_string()];
+        plugin.manifest.required_clis = vec!["owlroom-test-not-on-path".to_string()];
         plugin.cli_available = false;
 
         assert!(registry.needs_reconsent("env-community"));

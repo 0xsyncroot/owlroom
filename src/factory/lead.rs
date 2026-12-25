@@ -168,7 +168,7 @@ fn create_with_lead(
                 && let Err(cleanup) = db.delete_factory_draft(&factory.id)
             {
                 tracing::warn!(
-                    target: "claudette::factory",
+                    target: "owlroom::factory",
                     factory_id = %factory.id,
                     error = %cleanup,
                     "could not remove the draft marker of a failed creation"
@@ -775,7 +775,7 @@ mod tests {
     #[test]
     fn a_draft_starts_exactly_once_under_concurrent_resumes() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         let db = Database::open(&path).unwrap();
         seed(&db);
         let f = draft(&db);

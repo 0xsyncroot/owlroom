@@ -2,7 +2,7 @@
 //!
 //! A review spawn carries a `Bash` ask rule, which beats every allow rule and
 //! Claude Code's built-in read-only list, so every Bash call of a reviewer
-//! reaches Claudette's permission handler. [`is_review_read_command`] is the
+//! reaches Owlroom's permission handler. [`is_review_read_command`] is the
 //! whole Bash grant of the level: one plain `gh` or `git` read, vetted word by
 //! word against explicit lists of print-only flags. Everything else is denied.
 //!

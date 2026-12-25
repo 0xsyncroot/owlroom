@@ -2,30 +2,30 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use claudette::agent::background::{
+use owlroom::agent::background::{
     AgentBackgroundTaskEventKind, parse_background_task_binding, parse_task_notification,
     parse_workflow_task_binding,
 };
-use claudette::agent::{
+use owlroom::agent::{
     self, AcpDialect, AcpPermissionLevel, AcpSession, AcpSessionOptions, AgentEvent, AgentSession,
     AgentSettings, AntigravityAcpOptions, AntigravityAcpSession, AntigravityPermissionLevel,
     ClaudeCodeHarness, CodexAppServerOptions, CodexAppServerSession, CodexPermissionLevel,
     ControlRequestInner, FileAttachment, InnerStreamEvent, PersistentSessionStart,
     StartContentBlock, StreamEvent, is_codex_approval_tool_name, normalize_codex_reasoning_effort,
 };
-use claudette::agent_backend::AgentBackendRuntimeHarness;
-use claudette::base64_decode;
-use claudette::chat::{
+use owlroom::agent_backend::AgentBackendRuntimeHarness;
+use owlroom::base64_decode;
+use owlroom::chat::{
     CheckpointArgs, PersistAssistantArgs, RequestedFlags, SessionFlags,
     assistant_usage_fields_from_result, build_compaction_sentinel, build_permission_response,
     create_turn_checkpoint, extract_assistant_text, persist_main_chat_assistant,
     persistent_session_flags_drifted,
 };
-use claudette::db::Database;
-use claudette::env::WorkspaceEnv;
-use claudette::mcp_supervisor::McpSupervisor;
-use claudette::model::{ChatMessage, ChatRole};
-use claudette::permissions::tools_for_level;
+use owlroom::db::Database;
+use owlroom::env::WorkspaceEnv;
+use owlroom::mcp_supervisor::McpSupervisor;
+use owlroom::model::{ChatMessage, ChatRole};
+use owlroom::permissions::tools_for_level;
 
 use crate::state::{
     AgentSessionState, AppState, ClaudeRemoteControlLifecycle, ClaudeRemoteControlStatus,
@@ -82,7 +82,7 @@ fn remote_control_requested_or_active_for_turn(status: &ClaudeRemoteControlStatu
 
 fn env_provider_drifted(
     session: &AgentSessionState,
-    resolved_env: &claudette::env_provider::ResolvedEnv,
+    resolved_env: &owlroom::env_provider::ResolvedEnv,
 ) -> bool {
     env_provider_drifted_parts(
         &session.session_resolved_env,
@@ -93,9 +93,9 @@ fn env_provider_drifted(
 }
 
 fn env_provider_drifted_parts(
-    session_vars: &claudette::env_provider::types::EnvMap,
+    session_vars: &owlroom::env_provider::types::EnvMap,
     session_signature: &str,
-    resolved_vars: &claudette::env_provider::types::EnvMap,
+    resolved_vars: &owlroom::env_provider::types::EnvMap,
     resolved_signature: &str,
 ) -> bool {
     session_vars != resolved_vars || session_signature != resolved_signature
@@ -182,7 +182,7 @@ fn route_control_request_session_state(
         }
     } else {
         let cleaned_input = if child_owned {
-            Some(claudette::agent::strip_subagent_run_id(input))
+            Some(owlroom::agent::strip_subagent_run_id(input))
         } else {
             None
         };
@@ -230,7 +230,7 @@ pub(super) async fn route_process_control_request(
     } = request
     else {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             chat_session_id = %chat_session_id,
             request_id = %request_id,
             "ignoring unhandled control_request subtype"
@@ -249,7 +249,7 @@ pub(super) async fn route_process_control_request(
             .is_none_or(|ps| ps.pid() != owner)
     {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             chat_session_id = %chat_session_id,
             request_id = %request_id,
             tool_name = %tool_name,
@@ -280,7 +280,7 @@ pub(super) async fn route_process_control_request(
                 permission_response = session.persistent_session.clone().map(|ps| (ps, response));
                 if permission_response.is_none() {
                     tracing::warn!(
-                        target: "claudette::chat",
+                        target: "owlroom::chat",
                         chat_session_id = %chat_session_id,
                         request_id = %request_id,
                         tool_name = %tool_name,
@@ -296,7 +296,7 @@ pub(super) async fn route_process_control_request(
         Some(control_prompt_attention_kind(tool_name))
     } else {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             chat_session_id = %chat_session_id,
             request_id = %request_id,
             tool_name = %tool_name,
@@ -309,7 +309,7 @@ pub(super) async fn route_process_control_request(
     if let Some(kind) = kind {
         crate::tray::rebuild_tray(app);
         let attention_prompt =
-            claudette::factory::prompts::build_attention_prompt(tool_use_id, tool_name, input);
+            owlroom::factory::prompts::build_attention_prompt(tool_use_id, tool_name, input);
         crate::commands::factory::orchestrator::on_attention_prompt(
             app,
             chat_session_id,
@@ -373,7 +373,7 @@ pub(super) async fn route_process_control_request(
         && let Err(e) = ps.send_control_response(request_id, response).await
     {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             tool_name = %tool_name,
             error = %e,
             "failed to respond to control_request"
@@ -442,7 +442,7 @@ fn post_agent_auth_failure_message(
         }
         Err(err) => {
             tracing::warn!(
-                target: "claudette::chat",
+                target: "owlroom::chat",
                 error = %err,
                 "failed to post Claude auth failure message"
             );
@@ -495,7 +495,7 @@ async fn reset_persistent_session_after_auth_failure(
 
     if let Ok(db) = Database::open(db_path) {
         if let Some(sid) = ended_sid.as_deref() {
-            let _ = db.end_agent_session(sid, claudette::model::EndReason::Error);
+            let _ = db.end_agent_session(sid, owlroom::model::EndReason::Error);
         }
         let _ = db.clear_chat_session_state(chat_session_id);
     }
@@ -503,7 +503,7 @@ async fn reset_persistent_session_after_auth_failure(
         && let Err(err) = agent::stop_agent(pid).await
     {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             pid,
             error = %err,
             "failed to stop Claude process after auth failure"
@@ -806,7 +806,7 @@ pub async fn load_chat_history_page(
             // message itself is on the previous page, so its own attachments
             // (potentially large images / text files) shouldn't be inlined
             // into this response.
-            if is_carry_over && !matches!(a.origin, claudette::model::AttachmentOrigin::Agent) {
+            if is_carry_over && !matches!(a.origin, owlroom::model::AttachmentOrigin::Agent) {
                 continue;
             }
             let is_text = matches!(
@@ -814,7 +814,7 @@ pub async fn load_chat_history_page(
                 "text/plain" | "text/csv" | "text/markdown" | "application/json"
             );
             let data_base64 = if a.media_type.starts_with("image/") || is_text {
-                claudette::base64_encode(&a.data)
+                owlroom::base64_encode(&a.data)
             } else {
                 String::new()
             };
@@ -849,7 +849,7 @@ pub async fn load_chat_history_page(
 
 struct PreparedUserSend {
     user_msg: ChatMessage,
-    att_models: Vec<claudette::model::Attachment>,
+    att_models: Vec<owlroom::model::Attachment>,
     cli_atts: Vec<FileAttachment>,
 }
 
@@ -908,7 +908,7 @@ fn prepare_user_send(
         scheduled_task_id,
     };
 
-    let mut att_models: Vec<claudette::model::Attachment> = Vec::new();
+    let mut att_models: Vec<owlroom::model::Attachment> = Vec::new();
     let mut cli_atts: Vec<FileAttachment> = Vec::new();
 
     if let Some(inputs) = attachments {
@@ -959,7 +959,7 @@ fn prepare_user_send(
                 None
             };
             let size_bytes = data.len() as i64;
-            att_models.push(claudette::model::Attachment {
+            att_models.push(owlroom::model::Attachment {
                 id: uuid::Uuid::new_v4().to_string(),
                 message_id: user_msg.id.clone(),
                 filename: input.filename.clone(),
@@ -969,7 +969,7 @@ fn prepare_user_send(
                 size_bytes,
                 data,
                 created_at: now_iso(),
-                origin: claudette::model::AttachmentOrigin::User,
+                origin: owlroom::model::AttachmentOrigin::User,
                 tool_use_id: None,
             });
             cli_atts.push(FileAttachment {
@@ -1024,7 +1024,7 @@ fn cleanup_failed_steer_persistence(
 ) {
     if let Err(e) = db.delete_chat_message(message_id) {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             message_id,
             cause,
             error = %e,
@@ -1033,7 +1033,7 @@ fn cleanup_failed_steer_persistence(
     }
     if let Err(e) = db.delete_checkpoint(checkpoint_id) {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             checkpoint_id,
             cause,
             error = %e,
@@ -1051,7 +1051,7 @@ pub async fn steer_queued_chat_message(
     attachments: Option<Vec<AttachmentInput>>,
     app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<Option<claudette::model::ConversationCheckpoint>, String> {
+) -> Result<Option<owlroom::model::ConversationCheckpoint>, String> {
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
 
     let chat_session_id = session_id;
@@ -1144,7 +1144,7 @@ pub async fn steer_queued_chat_message(
     .ok_or("Failed to create pre-steer checkpoint")?;
     let pre_steer_checkpoint_id = pre_steer_checkpoint.id.clone();
 
-    let prompt = claudette::file_expand::expand_file_mentions(
+    let prompt = owlroom::file_expand::expand_file_mentions(
         std::path::Path::new(&worktree_path),
         &content,
         mentioned_files.as_deref().unwrap_or(&[]),
@@ -1178,7 +1178,7 @@ pub async fn steer_queued_chat_message(
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 #[tracing::instrument(
-    target = "claudette::chat",
+    target = "owlroom::chat",
     skip(content, mentioned_files, attachments, scheduled_task_id, app, state),
     fields(
         chat_session_id = %session_id,
@@ -1292,7 +1292,7 @@ pub async fn send_chat_message(
     )
     .await?;
     // Run as the workspace's Claude account (none = the system login).
-    claudette::claude_accounts::apply_workspace_account(&db, &workspace_id, &mut backend_runtime)?;
+    owlroom::claude_accounts::apply_workspace_account(&db, &workspace_id, &mut backend_runtime)?;
     // Native `/compact` doesn't take attachments — `start_compact()`
     // ignores them. Reject up-front so attachments never get persisted as
     // orphan rows under the synthesized `/compact` user message (the body
@@ -1315,10 +1315,10 @@ pub async fn send_chat_message(
     );
     // Read before the message is saved: a failure must stop the send, not
     // start a review without its rules.
-    let session_rules = claudette::pr_review::rules::session_rules(&db, &chat_session_id)
+    let session_rules = owlroom::pr_review::rules::session_rules(&db, &chat_session_id)
         .map_err(|e| e.to_string())?;
     if factory_session.project_review.is_some() {
-        claudette::ops::review_workspace::check_review_harness(backend_runtime.harness)
+        owlroom::ops::review_workspace::check_review_harness(backend_runtime.harness)
             .map_err(|e| e.to_string())?;
     }
     crate::commands::factory::orchestrator::on_owner_send(
@@ -1366,18 +1366,18 @@ pub async fn send_chat_message(
         &factory_session,
         permission_level.as_deref(),
     );
-    if !claudette::permissions::is_known_level(level) {
+    if !owlroom::permissions::is_known_level(level) {
         tracing::warn!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             level = %level,
             "unknown permission level — falling back to readonly"
         );
     }
     let allowed_tools = tools_for_level(level);
-    let codex_permission_level = CodexPermissionLevel::from_claudette_level(level);
+    let codex_permission_level = CodexPermissionLevel::from_owlroom_level(level);
     let review_post_url = factory_session.post_url().map(str::to_string);
 
-    // Resolve custom instructions: .claudette.json > repo settings > none.
+    // Resolve custom instructions: .owlroom.json > repo settings > none.
     // Only resolved on the first turn — cached in the session for subsequent turns.
     let repo = db
         .get_repository(&ws.repository_id)
@@ -1390,14 +1390,14 @@ pub async fn send_chat_message(
         .list_repository_mcp_servers(&ws.repository_id)
         .map_err(|e| {
             tracing::warn!(
-                target: "claudette::chat",
+                target: "owlroom::chat",
                 repo_id = %ws.repository_id,
                 error = %e,
                 "failed to load MCP servers"
             );
             e.to_string()
         })?;
-    let mcp_config = claudette::mcp::cli_config_from_rows(&db_rows);
+    let mcp_config = owlroom::mcp::cli_config_from_rows(&db_rows);
 
     // Get or create agent session. Custom instructions are resolved once on
     // the first turn and cached for the session lifetime.
@@ -1409,7 +1409,7 @@ pub async fn send_chat_message(
     let instructions = {
         let from_config = repo.as_ref().and_then(|r| {
             let path = r.path.clone();
-            claudette::config::load_config(std::path::Path::new(&path))
+            owlroom::config::load_config(std::path::Path::new(&path))
                 .ok()
                 .flatten()
                 .and_then(|c| c.instructions)
@@ -1518,7 +1518,7 @@ pub async fn send_chat_message(
         && let Some(old_pid) = session.active_pid.take()
     {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             chat_session_id = %chat_session_id,
             stale_pid = old_pid,
@@ -1580,7 +1580,7 @@ pub async fn send_chat_message(
     // disabled and the next turn lands here without the deferral.
     if session.mcp_config_dirty && should_defer_persistent_restart(session) {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             chat_session_id = %chat_session_id,
             reason = "background_tasks_running",
@@ -1590,7 +1590,7 @@ pub async fn send_chat_message(
         && remote_control_should_defer_drift_teardown_for_turn(&session.claude_remote_control)
     {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             chat_session_id = %chat_session_id,
             reason = "remote_control_active",
@@ -1598,7 +1598,7 @@ pub async fn send_chat_message(
         );
     } else if session.mcp_config_dirty {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             chat_session_id = %chat_session_id,
             "MCP config dirty — tearing down persistent session"
@@ -1638,13 +1638,13 @@ pub async fn send_chat_message(
     let session = agents.get_mut(&chat_session_id).ok_or("Session lost")?;
 
     // `send_to_user` is a Settings → Plugins toggle (default on); the
-    // interaction tools are gated by the experimental "Claudette MCP" flag
+    // interaction tools are gated by the experimental "Owlroom MCP" flag
     // (Settings → Experimental, default OFF). They share one MCP server with the
     // always-on scheduling tools, so it's injected unconditionally (further
     // down, before spawn); each feature's nudge is gated independently.
-    let send_to_user_enabled = claudette::agent_mcp::is_builtin_plugin_enabled(&db, "send_to_user");
-    let interaction_enabled = claudette::agent_mcp::claudette_mcp_enabled(&db);
-    let rich_blocks_enabled = claudette::agent_mcp::rich_blocks_enabled(&db);
+    let send_to_user_enabled = owlroom::agent_mcp::is_builtin_plugin_enabled(&db, "send_to_user");
+    let interaction_enabled = owlroom::agent_mcp::owlroom_mcp_enabled(&db);
+    let rich_blocks_enabled = owlroom::agent_mcp::rich_blocks_enabled(&db);
 
     // Compose the system prompt for fresh spawns: bundled global prompt →
     // MCP nudges (scheduling always; `send_to_user` and the interaction tools
@@ -1657,39 +1657,39 @@ pub async fn send_chat_message(
     let is_factory_subagent = factory_session
         .active_run
         .as_ref()
-        .is_some_and(|r| r.role_kind != claudette::model::RoleKind::Lead)
+        .is_some_and(|r| r.role_kind != owlroom::model::RoleKind::Lead)
         || factory_session.reviewer;
     let (nudge, harness_rules) = if is_factory_subagent {
         (
-            claudette::agent_mcp::compose_factory_subagent_mcp_nudge_for_harness(
+            owlroom::agent_mcp::compose_factory_subagent_mcp_nudge_for_harness(
                 backend_runtime.harness,
                 send_to_user_enabled,
                 rich_blocks_enabled,
             ),
-            claudette::agent_mcp::factory_subagent_rules(backend_runtime.harness),
+            owlroom::agent_mcp::factory_subagent_rules(backend_runtime.harness),
         )
     } else {
         (
-            claudette::agent_mcp::compose_mcp_nudge_for_harness(
+            owlroom::agent_mcp::compose_mcp_nudge_for_harness(
                 backend_runtime.harness,
-                claudette::agent_mcp::McpNudgeOptions {
+                owlroom::agent_mcp::McpNudgeOptions {
                     send_to_user: send_to_user_enabled,
                     interaction: interaction_enabled,
                     rich_blocks: rich_blocks_enabled,
-                    documents: claudette::agent_mcp::DocumentsNudge::from_settings(
+                    documents: owlroom::agent_mcp::DocumentsNudge::from_settings(
                         &db,
                         backend_runtime.harness == AgentBackendRuntimeHarness::ClaudeCode,
                     ),
                 },
             ),
-            claudette::agent_mcp::harness_mcp_rules_with_blocks(
+            owlroom::agent_mcp::harness_mcp_rules_with_blocks(
                 backend_runtime.harness,
                 interaction_enabled,
                 rich_blocks_enabled,
             ),
         )
     };
-    let custom_instructions = claudette::global_prompt::compose_system_prompt(
+    let custom_instructions = owlroom::global_prompt::compose_system_prompt(
         session.custom_instructions.as_deref(),
         Some(nudge.as_str()),
         harness_rules.as_deref(),
@@ -1716,7 +1716,7 @@ pub async fn send_chat_message(
         let guard = state.claude_flag_defs.read().await;
         match &*guard {
             crate::state::ClaudeFlagDiscovery::Ok(defs) => {
-                match claudette::claude_flags_store::resolve_for_repo(
+                match owlroom::claude_flags_store::resolve_for_repo(
                     &db,
                     defs,
                     Some(ws.repository_id.as_str()),
@@ -1724,7 +1724,7 @@ pub async fn send_chat_message(
                     Ok(v) => v,
                     Err(e) => {
                         tracing::warn!(
-                            target: "claudette::chat",
+                            target: "owlroom::chat",
                             repo_id = %ws.repository_id,
                             error = %e,
                             "failed to resolve claude flags"
@@ -1734,7 +1734,7 @@ pub async fn send_chat_message(
                 }
             }
             crate::state::ClaudeFlagDiscovery::Err(msg) => {
-                tracing::warn!(target: "claudette::chat", error = %msg, "claude flag discovery failed");
+                tracing::warn!(target: "owlroom::chat", error = %msg, "claude flag discovery failed");
                 Vec::new()
             }
             crate::state::ClaudeFlagDiscovery::Loading => Vec::new(),
@@ -1743,7 +1743,7 @@ pub async fn send_chat_message(
 
     let team_agent_tabs_enabled = team_agent_session_tabs_enabled(&db);
     let additional_dirs =
-        claudette::session_dirs::list_session_dirs(&db, &chat_session_id).unwrap_or_default();
+        owlroom::session_dirs::list_session_dirs(&db, &chat_session_id).unwrap_or_default();
 
     // Build agent settings from frontend params.
     let agent_settings = AgentSettings {
@@ -1761,7 +1761,7 @@ pub async fn send_chat_message(
         extra_claude_flags,
         review_session: level == "review",
         additional_dirs,
-        claude_artifact_opt_in: claudette::documents::settings::claude_artifact_opt_in(&db),
+        claude_artifact_opt_in: owlroom::documents::settings::claude_artifact_opt_in(&db),
         session_rules,
     };
 
@@ -1814,7 +1814,7 @@ pub async fn send_chat_message(
         )
     {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             chat_session_id = %chat_session_id,
             reason = "background_tasks_running",
@@ -1846,7 +1846,7 @@ pub async fn send_chat_message(
         // alive across local turns. The flags-drift state remains so the
         // teardown happens after Remote Control is disabled.
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             chat_session_id = %chat_session_id,
             reason = "remote_control_active",
@@ -1874,7 +1874,7 @@ pub async fn send_chat_message(
         )
     {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             chat_session_id = %chat_session_id,
             plan_mode_drifted = session.session_plan_mode != agent_settings.plan_mode,
@@ -1926,7 +1926,7 @@ pub async fn send_chat_message(
     let session = agents.get_mut(&chat_session_id).ok_or("Session lost")?;
 
     // Expand @-file mentions into inline file content for the agent prompt.
-    let expanded_user_content = claudette::file_expand::expand_file_mentions(
+    let expanded_user_content = owlroom::file_expand::expand_file_mentions(
         std::path::Path::new(&worktree_path),
         &content,
         mentioned_files.as_deref().unwrap_or(&[]),
@@ -1961,7 +1961,7 @@ pub async fn send_chat_message(
         expanded_user_content
     } else {
         match session.pending_history_prelude.take() {
-            Some(prelude) => claudette::agent::history_seeder::merge_prelude_with_user_message(
+            Some(prelude) => owlroom::agent::history_seeder::merge_prelude_with_user_message(
                 &prelude,
                 &expanded_user_content,
             ),
@@ -1972,7 +1972,7 @@ pub async fn send_chat_message(
     let repo_path = repo.as_ref().map(|r| r.path.as_str()).unwrap_or("");
     let default_branch = match repo.as_ref().and_then(|r| r.base_branch.as_deref()) {
         Some(b) => b.to_string(),
-        None => claudette::git::default_branch(
+        None => owlroom::git::default_branch(
             repo_path,
             repo.as_ref().and_then(|r| r.default_remote.as_deref()),
         )
@@ -1989,14 +1989,14 @@ pub async fn send_chat_message(
     // once per turn. The mtime-keyed cache makes this essentially free on
     // turns where nothing changed; on the first turn or after the user
     // edits `.envrc` / `mise.toml` / etc., it re-runs the affected plugin.
-    let ws_info_for_env = claudette::plugin_runtime::host_api::WorkspaceInfo {
+    let ws_info_for_env = owlroom::plugin_runtime::host_api::WorkspaceInfo {
         id: ws.id.clone(),
         name: ws.name.clone(),
-        branch: claudette::workspace_sync::branch_of(ws),
+        branch: owlroom::workspace_sync::branch_of(ws),
         worktree_path: worktree_path.clone(),
         repo_path: repo_path.to_string(),
         repo_id: repo.as_ref().map(|r| r.id.clone()),
-        code_trust: Some(claudette::code_trust::for_workspace_at(
+        code_trust: Some(owlroom::code_trust::for_workspace_at(
             &state.db_path,
             &ws.id,
         )),
@@ -2012,7 +2012,7 @@ pub async fn send_chat_message(
         let registry = state.plugins_snapshot().await;
         let (progress, output) =
             crate::commands::env::make_env_sinks(app.clone(), ws_info_for_env.id.clone());
-        let mut resolved = claudette::env_provider::resolve_with_registry_streaming(
+        let mut resolved = owlroom::env_provider::resolve_with_registry_streaming(
             &registry,
             &state.env_cache,
             std::path::Path::new(&worktree_path),
@@ -2050,7 +2050,7 @@ pub async fn send_chat_message(
     let env_change = env_restart::on_env_change(env_restart::RunningAgent {
         has_process: session.persistent_session.is_some(),
         env_drifted: env_provider_drifted(session, &resolved_env),
-        gate_moved: claudette::code_trust::gate_moved(
+        gate_moved: owlroom::code_trust::gate_moved(
             &session.session_resolved_env,
             &resolved_env.vars,
         ),
@@ -2061,7 +2061,7 @@ pub async fn send_chat_message(
     });
     if env_change == EnvChange::WaitForBackgroundTasks {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             "env-provider output changed but background tasks are running — deferring persistent session restart"
         );
@@ -2074,13 +2074,13 @@ pub async fn send_chat_message(
         // across alternating local/remote turns; real env changes apply
         // on the next disable→enable cycle.
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             "env-provider output changed but Claude Remote Control is active — deferring persistent session restart"
         );
     } else if env_change == EnvChange::Restart {
         tracing::info!(
-            target: "claudette::chat",
+            target: "owlroom::chat",
             workspace_id = %workspace_id,
             vars_before = session.session_resolved_env.len(),
             vars_after = resolved_env.vars.len(),
@@ -2132,7 +2132,7 @@ pub async fn send_chat_message(
                 Ok(messages) => has_env_trust_warning(&messages),
                 Err(err) => {
                     tracing::warn!(
-                        target: "claudette::chat",
+                        target: "owlroom::chat",
                         error = %err,
                         "failed to check env-trust warning history"
                     );
@@ -2160,7 +2160,7 @@ pub async fn send_chat_message(
             };
             if let Err(err) = db.insert_chat_message(&warning) {
                 // Logging-only: a missing warning shouldn't block the turn.
-                tracing::warn!(target: "claudette::chat", error = %err, "failed to post env-trust warning");
+                tracing::warn!(target: "owlroom::chat", error = %err, "failed to post env-trust warning");
             } else {
                 session.posted_env_trust_warning = true;
                 // Emit so the open chat panel can render the warning
@@ -2208,7 +2208,7 @@ pub async fn send_chat_message(
             // Note: do NOT route the error through `crate::missing_cli::handle_err`
             // here. The caller's resume-fallback arm needs to inspect the raw
             // `MISSING_CLI` / `MISSING_CWD` sentinel via
-            // `claudette::missing_cli::is_sentinel` to decide whether retrying
+            // `owlroom::missing_cli::is_sentinel` to decide whether retrying
             // with a fresh session is worthwhile, and `handle_err` rewrites
             // the sentinel into a friendly message — making the structural
             // signal unrecoverable. The terminal-failure arms below call
@@ -2285,13 +2285,11 @@ pub async fn send_chat_message(
                                         // chat turn. Best-effort: log and continue.
                                         let db_path = state.db_path.clone();
                                         tokio::task::spawn_blocking(move || {
-                                            if let Err(err) = claudette::db::Database::open(
-                                                &db_path,
-                                            )
-                                            .and_then(|db| db.save_codex_rate_limits(&snapshot))
+                                            if let Err(err) = owlroom::db::Database::open(&db_path)
+                                                .and_then(|db| db.save_codex_rate_limits(&snapshot))
                                             {
                                                 tracing::warn!(
-                                                    target: "claudette::usage",
+                                                    target: "owlroom::usage",
                                                     error = %err,
                                                     "failed to persist Codex rate-limits snapshot",
                                                 );
@@ -2328,7 +2326,7 @@ pub async fn send_chat_message(
                         AntigravityAcpOptions {
                             model: settings.model.clone(),
                             permission_level,
-                            review_session: claudette::agent::review_gate::is_review_session(
+                            review_session: owlroom::agent::review_gate::is_review_session(
                                 codex_permission_level_for_persistent,
                             ),
                             plan_mode: settings.plan_mode,
@@ -2372,7 +2370,7 @@ pub async fn send_chat_message(
                             harness_name: Some("acp".to_string()),
                             model: settings.model.clone(),
                             permission_level,
-                            review_session: claudette::agent::review_gate::is_review_session(
+                            review_session: owlroom::agent::review_gate::is_review_session(
                                 codex_permission_level_for_persistent,
                             ),
                             plan_mode: settings.plan_mode,
@@ -2406,8 +2404,8 @@ pub async fn send_chat_message(
         session.remember_local_user_message_uuid(local_user_message_uuid.clone());
         if matches!(
             ps.kind(),
-            claudette::agent::AgentHarnessKind::AntigravityAcp
-                | claudette::agent::AgentHarnessKind::Acp
+            owlroom::agent::AgentHarnessKind::AntigravityAcp
+                | owlroom::agent::AgentHarnessKind::Acp
         ) {
             let acp_perm = match codex_permission_level {
                 // A review session is read-only for ACP modes, like the spawn mapping.
@@ -2438,7 +2436,7 @@ pub async fn send_chat_message(
                 // Persistent session died — drop lock before async spawn to
                 // avoid blocking other workspaces during process startup.
                 tracing::warn!(
-                    target: "claudette::chat",
+                    target: "owlroom::chat",
                     workspace_id = %workspace_id,
                     chat_session_id = %chat_session_id,
                     pid = reuse_pid,
@@ -2467,7 +2465,7 @@ pub async fn send_chat_message(
                     | AgentBackendRuntimeHarness::CodexAppServer
                     | AgentBackendRuntimeHarness::AntigravityAcp
                     | AgentBackendRuntimeHarness::Acp => {
-                        let (b, mcp_with_claudette, generation) = start_bridge_and_inject_mcp(
+                        let (b, mcp_with_owlroom, generation) = start_bridge_and_inject_mcp(
                             &app,
                             &state.db_path,
                             &workspace_id,
@@ -2477,7 +2475,7 @@ pub async fn send_chat_message(
                             interaction_enabled,
                         )
                         .await?;
-                        respawn_settings.mcp_config = mcp_with_claudette;
+                        respawn_settings.mcp_config = mcp_with_owlroom;
                         (Some(b), generation)
                     }
                 };
@@ -2528,7 +2526,7 @@ pub async fn send_chat_message(
                     // session would fail identically and double-emit the
                     // missing-dependency / missing-worktree event. Short-
                     // circuit and surface the structured error directly.
-                    Err(e2) if is_resume && claudette::missing_cli::is_sentinel(&e2) => {
+                    Err(e2) if is_resume && owlroom::missing_cli::is_sentinel(&e2) => {
                         return Err(fail_after_clearing_session_state(
                             &app,
                             &state,
@@ -2540,7 +2538,7 @@ pub async fn send_chat_message(
                     }
                     Err(e2) if is_resume => {
                         tracing::warn!(
-                            target: "claudette::chat",
+                            target: "owlroom::chat",
                             workspace_id = %workspace_id,
                             chat_session_id = %chat_session_id,
                             error = %e2,
@@ -2633,7 +2631,7 @@ pub async fn send_chat_message(
         // Drop lock before async process spawn.
         drop(agents);
 
-        // Start the agent-MCP bridge and merge the synthetic `claudette`
+        // Start the agent-MCP bridge and merge the synthetic `owlroom`
         // server entry into the spawn-time `--mcp-config` JSON
         // unconditionally for Claude / Codex — the server carries the
         // always-on scheduling tools (ScheduleWakeup / Cron*) alongside
@@ -2645,7 +2643,7 @@ pub async fn send_chat_message(
         // long as the persistent CLI process.
         let mut spawn_settings = agent_settings.clone();
         let (bridge, generation) = match spawn_settings.backend_runtime.harness {
-            // The Claudette MCP server carries always-on scheduling tools
+            // The Owlroom MCP server carries always-on scheduling tools
             // (ScheduleWakeup / Cron*) alongside the toggleable send_to_user
             // tool, so it is injected unconditionally — the send_to_user
             // plugin toggle gates that tool's prompt nudge (above), not the
@@ -2654,7 +2652,7 @@ pub async fn send_chat_message(
             | AgentBackendRuntimeHarness::CodexAppServer
             | AgentBackendRuntimeHarness::AntigravityAcp
             | AgentBackendRuntimeHarness::Acp => {
-                let (b, mcp_with_claudette, generation) = start_bridge_and_inject_mcp(
+                let (b, mcp_with_owlroom, generation) = start_bridge_and_inject_mcp(
                     &app,
                     &state.db_path,
                     &workspace_id,
@@ -2664,7 +2662,7 @@ pub async fn send_chat_message(
                     interaction_enabled,
                 )
                 .await?;
-                spawn_settings.mcp_config = mcp_with_claudette;
+                spawn_settings.mcp_config = mcp_with_owlroom;
                 (Some(b), generation)
             }
         };
@@ -2693,7 +2691,7 @@ pub async fn send_chat_message(
             // will fail identically. Skip the retry and surface the
             // structured error directly so the UI shows the right banner /
             // dialog instead of double-emitting events.
-            Err(e) if is_resume && claudette::missing_cli::is_sentinel(&e) => {
+            Err(e) if is_resume && owlroom::missing_cli::is_sentinel(&e) => {
                 return Err(fail_after_clearing_session_state(
                     &app,
                     &state,
@@ -2706,7 +2704,7 @@ pub async fn send_chat_message(
             Err(e) if is_resume => {
                 // Resume failed (stale/corrupt session) — start fresh instead.
                 tracing::warn!(
-                    target: "claudette::chat",
+                    target: "owlroom::chat",
                     workspace_id = %workspace_id,
                     chat_session_id = %chat_session_id,
                     error = %e,
@@ -2894,7 +2892,7 @@ pub async fn send_chat_message(
                 Ok(claimed) => claimed,
                 Err(e) => {
                     tracing::warn!(
-                        target: "claudette::chat",
+                        target: "owlroom::chat",
                         workspace_id = %workspace_id,
                         error = %e,
                         "claim_branch_auto_rename failed"
@@ -3005,7 +3003,7 @@ pub async fn send_chat_message(
         // event. Written into the next persisted assistant ChatMessage and reset
         // to None after each persistence so per-message counts stay distinct
         // across multi-message turns.
-        let mut latest_usage: Option<claudette::agent::TokenUsage> = None;
+        let mut latest_usage: Option<owlroom::agent::TokenUsage> = None;
         let mut stderr_lines: Vec<String> = Vec::new();
         let mut notified_via_result = false;
         let mut assistant_auth_failure_seen = false;
@@ -3024,7 +3022,7 @@ pub async fn send_chat_message(
             // Review gate notices quote the agent's own command, so they stay
             // out of the stderr scans (auth-failure detection).
             if let AgentEvent::Stderr(line) = &event
-                && !claudette::agent::review_gate::is_review_notice(line)
+                && !owlroom::agent::review_gate::is_review_notice(line)
             {
                 stderr_lines.push(line.clone());
             }
@@ -3211,7 +3209,7 @@ pub async fn send_chat_message(
                         ..
                     },
             }) = &event
-                && claudette::mcp_supervisor::extract_mcp_server_name(name).is_some()
+                && owlroom::mcp_supervisor::extract_mcp_server_name(name).is_some()
             {
                 mcp_tool_names.insert(id.clone(), name.clone());
             }
@@ -3227,7 +3225,7 @@ pub async fn send_chat_message(
                 is_synthetic: true,
                 ..
             }) = &event
-                && let claudette::agent::UserMessageContent::Text(body) = &message.content
+                && let owlroom::agent::UserMessageContent::Text(body) = &message.content
                 && let Ok(db) = Database::open(&db_path)
             {
                 let sentinel = format!("SYNTHETIC_SUMMARY:\n{body}");
@@ -3266,10 +3264,10 @@ pub async fn send_chat_message(
                 // them and the persisted file already has the content.
                 let is_replay = *is_replay;
                 match &message.content {
-                    claudette::agent::UserMessageContent::Blocks(blocks) => {
+                    owlroom::agent::UserMessageContent::Blocks(blocks) => {
                         for block in blocks {
                             match block {
-                                claudette::agent::UserContentBlock::ToolResult {
+                                owlroom::agent::UserContentBlock::ToolResult {
                                     tool_use_id,
                                     content,
                                     ..
@@ -3349,7 +3347,7 @@ pub async fn send_chat_message(
                                         }
                                         background_task_inputs.finish_bash_tool_result(tool_use_id);
                                         let aggregate_path =
-                                            claudette::agent::background::workspace_terminal_output_path(&ws_id);
+                                            owlroom::agent::background::workspace_terminal_output_path(&ws_id);
                                         mirror_background_task_output(
                                             std::path::PathBuf::from(&binding.output_path),
                                             aggregate_path,
@@ -3375,7 +3373,7 @@ pub async fn send_chat_message(
                                         }
                                     } else if is_known_bash_tool_result && !is_replay {
                                         let path =
-                                            claudette::agent::background::workspace_terminal_output_path(&ws_id);
+                                            owlroom::agent::background::workspace_terminal_output_path(&ws_id);
                                         let mut bytes = terminal_text(&text).into_bytes();
                                         if !bytes.ends_with(b"\r\n") {
                                             bytes.extend_from_slice(b"\r\n");
@@ -3384,7 +3382,7 @@ pub async fn send_chat_message(
                                             append_agent_bash_output(path, bytes).await
                                         {
                                             tracing::warn!(
-                                                target: "claudette::chat",
+                                                target: "owlroom::chat",
                                                 error = %err,
                                                 "failed to append agent bash output"
                                             );
@@ -3433,7 +3431,7 @@ pub async fn send_chat_message(
                                         }
                                     }
                                 }
-                                claudette::agent::UserContentBlock::Text { text } => {
+                                owlroom::agent::UserContentBlock::Text { text } => {
                                     if let Some(notification) = parse_task_notification(text) {
                                         let status =
                                             notification.status.as_deref().unwrap_or("running");
@@ -3451,11 +3449,11 @@ pub async fn send_chat_message(
                                         .await;
                                     }
                                 }
-                                claudette::agent::UserContentBlock::Unknown => {}
+                                owlroom::agent::UserContentBlock::Unknown => {}
                             }
                         }
                     }
-                    claudette::agent::UserMessageContent::Text(body) => {
+                    owlroom::agent::UserMessageContent::Text(body) => {
                         if let Some(notification) = parse_task_notification(body) {
                             let status = notification.status.as_deref().unwrap_or("running");
                             apply_task_notification_status(
@@ -3480,10 +3478,10 @@ pub async fn send_chat_message(
             // continuations) skip this block — they're handled by Task 4's
             // bridge logic and have no tool_result shape to monitor.
             if let AgentEvent::Stream(StreamEvent::User { message, .. }) = &event
-                && let claudette::agent::UserMessageContent::Blocks(blocks) = &message.content
+                && let owlroom::agent::UserMessageContent::Blocks(blocks) = &message.content
             {
                 for block in blocks {
-                    if let claudette::agent::UserContentBlock::ToolResult {
+                    if let owlroom::agent::UserContentBlock::ToolResult {
                         tool_use_id,
                         content,
                         ..
@@ -3491,9 +3489,9 @@ pub async fn send_chat_message(
                         && let Some(tool_name) = mcp_tool_names.get(tool_use_id)
                     {
                         let content_str = content.to_string();
-                        if claudette::mcp_supervisor::is_terminal_mcp_error(&content_str)
+                        if owlroom::mcp_supervisor::is_terminal_mcp_error(&content_str)
                             && let Some(server_name) =
-                                claudette::mcp_supervisor::extract_mcp_server_name(tool_name)
+                                owlroom::mcp_supervisor::extract_mcp_server_name(tool_name)
                         {
                             let sv = app.state::<Arc<McpSupervisor>>();
                             sv.report_tool_failure(&repo_id_for_mcp, server_name, &content_str)
@@ -3557,7 +3555,7 @@ pub async fn send_chat_message(
                 // Metrics: persistent sessions never trigger ProcessExited
                 // between turns, so per-session commit scraping must run on
                 // every Result event. Idempotent on (workspace_id, commit_hash).
-                claudette::metrics::capture_session_commits(
+                owlroom::metrics::capture_session_commits(
                     &db_path,
                     &ws_id,
                     &session_id_for_capture,
@@ -3704,7 +3702,7 @@ pub async fn send_chat_message(
                     && !sid.is_empty()
                     && let Ok(db) = Database::open(&db_path)
                 {
-                    let reason = claudette::model::EndReason::from_process_exit(exit_code);
+                    let reason = owlroom::model::EndReason::from_process_exit(exit_code);
                     let _ = db.end_agent_session(sid, reason);
                 }
                 // Metrics: final commit scrape on process exit. This catches
@@ -3714,7 +3712,7 @@ pub async fn send_chat_message(
                 // via the `Result` path, since their subprocess never exits
                 // between turns.
                 if got_init && let Some(sid) = ended_session_id.as_deref() {
-                    claudette::metrics::capture_session_commits(
+                    owlroom::metrics::capture_session_commits(
                         &db_path,
                         &ws_id,
                         sid,
@@ -3863,8 +3861,8 @@ mod tests {
     use crate::state::{
         AgentSessionState, AttentionKind, ClaudeRemoteControlLifecycle, ClaudeRemoteControlStatus,
     };
-    use claudette::agent_backend::AgentBackendRuntimeHarness;
-    use claudette::model::{ChatMessage, ChatRole};
+    use owlroom::agent_backend::AgentBackendRuntimeHarness;
+    use owlroom::model::{ChatMessage, ChatRole};
 
     fn test_chat_message(role: ChatRole, content: &str) -> ChatMessage {
         ChatMessage {
@@ -4034,7 +4032,7 @@ mod tests {
             ),
         ] {
             let mut session = test_agent_session_state();
-            session.session_allowed_tools = claudette::permissions::tools_for_level("review");
+            session.session_allowed_tools = owlroom::permissions::tools_for_level("review");
 
             let route = route_control_request_session_state(
                 &mut session,
@@ -4051,7 +4049,7 @@ mod tests {
             };
             assert_eq!(response["behavior"], "deny", "{tool} {input}");
             let message = match tool {
-                "Bash" => claudette::permissions::review_read_refusal(),
+                "Bash" => owlroom::permissions::review_read_refusal(),
                 _ => format!("{tool} is not available to reviewers."),
             };
             assert_eq!(response["message"], message);
@@ -4074,13 +4072,13 @@ mod tests {
     /// The run of a child agent whose post waits for the user says so.
     #[tokio::test]
     async fn a_child_agents_post_shows_its_run_as_needing_approval() {
-        use claudette::agent::{AgentEvent, AgentSession};
+        use owlroom::agent::{AgentEvent, AgentSession};
         use std::sync::Arc;
         const URL: &str = "https://github.com/o/r/pull/7";
-        let (ps, _stdin, events) = claudette::agent::PersistentSession::new_in_memory_for_test(1);
+        let (ps, _stdin, events) = owlroom::agent::PersistentSession::new_in_memory_for_test(1);
         let mut rx = ps.subscribe();
         let mut session = test_agent_session_state();
-        session.session_allowed_tools = claudette::permissions::tools_for_level("review");
+        session.session_allowed_tools = owlroom::permissions::tools_for_level("review");
         session.persistent_session = Some(Arc::new(AgentSession::from_claude_code(ps)));
 
         for (id, command, waits) in [
@@ -4125,7 +4123,7 @@ mod tests {
         const URL: &str = "https://github.com/o/r/pull/7";
         let route = |level: &str, post_url: Option<&str>, tool: &str, command: &str| {
             let mut session = test_agent_session_state();
-            session.session_allowed_tools = claudette::permissions::tools_for_level(level);
+            session.session_allowed_tools = owlroom::permissions::tools_for_level(level);
             let mut input = serde_json::json!({ "command": command });
             if child_owned {
                 input["subagent_run_id"] = "worker-1".into();
@@ -4340,7 +4338,7 @@ mod tests {
 
     #[test]
     fn env_provider_drift_detects_source_signature_change_when_vars_match() {
-        let mut vars = claudette::env_provider::types::EnvMap::new();
+        let mut vars = owlroom::env_provider::types::EnvMap::new();
         vars.insert("PATH".to_string(), Some("/nix/store/bin".to_string()));
 
         assert!(env_provider_drifted_parts(
@@ -4446,7 +4444,7 @@ mod tests {
     }
 
     #[test]
-    fn remote_control_does_not_suppress_claudette_auto_naming_helpers() {
+    fn remote_control_does_not_suppress_owlroom_auto_naming_helpers() {
         assert!(should_run_auto_naming(true));
         assert!(should_run_auto_naming(false));
     }

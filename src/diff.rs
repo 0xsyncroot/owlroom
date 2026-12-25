@@ -235,7 +235,7 @@ pub fn resolve_workspace_merge_base(
 /// List all changed files between merge base and current working tree.
 #[tracing::instrument(
     level = "debug",
-    target = "claudette::diff",
+    target = "owlroom::diff",
     skip_all,
     fields(worktree_path = %worktree_path, merge_base = %merge_base),
 )]
@@ -692,7 +692,7 @@ fn parse_name_status_line(line: &str) -> Option<DiffFile> {
 /// Get the unified diff for a specific file.
 #[tracing::instrument(
     level = "trace",
-    target = "claudette::diff",
+    target = "owlroom::diff",
     skip_all,
     fields(worktree_path = %worktree_path, file_path = %file_path, merge_base = %merge_base),
 )]
@@ -1026,7 +1026,7 @@ pub async fn commits_in_range(
 /// drowning the file log on the common case.
 #[tracing::instrument(
     level = "trace",
-    target = "claudette::diff",
+    target = "owlroom::diff",
     skip_all,
     fields(path = %path, raw_bytes = raw.len()),
 )]

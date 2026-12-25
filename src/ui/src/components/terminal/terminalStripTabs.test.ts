@@ -16,7 +16,7 @@ function makeTab(id: number, kind: TerminalTab["kind"] = "pty"): TerminalTab {
 
 describe("stripTerminalTabs", () => {
   // Rows the old bottom panel auto-created ("Terminal 1" in every
-  // workspace) and the backend's Claudette terminal stay out of the strip
+  // workspace) and the backend's Owlroom terminal stay out of the strip
   // until something opens them.
   it("shows only tabs that were opened into the strip", () => {
     const tabs = [makeTab(1, "agent_task"), makeTab(2), makeTab(3)];

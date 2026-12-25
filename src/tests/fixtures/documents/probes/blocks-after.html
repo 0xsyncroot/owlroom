@@ -63,9 +63,9 @@
       s.onerror = function () { loads[name] = "refused"; };
       document.head.appendChild(s);
     }
-    tryScript("other_kit_path", "claudette-doc://kit/other.js");
+    tryScript("other_kit_path", "owlroom-doc://kit/other.js");
     tryScript("a_document_as_script", location.href);
-    tryScript("kit_as_module", "claudette-doc://kit/blocks.js", true);
+    tryScript("kit_as_module", "owlroom-doc://kit/blocks.js", true);
     setTimeout(function () {
       var tags = Array.prototype.map.call(document.querySelectorAll("*"), function (e) { return e.localName; })
         .filter(function (n) { return n.indexOf("cd-") === 0; });
@@ -83,6 +83,6 @@
     }, 1500);
   })();
 </script>
-<script src="claudette-doc://kit/blocks.js"></script>
+<script src="owlroom-doc://kit/blocks.js"></script>
 </body>
 </html>

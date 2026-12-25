@@ -1,10 +1,10 @@
-//! Discovery file the running Claudette GUI advertises so the
-//! `claudette` CLI can find its IPC socket.
+//! Discovery file the running Owlroom GUI advertises so the
+//! `owlroom` CLI can find its IPC socket.
 //!
-//! On startup the GUI writes `${state_dir}/Claudette/app.json` containing
+//! On startup the GUI writes `${state_dir}/Owlroom/app.json` containing
 //! its pid, IPC socket address, auth token, and version. On shutdown the
 //! file is removed via the [`AppInfoFile`] RAII guard. The directory
-//! name is `Claudette` (capitalized) to match `STATE_SUBDIR` below.
+//! name is `Owlroom` (capitalized) to match `STATE_SUBDIR` below.
 //!
 //! `${state_dir}` is `dirs::data_local_dir()` (e.g.
 //! `~/Library/Application Support` on macOS, `~/.local/share` on Linux,
@@ -17,9 +17,9 @@ use serde::{Deserialize, Serialize};
 
 /// Filename used for the discovery file inside the per-app state dir.
 const APP_INFO_FILENAME: &str = "app.json";
-/// Subdirectory inside `${state_dir}` for Claudette's discovery files.
+/// Subdirectory inside `${state_dir}` for Owlroom's discovery files.
 /// Mirrors the layout other tools follow under `Application Support`.
-const STATE_SUBDIR: &str = "Claudette";
+const STATE_SUBDIR: &str = "Owlroom";
 
 /// JSON shape persisted to `app.json`. Versioned via the `version` field
 /// of the embedded protocol header — bumps when the discovery shape itself
@@ -35,11 +35,11 @@ pub struct AppInfo {
     /// Bearer token CLI passes on each request as defense in depth on
     /// top of filesystem permissions.
     pub token: String,
-    /// `claudette` package version (`env!("CARGO_PKG_VERSION")` at the
+    /// `owlroom` package version (`env!("CARGO_PKG_VERSION")` at the
     /// time the app started).
     pub app_version: String,
     /// ISO 8601 timestamp of when the app started writing this file.
-    /// Surfaced in `claudette-cli status` for triage.
+    /// Surfaced in `owlroom-cli status` for triage.
     pub started_at: String,
 }
 

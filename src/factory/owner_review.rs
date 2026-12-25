@@ -30,7 +30,7 @@ pub const REVIEW_LOOP_CLOSED_REASON: &str = "review loop round closed";
 pub const APPROVAL_ACTIONS_CLOSED: &str = "approval_actions_closed";
 
 /// Whether an `owner_action_done` with this `data.reason` was written by
-/// Claudette to close a request, not by the owner: it never approves and
+/// Owlroom to close a request, not by the owner: it never approves and
 /// never wakes the lead.
 pub fn is_system_closure(reason: Option<&str>) -> bool {
     matches!(

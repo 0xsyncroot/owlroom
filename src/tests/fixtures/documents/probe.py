@@ -15,7 +15,7 @@ html = html.replace("CONFIG_ID", json.dumps(doc_id)).replace("CONFIG_V", str(ver
 
 js = r"""
 const ID = %(id)s, V = %(v)d, HTML = %(html)s, WAIT = %(wait)d;
-await window.__CLAUDETTE_INVOKE__('debug_put_document', { documentId: ID, version: V, html: HTML });
+await window.__OWLROOM_INVOKE__('debug_put_document', { documentId: ID, version: V, html: HTML });
 const src = await (await fetch('/src/components/documents/DocumentFrame.tsx')).text();
 const dep = (name) => { const m = src.match(new RegExp('from "(/node_modules/\\.vite/deps/' + name + '\\.js[^"]*)"')); return m && m[1]; };
 const reactPath = dep('react'), clientPath = src.match(/\/node_modules\/\.vite\/deps\/react-dom_client\.js[^"]*/);
@@ -55,8 +55,8 @@ window.__probeRead = () => JSON.stringify({
 return 'mounted ' + frame.getAttribute('src');
 """ % {"id": json.dumps(doc_id), "v": version, "html": json.dumps(html), "wait": wait_ms}
 
-env = dict(os.environ, CLAUDETTE_DEBUG_PORT=port)
-script = os.path.join(here, "..", "..", "..", "..", ".claude", "skills", "claudette-debug", "scripts", "debug-eval.sh")
+env = dict(os.environ, OWLROOM_DEBUG_PORT=port)
+script = os.path.join(here, "..", "..", "..", "..", ".claude", "skills", "owlroom-debug", "scripts", "debug-eval.sh")
 out = subprocess.run([script], input=js, capture_output=True, text=True, env=env, timeout=60)
 print(out.stdout or out.stderr)
 import time

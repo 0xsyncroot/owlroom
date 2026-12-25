@@ -1,4 +1,4 @@
-# Claudette developer tasks. Run `make` (or `make help`) to list them.
+# Owlroom developer tasks. Run `make` (or `make help`) to list them.
 #
 # The targets mirror what CI runs (.github/workflows/ci.yml), so `make check`
 # locally is the same bar a PR has to clear.
@@ -17,7 +17,7 @@ else
 RUN ?= $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 endif
 
-CORE_CRATES := -p claudette -p claudette-server -p claudette-cli
+CORE_CRATES := -p owlroom -p owlroom-server -p owlroom-cli
 UI := src/ui
 T ?=
 ARGS ?=
@@ -57,7 +57,7 @@ kit: $(UI)/node_modules ## Build and check the documents block kit (src/ui/dist-
 docs-dev: ## Run the docs site (site/) with hot reload
 	cd site && $(RUN) bun install --frozen-lockfile && $(RUN) bun run dev
 
-sidecar: ## Stage the debug CLI sidecar claudette-tauri needs to build
+sidecar: ## Stage the debug CLI sidecar owlroom-tauri needs to build
 	$(RUN) scripts/stage-cli-sidecar.sh --profile debug
 	@# tauri.conf.json points frontendDist at src/ui/dist; stub it so the crate
 	@# builds without a full frontend build.
@@ -74,7 +74,7 @@ fmt-check: ## Check Rust formatting (CI: Format)
 
 lint: lint-rust lint-ui ## Clippy on the core crates + frontend lints
 
-lint-rust: ## Clippy on claudette, -server, -cli with warnings denied (CI: Lint)
+lint-rust: ## Clippy on owlroom, -server, -cli with warnings denied (CI: Lint)
 	$(RUN) cargo clippy $(CORE_CRATES) --all-targets --all-features -- -D warnings
 
 lint-ui: $(UI)/node_modules ## CSS token check (CI: Frontend) + ESLint (not in CI)
@@ -83,11 +83,11 @@ lint-ui: $(UI)/node_modules ## CSS token check (CI: Frontend) + ESLint (not in C
 
 # Warnings are reported, not denied: CI has never linted this crate and it carries
 # existing clippy findings. Add `-- -D warnings` once those are fixed.
-lint-tauri: sidecar ## Clippy on claudette-tauri (not in CI; reports, does not fail on warnings)
-	$(RUN) cargo clippy -p claudette-tauri --all-targets
+lint-tauri: sidecar ## Clippy on owlroom-tauri (not in CI; reports, does not fail on warnings)
+	$(RUN) cargo clippy -p owlroom-tauri --all-targets
 
-lint-mobile: ## Clippy on claudette-mobile, macOS only (CI: Mobile)
-	$(RUN) cargo clippy -p claudette-mobile --target aarch64-apple-darwin --all-targets --locked -- -D warnings
+lint-mobile: ## Clippy on owlroom-mobile, macOS only (CI: Mobile)
+	$(RUN) cargo clippy -p owlroom-mobile --target aarch64-apple-darwin --all-targets --locked -- -D warnings
 
 typecheck: $(UI)/node_modules ## TypeScript project build check; vitest does not type-check
 	cd $(UI) && $(RUN) bunx tsc -b
@@ -96,17 +96,17 @@ typecheck: $(UI)/node_modules ## TypeScript project build check; vitest does not
 
 test: test-rust test-ui ## Rust core tests + frontend tests
 
-test-rust: ## Tests for claudette, -server, -cli (CI: Test; T=<filter>)
+test-rust: ## Tests for owlroom, -server, -cli (CI: Test; T=<filter>)
 	$(RUN) cargo test $(CORE_CRATES) --all-features $(T)
 
 test-ui: $(UI)/node_modules ## Frontend tests with vitest (CI: Frontend; T=<path or pattern>)
 	cd $(UI) && $(RUN) bun run test $(T)
 
-test-tauri: sidecar ## Tests for claudette-tauri (CI only compiles them; T=<filter>)
-	$(RUN) cargo test -p claudette-tauri $(T)
+test-tauri: sidecar ## Tests for owlroom-tauri (CI only compiles them; T=<filter>)
+	$(RUN) cargo test -p owlroom-tauri $(T)
 
-test-mobile: ## Tests for claudette-mobile, macOS only (CI: Mobile)
-	$(RUN) cargo test -p claudette-mobile --locked $(T)
+test-mobile: ## Tests for owlroom-mobile, macOS only (CI: Mobile)
+	$(RUN) cargo test -p owlroom-mobile --locked $(T)
 
 coverage: ## Rust test coverage like CI: lcov.info + HTML report
 	$(RUN) cargo llvm-cov $(CORE_CRATES) --all-features --lcov --output-path lcov.info
@@ -118,4 +118,4 @@ coverage: ## Rust test coverage like CI: lcov.info + HTML report
 
 check: fmt-check lint typecheck test ## Everything CI checks on a PR, minus platform jobs
 
-check-tauri: lint-tauri test-tauri ## The claudette-tauri checks CI skips
+check-tauri: lint-tauri test-tauri ## The owlroom-tauri checks CI skips

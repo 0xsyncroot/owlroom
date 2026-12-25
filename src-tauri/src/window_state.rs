@@ -7,7 +7,7 @@ use tauri::{
     Position, Size, WebviewWindow, Window,
 };
 
-use claudette::db::Database;
+use owlroom::db::Database;
 
 use crate::state::AppState;
 
@@ -101,7 +101,7 @@ pub fn restore_main_window(app: &tauri::App) {
             && let Some(db) = db.as_ref()
             && let Err(err) = seed_default_maximized_state(db, &window)
         {
-            tracing::warn!(target: "claudette::ui", error = %err, "failed to seed default window state");
+            tracing::warn!(target: "owlroom::ui", error = %err, "failed to seed default window state");
         }
     }
     // Always start maximized. The saved bounds are the size the window goes
@@ -130,7 +130,7 @@ pub fn schedule_main_window_save(window: Window) {
             return;
         }
         if let Err(err) = save_window_state(&window) {
-            tracing::warn!(target: "claudette::ui", error = %err, "failed to save main window state");
+            tracing::warn!(target: "owlroom::ui", error = %err, "failed to save main window state");
         }
     });
 }
@@ -144,7 +144,7 @@ pub fn save_main_window_now(window: &Window) {
     }
     SAVE_GENERATION.fetch_add(1, Ordering::Relaxed);
     if let Err(err) = save_window_state(window) {
-        tracing::warn!(target: "claudette::ui", error = %err, "failed to save main window state");
+        tracing::warn!(target: "owlroom::ui", error = %err, "failed to save main window state");
     }
 }
 
@@ -153,7 +153,7 @@ fn save_after_restore_settles(window: WebviewWindow) {
         tokio::time::sleep(Duration::from_millis(RESTORE_SETTLE_SAVE_MS)).await;
         SAVE_GENERATION.fetch_add(1, Ordering::Relaxed);
         if let Err(err) = save_window_state(&window) {
-            tracing::warn!(target: "claudette::ui", error = %err, "failed to save settled main window state");
+            tracing::warn!(target: "owlroom::ui", error = %err, "failed to save settled main window state");
         }
     });
 }

@@ -145,7 +145,7 @@ fn collect_known<T>(
             Ok(v) => out.push(v),
             Err(rusqlite::Error::FromSqlConversionFailure(idx, _, err)) if newer_value(&*err) => {
                 tracing::warn!(
-                    target: "claudette::db",
+                    target: "owlroom::db",
                     table,
                     column = idx,
                     error = %err,
@@ -1589,7 +1589,7 @@ mod tests {
         const THREADS: i64 = 4;
         const EACH: i64 = 25;
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("claudette.db");
+        let path = dir.path().join("owlroom.db");
         {
             let db = Database::open(&path).unwrap();
             db.insert_repository(&crate::db::test_support::make_repo("r1", "/tmp/r1", "r1"))

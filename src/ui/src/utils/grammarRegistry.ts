@@ -236,9 +236,9 @@ export async function applyGrammarsToMonaco(
   // `setTheme(themeIds[0])` to initialize). We undo both:
   //
   // 1. Restore the original `setTheme`. Our app's custom Monaco theme
-  //    "claudette" is defined locally in `monacoTheme.ts` and is NOT
+  //    "owlroom" is defined locally in `monacoTheme.ts` and is NOT
   //    a Shiki theme — leaving the wrapper in place would crash
-  //    inside `highlighter.setTheme("claudette")` when MonacoEditor's
+  //    inside `highlighter.setTheme("owlroom")` when MonacoEditor's
   //    `beforeMount` calls it. The per-language tokens providers
   //    shikiToMonaco installed remain bound and continue to drive
   //    syntax colors regardless.

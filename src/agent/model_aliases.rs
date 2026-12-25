@@ -6,7 +6,7 @@
 //! `Agent` tool only accepts those nicknames for a subagent's `model`, so a
 //! subagent can't be asked for a version directly. Claude Code reads
 //! `ANTHROPIC_DEFAULT_<FAMILY>_MODEL` to override what each nickname means,
-//! for the session and its subagents alike. Claudette sets them on every
+//! for the session and its subagents alike. Owlroom sets them on every
 //! `claude` it spawns, so the version the picker names is the version that
 //! runs, whatever CLI is installed.
 //!
@@ -187,7 +187,7 @@ mod tests {
         }
         cmd.env_remove(BASE_URL);
         // Point the settings lookup at a directory with no settings files.
-        let none = std::env::temp_dir().join("claudette-model-aliases-no-settings");
+        let none = std::env::temp_dir().join("owlroom-model-aliases-no-settings");
         cmd.env("CLAUDE_CONFIG_DIR", &none).current_dir(&none);
         cmd
     }

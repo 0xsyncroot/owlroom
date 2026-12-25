@@ -1,15 +1,15 @@
-//! `claudette` CLI — command-line client for the running Claudette
+//! `owlroom` CLI — command-line client for the running Owlroom
 //! desktop app.
 //!
 //! Architecture: every subcommand resolves to a single JSON-RPC call
 //! over a per-user local socket the GUI advertises in
-//! `${state_dir}/Claudette/app.json`. The CLI never opens the SQLite
+//! `${state_dir}/Owlroom/app.json`. The CLI never opens the SQLite
 //! database directly; the GUI owns all writes so its tray rebuilds,
 //! notifications, and event subscribers stay consistent. If the GUI
 //! isn't running the CLI exits with a clear "open the desktop app
 //! first" message rather than silently degrading. The exception is
 //! `agent run` (and `agent report`), which wrap a script's own commands:
-//! they fall back to plain execution so Claudette being unavailable never
+//! they fall back to plain execution so Owlroom being unavailable never
 //! fails the script.
 
 mod agent_run;
@@ -28,12 +28,12 @@ use crate::commands::{
 
 #[derive(Parser)]
 #[command(
-    name = "claudette",
+    name = "owlroom",
     version,
     about = "Command-line client for the Owlroom desktop app",
     long_about = "Drives the running Owlroom GUI over a local socket. \
                   All operations require the desktop app to be open. \
-                  See `claudette capabilities` for available methods."
+                  See `owlroom capabilities` for available methods."
 )]
 struct Cli {
     /// Print machine-readable JSON for commands that have a
@@ -60,7 +60,7 @@ enum Command {
 
     /// Issue a raw JSON-RPC call. Escape hatch for methods that don't
     /// have a typed subcommand yet. Example:
-    /// `claudette rpc list_workspaces`
+    /// `owlroom rpc list_workspaces`
     Rpc {
         /// Method name, e.g. `list_workspaces`, `create_workspace`.
         method: String,
@@ -142,7 +142,7 @@ enum Command {
 
     /// Generate shell completion script for the named shell.
     /// Pipe to your shell's completion file:
-    ///   `claudette completion zsh > ~/.zsh/completions/_claudette`
+    ///   `owlroom completion zsh > ~/.zsh/completions/_owlroom`
     Completion {
         /// Target shell.
         shell: clap_complete::Shell,

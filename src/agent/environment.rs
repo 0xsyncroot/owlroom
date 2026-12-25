@@ -8,10 +8,10 @@ use crate::env_provider::ResolvedEnv;
 const CLAUDE_CODE_TEAMMATE_COMMAND: &str = "CLAUDE_CODE_TEAMMATE_COMMAND";
 
 /// Point Claude Code agent-team teammate launches back at the current
-/// Claudette executable. Claude Code invokes this command with its teammate
+/// Owlroom executable. Claude Code invokes this command with its teammate
 /// identity flags (`--agent-id`, `--agent-name`, `--team-name`); the Tauri
 /// binary recognizes that argv shape and redirects the teammate into a
-/// Claudette workspace/session instead of spawning another Claude Code process.
+/// Owlroom workspace/session instead of spawning another Claude Code process.
 pub(crate) fn apply_teammate_command_override(cmd: &mut Command, enabled: bool) {
     if enabled && let Ok(exe) = std::env::current_exe() {
         cmd.env(CLAUDE_CODE_TEAMMATE_COMMAND, exe);
@@ -24,19 +24,19 @@ const CLAUDE_CODE_ARTIFACT: &str = "CLAUDE_CODE_ARTIFACT";
 /// `ArtifactData` and the `claude-artifacts` MCP server).
 ///
 /// Claude Code turns these off by default for SDK/headless entrypoints
-/// (`claude -p`), which is how Claudette runs every agent. The CLI logs
+/// (`claude -p`), which is how Owlroom runs every agent. The CLI logs
 /// `Artifacts MCP server not added: artifact_tool_off (sdk_default_off)` and
 /// the agent tells the user it cannot publish an HTML artifact. Setting
 /// `CLAUDE_CODE_ARTIFACT=1` restores the interactive default.
 ///
 /// A value the user already chose wins: one set on the command (workspace
-/// env providers, the captured shell env) or inherited from Claudette's own
+/// env providers, the captured shell env) or inherited from Owlroom's own
 /// process, so `CLAUDE_CODE_ARTIFACT=0` still turns the tools off. The CLI
 /// ignores the opt-in for third-party providers, so custom backends are
 /// unaffected.
 ///
 /// `opt_in` is false only when the user turned Claude artifacts off in
-/// Settings → Agents → Documents (and documents are enabled); Claudette then
+/// Settings → Agents → Documents (and documents are enabled); Owlroom then
 /// leaves the variable alone, so a value the user set themselves still wins.
 pub(crate) fn apply_artifact_opt_in(cmd: &mut Command, opt_in: bool) {
     let inherited = std::env::var_os(CLAUDE_CODE_ARTIFACT);

@@ -50,7 +50,7 @@ pub struct AntigravityAcpOptions {
     pub mcp_config: Option<String>,
     pub workspace_env: Option<crate::env::WorkspaceEnv>,
     pub resolved_env: Option<crate::env_provider::ResolvedEnv>,
-    /// Chat identity for `claudette agent run`; `None` clears inherited vars.
+    /// Chat identity for `owlroom agent run`; `None` clears inherited vars.
     pub agent_identity: Option<crate::child_run::AgentIdentity>,
     /// Short-lived connectivity probe mode: skips `--dangerously-skip-permissions`
     /// and never creates a session.
@@ -220,7 +220,7 @@ pub fn antigravity_acp_args_with_dirs(
 /// Apply Antigravity subprocess environment hygiene:
 /// - Disable background auto-updater (`AGY_CLI_DISABLE_AUTO_UPDATE=true`) so
 ///   Windows focus isn't stolen and `agy` isn't replaced mid-probe.
-/// - Strip any inherited `CLAUDETTE_MCP_TOKEN`.
+/// - Strip any inherited `OWLROOM_MCP_TOKEN`.
 /// - Scrub inherited `GEMINI_API_KEY` and `GOOGLE_API_KEY` when `agy` isn't
 ///   configured for an explicit `modelProvider` in its `settings.json`.
 pub fn apply_antigravity_acp_env(cmd: &mut tokio::process::Command, uses_api_key_provider: bool) {
@@ -594,8 +594,8 @@ gpt-oss-120b-medium\tGPT-OSS 120B (Medium)\n";
     fn translates_mcp_servers_stdio_and_http_to_acp_array() {
         let cfg = r#"{
             "mcpServers": {
-                "claudette": {
-                    "command": "/bin/claudette",
+                "owlroom": {
+                    "command": "/bin/owlroom",
                     "args": ["--mcp"],
                     "env": { "TOKEN": "abc" }
                 },
@@ -610,11 +610,11 @@ gpt-oss-120b-medium\tGPT-OSS 120B (Medium)\n";
         assert_eq!(servers.len(), 2);
         let stdio = servers
             .iter()
-            .find(|s| s.get("name").and_then(Value::as_str) == Some("claudette"))
+            .find(|s| s.get("name").and_then(Value::as_str) == Some("owlroom"))
             .unwrap();
         assert_eq!(
             stdio.get("command").and_then(Value::as_str),
-            Some("/bin/claudette")
+            Some("/bin/owlroom")
         );
         assert_eq!(
             stdio.get("env").and_then(Value::as_array).unwrap()[0],
@@ -728,7 +728,7 @@ gpt-oss-120b-medium\tGPT-OSS 120B (Medium)\n";
 
     #[test]
     fn review_level_maps_like_readonly() {
-        let review = AntigravityPermissionLevel::from_claudette_level("review");
+        let review = AntigravityPermissionLevel::from_owlroom_level("review");
         assert_eq!(review, AntigravityPermissionLevel::Readonly);
         for plan_mode in [false, true] {
             assert_eq!(
@@ -740,7 +740,7 @@ gpt-oss-120b-medium\tGPT-OSS 120B (Medium)\n";
 
     #[test]
     fn review_level_never_skips_permissions() {
-        let review = AntigravityPermissionLevel::from_claudette_level("review");
+        let review = AntigravityPermissionLevel::from_owlroom_level("review");
         for plan_mode in [false, true] {
             for probe_mode in [false, true] {
                 let args = antigravity_acp_args(review, plan_mode, probe_mode);

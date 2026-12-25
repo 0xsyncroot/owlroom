@@ -34,8 +34,8 @@
       return;
     }
     if (
-      location.protocol === "claudette-doc:" ||
-      location.hostname === "claudette-doc.localhost"
+      location.protocol === "owlroom-doc:" ||
+      location.hostname === "owlroom-doc.localhost"
     ) {
       window.stop();
       location.replace("about:blank");

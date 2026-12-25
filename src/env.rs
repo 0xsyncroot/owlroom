@@ -8,7 +8,7 @@
 //! This module probes the user's login shell once, caches the result, and
 //! exposes it for subprocess spawning and PATH-based command lookup.
 //!
-//! It also defines [`WorkspaceEnv`], the set of `CLAUDETTE_*` environment
+//! It also defines [`WorkspaceEnv`], the set of `OWLROOM_*` environment
 //! variables injected into every subprocess.
 
 use std::collections::BTreeMap;
@@ -165,7 +165,7 @@ pub async fn wait_for_shell_env_probe() {
     while shell_env_probe_phase() == ShellEnvProbePhase::Running {
         if tokio::time::Instant::now() >= deadline {
             tracing::warn!(
-                target: "claudette::env",
+                target: "owlroom::env",
                 "timed out waiting for shell-env probe; using available process environment",
             );
             release_shell_env_probe_waiters();
@@ -343,7 +343,7 @@ pub fn probe_shell_env_with_shell(shell: &std::path::Path) -> Option<BTreeMap<St
     // terminal-dependent init that exits non-zero without a real TTY).
     run_shell_probe(shell, &["-l", "-i", "-c", emit_script]).or_else(|| {
         tracing::debug!(
-            target: "claudette::env",
+            target: "owlroom::env",
             shell = %shell.display(),
             "interactive shell probe failed; retrying with login-only probe",
         );
@@ -515,7 +515,7 @@ fn capture_shell_env(
     let (kept_added, dropped_added) = apply_denylist(&added, user_deny);
     let (kept_inherited, _) = apply_denylist(&inherited_raw, user_deny);
     tracing::info!(
-        target: "claudette::env",
+        target: "owlroom::env",
         n_vars = kept_added.len(),
         n_inherited = kept_inherited.len(),
         n_denied = dropped_added.len(),
@@ -653,7 +653,7 @@ pub fn enriched_path() -> OsString {
 /// Provider entries come first: an env-provider (Nix devshell, direnv,
 /// mise) puts the toolchain the user wants on `PATH`, and those copies
 /// must shadow any system ones. Enriched-base entries not already present
-/// are appended so `/usr/bin/env`, the user's shell, and Claudette's own
+/// are appended so `/usr/bin/env`, the user's shell, and Owlroom's own
 /// shims still resolve even when a provider emits a narrow `PATH`.
 ///
 /// Both the agent spawn path (`apply_resolved_env_to_command`) and the
@@ -687,7 +687,7 @@ fn base_path() -> Option<OsString> {
 /// process env, and return the merged string.
 ///
 /// We do NOT cache this — the whole point is to see changes made after
-/// claudette started (winget installs, user edits via System Properties).
+/// owlroom started (winget installs, user edits via System Properties).
 /// The cost is two registry reads + string operations, which is
 /// sub-millisecond and only runs on subprocess-spawn paths.
 ///
@@ -847,11 +847,11 @@ pub fn which_in_enriched_path(command: &str) -> Result<std::path::PathBuf, which
 }
 
 // ---------------------------------------------------------------------------
-// WorkspaceEnv — CLAUDETTE_* environment variables
+// WorkspaceEnv — OWLROOM_* environment variables
 // ---------------------------------------------------------------------------
 
-/// The set of `CLAUDETTE_*` environment variables injected into every
-/// subprocess that Claudette spawns (terminals, setup scripts, agent,
+/// The set of `OWLROOM_*` environment variables injected into every
+/// subprocess that Owlroom spawns (terminals, setup scripts, agent,
 /// notification commands). Mirrors the `CONDUCTOR_*` env var convention.
 #[derive(Debug, Clone)]
 pub struct WorkspaceEnv {
@@ -861,8 +861,8 @@ pub struct WorkspaceEnv {
     pub root_path: String,
     pub default_branch: String,
     pub branch_name: String,
-    /// Per-session `CLAUDETTE_*` variables (`CLAUDETTE_SESSION_ID`, and the
-    /// `CLAUDETTE_FACTORY_*` set for factory runs), appended after the
+    /// Per-session `OWLROOM_*` variables (`OWLROOM_SESSION_ID`, and the
+    /// `OWLROOM_FACTORY_*` set for factory runs), appended after the
     /// workspace ones. Empty for terminals, scripts and notifications.
     pub session_vars: Vec<(&'static str, String)>,
 }
@@ -885,19 +885,25 @@ impl WorkspaceEnv {
         }
     }
 
-    /// Return the six workspace env var key-value pairs, then any
-    /// [`session_vars`](Self::session_vars).  Useful for command builders
+    /// Return the six workspace env var key-value pairs, any
+    /// [`session_vars`](Self::session_vars), then the six under their old
+    /// names ([`crate::old_names::workspace_var`]).  Useful for command builders
     /// that don't implement `std::process::Command`'s API (e.g. portable-pty).
     pub fn vars(&self) -> Vec<(&str, &str)> {
         let mut vars = vec![
-            ("CLAUDETTE_WORKSPACE_NAME", self.workspace_name.as_str()),
-            ("CLAUDETTE_WORKSPACE_ID", &self.workspace_id),
-            ("CLAUDETTE_WORKSPACE_PATH", &self.workspace_path),
-            ("CLAUDETTE_ROOT_PATH", &self.root_path),
-            ("CLAUDETTE_DEFAULT_BRANCH", &self.default_branch),
-            ("CLAUDETTE_BRANCH_NAME", &self.branch_name),
+            ("OWLROOM_WORKSPACE_NAME", self.workspace_name.as_str()),
+            ("OWLROOM_WORKSPACE_ID", &self.workspace_id),
+            ("OWLROOM_WORKSPACE_PATH", &self.workspace_path),
+            ("OWLROOM_ROOT_PATH", &self.root_path),
+            ("OWLROOM_DEFAULT_BRANCH", &self.default_branch),
+            ("OWLROOM_BRANCH_NAME", &self.branch_name),
         ];
+        let old = vars.clone();
+        let old = old
+            .into_iter()
+            .filter_map(|(name, value)| Some((crate::old_names::workspace_var(name)?, value)));
         vars.extend(self.session_vars.iter().map(|(k, v)| (*k, v.as_str())));
+        vars.extend(old);
         vars
     }
 
@@ -1050,7 +1056,7 @@ mod tests {
             workspace_path: "/tmp/worktrees/repo/fix-auth-bug".into(),
             root_path: "/home/user/repo".into(),
             default_branch: "main".into(),
-            branch_name: "claudette/fix-auth-bug".into(),
+            branch_name: "owlroom/fix-auth-bug".into(),
             session_vars: Vec::new(),
         }
     }
@@ -1059,36 +1065,46 @@ mod tests {
     fn session_vars_follow_the_workspace_vars() {
         let mut env = sample_env();
         env.session_vars = vec![
-            ("CLAUDETTE_SESSION_ID", "s-1".into()),
-            ("CLAUDETTE_FACTORY_ROLE", "implement".into()),
+            ("OWLROOM_SESSION_ID", "s-1".into()),
+            ("OWLROOM_FACTORY_ROLE", "implement".into()),
         ];
         let vars = env.vars();
-        assert_eq!(vars.len(), 8);
-        assert_eq!(vars[6], ("CLAUDETTE_SESSION_ID", "s-1"));
-        assert_eq!(vars[7], ("CLAUDETTE_FACTORY_ROLE", "implement"));
+        assert_eq!(vars.len(), 14);
+        assert_eq!(vars[6], ("OWLROOM_SESSION_ID", "s-1"));
+        assert_eq!(vars[7], ("OWLROOM_FACTORY_ROLE", "implement"));
         let mut cmd = crate::process::std_command("echo");
         env.apply_std(&mut cmd);
-        assert!(cmd.get_envs().any(|(k, v)| k == "CLAUDETTE_SESSION_ID"
-            && v == Some(std::ffi::OsStr::new("s-1"))));
+        assert!(
+            cmd.get_envs()
+                .any(|(k, v)| k == "OWLROOM_SESSION_ID" && v == Some(std::ffi::OsStr::new("s-1")))
+        );
+    }
+
+    /// Setup scripts written for an earlier copy read the old names.
+    #[test]
+    fn the_workspace_vars_are_also_there_under_their_old_names() {
+        let env = sample_env();
+        let vars = env.vars();
+        for (new, old) in vars[..6].iter().zip(&vars[6..]) {
+            assert_eq!(new.0.replace("OWLROOM", "CLAUDETTE"), old.0);
+            assert_eq!(new.1, old.1);
+        }
     }
 
     #[test]
     fn vars_returns_all_six_pairs() {
         let env = sample_env();
         let vars = env.vars();
-        assert_eq!(vars.len(), 6);
-        assert_eq!(vars[0], ("CLAUDETTE_WORKSPACE_NAME", "fix-auth-bug"));
-        assert_eq!(vars[1], ("CLAUDETTE_WORKSPACE_ID", "abc-123"));
+        assert_eq!(vars.len(), 12);
+        assert_eq!(vars[0], ("OWLROOM_WORKSPACE_NAME", "fix-auth-bug"));
+        assert_eq!(vars[1], ("OWLROOM_WORKSPACE_ID", "abc-123"));
         assert_eq!(
             vars[2],
-            (
-                "CLAUDETTE_WORKSPACE_PATH",
-                "/tmp/worktrees/repo/fix-auth-bug"
-            )
+            ("OWLROOM_WORKSPACE_PATH", "/tmp/worktrees/repo/fix-auth-bug")
         );
-        assert_eq!(vars[3], ("CLAUDETTE_ROOT_PATH", "/home/user/repo"));
-        assert_eq!(vars[4], ("CLAUDETTE_DEFAULT_BRANCH", "main"));
-        assert_eq!(vars[5], ("CLAUDETTE_BRANCH_NAME", "claudette/fix-auth-bug"));
+        assert_eq!(vars[3], ("OWLROOM_ROOT_PATH", "/home/user/repo"));
+        assert_eq!(vars[4], ("OWLROOM_DEFAULT_BRANCH", "main"));
+        assert_eq!(vars[5], ("OWLROOM_BRANCH_NAME", "owlroom/fix-auth-bug"));
     }
 
     #[test]
@@ -1099,11 +1115,11 @@ mod tests {
 
         let envs: Vec<_> = cmd.get_envs().collect();
         assert!(envs.contains(&(
-            std::ffi::OsStr::new("CLAUDETTE_WORKSPACE_NAME"),
+            std::ffi::OsStr::new("OWLROOM_WORKSPACE_NAME"),
             Some(std::ffi::OsStr::new("fix-auth-bug"))
         )));
         assert!(envs.contains(&(
-            std::ffi::OsStr::new("CLAUDETTE_ROOT_PATH"),
+            std::ffi::OsStr::new("OWLROOM_ROOT_PATH"),
             Some(std::ffi::OsStr::new("/home/user/repo"))
         )));
     }
@@ -1558,7 +1574,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn expand_leaves_unknown_var_intact() {
-        let nonce = "CLAUDETTE_TEST_NONEXISTENT_VAR_XYZ_9876";
+        let nonce = "OWLROOM_TEST_NONEXISTENT_VAR_XYZ_9876";
         // Safety: the env-var name is unique to this test so clearing
         // it is guaranteed not to race with other tests.
         // (And we don't rely on any prior value.)
