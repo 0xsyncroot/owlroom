@@ -34,6 +34,8 @@ interface ClaudeChatViewProps {
   chat: ShownChat;
   /** It is what the person looks at. */
   onScreen: boolean;
+  /** Still seen while the terminal gets ready: it keeps its looks. */
+  leaving?: boolean;
   /** Claude's process is there and takes input. */
   ready: boolean;
   working: boolean;
@@ -69,6 +71,7 @@ export function ClaudeChatView({
   isRemote,
   chat,
   onScreen,
+  leaving = false,
   ready,
   working,
   ended = false,
@@ -142,10 +145,10 @@ export function ClaudeChatView({
                   onAction={onOpenTerminal}
                 />
               )}
-              {ready && onScreen && !working && !open && (
+              {ready && (onScreen || leaving) && !working && !open && (
                 <BackgroundLine sessionId={sessionId} workspaceId={workspaceId} />
               )}
-              {onScreen && (
+              {(onScreen || leaving) && (
                 <ClaudeComposer
                   ref={composerRef}
                   sessionId={sessionId}

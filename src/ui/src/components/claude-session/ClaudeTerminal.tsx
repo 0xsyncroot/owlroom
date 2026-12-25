@@ -53,6 +53,7 @@ import { ownViewerId } from "./people";
 import { inSessionOrder } from "./sessionQueue";
 import { shouldSend } from "./terminalReplies";
 import { mayTakeFocus } from "./terminalFocus";
+import { STARTING_MS, useSettled } from "./useSettled";
 import styles from "./ClaudeSession.module.css";
 
 const RESIZE_DELAY_MS = 150;
@@ -80,6 +81,8 @@ interface ClaudeTerminalProps {
   onRoomChange: (size: TerminalSize) => void;
   /** Claude's screen is up. */
   onReady: () => void;
+  /** Its first lines are on the screen. */
+  onDrawn: () => void;
   onWriteResult: (delivered: boolean) => void;
 }
 
@@ -103,6 +106,7 @@ export function ClaudeTerminal({
   ref,
   onRoomChange,
   onReady,
+  onDrawn,
   onWriteResult,
 }: ClaudeTerminalProps) {
   const { t } = useTranslation("chat");
@@ -111,6 +115,7 @@ export function ClaudeTerminal({
   const openRef = useRef<OpenTerminal | null>(null);
   const [view, setView] = useState<TerminalView | null>(null);
   const [starting, setStarting] = useState(true);
+  const startTakes = useSettled(starting, STARTING_MS);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocus, setSearchFocus] = useState(0);
@@ -177,9 +182,9 @@ export function ClaudeTerminal({
   };
 
   // The terminal lives longer than a render, so it calls these through refs.
-  const live = useRef({ runAction, onRoomChange, onReady, onWriteResult });
+  const live = useRef({ runAction, onRoomChange, onReady, onDrawn, onWriteResult });
   useLayoutEffect(() => {
-    live.current = { runAction, onRoomChange, onReady, onWriteResult };
+    live.current = { runAction, onRoomChange, onReady, onDrawn, onWriteResult };
   });
 
   useImperativeHandle(
@@ -291,6 +296,8 @@ export function ClaudeTerminal({
         replaying += 1;
         term.write(bytes, () => {
           replaying -= 1;
+          // Taken in now, drawn in the next frame.
+          requestAnimationFrame(() => requestAnimationFrame(() => live.current.onDrawn()));
         });
       } else {
         term.write(bytes);
@@ -473,7 +480,7 @@ export function ClaudeTerminal({
         />
       )}
       <div ref={hostRef} className={styles.screenHost} />
-      {starting && (
+      {startTakes && (
         <div className={styles.starting}>
           <LoadingLabel label={t("claude_starting")} />
         </div>

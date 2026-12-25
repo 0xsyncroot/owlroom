@@ -189,6 +189,34 @@ export interface ClaudeStartQuestion {
   options: string[];
 }
 
+export interface ClaudeContextPart {
+  name: string;
+  /** Where it comes from, such as the path of a memory file. */
+  about?: string;
+  tokens: number;
+}
+
+/** What Claude Code's own `/context` said. */
+export interface ClaudeContextReport {
+  at_ms: number;
+  model: string;
+  used: number;
+  limit: number;
+  /** In its order, the free space and the buffer among them. */
+  parts: ClaudeContextPart[];
+  lists: { name: string; items: ClaudeContextPart[] }[];
+}
+
+/** How full the conversation is. Null where Claude Code has not told it. */
+export interface ClaudeContextUse {
+  used: number | null;
+  /** Where Claude Code compacts. */
+  limit: number | null;
+  reported_at_ms: number | null;
+  /** Only sent when it is new: see `takeContext`. */
+  report?: ClaudeContextReport;
+}
+
 interface ClaudeChatNow {
   live: ClaudeLiveText | null;
   ask: ClaudeAsk | null;
@@ -204,6 +232,10 @@ interface ClaudeChatNow {
   /** How much Claude asks, by its own names. Missing on an older machine, and
    *  null while nothing runs. */
   permission_mode?: string | null;
+  /** Missing on an older machine. */
+  context?: ClaudeContextUse;
+  /** Where Claude works when it was sent to another folder with `/cd`. */
+  moved_to?: { folder: string; branch: string | null };
 }
 
 export interface ClaudeChatPage extends ClaudeChatNow {

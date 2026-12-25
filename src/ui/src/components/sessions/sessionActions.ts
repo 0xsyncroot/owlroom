@@ -181,7 +181,7 @@ async function closeNow(workspaceId: string, session: ChatSession): Promise<void
   after.removeChatSession(session.id);
   if (!successor) return;
   after.addChatSession(successor);
-  if (after.diffSelectedFile === null) after.selectSession(workspaceId, successor.id);
+  after.selectSession(workspaceId, successor.id);
 }
 
 /** Close sessions, after one question if something would be lost. */

@@ -35,10 +35,6 @@ function releaseOtherSelections(s: AppState, wsId: string): Partial<AppState> {
   if (s.selectedWorkspaceId === wsId && s.diffSelectedFile !== null) {
     patch.diffSelectedFile = null;
     patch.diffSelectedLayer = null;
-    patch.diffPreviewMode = "diff";
-    patch.diffPreviewContent = null;
-    patch.diffPreviewLoading = false;
-    patch.diffPreviewError = null;
   }
   return patch;
 }

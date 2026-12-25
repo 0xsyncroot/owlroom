@@ -530,7 +530,7 @@ function FileViewerInner({ workspaceId, path, t, onRename }: FileViewerInnerProp
       />}
       <div className={styles.content}>
         {!bufferState || !bufferState.loaded ? (
-          <div className={styles.center}>{t("file_loading")}</div>
+          <div className={styles.loading}>{t("file_loading")}</div>
         ) : bufferState.loadError ? (
           <div className={styles.center}>
             {t("file_load_failed", { error: bufferState.loadError })}
@@ -560,7 +560,7 @@ function FileViewerInner({ workspaceId, path, t, onRename }: FileViewerInnerProp
             </MarkdownImageBaseProvider>
           </div>
         ) : showSourceEditor ? (
-          <Suspense fallback={<div className={styles.center}>{t("file_loading")}</div>}>
+          <Suspense fallback={<div className={styles.loading}>{t("file_loading")}</div>}>
             <MonacoEditor
               key={path}
               workspaceId={workspaceId}

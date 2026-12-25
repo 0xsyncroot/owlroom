@@ -24,6 +24,22 @@
   user-select: none;
 }
 
+.search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid var(--sidebar-border);
+  outline: none;
+  background: var(--sidebar-bg);
+  color: var(--text-primary);
+  font: inherit;
+  user-select: text;
+}
+
 .item {
   display: flex;
   align-items: center;
@@ -37,7 +53,6 @@
   border-radius: 4px;
   cursor: pointer;
   font: inherit;
-  transition: background var(--transition-fast);
 }
 
 .item:hover:not(:disabled) {

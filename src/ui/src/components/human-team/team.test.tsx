@@ -74,8 +74,16 @@ afterEach(async () => {
 const items = (container: HTMLElement) =>
   [...container.querySelectorAll("li")].map((li) => li.textContent);
 
+/** Without the signs, which screen readers get as pictures. */
+const names = (container: HTMLElement) =>
+  [...container.querySelectorAll("li")].map((li) => {
+    const row = li.cloneNode(true) as HTMLElement;
+    row.querySelectorAll("svg, [aria-hidden]").forEach((sign) => sign.remove());
+    return row.textContent;
+  });
+
 describe("HumanTeam", () => {
-  it("lists a person once, with the sessions by project", async () => {
+  it("lists a person once, however many sessions they look at", async () => {
     host.invoke.mockResolvedValue([
       person({
         name: "Mai",
@@ -85,29 +93,23 @@ describe("HumanTeam", () => {
       person({ name: "Minh", role: "Dev", is_host: true, is_you: true }),
     ]);
     const { container } = await renderUi(<HumanTeam connectionId={null} />);
-    expect(items(container)).toEqual([
-      "LLan - BA",
-      "Connected, not in a session",
-      "MMai - BA",
-      "Queuetyping",
-      "Fix loginshop",
-      "Prices",
-      "MMinh - DevYou",
-    ]);
-    // Their sessions, and the names: this is the machine that is shared.
+    expect(names(container)).toEqual(["Lan - BA", "Mai - BA", "Minh - DevYou"]);
+    // This is the machine that is shared, so the names can be changed.
     const buttons = [...container.querySelectorAll("button")];
-    const edits = buttons.filter((button) => button.title === "Change name and emoji");
-    expect([buttons.length, edits.length]).toEqual([6, 3]);
+    expect(buttons.map((button) => button.title)).toEqual(Array(3).fill("Change name and emoji"));
   });
 
-  it("keeps those who are away, after everybody else", async () => {
+  it("shows who is there, who stepped away and who closed the app", async () => {
     host.invoke.mockResolvedValue([
       person({ name: "Minh", role: "Dev", is_host: true, is_you: true }),
-      person({ name: "Tú", role: "" }),
+      person({ name: "Tú", role: "", is_idle: true }),
       person({ name: "An", is_away: true }),
     ]);
     const { container } = await renderUi(<HumanTeam connectionId={null} />);
-    expect(items(container)).toEqual(["TTú", "Connected, not in a session", "MMinh - DevYou", "AAn - BAAway"]);
+    expect(names(container)).toEqual(["Tú", "Minh - DevYou", "An - BA"]);
+    const signs = [...container.querySelectorAll("[data-presence]")];
+    expect(signs.map((sign) => sign.getAttribute("data-presence"))).toEqual(["idle", "here", "off"]);
+    expect(signs[1].getAttribute("aria-label")).toBe("At the computer");
     expect(container.querySelector("h3")?.textContent).toBe("Human Team3");
     expect(container.querySelectorAll("[data-away]")).toHaveLength(1);
     expect(container.innerHTML).toContain("told when they are back");
@@ -136,7 +138,7 @@ describe("HumanTeam", () => {
       person({ name: "Tú", role: "", sessions: [at("s3", "w2", "looking")] }),
     ]);
     const { container } = await renderUi(<HumanTeam connectionId={null} />);
-    expect(items(container)).toEqual(["TTú", "Queuemail", "AAn", "Fix loginshop"]);
+    expect(names(container)).toEqual(["Tú", "An"]);
     expect(container.querySelector("h3")?.textContent).toBe("Human Team2");
     expect(container.querySelector("input")).toBeNull();
   });
@@ -154,24 +156,19 @@ describe("HumanTeam", () => {
       },
     });
     const { container } = await renderUi(<HumanTeam connectionId={null} />);
-    expect(items(container)).toEqual([
-      "MMai - BA",
-      "Fix logintyping",
-      "Prices",
-      "MMinh - DevYou",
-      "Fix loginshop",
-    ]);
+    expect(names(container)).toEqual(["Mai - BA", "Minh - DevYou"]);
   });
 });
 
 describe("fifty people", () => {
-  const fifty = (typing = -1) =>
+  const fifty = (idle = -1) =>
     Array.from({ length: 50 }, (_, i) =>
       person({
         id: `v${i}`,
         name: `Person ${String(i).padStart(2, "0")}`,
         role: i % 10 === 0 ? "Kế toán" : "",
-        sessions: [i < 20 ? at("s3", "w2", i === typing ? "typing" : "looking") : at("s1", "w1", "looking")],
+        is_idle: i === idle,
+        sessions: [i < 20 ? at("s3", "w2", "looking") : at("s1", "w1", "looking")],
       }),
     );
   const tell = (members: TeamMember[]) =>
@@ -185,8 +182,7 @@ describe("fifty people", () => {
     const { container } = await renderUi(<HumanTeam connectionId={null} />);
     expect(container.querySelector("h3")?.textContent).toBe("Human Team50");
     expect(items(container)[0]).toBe("In this session20");
-    // Their session stands above them.
-    expect(items(container)[1]).toBe("P0Person 00 - Kế toán");
+    expect(names(container)[1]).toBe("Person 00 - Kế toán");
     expect(items(container)).toHaveLength(1 + 8 + 1);
     const more = [...container.querySelectorAll("button")].at(-1)!;
     expect(more.textContent).toContain("42");

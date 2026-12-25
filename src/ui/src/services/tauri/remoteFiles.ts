@@ -8,6 +8,9 @@ import { sendRemoteCommand } from "./remote";
  * The files of a workspace on a paired machine, to look at. What was read is
  * asked for with its mark, and comes again only when it changed: the panels
  * ask every few seconds.
+ *
+ * Nothing of it is written to this machine's drive. The memory it takes has a
+ * limit too, since people look at many files a day.
  */
 
 interface Kept<T> {
@@ -15,9 +18,37 @@ interface Kept<T> {
   value: T;
 }
 
-const MAX_FILES = 12;
-const listings = new Map<string, Kept<FileEntry[]>>();
-const files = new Map<string, Kept<FileContent>>();
+/** The ones that were used last, up to `max` letters together. The newest one
+ *  stays in any case. */
+class Memory<T> {
+  private kept = new Map<string, Kept<T> & { size: number }>();
+  private readonly max: number;
+
+  constructor(max: number) {
+    this.max = max;
+  }
+
+  get(key: string): Kept<T> | undefined {
+    return this.kept.get(key);
+  }
+
+  set(key: string, one: Kept<T>, size: number): void {
+    this.kept.delete(key);
+    this.kept.set(key, { ...one, size });
+    let all = [...this.kept.values()].reduce((sum, { size }) => sum + size, 0);
+    for (const [oldest, { size }] of this.kept) {
+      if (all <= this.max || oldest === key) break;
+      this.kept.delete(oldest);
+      all -= size;
+    }
+  }
+}
+
+const listings = new Memory<FileEntry[]>(4_000_000);
+const files = new Memory<FileContent>(4_000_000);
+
+const sizeOf = (entries: FileEntry[]) =>
+  entries.reduce((sum, { path }) => sum + path.length, 0);
 
 /** The same array as before while nothing changed. */
 export async function listRemoteFiles(
@@ -30,9 +61,13 @@ export async function listRemoteFiles(
     "list_workspace_files",
     { workspace_id: workspaceId, known: known?.mark },
   );
-  if (!answer.files) return known?.value ?? [];
+  if (!answer.files) {
+    if (!known) return [];
+    listings.set(workspaceId, known, sizeOf(known.value));
+    return known.value;
+  }
   const value = answer.files.map((path) => ({ path, is_directory: path.endsWith("/") }));
-  listings.set(workspaceId, { mark: answer.mark, value });
+  listings.set(workspaceId, { mark: answer.mark, value }, sizeOf(value));
   return value;
 }
 
@@ -51,12 +86,7 @@ export async function readRemoteFile(
   );
   const value = answer.file ?? known?.value;
   if (!value) throw new Error(i18n.t("modals:files_gone"));
-  files.delete(key);
-  files.set(key, { mark: answer.mark, value });
-  for (const oldest of files.keys()) {
-    if (files.size <= MAX_FILES) break;
-    files.delete(oldest);
-  }
+  files.set(key, { mark: answer.mark, value }, value.content?.length ?? 0);
   return value;
 }
 

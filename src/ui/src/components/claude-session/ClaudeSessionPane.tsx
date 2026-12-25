@@ -11,12 +11,12 @@ import { StartQuestion } from "../claude-chat/StartQuestion";
 import { DropPlace } from "../claude-chat/files/DropPlace";
 import { DockNote } from "../claude-chat/DockNote";
 import { useClaudeChat } from "../claude-chat/useClaudeChat";
-import { useClaudeSending } from "../claude-chat/useClaudeSending";
+import { useClaudeSending, type SendToClaude } from "../claude-chat/useClaudeSending";
 import { LOCAL_VIEWER } from "../../types/claudeSession";
 import { selectClaudeView } from "../../stores/slices/claudeChatSlice";
 import { selectClaudeSession } from "../../stores/slices/claudeSessionsSlice";
 import { selectTerminalViewActive } from "../../stores/slices/terminalSlice";
-import { selectActiveFileTabPath, useAppStore } from "../../stores/useAppStore";
+import { selectFilePaneOpen, useAppStore } from "../../stores/useAppStore";
 import { usePendingChatPrompt } from "../chat/usePendingChatPrompt";
 import { Button, LoadingLabel } from "../ui";
 import { LazyFactoryView, lazyView } from "../factory/lazyView";
@@ -32,7 +32,7 @@ import { notSentText, waitsInTerminal } from "./openError";
 import { SentPromptsPanel } from "./SentPromptsPanel";
 import { Strip } from "./Strip";
 import { useStays } from "./useStays";
-import { useSettled } from "./useSettled";
+import { STARTING_MS, useSettled } from "./useSettled";
 import styles from "./ClaudeSession.module.css";
 
 // Only for sessions from before they were terminals: loaded when it is opened.
@@ -42,8 +42,8 @@ const HISTORY = [ClaudeHistory];
 const SIZE_NOTE_DELAY_MS = 1000;
 /** A question that the chat can show comes this soon after the news of it. */
 const START_QUESTION_MS = 800;
-/** Not worth a word before that. */
-const STARTING_MS = 1000;
+/** The chat doesn't stay over a terminal that takes longer to be drawn. */
+const TERMINAL_MS = 700;
 /** So long that a person wants to see what is going on. */
 const LONG_START_MS = 20_000;
 /** Shorter than this on screen is only passing by. */
@@ -87,8 +87,7 @@ export function ClaudeSessionPane({
   const uncovered = useAppStore(
     (s) =>
       s.selectedWorkspaceId === workspaceId &&
-      s.diffSelectedFile === null &&
-      !(s.filePaneFull && selectActiveFileTabPath(s) !== null) &&
+      !(s.filePaneFull && selectFilePaneOpen(s)) &&
       !selectTerminalViewActive(s),
   );
 
@@ -160,7 +159,15 @@ export function ClaudeSessionPane({
       console.error("[claude-session]", error);
       setNotice({ text: t("claude_keys_failed"), about: "keys" });
     });
-  const send = useClaudeSending(sessionId, chat, working, interrupt);
+  const deliver = useClaudeSending(sessionId, chat, working, interrupt);
+  const send = useCallback<SendToClaude>(
+    async (...message) => {
+      await deliver(...message);
+      // What kept the one before from being sent is over.
+      setNotice((current) => (current?.about === "action" ? null : current));
+    },
+    [deliver, setNotice],
+  );
   const updateView = (change: (view: SessionViewState) => SessionViewState) =>
     useAppStore.getState().updateClaudeView(sessionId, change);
 
@@ -252,6 +259,12 @@ export function ClaudeSessionPane({
   const stays = useStays(PASSING_MS);
   const showTerminal = end ? lastScreen : view === "terminal" && (runs || stays);
   if (drawn && !showTerminal) setDrawnRun(null);
+  // Until then the terminal is an empty page between two full ones.
+  const [linesOf, setLinesOf] = useState<number | null>(null);
+  if (linesOf !== null && !showTerminal) setLinesOf(null);
+  const comes = showTerminal && talks && !historyOpen && linesOf !== run.count;
+  const chatStaysOver = !useSettled(comes, TERMINAL_MS) && comes;
+  const markLines = useCallback(() => setLinesOf(run.count), [run.count]);
   useChatMember({
     sessionId,
     workspaceId,
@@ -376,7 +389,9 @@ export function ClaudeSessionPane({
             the terminal's, which is there too. */}
         {chat.status !== "missing" && (!end || lastScreen || chatStays) && (
           <div
-            className={historyOpen || view !== "chat" ? styles.covered : styles.layer}
+            className={
+              chatStaysOver ? styles.over : historyOpen || view !== "chat" ? styles.covered : styles.layer
+            }
             inert={historyOpen || view !== "chat" || questionOpen}
             onKeyDown={(e) => {
               if (e.key !== "Escape" || e.defaultPrevented || !working) return;
@@ -392,6 +407,7 @@ export function ClaudeSessionPane({
               isRemote={isRemote}
               chat={chat}
               onScreen={uncovered && !historyOpen && view === "chat" && !questionOpen}
+              leaving={chatStaysOver}
               ready={takesMessages}
               working={working}
               onReload={reload}
@@ -454,6 +470,7 @@ export function ClaudeSessionPane({
               onScreen={uncovered && !historyOpen && view === "terminal"}
               onRoomChange={setRoom}
               onReady={markDrawn}
+              onDrawn={markLines}
               onWriteResult={(delivered) =>
                 setNotice((current) =>
                   delivered

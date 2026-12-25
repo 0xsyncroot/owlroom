@@ -210,8 +210,8 @@ mod base_fetch;
 pub use base_fetch::fetch_remote;
 
 mod refs;
-pub use refs::branch_at;
 pub(crate) use refs::place_in_checkout;
+pub use refs::{branch_at, branches_at};
 pub use refs::{commit as commit_of, is_main_checkout, is_outside, main_checkout};
 
 mod worktree_delete;

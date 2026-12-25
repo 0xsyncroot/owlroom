@@ -6,6 +6,8 @@ interface Measured {
   combined: number;
   /** The center view's box inside the layout row, for the full-width mode. */
   center: { left: number; top: number; width: number; height: number };
+  /** From the center view's left edge to the end of the row. */
+  toEnd: number;
 }
 
 /** Measures the center view (the element before the pane) and the pane. */
@@ -29,6 +31,7 @@ function useMeasuredLayout(wrapperRef: RefObject<HTMLDivElement | null>) {
           width: center.offsetWidth,
           height: center.offsetHeight,
         },
+        toEnd: (wrapper.parentElement?.clientWidth ?? 0) - center.offsetLeft,
       });
     };
     measure();
@@ -50,7 +53,8 @@ export interface SidePane {
 }
 
 /** A pane beside the center view, or over it when the window is too narrow
- *  for both or `cover` asks for it. `desired` is the width the person last
+ *  for both. When `cover` asks for it, the pane also covers what is right of
+ *  the center; nothing under it changes its size. `desired` is the width the person last
  *  chose. The wrapper is the center's next sibling. */
 export function useSidePane(desired: number, cover = false): SidePane {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -61,14 +65,20 @@ export function useSidePane(desired: number, cover = false): SidePane {
 
   // Keep keyboard focus out of what is underneath.
   useLayoutEffect(() => {
-    const center = wrapperRef.current?.previousElementSibling;
-    if (!full || !(center instanceof HTMLElement)) return;
-    center.setAttribute("inert", "");
-    return () => center.removeAttribute("inert");
-  }, [full]);
+    const wrapper = wrapperRef.current;
+    if (!full || !wrapper) return;
+    const covered = [wrapper.previousElementSibling];
+    for (let next = wrapper.nextElementSibling; cover && next; next = next.nextElementSibling) {
+      covered.push(next);
+    }
+    covered.forEach((element) => element?.setAttribute("inert", ""));
+    return () => covered.forEach((element) => element?.removeAttribute("inert"));
+  }, [full, cover]);
 
   if (full) {
-    return { wrapperRef, layout: { mode: "full" }, style: { ...measured?.center }, fits };
+    const style = { ...measured?.center };
+    if (cover && measured) style.width = Math.max(measured.toEnd, measured.center.width);
+    return { wrapperRef, layout: { mode: "full" }, style, fits };
   }
   const style = { "--side-pane-w": `${natural.width}px` } as CSSProperties;
   return { wrapperRef, layout: natural, style, fits };

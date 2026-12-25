@@ -141,7 +141,6 @@
   border-radius: 6px;
   cursor: pointer;
   gap: 6px;
-  transition: background var(--transition-fast);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -177,7 +176,6 @@
   border-radius: var(--radius-md);
   cursor: grab;
   gap: 6px;
-  transition: background var(--transition-fast);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -260,7 +258,6 @@
   padding: 2px 4px;
   line-height: 1;
   opacity: 0;
-  transition: opacity var(--transition-fast), color var(--transition-fast);
   display: flex;
   align-items: center;
   border-radius: 4px;
@@ -392,7 +389,9 @@
 }
 
 /* Workspace items: 32px rows, 44px with a branch line. min-height, not height,
-   because the running-commands list and rename input live inside. */
+   because the running-commands list and rename input live inside. A row
+   changes at once: a colour that fades is drawn eight times, and the row one
+   came from would stay marked while the other session is already there. */
 .wsItem {
   display: flex;
   align-items: center;
@@ -404,7 +403,6 @@
   --ws-row-gap: 10px;
   gap: var(--ws-row-gap);
   position: relative;
-  transition: background var(--transition-fast);
   user-select: none;
   -webkit-user-select: none;
 }

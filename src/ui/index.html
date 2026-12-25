@@ -129,6 +129,9 @@
             id = localStorage.getItem("owlroom.theme");
           }
           if (id) document.documentElement.setAttribute("data-theme", id);
+          // The styles come a moment later, and a person's own theme much later.
+          var background = localStorage.getItem("owlroom.background");
+          if (background) document.documentElement.style.backgroundColor = background;
         } catch (e) {}
       })();
     </script>

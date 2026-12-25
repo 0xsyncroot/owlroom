@@ -80,6 +80,7 @@ function seedStore(sessions: ChatSession[], selectedId: string) {
     workspaces: [makeWorkspace(WORKSPACE_ID)],
     sessionsByWorkspace: { [WORKSPACE_ID]: sessions },
     selectedSessionIdByWorkspaceId: { [WORKSPACE_ID]: selectedId },
+    selectedWorkspaceId: WORKSPACE_ID,
     diffTabsByWorkspace: { [WORKSPACE_ID]: [DIFF_TAB] },
     diffSelectedFile: null,
     diffSelectedLayer: null,
@@ -152,13 +153,13 @@ describe("SessionTabs", () => {
     }
   });
 
-  it("shows the open session, then diffs and files", async () => {
+  it("shows the open session, then the changes and files", async () => {
     const container = await renderTabs();
     expect(container.querySelector('[role="tablist"]')).not.toBeNull();
     const all = tabs(container);
     expect(all.map((t) => t.textContent)).toEqual([
       "Chat a",
-      "diffed.ts",
+      "rs_tab_changes",
       "opened.ts",
     ]);
     expect(all.map((t) => t.getAttribute("aria-selected"))).toEqual([
@@ -188,50 +189,58 @@ describe("SessionTabs", () => {
 
   it("navigates between tabs with arrow keys, Home, and End", async () => {
     const container = await renderTabs();
-    await keyDown(tabs(container)[0], "ArrowRight");
-    expect(useAppStore.getState().diffSelectedFile).toBe(DIFF_TAB.path);
-    expect(document.activeElement).toBe(tabs(container)[1]);
-    expect(tabs(container)[1].getAttribute("aria-selected")).toBe("true");
-
-    await keyDown(tabs(container)[1], "Home");
-    expect(useAppStore.getState().diffSelectedFile).toBeNull();
-    expect(useAppStore.getState().selectedSessionIdByWorkspaceId[WORKSPACE_ID]).toBe("a");
-    expect(tabs(container)[0].getAttribute("aria-selected")).toBe("true");
-
-    // Wraps to the last one, a file. That opens beside the chat.
+    // Wraps to the last one, a file. That opens beside the chat, where the
+    // strip has the files and the changes.
     await keyDown(tabs(container)[0], "ArrowLeft");
     expect(useAppStore.getState().activeFileTabByWorkspace[WORKSPACE_ID]).toBe(FILE_PATH);
+    expect(tabs(container)).toHaveLength(1);
+
+    const beside = await renderTabs("files");
+    await keyDown(tabs(beside)[1], "Home");
+    expect(useAppStore.getState().diffSelectedFile).toBe(DIFF_TAB.path);
+    expect(document.activeElement).toBe(tabs(beside)[0]);
+    expect(tabs(beside)[0].getAttribute("aria-selected")).toBe("true");
+    expect(tabs(beside)[1].getAttribute("aria-selected")).toBe("false");
+    await keyDown(tabs(beside)[0], "End");
+    expect(useAppStore.getState().activeFileTabByWorkspace[WORKSPACE_ID]).toBe(FILE_PATH);
+    expect(useAppStore.getState().selectedSessionIdByWorkspaceId[WORKSPACE_ID]).toBe("a");
   });
 
-  it("leaves the files to the strip beside the chat while one is shown there", async () => {
+  it("leaves files and changes to the strip beside the chat while they are shown there", async () => {
     const second = "docs/plan.md";
     useAppStore.setState({ fileTabsByWorkspace: { [WORKSPACE_ID]: [FILE_PATH, second] } });
     const chat = await renderTabs();
     const beside = await renderTabs("files");
     await click(tabs(chat)[2]);
     const names = (of: HTMLElement) => tabs(of).map((tab) => tab.textContent);
-    expect(names(chat)).toEqual(["Chat a", "diffed.ts"]);
-    expect(names(beside)).toEqual(["opened.ts", "plan.md"]);
+    expect(names(chat)).toEqual(["Chat a"]);
+    expect(names(beside)).toEqual(["rs_tab_changes", "opened.ts", "plan.md"]);
     // The chat is still what is open on its side.
     expect(tabs(chat)[0].getAttribute("aria-selected")).toBe("true");
-    expect(tabs(beside)[0].getAttribute("aria-selected")).toBe("true");
+    expect(tabs(beside)[1].getAttribute("aria-selected")).toBe("true");
 
-    await keyDown(tabs(beside)[0], "ArrowLeft");
+    await keyDown(tabs(beside)[1], "ArrowRight");
     expect(useAppStore.getState().activeFileTabByWorkspace[WORKSPACE_ID]).toBe(second);
-    expect(document.activeElement).toBe(tabs(beside)[1]);
+    expect(document.activeElement).toBe(tabs(beside)[2]);
 
-    // A diff needs the room. Nothing that was open is lost.
-    await click(tabs(chat)[1]);
+    // The changes take the file's place. Nothing that was open is lost.
+    await click(tabs(beside)[0]);
     expect(useAppStore.getState().activeFileTabByWorkspace[WORKSPACE_ID] ?? null).toBeNull();
-    expect(names(chat)).toEqual(["Chat a", "diffed.ts", "opened.ts", "plan.md"]);
+    expect(names(chat)).toEqual(["Chat a"]);
+    expect(names(beside)).toEqual(["rs_tab_changes", "opened.ts", "plan.md"]);
+
+    // Once nothing shows beside the chat, its own strip has all of them.
+    await act(async () => useAppStore.getState().setDiffSelectedFile(null));
+    expect(names(chat)).toEqual(["Chat a", "rs_tab_changes", "opened.ts", "plan.md"]);
   });
 
   it("selects a tab on click and Enter", async () => {
     const container = await renderTabs();
     await click(tabs(container)[1]);
     expect(useAppStore.getState().diffSelectedFile).toBe(DIFF_TAB.path);
+    // The changes stay beside the chat.
     await keyDown(tabs(container)[0], "Enter");
-    expect(useAppStore.getState().diffSelectedFile).toBeNull();
+    expect(useAppStore.getState().diffSelectedFile).toBe(DIFF_TAB.path);
     expect(tabs(container)[0].getAttribute("aria-selected")).toBe("true");
   });
 

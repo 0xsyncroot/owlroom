@@ -101,6 +101,9 @@ windows-sys = { version = "0.61", features = [
     # can be replaced (Windows holds an exclusive lock on the running
     # `.exe`). Probe via OpenProcess + GetExitCodeProcess.
     "Win32_System_Threading",
+    # `presence`: when somebody last touched the computer.
+    "Win32_System_SystemInformation",
+    "Win32_UI_Input_KeyboardAndMouse",
     # `SHELLEXECUTEINFOW` / `ShellExecuteExW` (the opener in
     # `commands/shell/opener.rs`) are gated on this feature.
     "Win32_System_Registry",

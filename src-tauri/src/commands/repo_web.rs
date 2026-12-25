@@ -4,6 +4,15 @@ use tauri::State;
 
 use crate::state::AppState;
 
+/// The branches of the repository that `folder` is in. Starts no `git`.
+#[tauri::command]
+pub async fn list_folder_branches(folder: String) -> Result<Vec<String>, String> {
+    let look = move || owlroom::git::branches_at(std::path::Path::new(&folder));
+    tokio::task::spawn_blocking(look)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Web page of a local repository's remote, or `None` when it has no remote
 /// that maps to one.
 #[tauri::command]

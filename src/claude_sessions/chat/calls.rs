@@ -15,8 +15,8 @@ use super::place::Shown;
 use super::state::{Chat, ChatOut, State, Sub, View, lock};
 use super::transcript::{Page, give_up_before};
 use super::{
-    ASK_OVER, AskAnswer, CHAT_CHANGED, ChatEntry, ChatEvent, ChatPage, Current, OlderEntries,
-    Picture, files, follow, place, ready, who,
+    ASK_OVER, AskAnswer, CHAT_CHANGED, ChatEntry, ChatEvent, ChatPage, ContextUse, Current,
+    OlderEntries, Picture, files, follow, place, ready, who,
 };
 
 /// Events of one session are at least this far apart.
@@ -343,10 +343,11 @@ impl Chat {
             }
         }
         let host = sessions.host()?;
-        Some(
-            view.as_mut()
-                .is_some_and(|view| self.update(sessions, &*host, view)),
-        )
+        let more = view
+            .as_mut()
+            .is_some_and(|view| self.update(sessions, &*host, view));
+        sessions.chats.save_limits(&*host);
+        Some(more)
     }
 
     fn open(
@@ -356,6 +357,7 @@ impl Chat {
         limit: usize,
     ) -> Result<(ChatPage, bool), String> {
         let host = sessions.host().ok_or("Claude sessions are not ready yet")?;
+        sessions.chats.load_limits(&*host);
         let mut slot = lock(&self.view);
         let new_page = match &mut *slot {
             Some(view) => {
@@ -514,7 +516,11 @@ impl Chat {
         if upserts.is_empty() && !missed && may_wait(view, &current) {
             return more;
         }
-        view.sent = Some(current.clone());
+        let sent = view.sent.replace(current.clone());
+        let context = current
+            .context
+            .since(sent.map(|sent| sent.context).as_ref());
+        let current = Current { context, ..current };
         view.sent_at = Instant::now();
         view.seq += 1;
         let hides = sessions.names_hidden(&upserts, &current);
@@ -544,6 +550,10 @@ impl Chat {
         let follower = view.follower.as_ref();
         let known = follower.map(|f| (f.model.clone(), f.effort.clone()));
         let (model, effort) = known.unwrap_or_default();
+        let live = state.run.as_ref().and_then(|run| run.model.as_deref());
+        let context = follower.map_or_else(ContextUse::default, |follower| {
+            sessions.chats.context(follower, live.or(model.as_deref()))
+        });
         let since_ms = state.run.as_ref().map(|run| run.since_ms);
         let queue = follower.zip(since_ms);
         let mut queued = queue.map_or_else(Vec::new, |(f, since)| f.queue.shown(since));
@@ -553,6 +563,7 @@ impl Chat {
                 coming,
                 model,
                 effort,
+                context,
                 ..Current::default()
             };
         };
@@ -565,7 +576,12 @@ impl Chat {
         let question = sessions
             .question(&self.id)
             .filter(|question| ask.is_none() && (!run.started || question.path.is_some()));
+        let place = follower.and_then(|follower| follower.place.as_ref());
+        let moved_to = place
+            .filter(|(place, at_ms)| *at_ms >= run.since_ms && !run.folder.holds(&place.folder))
+            .map(|(place, _)| place.clone());
         Current {
+            moved_to,
             live: run.live.shown(),
             ask,
             question,
@@ -575,6 +591,7 @@ impl Chat {
             model: run.model.clone().or(model),
             effort: run.effort.clone().or(effort),
             permission_mode: run.mode.map(str::to_string),
+            context,
         }
     }
 

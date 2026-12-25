@@ -146,8 +146,15 @@ impl Refs {
     /// The branches of all remotes, as `git branch -r` names them, but for the
     /// `HEAD` of each.
     fn remote_branches(&self) -> Option<Vec<String>> {
+        let mut found = self.names_in("refs/remotes")?;
+        found.retain(|name| !name.ends_with("/HEAD"));
+        Some(found)
+    }
+
+    /// The refs in `space`, such as `refs/heads`, without that. In order.
+    fn names_in(&self, space: &str) -> Option<Vec<String>> {
         let mut found = std::collections::BTreeSet::new();
-        let mut folders = vec![(self.common_dir.join("refs/remotes"), String::new())];
+        let mut folders = vec![(self.common_dir.join(space), String::new())];
         while let Some((folder, within)) = folders.pop() {
             let entries = match fs::read_dir(folder) {
                 Ok(entries) => entries,
@@ -167,13 +174,14 @@ impl Refs {
         match fs::read_to_string(self.common_dir.join("packed-refs")) {
             Ok(text) => found.extend(
                 (text.lines())
-                    .filter_map(|line| line.split_once(" refs/remotes/"))
-                    .map(|(_, name)| name.to_string()),
+                    .filter_map(|line| line.split_once(' ')?.1.strip_prefix(space))
+                    .filter_map(|name| name.strip_prefix('/'))
+                    .map(str::to_string),
             ),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(_) => return None,
         }
-        found.retain(|name| !name.ends_with("/HEAD") && !name.ends_with(".lock"));
+        found.retain(|name| !name.ends_with(".lock"));
         Some(found.into_iter().collect())
     }
 
@@ -276,6 +284,15 @@ pub fn branch_at(folder: &Path) -> Option<String> {
         Head::Branch(branch) | Head::Unborn(branch) => Some(branch),
         Head::Detached => None,
     }
+}
+
+/// The branches of the repository that `folder` is in, in order. Empty when
+/// there are none, and when these files don't say it.
+pub fn branches_at(folder: &Path) -> Vec<String> {
+    let checkout = folder.ancestors().find(|up| up.join(".git").exists());
+    let refs = checkout.and_then(Refs::open);
+    refs.and_then(|refs| refs.names_in("refs/heads"))
+        .unwrap_or_default()
 }
 
 /// The commit that `folder` is at, also further down in a repository. `None`
@@ -433,11 +450,24 @@ mod tests {
         // Before the first commit, too.
         assert_eq!(branch_at(dir.path()).as_deref(), Some("feature/new"));
         assert_eq!(branch_at(&inside).as_deref(), Some("feature/new"));
+        assert!(branches_at(&inside).is_empty());
         assert!(!is_outside(&inside));
         let dir = repo().await;
         let path = dir.path().to_str().unwrap();
         run_git(path, &["checkout", "--detach"]).await.unwrap();
         assert_eq!(branch_at(dir.path()), None);
+
+        run_git(path, &["branch", "fix/one"]).await.unwrap();
+        run_git(path, &["pack-refs", "--all"]).await.unwrap();
+        run_git(path, &["branch", "fix/two"]).await.unwrap();
+        let args = ["branch", "--format=%(refname:lstrip=2)"];
+        let asked = run_git(path, &args).await.unwrap();
+        let asked: Vec<_> = asked
+            .lines()
+            .filter(|name| !name.starts_with('('))
+            .collect();
+        assert!(asked.contains(&"fix/one") && asked.contains(&"fix/two"));
+        assert_eq!(branches_at(dir.path()), asked);
     }
 
     #[tokio::test]

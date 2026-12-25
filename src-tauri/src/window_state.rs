@@ -110,6 +110,7 @@ pub fn restore_main_window(app: &tauri::AppHandle, show: bool, focus: bool) {
         let _ = window.maximize();
     }
 
+    crate::window_background::restore(&window, db.as_ref());
     if show {
         let _ = window.show();
     }

@@ -4,6 +4,7 @@ import {
   chooseView,
   FRESH_VIEW,
   isClaudeCommand,
+  menuAfterMs,
   opensPanel,
   reasonOver,
   shownView,
@@ -46,10 +47,13 @@ it("tells Claude's commands from paths and other text", () => {
 });
 
 it("knows the commands that continue in the terminal", () => {
-  expect(["/mcp", "/model ", "/rewind", "/add-dir /work/my docs"].map(opensPanel)).toEqual([
+  expect(["/mcp", "/model ", "/rewind", "/add-dir"].map(opensPanel)).toEqual([
     true, true, true, true,
   ]);
   expect(["/model opus", "/compact", "/add-dirs x", "hello"].map(opensPanel)).toEqual([
     false, false, false, false,
   ]);
+  // The app shows what these ask.
+  expect(["/add-dir /work/my docs", "/cd /work/other"].map(opensPanel)).toEqual([false, false]);
+  expect(["/mcp", "/my-own", "/cd /work/other"].map(menuAfterMs)).toEqual([0, 1500, 10_000]);
 });

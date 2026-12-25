@@ -335,14 +335,33 @@
 }
 
 /* Tables — accent header, alternating rows */
+.body :where(.tableScroll) {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+
 .body :where(table) {
   border-collapse: collapse;
-  margin: 12px 0;
   font-size: 13px;
-  width: 100%;
+  /* As wide as there is room. Where that is little, as wide as reads well. */
+  width: max-content;
+  min-width: 100%;
+  max-width: 48em;
   border: 1px solid var(--divider);
   border-radius: 8px;
   overflow: hidden;
+  /* A column is at least as wide as its longest word. */
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.body :where(th, td) {
+  min-width: 4em;
+}
+
+/* A path has no words. */
+.body :where(td code) {
+  overflow-wrap: anywhere;
 }
 
 .body :where(th) {

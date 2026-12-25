@@ -22,7 +22,6 @@
   cursor: pointer;
   font-size: var(--body-size);
   font-family: var(--font-mono);
-  transition: background var(--transition-fast);
 }
 
 .file:hover {
@@ -299,7 +298,6 @@
   cursor: pointer;
   border-radius: 4px;
   text-align: left;
-  transition: background var(--transition-fast);
 }
 
 .commitRow:hover {

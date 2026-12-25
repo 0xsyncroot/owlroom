@@ -1,16 +1,13 @@
 import { memo, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePacedStore } from "../../hooks/usePacedStore";
 import { selectActiveSessionId, useAppStore } from "../../stores/useAppStore";
 import type { TeamMember } from "../../types/claudeTeam";
 import { anyPersonLabel } from "../claude-session/people";
 import { OverviewRow, OverviewSection, useFew } from "../right-sidebar/overview/OverviewParts";
-import { openSession } from "../sessions/sessionActions";
-import { Icon } from "../ui";
 import { editPerson, mayEdit } from "./editPerson";
-import { PersonDot } from "./PersonDot";
 import { PersonSearch, usePeopleFound } from "./PersonSearch";
-import { bySession, MANY, placeRows, type PlaceRow } from "./team";
+import { bySession, MANY } from "./team";
+import { presenceOf, TeamDot } from "./TeamDot";
 import { useTeam } from "./useTeam";
 import styles from "../right-sidebar/overview/Overview.module.css";
 import own from "./HumanTeam.module.css";
@@ -18,8 +15,8 @@ import own from "./HumanTeam.module.css";
 /** How many of a long list show before somebody asks for all. */
 const FEW_OF_MANY = 8;
 
-/** The people on the machine of the open session, and what they look at: who
- *  is in that session first. `null` is this machine. */
+/** The people on the machine of the open session, and whether they are there:
+ *  who is in that session first. `null` is this machine. */
 export function HumanTeam({ connectionId }: { connectionId: string | null }) {
   const { t } = useTranslation(["panel", "chat"]);
   const team = useTeam(connectionId);
@@ -37,11 +34,10 @@ export function HumanTeam({ connectionId }: { connectionId: string | null }) {
         <span>{count}</span>
       </li>
     ) : null;
-  const person = (member: TeamMember, isHere: boolean) => (
+  const person = (member: TeamMember) => (
     <Person
       key={member.id}
       member={member}
-      hereIn={many && isHere ? sessionId : null}
       editable={mayEdit(member, connectionId)}
     />
   );
@@ -56,10 +52,10 @@ export function HumanTeam({ connectionId }: { connectionId: string | null }) {
       }
     >
       {heading(here[0], t("panel:team_here"), here.length)}
-      {shown.slice(0, here.length).map((member) => person(member, true))}
+      {shown.slice(0, here.length).map(person)}
       {shown.length > here.length &&
         heading(elsewhere[0], t("panel:team_elsewhere"), elsewhere.length)}
-      {shown.slice(here.length).map((member) => person(member, false))}
+      {shown.slice(here.length).map(person)}
       {more}
       {team.length > 0 && ordered.length === 0 && (
         <li className={styles.note} role="status">
@@ -75,78 +71,25 @@ export function HumanTeam({ connectionId }: { connectionId: string | null }) {
 
 interface PersonProps {
   member: TeamMember;
-  /** The session whose heading they stand under: it needs no row. */
-  hereIn: string | null;
   editable: boolean;
 }
 
-const Person = memo(function Person({ member, hereIn, editable }: PersonProps) {
+const Person = memo(function Person({ member, editable }: PersonProps) {
   const { t } = useTranslation(["panel", "chat"]);
   const { t: tChat } = useTranslation("chat");
-  // As text, so that a change somewhere else draws nothing here.
-  const rows = usePacedStore((s) =>
-    JSON.stringify(
-      placeRows(
-        s,
-        member.sessions.filter((place) => place.chat_session_id !== hereIn),
-      ),
-    ),
-  );
-  const places = useMemo(() => JSON.parse(rows) as PlaceRow[], [rows]);
-  const { shown, more } = useFew(places);
   const name = anyPersonLabel(tChat, member);
-  const types = member.sessions.some(
-    (place) => place.chat_session_id === hereIn && place.state === "typing",
-  );
-  const about = member.is_away
-    ? t("panel:team_away")
-    : member.is_you
-      ? t("panel:team_you")
-      : types
-        ? t("panel:team_typing")
-        : member.is_host
-          ? t("panel:team_host")
-          : null;
   return (
-    <>
-      <OverviewRow
-        icon={<PersonDot name={member.name} color={member.color} size={20} away={member.is_away} />}
-        title={member.is_away ? `${name} · ${t("panel:team_away_hint")}` : name}
-        value={about}
-        action={
-          editable
-            ? { icon: "edit", label: t("panel:person_edit"), onClick: () => editPerson(member) }
-            : undefined
-        }
-      >
-        <span className={member.is_away ? `${styles.main} ${styles.dim}` : styles.main}>{name}</span>
-      </OverviewRow>
-      {member.sessions.length === 0 && !member.is_you && !member.is_away && (
-        <OverviewRow inset icon={null}>
-          <span className={styles.dim}>{t("panel:team_no_session")}</span>
-        </OverviewRow>
-      )}
-      {shown.map((place) => {
-        const session = place.name ?? t("panel:team_a_session");
-        const state = place.typing ? t("panel:team_typing") : t("panel:team_looking");
-        return (
-          <OverviewRow
-            key={place.sessionId}
-            inset
-            icon={<Icon name={place.typing ? "edit" : "chat"} size={14} />}
-            title={[session, place.project, state].filter(Boolean).join(" · ")}
-            onClick={
-              place.name === null
-                ? undefined
-                : () => openSession(place.workspaceId, place.sessionId)
-            }
-            value={<span className={styles.valueText}>{place.typing ? state : place.project}</span>}
-          >
-            <span className={styles.main}>{session}</span>
-          </OverviewRow>
-        );
-      })}
-      {more}
-    </>
+    <OverviewRow
+      icon={<TeamDot member={member} />}
+      title={`${name} · ${t(`panel:person_${presenceOf(member)}`)}`}
+      value={member.is_you ? t("panel:team_you") : member.is_host ? t("panel:team_host") : null}
+      action={
+        editable
+          ? { icon: "edit", label: t("panel:person_edit"), onClick: () => editPerson(member) }
+          : undefined
+      }
+    >
+      <span className={member.is_away ? `${styles.main} ${styles.dim}` : styles.main}>{name}</span>
+    </OverviewRow>
   );
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  selectActiveFileTabPath,
+  selectFilePaneOpen,
   useAppStore,
 } from "../../stores/useAppStore";
 import { selectTerminalViewActive } from "../../stores/slices/terminalSlice";
@@ -9,7 +9,6 @@ import { AllowCodeRequestDialog } from "./AllowCodeRequestDialog";
 import { UntrustedCodeBanner } from "./UntrustedCodeBanner";
 import { ChatPanel } from "../chat/ChatPanel";
 import { FactoryWorkspaceFrame } from "../factory/FactoryWorkspaceFrame";
-import { DiffViewer } from "../diff/DiffViewer";
 import { FilePane } from "../file-viewer/FilePane";
 import { TerminalView } from "../terminal/TerminalView";
 import { RightSidebar } from "../right-sidebar/RightSidebar";
@@ -49,8 +48,7 @@ export function AppLayout() {
   const rightSidebarWidth = useAppStore((s) => s.rightSidebarWidth);
   const setRightSidebarWidth = useAppStore((s) => s.setRightSidebarWidth);
   const selectedWorkspaceId = useAppStore((s) => s.selectedWorkspaceId);
-  const diffSelectedFile = useAppStore((s) => s.diffSelectedFile);
-  const allFilesOpenedFile = useAppStore(selectActiveFileTabPath);
+  const paneOpen = useAppStore(selectFilePaneOpen);
   const terminalViewActive = useAppStore(selectTerminalViewActive);
   const activeTerminalTabId = useAppStore((s) =>
     s.selectedWorkspaceId ? (s.activeTerminalTabId[s.selectedWorkspaceId] ?? null) : null,
@@ -77,12 +75,11 @@ export function AppLayout() {
   useLoadSessions();
 
 
-  // An open file stands beside the center. There a diff goes before a
-  // terminal tab, and that before the chat. Selecting a tab in the strip
-  // releases the others (the slices' terminal-view handling), so that the one
-  // the user picked is what shows.
-  const showDiff = diffSelectedFile !== null;
-  const showTerminal = !showDiff && terminalViewActive && activeTerminalTabId !== null;
+  // An open file and the changes stand beside the center. There a terminal
+  // tab goes before the chat. Selecting a tab in the strip releases the others
+  // (the slices' terminal-view handling), so that the one the user picked is
+  // what shows.
+  const showTerminal = terminalViewActive && activeTerminalTabId !== null;
   const terminalVisible = !schedulerOpen && !documentsOpen && selectedWorkspaceId !== null && showTerminal;
 
   // Ref for the .main flex container — CSS variables are set here.
@@ -161,28 +158,14 @@ export function AppLayout() {
               ) : documentsOpen ? (
                 <DocumentsLibrary />
               ) : selectedWorkspaceId ? (
-                <>
-                  <div
-                    className={`${styles.contentPanel} ${
-                      showDiff ? "" : styles.contentPanelHidden
-                    }`}
-                    aria-hidden={!showDiff}
-                  >
-                    {showDiff && <DiffViewer />}
-                  </div>
-                  <div
-                    className={`${styles.contentPanel} ${
-                      !showDiff && !showTerminal
-                        ? ""
-                        : styles.contentPanelHidden
-                    }`}
-                    aria-hidden={showDiff || showTerminal}
-                  >
-                    <FactoryWorkspaceFrame>
-                      <ChatPanel />
-                    </FactoryWorkspaceFrame>
-                  </div>
-                </>
+                <div
+                  className={`${styles.contentPanel} ${showTerminal ? styles.contentPanelHidden : ""}`}
+                  aria-hidden={showTerminal}
+                >
+                  <FactoryWorkspaceFrame>
+                    <ChatPanel />
+                  </FactoryWorkspaceFrame>
+                </div>
               ) : factoryPortfolioRepoId ? (
                 <PortfolioPage repositoryId={factoryPortfolioRepoId} />
               ) : (
@@ -211,7 +194,7 @@ export function AppLayout() {
           </div>
           {/* The center's next sibling, see useSidePane. */}
           {!schedulerOpen && !documentsOpen && selectedWorkspaceId && (
-            allFilesOpenedFile !== null ? (
+            paneOpen ? (
               <FilePane workspaceId={selectedWorkspaceId} />
             ) : documentPane && (
               <DocumentPane

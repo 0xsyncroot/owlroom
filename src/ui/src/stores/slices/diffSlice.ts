@@ -3,7 +3,6 @@ import { leaveTerminalViewPatch } from "./terminalSlice";
 import type {
   DiffFile,
   DiffFileTab,
-  FileDiff,
   DiffViewMode,
 } from "../../types";
 import type {
@@ -12,7 +11,6 @@ import type {
   DiffSelection,
   StagedDiffFiles,
 } from "../../types/diff";
-import type { FileContent } from "../../services/tauri";
 import type { AppState } from "../useAppStore";
 
 export interface DiffSlice {
@@ -20,24 +18,14 @@ export interface DiffSlice {
   diffMergeBase: string | null;
   diffSelectedFile: string | null;
   diffSelectedLayer: DiffLayer | null;
+  /** Counts how often a file's changes were asked for: asking again for the
+   *  same one brings it back in sight. */
+  diffAsked: number;
   diffStagedFiles: StagedDiffFiles | null;
-  diffContent: FileDiff | null;
   diffViewMode: DiffViewMode;
   diffLoading: boolean;
-  diffError: string | null;
-  // Markdown-preview overlay for the active diff tab. Resets to "diff" on
-  // every tab switch (no per-tab persistence). Only meaningful when the
-  // selected file's extension is .md/.markdown — UI hides the toggle
-  // otherwise. Content is the working-tree version (post-edit), fetched
-  // separately from the diff so the user sees how their changes will render.
-  diffPreviewMode: "diff" | "rendered";
-  diffPreviewContent: FileContent | null;
-  diffPreviewLoading: boolean;
-  diffPreviewError: string | null;
-  // Per-workspace open diff-file tabs. Ephemeral — not persisted across
-  // restarts. Identity is (path, layer); the same path opened from two
-  // different layers produces two distinct tabs because their diff content
-  // differs.
+  // Per workspace, the tab with the changes: none or one, at the file and
+  // layer that were asked for last.
   diffTabsByWorkspace: Record<string, DiffFileTab[]>;
   // Which diff tab was active per workspace. Saved on workspace switch,
   // restored (with tab-existence validation) when switching back.
@@ -52,25 +40,17 @@ export interface DiffSlice {
   ) => void;
   setDiffMergeBase: (sha: string) => void;
   setDiffSelectedFile: (path: string | null, layer?: DiffLayer | null) => void;
-  setDiffContent: (content: FileDiff | null) => void;
   setDiffViewMode: (mode: DiffViewMode) => void;
   setDiffLoading: (loading: boolean) => void;
-  setDiffError: (error: string | null) => void;
   setCommitHistory: (commits: CommitEntry[] | null) => void;
   setDiffSelectedCommitHash: (hash: string | null) => void;
-  setDiffPreviewMode: (mode: "diff" | "rendered") => void;
-  setDiffPreviewContent: (content: FileContent | null) => void;
-  setDiffPreviewLoading: (loading: boolean) => void;
-  setDiffPreviewError: (error: string | null) => void;
   clearDiffFiles: () => void;
   clearDiff: () => void;
   // Replace the entire ordered list of diff tabs for a workspace. Used by
   // drag-reorder (volatile — not persisted across restarts; see SessionTabs
   // unified reorder).
   setDiffTabsForWorkspace: (workspaceId: string, tabs: DiffFileTab[]) => void;
-  // Open a diff tab for the given file (deduped by path+layer) and make it
-  // the active view. The previously-selected chat session stays selected so
-  // closing all diff tabs restores it.
+  // Show the changes beside the chat, at the given file.
   openDiffTab: (
     workspaceId: string,
     path: string,
@@ -94,15 +74,10 @@ export const createDiffSlice: StateCreator<AppState, [], [], DiffSlice> = (
   diffMergeBase: null,
   diffSelectedFile: null,
   diffSelectedLayer: null,
+  diffAsked: 0,
   diffStagedFiles: null,
-  diffContent: null,
   diffViewMode: "Unified",
   diffLoading: false,
-  diffError: null,
-  diffPreviewMode: "diff",
-  diffPreviewContent: null,
-  diffPreviewLoading: false,
-  diffPreviewError: null,
   diffTabsByWorkspace: {},
   diffSelectionByWorkspace: {},
   commitHistory: null,
@@ -117,16 +92,10 @@ export const createDiffSlice: StateCreator<AppState, [], [], DiffSlice> = (
   setDiffMergeBase: (sha) => set({ diffMergeBase: sha }),
   setDiffSelectedFile: (path, layer) =>
     set({ diffSelectedFile: path, diffSelectedLayer: layer ?? null }),
-  setDiffContent: (content) => set({ diffContent: content }),
   setDiffViewMode: (mode) => set({ diffViewMode: mode }),
   setDiffLoading: (loading) => set({ diffLoading: loading }),
-  setDiffError: (error) => set({ diffError: error }),
   setCommitHistory: (commits) => set({ commitHistory: commits }),
   setDiffSelectedCommitHash: (hash) => set({ diffSelectedCommitHash: hash }),
-  setDiffPreviewMode: (mode) => set({ diffPreviewMode: mode }),
-  setDiffPreviewContent: (content) => set({ diffPreviewContent: content }),
-  setDiffPreviewLoading: (loading) => set({ diffPreviewLoading: loading }),
-  setDiffPreviewError: (error) => set({ diffPreviewError: error }),
   clearDiffFiles: () =>
     set({
       diffFiles: [],
@@ -142,12 +111,6 @@ export const createDiffSlice: StateCreator<AppState, [], [], DiffSlice> = (
       diffSelectedFile: null,
       diffSelectedLayer: null,
       diffStagedFiles: null,
-      diffContent: null,
-      diffError: null,
-      diffPreviewMode: "diff",
-      diffPreviewContent: null,
-      diffPreviewLoading: false,
-      diffPreviewError: null,
       diffTabsByWorkspace: {},
       diffSelectionByWorkspace: {},
       commitHistory: null,
@@ -163,26 +126,10 @@ export const createDiffSlice: StateCreator<AppState, [], [], DiffSlice> = (
   openDiffTab: (workspaceId, path, layer) =>
     set((s) => {
       const normalizedLayer = layer ?? null;
-      const existing = s.diffTabsByWorkspace[workspaceId] ?? [];
-      const alreadyOpen = existing.some(
-        (t) => t.path === path && t.layer === normalizedLayer,
-      );
-      const nextTabs = alreadyOpen
-        ? s.diffTabsByWorkspace
-        : {
-            ...s.diffTabsByWorkspace,
-            [workspaceId]: [...existing, { path, layer: normalizedLayer }],
-          };
-      // Only clear content when the selection actually changes — clicking the
-      // already-active tab must not blank the viewer (the loader effect
-      // wouldn't refire on identical deps, leaving the user staring at empty).
-      const isSameSelection =
-        s.diffSelectedFile === path && s.diffSelectedLayer === normalizedLayer;
-      // issue 573: AppLayout gives the file viewer strict precedence over the
-      // diff viewer, so opening a diff while a file tab is active would
-      // leave the user staring at Monaco. Release the active file pointer
-      // for this workspace so the diff actually becomes visible. Only the
-      // active pointer is cleared — the file tab itself stays in the strip
+      // The pane beside the chat shows an active file before the changes, so
+      // opening a diff while a file tab is active would leave the user
+      // staring at Monaco. Release the active file pointer for this workspace
+      // so the diff actually becomes visible. Only the active pointer is cleared — the file tab itself stays in the strip
       // so the user can switch back. Other workspaces are untouched.
       const wsActiveFile = s.activeFileTabByWorkspace[workspaceId] ?? null;
       const nextActiveFileTabByWorkspace =
@@ -193,20 +140,14 @@ export const createDiffSlice: StateCreator<AppState, [], [], DiffSlice> = (
               [workspaceId]: null,
             };
       return {
-        diffTabsByWorkspace: nextTabs,
+        diffTabsByWorkspace: {
+          ...s.diffTabsByWorkspace,
+          [workspaceId]: [{ path, layer: normalizedLayer }],
+        },
         diffSelectedFile: path,
         diffSelectedLayer: normalizedLayer,
+        diffAsked: s.diffAsked + 1,
         activeFileTabByWorkspace: nextActiveFileTabByWorkspace,
-        ...(isSameSelection
-          ? {}
-          : {
-              diffContent: null,
-              diffError: null,
-              diffPreviewMode: "diff",
-              diffPreviewContent: null,
-              diffPreviewLoading: false,
-              diffPreviewError: null,
-            }),
       };
     }),
   selectDiffTab: (path, layer) =>
@@ -219,12 +160,6 @@ export const createDiffSlice: StateCreator<AppState, [], [], DiffSlice> = (
         ...leaveTerminalViewPatch(s, s.selectedWorkspaceId),
         diffSelectedFile: path,
         diffSelectedLayer: normalizedLayer,
-        diffContent: null,
-        diffError: null,
-        diffPreviewMode: "diff",
-        diffPreviewContent: null,
-        diffPreviewLoading: false,
-        diffPreviewError: null,
       };
     }),
   closeDiffTab: (workspaceId, path, layer) =>
@@ -245,16 +180,9 @@ export const createDiffSlice: StateCreator<AppState, [], [], DiffSlice> = (
         },
       };
       if (wasActive) {
-        // Drop active-diff state. AppLayout will fall back to ChatPanel,
-        // which renders whichever session is in selectedSessionIdByWorkspaceId.
+        // Drop active-diff state: the pane beside the chat closes.
         updates.diffSelectedFile = null;
         updates.diffSelectedLayer = null;
-        updates.diffContent = null;
-        updates.diffError = null;
-        updates.diffPreviewMode = "diff";
-        updates.diffPreviewContent = null;
-        updates.diffPreviewLoading = false;
-        updates.diffPreviewError = null;
       }
       return updates;
     }),

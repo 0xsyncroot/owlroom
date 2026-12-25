@@ -88,15 +88,13 @@ pub async fn load_diff_files(
     }
 
     // Get both the flat file list (backward compat) and staged groups
-    let (files, staged_files, commits) = tokio::join!(
-        diff::changed_files(worktree_path, &merge_base),
-        diff::staged_changed_files(worktree_path, &merge_base),
-        diff::commits_in_range(worktree_path, &merge_base),
-    );
-
-    let files = files.map_err(|e| e.to_string())?;
-    let staged_files = staged_files.ok();
-    let commits = commits.unwrap_or_default();
+    let diff::shared::Changes {
+        files,
+        staged_files,
+        commits,
+    } = diff::shared::changes(worktree_path, &merge_base)
+        .await
+        .map_err(|e| e.to_string())?;
 
     Ok(DiffFilesResult {
         files,
@@ -151,16 +149,14 @@ pub async fn load_file_diff(
     file_path: String,
     diff_layer: Option<String>,
 ) -> Result<FileDiff, String> {
-    let raw = diff::file_diff_for_layer(
+    diff::shared::file(
         &worktree_path,
         &merge_base,
         &file_path,
         diff_layer.as_deref(),
     )
     .await
-    .map_err(|e| e.to_string())?;
-
-    Ok(diff::parse_unified_diff(&raw, &file_path))
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -237,10 +233,9 @@ pub async fn load_commit_file_diff(
     commit_hash: String,
     file_path: String,
 ) -> Result<FileDiff, String> {
-    let raw = diff::commit_file_diff(&worktree_path, &commit_hash, &file_path)
+    diff::shared::commit_file(&worktree_path, &commit_hash, &file_path)
         .await
-        .map_err(|e| e.to_string())?;
-    Ok(diff::parse_unified_diff(&raw, &file_path))
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

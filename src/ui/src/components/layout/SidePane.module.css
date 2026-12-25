@@ -7,14 +7,19 @@
   width: var(--side-pane-w, 520px);
 }
 
-/* Too narrow for both, or wanted so: cover the center view's box (measured),
-   leaving the sidebars in place. The row (`.viewPanel`) is the positioned
+/* Too narrow for both: cover the center view's box (measured), leaving the
+   sidebars in place. Wanted so: also cover what is right of it. The row (`.viewPanel`) is the positioned
    ancestor. */
 .full {
   position: absolute;
   /* Above the center view, below the macOS title-bar sidebar toggle (2). */
   z-index: 1;
   flex: none;
+}
+
+/* What it covers has a handle on top of it. */
+.full ~ [inert] {
+  z-index: 0;
 }
 
 /* A frame would swallow mouse moves while the handle is dragged. */

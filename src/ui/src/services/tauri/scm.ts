@@ -24,6 +24,11 @@ export function getRepoWebUrl(repoId: string): Promise<string | null> {
   return invoke("get_repo_web_url", { repoId });
 }
 
+/** The branches of the repository that `folder` is in, read from its files. */
+export function listFolderBranches(folder: string): Promise<string[]> {
+  return invoke("list_folder_branches", { folder });
+}
+
 export function setScmProvider(repoId: string, pluginName: string): Promise<void> {
   return invoke("set_scm_provider", { repoId, pluginName });
 }

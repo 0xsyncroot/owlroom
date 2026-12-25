@@ -86,6 +86,9 @@ pub trait RpcHost: Send + Sync + 'static {
         None
     }
 
+    /// The person of this connection left their computer alone, or is back.
+    fn person_idle(&self, _viewer_id: &str, _is_idle: bool) {}
+
     /// The server begins: these joined earlier and may come back, each with
     /// the time (RFC 3339) they were seen last.
     fn expect_people(&self, _people: Vec<(Viewer, String)>) {}
@@ -177,6 +180,10 @@ impl RpcHost for StandaloneHost {
 
     fn person_renamed(&self, pairing: &str, now: &Person) -> Option<Person> {
         self.state.claude.sessions().person_renamed(pairing, now)
+    }
+
+    fn person_idle(&self, viewer_id: &str, is_idle: bool) {
+        self.state.claude.sessions().person_idle(viewer_id, is_idle);
     }
 
     fn room_closed(&self) {

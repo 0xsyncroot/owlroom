@@ -241,6 +241,30 @@ describe("ClaudeSessionPane", () => {
     expect(calls("leave_claude_session")).toEqual([]);
   });
 
+  it("keeps the chat in sight until the terminal has something to show", async () => {
+    await show();
+    await showTerminal();
+    const messageBox = () => box.querySelector("textarea[placeholder]");
+    expect(terminals()).toHaveLength(1);
+    expect(messageBox()).not.toBeNull();
+    expect(messageBox()?.closest("[inert]")).not.toBeNull();
+    expect(box.textContent).not.toContain("Starting Claude");
+    await act(async () => {
+      output.onmessage(frame(1, 2, "hi"));
+      await new Promise((drawn) => setTimeout(drawn, 60));
+    });
+    expect(messageBox()).toBeNull();
+
+    // A terminal that stays silent is shown as it is.
+    await click("Chat");
+    await showTerminal();
+    expect(messageBox()).not.toBeNull();
+    await act(async () => {
+      await new Promise((later) => setTimeout(later, 750));
+    });
+    expect(messageBox()).toBeNull();
+  });
+
   it("stops Claude with Escape from the chat", async () => {
     await show();
     await change({ state: "running" });
@@ -284,6 +308,10 @@ describe("ClaudeSessionPane", () => {
     const alert = box.querySelector('[role="alert"]')?.textContent;
     expect(alert).toContain("Check the conversation before you send it again.");
     expect(alert).not.toContain("did not reach");
+
+    // The next one goes through.
+    await act(async () => useAppStore.getState().enqueueChatPrompt("s1", "again"));
+    expect(box.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("leads to the terminal when Claude asks something there that nobody knew of", async () => {

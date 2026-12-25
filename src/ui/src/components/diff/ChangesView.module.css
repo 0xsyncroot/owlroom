@@ -1,0 +1,298 @@
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--divider);
+}
+
+.range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.range:hover {
+  background: var(--hover-bg);
+}
+
+.total {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.file {
+  border-bottom: 1px solid var(--divider);
+}
+
+/* The name stays while the file's lines pass under it. */
+.head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 0 var(--space-3) 0 6px;
+  background: var(--sidebar-bg);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quiet buttons: there is a set of them for each file. */
+.head > button:not(.fold) {
+  border-color: transparent;
+  background: none;
+}
+
+.head > button:not(.fold):hover {
+  background: var(--hover-bg);
+}
+
+.fold {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+
+.fold svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.name {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dir {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.word {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head > .added + button,
+.head > .removed + button {
+  margin-left: 4px;
+}
+
+.added {
+  color: var(--diff-added-text);
+}
+
+.removed {
+  color: var(--diff-removed-text);
+}
+
+.note {
+  padding: 10px 14px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.waits {
+  max-width: 100%;
+}
+
+.rendered {
+  padding: 16px 24px 24px;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.lines {
+  padding-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* Lines out of sight are not laid out or painted. */
+.chunk {
+  content-visibility: auto;
+}
+
+.line {
+  display: flex;
+  min-height: 20px;
+  border-left: 6px solid transparent;
+}
+
+.line[data-change="added"] {
+  border-left-color: var(--diff-added-text);
+  background: var(--diff-added-bg);
+}
+
+/* Not only by its color. */
+.line[data-change="removed"] {
+  border-left: 0;
+  background:
+    repeating-linear-gradient(
+        -45deg,
+        var(--diff-removed-text) 0 2px,
+        transparent 2px 4px
+      )
+      left / 6px 100% no-repeat,
+    var(--diff-removed-bg);
+  padding-left: 6px;
+}
+
+.line[data-change="none"] {
+  background: var(--hover-bg-subtle);
+}
+
+.number {
+  flex: none;
+  width: 5ch;
+  padding-right: 1ch;
+  color: var(--diff-line-number);
+  text-align: right;
+  user-select: none;
+}
+
+.code {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  padding: 0 12px 0 1ch;
+  color: var(--text-primary);
+  font: inherit;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  white-space: pre-wrap;
+}
+
+.code mark {
+  border-radius: 3px;
+  color: inherit;
+}
+
+.line[data-change="added"] mark {
+  background: color-mix(in srgb, var(--diff-added-text) 26%, transparent);
+}
+
+.line[data-change="removed"] mark {
+  background: color-mix(in srgb, var(--diff-removed-text) 26%, transparent);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.pair > .line {
+  min-width: 0;
+}
+
+.pair > .line + .line {
+  box-shadow: -1px 0 var(--divider);
+}
+
+.gap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-align: left;
+}
+
+.gap:enabled:hover {
+  background: var(--hover-bg-subtle);
+  color: var(--text-primary);
+}
+
+.gap svg {
+  flex: none;
+}
+
+.place {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

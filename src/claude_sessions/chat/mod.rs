@@ -18,6 +18,7 @@ mod background;
 mod branch;
 mod calls;
 mod coming;
+mod context;
 mod files;
 mod follow;
 mod http;
@@ -45,6 +46,7 @@ use super::overview::TaskStatus;
 use super::question::ClaudeQuestion;
 
 pub(super) use background::Background;
+pub use context::{ContextList, ContextPart, ContextReport, ContextUse};
 pub(super) use http::{LEAD_PATH, Pass, Receiver, Reply, hooks, port};
 pub(super) use place::Transcript;
 pub(super) use proxy::is_avoided as avoids_proxies;
@@ -329,6 +331,18 @@ pub struct Current {
     /// How much Claude asks, by its own names such as `acceptEdits`. `None`
     /// also while nothing runs: the next start has its own.
     pub permission_mode: Option<String>,
+    pub context: ContextUse,
+    /// Where Claude works when that isn't in the folder it was started in: it
+    /// was sent somewhere else with `/cd`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moved_to: Option<Place>,
+}
+
+/// A folder that Claude works in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Place {
+    pub folder: String,
+    pub branch: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

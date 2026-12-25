@@ -1,0 +1,33 @@
+.who {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* The corner is cut out, on any background. The ring around some colours
+   lies in the padding. */
+.face {
+  display: inline-flex;
+  margin: -2px;
+  padding: 2px;
+  mask: radial-gradient(circle at 20px 20px, transparent 6px, black 6.5px);
+}
+
+.presence {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 10px;
+  height: 10px;
+  fill: var(--accent-success);
+}
+
+.presence[data-presence="idle"] {
+  fill: var(--accent-warning);
+}
+
+.presence[data-presence="off"] {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.6;
+}

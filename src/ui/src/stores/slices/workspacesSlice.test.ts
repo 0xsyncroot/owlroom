@@ -385,10 +385,10 @@ describe("workspacesSlice pendingFork lifecycle", () => {
   // + diffMergeBase, which is wrong (no diff exists for the
   // placeholder), and the leaked state would persist back when the
   // real workspace lands or the user cancels.
-  it("clears diff/preview state when starting a pending fork (selectWorkspace parity)", () => {
+  it("clears diff state when starting a pending fork (selectWorkspace parity)", () => {
     useAppStore.getState().addWorkspace(makeWorkspace({ id: "ws-source" }));
     useAppStore.getState().selectWorkspace("ws-source");
-    // Seed non-null diff/preview state so the assertions below verify
+    // Seed non-null diff state so the assertions below verify
     // the reset path, not just defaults. The exact field shape doesn't
     // matter — beginPendingFork unconditionally writes null. Cast
     // through `Partial<AppState>` so we don't have to construct full
@@ -397,7 +397,6 @@ describe("workspacesSlice pendingFork lifecycle", () => {
       diffSelectedFile: "src/foo.ts",
       diffSelectedLayer: "unstaged",
       diffMergeBase: "abc123",
-      diffPreviewLoading: true,
       rightSidebarTabByWorkspace: { "ws-source": "changes" as const },
     } as Partial<typeof useAppStore extends { getState: () => infer T } ? T : never>);
 
@@ -409,11 +408,7 @@ describe("workspacesSlice pendingFork lifecycle", () => {
     const state = useAppStore.getState();
     expect(state.diffSelectedFile).toBeNull();
     expect(state.diffSelectedLayer).toBeNull();
-    expect(state.diffContent).toBeNull();
     expect(state.diffMergeBase).toBeNull();
-    expect(state.diffPreviewContent).toBeNull();
-    expect(state.diffPreviewLoading).toBe(false);
-    expect(state.diffPreviewMode).toBe("diff");
     // Placeholder has no tab entry — resolves to the "files" default.
     expect(state.rightSidebarTabByWorkspace["pending-fork-abc"]).toBeUndefined();
     // Source's tab choice is preserved across the fork.

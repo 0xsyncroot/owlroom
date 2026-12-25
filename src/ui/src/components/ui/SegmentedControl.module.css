@@ -25,9 +25,6 @@
   font-weight: var(--type-caption-weight);
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
 }
 
 .sm .option {

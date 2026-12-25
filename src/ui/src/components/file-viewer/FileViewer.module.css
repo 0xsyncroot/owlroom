@@ -16,7 +16,8 @@
   overflow: auto;
 }
 
-.center {
+.center,
+.loading {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -25,12 +26,21 @@
   font-size: 13px;
 }
 
+/* Most files are there before a person could read this. */
+.loading {
+  animation: comes 0s 0.3s backwards;
+}
+
+@keyframes comes {
+  from {
+    visibility: hidden;
+  }
+}
+
 .markdownBody {
   box-sizing: border-box;
   width: 100%;
   padding: 24px 32px 40px;
-  max-width: 880px;
-  margin: 0 auto;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.65;

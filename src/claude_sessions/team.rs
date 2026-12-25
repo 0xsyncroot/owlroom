@@ -66,6 +66,10 @@ pub struct Member {
     /// They joined and aren't connected now. Whoever tags them reaches them
     /// later.
     pub is_away: bool,
+    /// Connected, and not at their computer now. Never of a machine with an
+    /// older version, which doesn't say.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_idle: bool,
     /// Empty for one who is connected and in no session.
     pub sessions: Vec<Place>,
     /// Away, and others than the host may know that.
@@ -108,6 +112,8 @@ struct State {
     names: HashMap<String, String>,
     room: Room,
     told: Vec<Member>,
+    /// The connections of people who left their computer alone.
+    idle: HashSet<String>,
 }
 
 pub(super) struct Team {
@@ -252,12 +258,15 @@ impl State {
                     is_host: viewer.is_local(),
                     is_you: false,
                     is_away: false,
+                    is_idle: true,
                     sessions: Vec::new(),
                     known_away: false,
                     viewers: Vec::new(),
                 });
                 members.len() - 1
             });
+            // At one of their computers is enough.
+            members[place].is_idle &= self.idle.contains(&viewer.id);
             members[place].viewers.push(viewer.id.clone());
         }
         let mut of_viewer: HashMap<String, usize> = HashMap::new();
@@ -287,6 +296,7 @@ impl State {
             is_host: false,
             is_you: false,
             is_away: true,
+            is_idle: false,
             sessions: Vec::new(),
             known_away: known_away.contains(&viewer.id),
             viewers: Vec::new(),
@@ -453,6 +463,19 @@ impl ClaudeSessions {
         viewer
     }
 
+    /// The person of this connection left their computer alone, or is back.
+    pub fn person_idle(&self, viewer_id: &str, is_idle: bool) {
+        let mut state = self.team.state();
+        let changed = match is_idle {
+            true => state.idle.insert(viewer_id.to_string()),
+            false => state.idle.remove(viewer_id),
+        };
+        drop(state);
+        if changed {
+            self.team_changed();
+        }
+    }
+
     /// The connection of somebody is gone. They stay in the team as away, who
     /// had the sessions `was_in` open.
     pub(super) fn left_team(&self, viewer_id: &str, was_in: Vec<String>) {
@@ -461,6 +484,7 @@ impl ClaudeSessions {
             return;
         };
         let viewer = state.here.remove(at);
+        state.idle.remove(viewer_id);
         if !viewer.is_local() && !state.is_here(viewer.pairing()) {
             state.room.keep(viewer, Moment::now().ms, was_in);
         }

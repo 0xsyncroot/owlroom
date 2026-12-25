@@ -10,6 +10,7 @@
 import { useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useAppStore } from "../stores/useAppStore";
+import { keepBackground } from "./windowBackground";
 
 export type WindowTheme = "light" | "dark" | null;
 type ThemeMode = "light" | "dark" | "system";
@@ -98,5 +99,6 @@ export function useWindowTheme(ready: boolean): void {
     const root = document.documentElement;
     const scheme = getComputedStyle(root).colorScheme || root.style.colorScheme;
     void applyWindowTheme(windowThemeFor(scheme, mode));
+    keepBackground();
   }, [ready, mode, themeId]);
 }

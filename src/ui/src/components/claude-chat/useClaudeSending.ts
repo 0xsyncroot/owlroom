@@ -9,10 +9,8 @@ import { isPicture } from "./files/chatFiles";
 import { blobOf } from "./files/MessageFiles";
 import { knowPicture } from "./files/pictureStore";
 import { onTheWay, stillPending } from "./pendingPrompts";
-import { callTerminal, isClaudeCommand, opensPanel, reasonOver } from "./sessionView";
+import { callTerminal, isClaudeCommand, menuAfterMs, reasonOver } from "./sessionView";
 
-/** A command that did nothing visible for this long opened a menu. */
-const COMMAND_MENU_MS = 1500;
 /** Claude is idle and still has no record of a message: it was swallowed. */
 const GIVE_UP_MS = 8000;
 
@@ -66,7 +64,7 @@ function keepPictures(sessionId: string, sent: PendingClaudePrompt, entry: Claud
  */
 export function useClaudeSending(
   sessionId: string,
-  chat: Pick<ShownChat, "entries" | "queued" | "coming">,
+  chat: Pick<ShownChat, "entries" | "queued" | "coming" | "question">,
   working: boolean,
   interrupt: () => void,
 ): SendToClaude {
@@ -77,6 +75,7 @@ export function useClaudeSending(
     stop.current = interrupt;
   });
   const { entries, queued, coming } = chat;
+  const asks = chat.question !== null;
   const last = entries.at(-1)?.id ?? null;
   const pending = useAppStore((s) => s.claudePendingPrompts[sessionId]);
   const command = useAppStore((s) => s.claudeCommands[sessionId]);
@@ -90,7 +89,7 @@ export function useClaudeSending(
       const after = store.claudeChats[sessionId]?.entries.at(-1)?.id ?? null;
       if (isClaudeCommand(content)) {
         await sendClaudePrompt(sessionId, content, attachments);
-        store.setClaudeCommand(sessionId, { after, opensPanel: opensPanel(content) });
+        store.setClaudeCommand(sessionId, { after, menuAfterMs: menuAfterMs(content) });
         return;
       }
       const id = crypto.randomUUID();
@@ -127,17 +126,18 @@ export function useClaudeSending(
   useEffect(() => {
     if (!command) return;
     const { updateClaudeView, setClaudeCommand } = useAppStore.getState();
-    if (working || last !== command.after) {
+    // What it asks is in a dialog above the chat.
+    if (working || asks || last !== command.after) {
       updateClaudeView(sessionId, (view) => reasonOver(view, "command"));
       setClaudeCommand(sessionId, null);
       return;
     }
     const timer = setTimeout(
       () => updateClaudeView(sessionId, (view) => callTerminal(view, "command")),
-      command.opensPanel ? 0 : COMMAND_MENU_MS,
+      command.menuAfterMs,
     );
     return () => clearTimeout(timer);
-  }, [command, working, last, sessionId]);
+  }, [command, working, asks, last, sessionId]);
 
   return send;
 }

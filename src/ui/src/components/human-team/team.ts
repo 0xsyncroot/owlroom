@@ -1,8 +1,7 @@
 import type { AppState } from "../../stores/useAppStore";
 import { LOCAL_VIEWER } from "../../types/claudeSession";
-import type { TeamMember, TeamPlace } from "../../types/claudeTeam";
+import type { TeamMember } from "../../types/claudeTeam";
 import { ownViewerId } from "../claude-session/people";
-import { sessionNameIn } from "../sessions/sessionName";
 
 /** From this many people on there is a search, and who is in the open session
  *  stands under its own heading. */
@@ -71,39 +70,4 @@ export function bySession(team: readonly TeamMember[], sessionId: string | null)
 export function inTeamOrder(team: readonly TeamMember[]): TeamMember[] {
   const rank = (m: TeamMember) => (m.is_away ? 3 : m.is_you ? 2 : m.is_host ? 0 : 1);
   return [...team].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-}
-
-export interface PlaceRow {
-  workspaceId: string;
-  sessionId: string;
-  /** Null for a session this window doesn't have. */
-  name: string | null;
-  /** Its project, on the first session of each. */
-  project: string | null;
-  typing: boolean;
-}
-
-/** The sessions somebody is in, those of one project together. */
-export function placeRows(
-  s: Pick<AppState, "workspaces" | "repositories" | "sessionsByWorkspace"> &
-    Partial<Pick<AppState, "claudeSessions">>,
-  places: readonly TeamPlace[],
-): PlaceRow[] {
-  const rows = places.map((place): PlaceRow => {
-    const ws = s.workspaces.find((w) => w.id === place.workspace_id);
-    const known = s.sessionsByWorkspace[place.workspace_id]?.some(
-      (c) => c.id === place.chat_session_id,
-    );
-    return {
-      workspaceId: place.workspace_id,
-      sessionId: place.chat_session_id,
-      name: ws ? sessionNameIn(s, ws.id, known ? place.chat_session_id : null) : null,
-      project: s.repositories.find((r) => r.id === ws?.repository_id)?.name ?? null,
-      typing: place.state === "typing",
-    };
-  });
-  rows.sort((a, b) => (a.project ?? "").localeCompare(b.project ?? ""));
-  return rows.map((row, i) =>
-    i > 0 && rows[i - 1].project === row.project ? { ...row, project: null } : row,
-  );
 }

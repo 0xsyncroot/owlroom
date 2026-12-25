@@ -4,6 +4,7 @@ import type {
   ClaudeChatEntry,
   ClaudeChatPage,
   ClaudeComing,
+  ClaudeContextUse,
   ClaudeLiveText,
   ClaudeOlderEntries,
   ClaudeQueued,
@@ -30,18 +31,20 @@ export interface ClaudeChatState {
   model: string | null;
   effort: string | null;
   permission_mode?: string | null;
+  context?: ClaudeContextUse;
+  moved_to?: { folder: string; branch: string | null };
 }
 
-/** The conversation without what changes many times a second: the text that
- *  is being written is in the store, for the one place that shows it. */
-export interface ShownChat extends Omit<ClaudeChatState, "live" | "seq"> {
+/** The conversation without what changes often: the text that is being written
+ *  and how full it is are in the store, for the one place that shows each. */
+export interface ShownChat extends Omit<ClaudeChatState, "live" | "seq" | "context"> {
   live: Pick<ClaudeLiveText, "message_id"> | null;
 }
 
 /** `before` while a person would see no difference, except in that text. */
 export function shownChat(before: ShownChat | null, now: ClaudeChatState): ShownChat {
   if (!before) return now;
-  const { live, seq: _, ...rest } = now;
+  const { live, seq: _, context: __, ...rest } = now;
   const same =
     before.live?.message_id === live?.message_id &&
     (Object.keys(rest) as (keyof typeof rest)[]).every((key) => before[key] === rest[key]);
@@ -87,11 +90,20 @@ function upsert(entries: ClaudeChatEntry[], changes: ClaudeChatEntry[]): ClaudeC
 const same = <T>(old: T, now: T): T =>
   old === now || JSON.stringify(old) === JSON.stringify(now) ? old : now;
 
+/** With the report that came with an earlier event, while it is the newest. */
+function takeContext(
+  old: ClaudeContextUse | undefined,
+  now: ClaudeContextUse | undefined,
+): ClaudeContextUse | undefined {
+  if (!now || !old || old.reported_at_ms !== now.reported_at_ms) return now;
+  return same(old, { ...now, report: old.report ?? now.report });
+}
+
 export function takeEvent(chat: ClaudeChatState, event: ClaudeChatChanged): Taken {
   if (event.epoch !== chat.epoch) return { chat, again: true };
   if (event.seq <= chat.seq) return { chat, again: false };
   if (event.seq !== chat.seq + 1) return { chat, again: true };
-  const { seq, live, ask, question = null, queued, coming = [], started, model, effort, permission_mode } = event;
+  const { seq, live, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to } = event;
   return {
     chat: {
       ...chat,
@@ -106,6 +118,8 @@ export function takeEvent(chat: ClaudeChatState, event: ClaudeChatChanged): Take
       model,
       effort,
       permission_mode,
+      context: takeContext(chat.context, context),
+      moved_to: same(chat.moved_to, moved_to),
     },
     again: false,
   };
@@ -134,7 +148,7 @@ export function takePage(
   page: ClaudeChatPage,
   waiting: ClaudeChatChanged[],
 ): Taken {
-  const { epoch, seq, has_more, entries, live, ask, question = null, queued, coming = [], started, model, effort, permission_mode } = page;
+  const { epoch, seq, has_more, entries, live, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to } = page;
   const old = before?.epoch === epoch ? before : undefined;
   const joint = old && entries[0] ? old.entries.findIndex((e) => e.id === entries[0].id) : -1;
   let taken: Taken = {
@@ -153,6 +167,8 @@ export function takePage(
       model,
       effort,
       permission_mode,
+      context: takeContext(old?.context, context),
+      moved_to: same(old?.moved_to, moved_to),
     },
     again: false,
   };

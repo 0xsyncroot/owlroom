@@ -3,12 +3,14 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io;
+use std::sync::Arc;
 
-use super::ChatEntry;
+use super::context::{ContextReport, Told};
 use super::lines::{Forward, Line, complete_end, read_at};
 use super::place::{Shown, Transcript};
 use super::row::{self, Item, Queue, Row};
 use super::transcript::{Link, Page, give_up, give_up_before, last_page, page_before};
+use super::{ChatEntry, Place};
 
 /// So many entries, or bytes of them, per look.
 const MAX_ENTRIES: usize = 100;
@@ -43,6 +45,12 @@ pub(super) struct Follower {
     pub queue: Queue,
     pub model: Option<String>,
     pub effort: Option<String>,
+    /// See [`Row::used`].
+    pub used: Option<u64>,
+    pub told: Option<Told>,
+    /// The newest one, whatever was told after it.
+    pub report: Option<Arc<ContextReport>>,
+    pub place: Option<(Place, i64)>,
     /// The last look failed halfway: what is known here is half of it, too.
     broken: bool,
 }
@@ -68,6 +76,10 @@ impl Follower {
             queue: Queue::default(),
             model: None,
             effort: None,
+            used: None,
+            told: None,
+            report: None,
+            place: None,
             broken: false,
         };
         let Some(file) = new.of.path.open()? else {
@@ -89,6 +101,10 @@ impl Follower {
         }
         new.model = page.model.clone();
         new.effort = page.effort.clone();
+        new.used = page.used;
+        new.told = page.told.take();
+        new.report = page.report.take();
+        new.place = page.place.take();
         page.shorten(limit);
         Ok((new, page))
     }
@@ -199,6 +215,11 @@ impl Follower {
         });
         self.model = row.model.or(self.model.take());
         self.effort = row.effort.or(self.effort.take());
+        self.used = row.used.or(self.used);
+        let report = row.told.as_ref().and_then(Told::report).cloned();
+        self.report = report.or(self.report.take());
+        self.told = row.told.or(self.told.take());
+        self.place = row.place.or(self.place.take());
         let mut new = Vec::new();
         for item in row.items {
             match item {

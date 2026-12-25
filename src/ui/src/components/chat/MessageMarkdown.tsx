@@ -41,9 +41,19 @@ function NumberedList({ node, children, start }: ComponentPropsWithoutRef<"ol"> 
   );
 }
 
+/** One with many columns scrolls by itself. */
+function WideTable({ node: _node, ...rest }: ComponentPropsWithoutRef<"table"> & ExtraProps) {
+  return (
+    <div className={styles.tableScroll}>
+      <table {...rest} />
+    </div>
+  );
+}
+
 const COMPONENTS: Components = {
   ...MARKDOWN_COMPONENTS,
   ol: NumberedList,
+  table: WideTable,
   img: MarkdownImage,
   source: MarkdownPictureSource,
 };

@@ -4,6 +4,13 @@
 
 - **Change your name and pick an emoji** in the Human Team: point at your row and click the pencil. Everybody sees it at once. Whoever shares the computer can do it for all people.
 - **A message that waits shows who sent it**, also when it was typed in the terminal. Your own says "You".
+- **See who is there in the Human Team.** A small sign at each person shows who is at the computer, who stepped away and who closed the app. The lines with the sessions they look at are gone.
+- **How full the conversation is** stands beside the model. Click it to see what takes the space, and to set when Claude Code summarizes older messages. The numbers and the limit come from Claude Code.
+- **Menus for the folder, the computer and the branch** under the message box: show the folder, open the repository's page, copy the path, change or add a folder, open a terminal, start a session elsewhere, switch the branch. The commands go to Claude Code behind the chat.
+- **All changes beside the chat.** Click a file under **Changes**, and all changed files stand below each other: added lines green, removed lines red, changed words marked, and the unmodified lines between them one click away. Before, one file at a time took the chat's place.
+- **A file in full takes the whole width**, also the right column's, and the words in tables are no longer broken letter by letter.
+- **Less flicker.** The app opens in its own colour instead of white. The chat stays in sight until the terminal is drawn, and rows, tabs and files change at once.
+- **Files of another computer take less memory.** They are never written to your drive unless you download them.
 
 ## 0.0.3 - 2026-12-25
 

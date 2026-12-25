@@ -640,7 +640,17 @@ export function applyPersistedViewState(
     }
   }
 
-  const diffTabsByWorkspace = filteredRecord(persisted.diffTabsByWorkspace, activeWorkspaceIds);
+  // One tab holds all changes. An earlier release had one for each file: the
+  // one that was looked at stays, or else the last.
+  const diffTabsByWorkspace: Record<string, DiffFileTab[]> = {};
+  for (const [workspaceId, tabs] of Object.entries(
+    filteredRecord(persisted.diffTabsByWorkspace, activeWorkspaceIds),
+  )) {
+    const selection = persisted.diffSelectionByWorkspace[workspaceId];
+    const kept =
+      tabs.find((tab) => selection && diffTabKey(tab) === diffTabKey(selection)) ?? tabs.at(-1);
+    diffTabsByWorkspace[workspaceId] = kept ? [kept] : [];
+  }
   const diffSelectionByWorkspace: Record<string, DiffSelection> = {};
   for (const [workspaceId, selection] of Object.entries(
     filteredRecord(persisted.diffSelectionByWorkspace, activeWorkspaceIds),
@@ -728,12 +738,6 @@ export function applyPersistedViewState(
     diffSelectionByWorkspace,
     diffSelectedFile: selectedDiff?.path ?? null,
     diffSelectedLayer: selectedDiff?.layer ?? null,
-    diffContent: null,
-    diffError: null,
-    diffPreviewMode: "diff",
-    diffPreviewContent: null,
-    diffPreviewLoading: false,
-    diffPreviewError: null,
     tabOrderByWorkspace,
     activeTerminalTabId: filteredRecord(persisted.activeTerminalTabId, activeWorkspaceIds),
     revealedTerminalTabIds: filteredRecord(persisted.revealedTerminalTabIds, activeWorkspaceIds),

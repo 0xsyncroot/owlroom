@@ -40,7 +40,6 @@ vi.mock("../chat/ChatPanel", () => ({
     return <div data-testid="chat-panel" />;
   },
 }));
-vi.mock("../diff/DiffViewer", () => ({ DiffViewer: () => <div /> }));
 vi.mock("../file-viewer/FileViewer", () => ({ FileViewer: () => <div /> }));
 vi.mock("../terminal/TerminalPanel", () => ({ TerminalPanel: () => <div /> }));
 vi.mock("../right-sidebar/RightSidebar", () => ({ RightSidebar: () => <div /> }));

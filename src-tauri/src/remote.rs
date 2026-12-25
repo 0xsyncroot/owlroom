@@ -1,6 +1,8 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{RwLock, broadcast};
 
@@ -32,14 +34,30 @@ pub struct RemoteConnection {
     _event_task: tokio::task::JoinHandle<()>,
 }
 
-/// How long a machine that doesn't answer may hold up a new name.
-const INTRODUCE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+/// How long a machine that doesn't answer may hold up what all of them hear.
+const TELL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+fn presence(is_idle: bool) -> serde_json::Value {
+    json!({ "method": "set_my_presence", "params": { "idle": is_idle } })
+}
+
+/// Something about the person here, which nobody waits for.
+async fn tell(transport: &WebSocketTransport, request: serde_json::Value) {
+    let method = request["method"].as_str().unwrap_or_default().to_string();
+    match tokio::time::timeout(TELL_TIMEOUT, transport.send(request)).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => tracing::warn!(target: "owlroom::remote", "{method} not told: {e}"),
+        Err(_) => tracing::warn!(target: "owlroom::remote", "{method} not told in time"),
+    }
+}
 
 /// Manages all active remote connections.
 pub struct RemoteConnectionManager {
     pub connections: RwLock<Vec<RemoteConnection>>,
     /// Local aliases for terminals opened on remote servers.
     pty_aliases: std::sync::Mutex<PtyAliases>,
+    /// The person here left the computer alone.
+    is_idle: AtomicBool,
 }
 
 impl RemoteConnectionManager {
@@ -47,6 +65,7 @@ impl RemoteConnectionManager {
         Self {
             connections: RwLock::new(Vec::new()),
             pty_aliases: std::sync::Mutex::new(PtyAliases::default()),
+            is_idle: AtomicBool::new(false),
         }
     }
 
@@ -77,6 +96,11 @@ impl RemoteConnectionManager {
         let event_rx = transport.event_stream();
         let closed_rx = transport.closed();
         ask_for_tags(&app, &info.id, &transport);
+        // Whoever connects is there, unless they say so.
+        if self.is_idle.load(Ordering::SeqCst) {
+            let transport = Arc::clone(&transport);
+            tokio::spawn(async move { tell(&transport, presence(true)).await });
+        }
         let event_task = tokio::spawn(forward_remote_events(
             app,
             info.id.clone(),
@@ -115,6 +139,19 @@ impl RemoteConnectionManager {
     /// Tell every machine what the person here is called now. An older one
     /// hears it when they connect again.
     pub async fn introduce(&self, me: &Person) {
+        self.tell_all(json!({ "method": "set_my_identity", "params": me }))
+            .await;
+    }
+
+    /// Tell every machine whether the person here is at the computer. An older
+    /// one shows them as there.
+    pub async fn say_idle(&self, is_idle: bool) {
+        if self.is_idle.swap(is_idle, Ordering::SeqCst) != is_idle {
+            self.tell_all(presence(is_idle)).await;
+        }
+    }
+
+    async fn tell_all(&self, request: serde_json::Value) {
         let transports: Vec<_> = {
             let connections = self.connections.read().await;
             connections
@@ -122,16 +159,8 @@ impl RemoteConnectionManager {
                 .map(|c| Arc::clone(&c.transport))
                 .collect()
         };
-        let request = serde_json::json!({ "method": "set_my_identity", "params": me });
-        let tell = transports.iter().map(|transport| async {
-            let answer = transport.send(request.clone());
-            match tokio::time::timeout(INTRODUCE_TIMEOUT, answer).await {
-                Ok(Ok(_)) => {}
-                Ok(Err(e)) => tracing::warn!(target: "owlroom::remote", "new name not told: {e}"),
-                Err(_) => tracing::warn!(target: "owlroom::remote", "new name not told in time"),
-            }
-        });
-        futures_util::future::join_all(tell).await;
+        let told = transports.iter().map(|one| tell(one, request.clone()));
+        futures_util::future::join_all(told).await;
     }
 
     /// Like [`Self::send`], but unwraps the JSON-RPC envelope: returns the

@@ -8,17 +8,23 @@ import { SIDE_PANE_MIN_WIDTH } from "../layout/sidePaneLayout";
 import { useSidePane } from "../layout/useSidePane";
 import { IconButton } from "../shared/IconButton";
 import { Button, Icon } from "../ui";
+import { ChangesView } from "../diff/ChangesView";
 import { FileViewer } from "./FileViewer";
 import styles from "./FilePane.module.css";
 
-/** The open files, beside the chat or over it. */
+/** The open files and what git says has changed, beside the chat or over it. */
 export function FilePane({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation("chat");
   const width = useAppStore((s) => s.filePaneWidth);
   const setWidth = useAppStore((s) => s.setFilePaneWidth);
   const cover = useAppStore((s) => s.filePaneFull);
   const setCover = useAppStore((s) => s.setFilePaneFull);
-  const hide = useAppStore((s) => s.clearActiveFileTab);
+  const clearFile = useAppStore((s) => s.clearActiveFileTab);
+  const showsFile = useAppStore((s) => s.activeFileTabByWorkspace[workspaceId] != null);
+  const hide = () => {
+    clearFile(workspaceId);
+    useAppStore.getState().setDiffSelectedFile(null);
+  };
   const sidebarVisible = useAppStore((s) => s.sidebarVisible);
   const sessionId = useAppStore((s) => s.selectedSessionIdByWorkspaceId[workspaceId] ?? null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -70,7 +76,7 @@ export function FilePane({ workspaceId }: { workspaceId: string }) {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => (fits ? setCover(false) : hide(workspaceId))}
+                onClick={() => (fits ? setCover(false) : hide())}
               >
                 <Icon name="shrink" size={14} />
                 {t("file_show_session")}
@@ -80,14 +86,18 @@ export function FilePane({ workspaceId }: { workspaceId: string }) {
                 <IconButton onClick={() => setCover(true)} tooltip={t("file_expand")}>
                   <Icon name="expand" size={14} />
                 </IconButton>
-                <IconButton onClick={() => hide(workspaceId)} tooltip={t("file_hide")}>
+                <IconButton onClick={hide} tooltip={t("file_hide")}>
                   <Icon name="close" size={14} />
                 </IconButton>
               </>
             )}
           </div>
         </header>
-        <FileViewer onRename={setRenaming} />
+        {showsFile ? (
+          <FileViewer onRename={setRenaming} />
+        ) : (
+          <ChangesView workspaceId={workspaceId} />
+        )}
       </section>
     </div>
   );

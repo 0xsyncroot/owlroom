@@ -78,7 +78,7 @@ A long text that you paste is folded in the box. Claude gets all of it.
 | Entry | What it does |
 |---|---|
 | **Add files or photos** | Attaches files to the message (`Ctrl + U`, `⌘U` on macOS). |
-| **Add folder** | Lets Claude use another folder too, with `/add-dir`. Not for sessions on another machine. |
+| **Add folder** | Lets Claude use another folder too, with `/add-dir`. Claude Code's question about it comes up in the chat. Not for sessions on another machine. |
 | **Slash commands** | Opens the list of commands. The box must be empty. |
 | **Connectors** | Opens Claude Code's `/mcp`. |
 | **Plugins** | Opens Claude Code's `/plugin`. |
@@ -94,7 +94,24 @@ The entries that run a command, and the permission mode, wait until Claude is do
 - `@` lists people first, then files and [documents](/owlroom/features/documents/). A file name tells Claude which file you mean. For a session on another machine only people are listed. A person's name [tags that person](/owlroom/features/working-together/#tag-people).
 - The microphone writes what you say. See [Voice input](/owlroom/features/voice-input/).
 
-Under the box you see the project, the branch, the model and the effort. Click the model to change it. Owlroom types `/model` or `/effort` into Claude for you.
+### Under the message box
+
+Under the box you see where Claude works, the model with its effort, and how full the conversation is. Click each to change it. Owlroom types the command into Claude for you, behind the chat.
+
+- **Folder**: show it in Explorer, Finder or Files, open the repository's page, copy the path, or open a terminal there. **Change folder…** sends Claude to another folder with `/cd`. **Add folder…** lets it use one more, with `/add-dir`. Claude Code may ask whether you trust the folder; you answer in the chat. After a change the folder and branch here are the new ones.
+- **Computer**, for a session on another machine or in WSL: start a session here or in another project.
+- **Branch**: **Switch branch** lists the branches in the repository. When you choose one, Claude gets the message "Switch to the branch …" and does it, so that it can take care of changes you have not committed. You can also copy the name.
+- **Model and effort**: Owlroom types `/model` or `/effort`.
+
+For a session on another machine you can copy the path and the branch name. The rest is for the person at that computer.
+
+#### How full the conversation is
+
+The small bar beside the model shows how much of its context Claude uses. Click it for the details: what takes the space, such as messages, skills, memory files and tools, and what is left.
+
+- The numbers and the limit come from Claude Code. They are different for each model, and follow your settings. Until Claude Code has told the limit, you only see how many tokens are used.
+- The details come from Claude Code's own `/context all`. Owlroom asks for them when you open the panel the first time and Claude has nothing to do. The answer stays in the conversation and takes about 1,500 tokens. The button at the top asks again.
+- **Auto-compact at** sets when Claude Code summarizes older messages by itself, with `/autocompact`. Claude Code saves it for this model in all your sessions. Only the person at the computer that runs the session can change it.
 
 ### More for a message
 

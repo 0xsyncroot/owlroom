@@ -46,10 +46,16 @@
 }
 
 .layer,
+.over,
 .covered {
   position: absolute;
   inset: 0;
   display: flex;
+}
+
+.over {
+  z-index: 1;
+  background: var(--app-bg);
 }
 
 /* Keeps its size, so reading the history doesn't resize Claude for

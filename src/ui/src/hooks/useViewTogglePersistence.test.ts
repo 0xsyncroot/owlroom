@@ -115,8 +115,6 @@ function resetStore() {
     diffSelectionByWorkspace: {},
     diffSelectedFile: null,
     diffSelectedLayer: null,
-    diffContent: null,
-    diffError: null,
     tabOrderByWorkspace: {},
     activeTerminalTabId: {},
     terminalPaneTrees: {},
@@ -284,6 +282,30 @@ describe("view state persistence", () => {
       { kind: "terminal", terminalTabId: 7 },
       { kind: "file", path: "src/main.ts" },
     ]);
+  });
+
+  it("makes one tab with all changes of the earlier ones for each file", () => {
+    const tabs = ["a.ts", "b.ts", "c.ts"].map((path) => ({ path, layer: null }));
+    applyPersistedViewState(
+      makePersistedState({
+        selectedWorkspaceId: "ws-a",
+        diffTabsByWorkspace: { "ws-a": tabs, "ws-b": tabs },
+        diffSelectionByWorkspace: { "ws-a": { path: "b.ts", layer: null } },
+        tabOrderByWorkspace: {
+          "ws-a": tabs.map(({ path, layer }) => ({ kind: "diff" as const, path, layer })),
+        },
+      }),
+      [makeWorkspace("ws-a"), makeWorkspace("ws-b")],
+    );
+
+    const state = useAppStore.getState();
+    // The one that was looked at, or else the last.
+    expect(state.diffTabsByWorkspace).toEqual({
+      "ws-a": [{ path: "b.ts", layer: null }],
+      "ws-b": [{ path: "c.ts", layer: null }],
+    });
+    expect(state.diffSelectedFile).toBe("b.ts");
+    expect(state.tabOrderByWorkspace["ws-a"]).toEqual([{ kind: "diff", path: "b.ts", layer: null }]);
   });
 
   // State written before terminals moved into the strip has no opened-tab

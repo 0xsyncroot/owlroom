@@ -90,7 +90,8 @@ export function useKeyboardShortcuts() {
           // Esc lands the user where they were before Cmd+F.
           closeChatSearch(selectedWorkspaceId);
           focusChatPrompt();
-        } else if (diffSelectedFile) {
+        } else if (diffSelectedFile && !e.defaultPrevented) {
+          // The changes stand beside the chat, whose own Escape is Claude's.
           setDiffSelectedFile(null);
         } else if (selectedWorkspaceId) {
           // Stop agent if running (lowest priority, after all overlays)

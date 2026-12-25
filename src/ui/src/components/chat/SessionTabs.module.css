@@ -53,7 +53,6 @@
   user-select: none;
   -webkit-user-select: none;
   position: relative;
-  transition: color 80ms ease, background 80ms ease;
 }
 
 .tab:hover:not(.active) {
@@ -186,7 +185,6 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 80ms ease, background 80ms ease, color 80ms ease;
 }
 
 .tab[aria-selected="true"] .closeBtn,

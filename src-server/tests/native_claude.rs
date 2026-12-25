@@ -416,6 +416,20 @@ async fn a_new_name_shows_at_once_and_after_connecting_again() {
     .await;
     assert!(request(&hieu, "set_my_identity", json!([])).await.is_err());
 
+    // Nobody says so of those who are there.
+    let is_idle = |members: &Value| {
+        let mut members = members.as_array().unwrap().iter();
+        members.any(|one| one["name"] == "Hieu" && one["is_idle"] == true)
+    };
+    for idle in [true, false] {
+        call(&hieu, "set_my_presence", json!({ "idle": idle })).await;
+        event(&mut events, |e| {
+            e.event == "claude-team" && is_idle(&e.payload["members"]) == idle
+        })
+        .await;
+    }
+    assert!(request(&hieu, "set_my_presence", json!({})).await.is_err());
+
     // An app that says less than it did changes nothing.
     hieu.close().await.unwrap();
     let back = WebSocketTransport::connect("127.0.0.1", machine.port, None).await;

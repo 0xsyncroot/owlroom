@@ -176,20 +176,13 @@ export const createChatSessionsSlice: StateCreator<
     }),
   selectSession: (workspaceId, sessionId) =>
     set((s) => ({
-      // A chat tab is the main pane now, not a terminal.
+      // A chat tab is the main pane now, not a terminal. Files and changes
+      // stay open beside it.
       ...leaveTerminalViewPatch(s, workspaceId),
       selectedSessionIdByWorkspaceId: {
         ...s.selectedSessionIdByWorkspaceId,
         [workspaceId]: sessionId,
       },
-      // Clicking a chat tab is an explicit "show me chat" intent, so any
-      // active diff view yields. Diff tabs themselves remain in the strip.
-      diffSelectedFile: null,
-      diffSelectedLayer: null,
-      diffPreviewMode: "diff",
-      diffPreviewContent: null,
-      diffPreviewLoading: false,
-      diffPreviewError: null,
     })),
   markSessionsLoaded: (wsId) =>
     set((s) => {

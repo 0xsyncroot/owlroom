@@ -48,7 +48,6 @@
   line-height: var(--type-body-lh);
   font-weight: 500;
   cursor: pointer;
-  transition: color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .tab:hover {

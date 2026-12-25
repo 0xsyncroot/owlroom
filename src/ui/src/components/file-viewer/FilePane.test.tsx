@@ -12,6 +12,7 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("../chat/SessionTabs", () => ({ SessionTabs: () => <div /> }));
 vi.mock("./FileViewer", () => ({ FileViewer: () => <div data-testid="viewer" /> }));
+vi.mock("../diff/ChangesView", () => ({ ChangesView: () => <div data-testid="changes" /> }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,6 +36,8 @@ async function show() {
       <>
         <div data-testid="center" />
         <FilePane workspaceId={WS} />
+        <div data-testid="handle" />
+        <div data-testid="right" />
       </>,
     );
   });
@@ -45,13 +48,15 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.dataset.testid === "center" ? centerWidth : 0;
+    if (this.dataset.testid === "center") return centerWidth;
+    return this.dataset.testid === "right" ? 300 : 0;
   });
   useAppStore.setState({
     fileTabsByWorkspace: { [WS]: ["a.md"] },
     activeFileTabByWorkspace: { [WS]: "a.md" },
     selectedSessionIdByWorkspaceId: { [WS]: "s1" },
     filePaneFull: false,
+    diffSelectedFile: null,
   });
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -79,6 +84,30 @@ it("stands beside the chat, covers it, and gives it back", async () => {
   expect(pane().dataset.layout).toBe("side");
   expect(center.hasAttribute("inert")).toBe(false);
   expect(active()).toBe("a.md");
+});
+
+it("covers the column on the right, too, when it is full", async () => {
+  await show();
+  const others = ["center", "handle", "right"].map(
+    (name) => container.querySelector(`[data-testid="${name}"]`)!,
+  );
+  const reachable = () => others.map((other) => !other.hasAttribute("inert"));
+  expect(reachable()).toEqual([true, true, true]);
+  await press("file_expand");
+  expect(reachable()).toEqual([false, false, false]);
+  await press("file_show_session");
+  expect(reachable()).toEqual([true, true, true]);
+});
+
+it("shows the changes while no file is open, and hides both", async () => {
+  await show();
+  const shows = (what: string) => container.querySelector(`[data-testid="${what}"]`) !== null;
+  await act(async () => useAppStore.setState({ diffSelectedFile: "a.ts" }));
+  expect([shows("viewer"), shows("changes")]).toEqual([true, false]);
+  await act(async () => useAppStore.setState({ activeFileTabByWorkspace: { [WS]: null } }));
+  expect([shows("viewer"), shows("changes")]).toEqual([false, true]);
+  await press("file_hide");
+  expect(useAppStore.getState().diffSelectedFile).toBeNull();
 });
 
 it("goes back to the chat in a window too narrow for both", async () => {

@@ -2008,18 +2008,15 @@ async fn handle_load_diff_files(
         .await
         .map_err(|e| format!("{e:?}"))?;
 
-    let (files, staged_files) = tokio::join!(
-        owlroom::diff::changed_files(worktree_path, &merge_base),
-        owlroom::diff::staged_changed_files(worktree_path, &merge_base),
-    );
-
-    let files = files.map_err(|e| format!("{e:?}"))?;
-    let staged_files = staged_files.ok();
+    let changes = owlroom::diff::shared::changes(worktree_path, &merge_base)
+        .await
+        .map_err(|e| format!("{e:?}"))?;
 
     Ok(json!({
-        "files": files,
+        "files": changes.files,
         "merge_base": merge_base,
-        "staged_files": staged_files,
+        "staged_files": changes.staged_files,
+        "commits": changes.commits,
     }))
 }
 
@@ -2029,10 +2026,9 @@ async fn handle_load_file_diff(
     merge_base: &str,
     diff_layer: Option<&str>,
 ) -> Result<serde_json::Value, String> {
-    let raw = owlroom::diff::file_diff_for_layer(worktree_path, merge_base, file_path, diff_layer)
+    let parsed = owlroom::diff::shared::file(worktree_path, merge_base, file_path, diff_layer)
         .await
         .map_err(|e| format!("{e:?}"))?;
-    let parsed = owlroom::diff::parse_unified_diff(&raw, file_path);
     Ok(serde_json::to_value(parsed).unwrap_or_default())
 }
 
@@ -2041,10 +2037,9 @@ async fn handle_load_commit_file_diff(
     commit_hash: &str,
     file_path: &str,
 ) -> Result<serde_json::Value, String> {
-    let raw = owlroom::diff::commit_file_diff(worktree_path, commit_hash, file_path)
+    let parsed = owlroom::diff::shared::commit_file(worktree_path, commit_hash, file_path)
         .await
         .map_err(|e| format!("{e:?}"))?;
-    let parsed = owlroom::diff::parse_unified_diff(&raw, file_path);
     Ok(serde_json::to_value(parsed).unwrap_or_default())
 }
 

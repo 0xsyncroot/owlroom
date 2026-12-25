@@ -164,6 +164,7 @@ export const RightSidebar = memo(function RightSidebar() {
   const loadDiffInFlightCount = useRef(0);
 
   const changesTabVisible = activeTab === "changes";
+  const changesSeen = changesTabVisible || diffSelectedFile !== null;
   // Hidden, the panel is still mounted. The Overview does nothing then.
   const overviewVisible = useAppStore((s) => s.rightSidebarVisible) && activeTab === "tasks";
 
@@ -267,7 +268,7 @@ export const RightSidebar = memo(function RightSidebar() {
 
   useLayoutEffect(() => {
     // Only who looks at the changes makes git look for them.
-    if (!selectedWorkspaceId || !changesTabVisible) return;
+    if (!selectedWorkspaceId || !changesSeen) return;
     if (isPendingPlaceholder) {
       // Placeholder workspace — the backend doesn't have this id yet.
       // Skip the fetch entirely; the effect re-runs when commit swaps
@@ -292,11 +293,11 @@ export const RightSidebar = memo(function RightSidebar() {
     clearDiffFiles,
     setDiffLoading,
     isPendingPlaceholder,
-    changesTabVisible,
+    changesSeen,
   ]);
 
   useEffect(() => {
-    if (!selectedWorkspaceId || isPendingPlaceholder || !changesTabVisible) return;
+    if (!selectedWorkspaceId || isPendingPlaceholder || !changesSeen) return;
     const cached = getCachedDiffResult(selectedWorkspaceId, refreshNonce);
     setDiffLoading(cached === null);
     const version = ++diffLoadVersion.current;
@@ -324,12 +325,12 @@ export const RightSidebar = memo(function RightSidebar() {
     setDiffLoading,
     isDiffResultStillValid,
     isPendingPlaceholder,
-    changesTabVisible,
+    changesSeen,
   ]);
 
   // Live-refresh diff files while agent is running.
   useEffect(() => {
-    if (!selectedWorkspaceId || isPendingPlaceholder || !isRunning || !changesTabVisible) return;
+    if (!selectedWorkspaceId || isPendingPlaceholder || !isRunning || !changesSeen) return;
     const workspaceId = selectedWorkspaceId;
 
     const interval = setInterval(() => {
@@ -361,7 +362,7 @@ export const RightSidebar = memo(function RightSidebar() {
     applyDiffResult,
     isDiffResultStillValid,
     isPendingPlaceholder,
-    changesTabVisible,
+    changesSeen,
   ]);
 
   // Final refresh when agent stops running (after making changes).
@@ -372,7 +373,7 @@ export const RightSidebar = memo(function RightSidebar() {
     if (
       !selectedWorkspaceId ||
       isPendingPlaceholder ||
-      !changesTabVisible ||
+      !changesSeen ||
       wasRunning !== true ||
       isRunning
     ) return;
@@ -409,7 +410,7 @@ export const RightSidebar = memo(function RightSidebar() {
     setDiffLoading,
     isDiffResultStillValid,
     isPendingPlaceholder,
-    changesTabVisible,
+    changesSeen,
   ]);
 
   // Idle polling: refresh diff while agent is not running so manually-edited
@@ -417,7 +418,7 @@ export const RightSidebar = memo(function RightSidebar() {
   // is shared with the Files panel via `utils/pollingIntervals` so the two
   // stay in lockstep.
   useEffect(() => {
-    if (!selectedWorkspaceId || isPendingPlaceholder || isRunning || !changesTabVisible) return;
+    if (!selectedWorkspaceId || isPendingPlaceholder || isRunning || !changesSeen) return;
     const workspaceId = selectedWorkspaceId;
 
     const interval = setInterval(() => {
@@ -449,7 +450,7 @@ export const RightSidebar = memo(function RightSidebar() {
     applyDiffResult,
     isDiffResultStillValid,
     isPendingPlaceholder,
-    changesTabVisible,
+    changesSeen,
   ]);
 
   // Wraps a stage/unstage/discard body so concurrent invocations are blocked
@@ -490,36 +491,20 @@ export const RightSidebar = memo(function RightSidebar() {
     ],
   );
 
-  // Clear the diff selection when the currently-selected row is about to
-  // move between layers (stage/unstage) or disappear (discard). Without
-  // this, `diffSelectedLayer` keeps pointing at the now-empty old layer,
-  // which leaves the sidebar with no highlighted row and the diff viewer
-  // showing stale content.
-  const clearSelectionIfAffected = useCallback((paths: string[]) => {
-    if (paths.length === 0) return;
-    const state = useAppStore.getState();
-    const selected = state.diffSelectedFile;
-    if (selected && paths.includes(selected)) {
-      state.setDiffSelectedFile(null);
-    }
-  }, []);
-
   const performStage = useCallback(
     (filePath: string) =>
       runIndexOp(async () => {
-        clearSelectionIfAffected([filePath]);
         await stageFile(worktreePath!, filePath);
       }),
-    [runIndexOp, clearSelectionIfAffected, worktreePath],
+    [runIndexOp, worktreePath],
   );
 
   const performUnstage = useCallback(
     (filePath: string) =>
       runIndexOp(async () => {
-        clearSelectionIfAffected([filePath]);
         await unstageFile(worktreePath!, filePath);
       }),
-    [runIndexOp, clearSelectionIfAffected, worktreePath],
+    [runIndexOp, worktreePath],
   );
 
   const performStageAll = useCallback(
@@ -527,12 +512,11 @@ export const RightSidebar = memo(function RightSidebar() {
       runIndexOp(async () => {
         if (files.length === 0) return;
         const paths = files.map((f) => f.path);
-        clearSelectionIfAffected(paths);
         // One git invocation with all paths — parallel `git add`s race on
         // `.git/index.lock` and would fail.
         await stageFiles(worktreePath!, paths);
       }),
-    [runIndexOp, clearSelectionIfAffected, worktreePath],
+    [runIndexOp, worktreePath],
   );
 
   const performUnstageAll = useCallback(
@@ -540,10 +524,9 @@ export const RightSidebar = memo(function RightSidebar() {
       runIndexOp(async () => {
         if (files.length === 0) return;
         const paths = files.map((f) => f.path);
-        clearSelectionIfAffected(paths);
         await unstageFiles(worktreePath!, paths);
       }),
-    [runIndexOp, clearSelectionIfAffected, worktreePath],
+    [runIndexOp, worktreePath],
   );
 
   const performBulkDiscard = useCallback(
@@ -552,23 +535,21 @@ export const RightSidebar = memo(function RightSidebar() {
         if (files.length === 0) return;
         const isUntracked = layer === "untracked";
         const paths = files.map((f) => f.path);
-        clearSelectionIfAffected(paths);
         await discardFiles(
           worktreePath!,
           isUntracked ? [] : paths,
           isUntracked ? paths : [],
         );
       }),
-    [runIndexOp, clearSelectionIfAffected, worktreePath],
+    [runIndexOp, worktreePath],
   );
 
   const performDiscard = useCallback(
     (filePath: string, layer: DiscardableLayer) =>
       runIndexOp(async () => {
-        clearSelectionIfAffected([filePath]);
         await discardFile(worktreePath!, filePath, layer === "untracked");
       }),
-    [runIndexOp, clearSelectionIfAffected, worktreePath],
+    [runIndexOp, worktreePath],
   );
 
   return (

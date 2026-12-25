@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
+use super::context::Told;
 use super::follow::{Follower, News, before};
 use super::{Body, ChatEntry, NoteKind, Queued, ToolStatus};
 
@@ -651,4 +652,60 @@ fn what_compacting_leaves_behind_disappears() {
     talk.after(None, boundary(&first));
     assert!(news(&mut follower).is_none());
     assert!(!talk.said().contains(&"> /compact".to_string()));
+}
+
+/// The three lines that `/context all` leaves.
+fn context_report(talk: &mut Talk, used: &str) {
+    let line = |text: &str| json!({"type": "system", "subtype": "local_command", "content": text});
+    let named = "<command-name>/context</command-name>\n<command-args>all</command-args>";
+    talk.add(line(named));
+    let mut printed = line("<local-command-stdout>Context usage ⛁ ⛁</local-command-stdout>");
+    printed["commandRun"] = json!({"command": "context", "args": "all"});
+    talk.add(printed);
+    let text = format!(
+        "## Context Usage\n\n**Model:** claude-opus-5-6  \n**Tokens:** {used} / 400k (11%)\n\n\
+         ### Estimated usage by category\n\n| Category | Tokens | Percentage |\n|---|---|---|\n\
+         | Messages | {used} | 11% |\n"
+    );
+    let mut told = user(json!(text));
+    told["isMeta"] = json!(true);
+    talk.add(told);
+}
+
+#[test]
+fn knows_how_full_the_context_is_and_keeps_it_out_of_the_chat() {
+    let mut talk = Talk::new();
+    talk.asks("Say hello");
+    let mut said = answer("m1", json!({"type": "text", "text": "Hello"}));
+    said["message"]["usage"] = json!({"input_tokens": 3, "cache_read_input_tokens": 41_000});
+    talk.add(said);
+    let (mut live, _) = talk.follow();
+    assert_eq!((live.used, live.told.is_none()), (Some(41_003), true));
+
+    let shown = talk.said();
+    context_report(&mut talk, "43k");
+    assert_eq!(news(&mut live), Some(vec![]));
+    assert_eq!(talk.said(), shown);
+    let later = talk.follow().0;
+    for follower in [&live, &later] {
+        assert_eq!(follower.used, Some(43_000));
+        assert_eq!(follower.report.as_ref().unwrap().limit, 400_000);
+    }
+
+    let said = "<local-command-stdout>Auto-compact window for Opus 5.6 set to 500k tokens\
+                </local-command-stdout>";
+    talk.add(user(json!(said)));
+    talk.add(json!({"type": "system", "subtype": "compact_boundary"}));
+    news(&mut live);
+    for follower in [live, talk.follow().0] {
+        assert_eq!((follower.used, follower.report.is_some()), (Some(0), true));
+        let moved = matches!(
+            follower.told,
+            Some(Told::Moved {
+                limit: Some(500_000),
+                ..
+            })
+        );
+        assert!(moved);
+    }
 }

@@ -51,10 +51,3 @@ div.person {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.away {
-  flex-shrink: 0;
-  margin-left: auto;
-  color: var(--text-muted);
-  font-size: 12px;
-}

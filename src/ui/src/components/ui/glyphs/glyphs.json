@@ -825,6 +825,12 @@
       "Eye"
     ]
   },
+  "unfold": {
+    "svg": "<path d=\"M5 6l3-3 3 3 M5 10l3 3 3-3\"/>",
+    "lucide": [
+      "ChevronsUpDown"
+    ]
+  },
   "expand": {
     "svg": "<path d=\"M9.5 2.5h4v4 M13.5 2.5L9 7 M6.5 13.5h-4v-4 M2.5 13.5L7 9\"/>",
     "lucide": [

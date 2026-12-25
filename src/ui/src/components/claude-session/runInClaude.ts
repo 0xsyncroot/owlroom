@@ -1,7 +1,7 @@
 import { useAppStore } from "../../stores/useAppStore";
 import type { AppState } from "../../stores/useAppStore";
 import { selectClaudeSession } from "../../stores/slices/claudeSessionsSlice";
-import { opensPanel } from "../claude-chat/sessionView";
+import { menuAfterMs } from "../claude-chat/sessionView";
 import { claudeNeedsYou } from "./claudeStatus";
 import { sendClaudePrompt } from "./sendClaudePrompt";
 
@@ -29,5 +29,5 @@ export async function runInClaude(sessionId: string, command: string): Promise<v
   if (whyNot(store, sessionId)) throw new Error("Claude can't take a command now");
   const after = store.claudeChats[sessionId]?.entries.at(-1)?.id ?? null;
   await sendClaudePrompt(sessionId, command);
-  store.setClaudeCommand(sessionId, { after, opensPanel: opensPanel(command) });
+  store.setClaudeCommand(sessionId, { after, menuAfterMs: menuAfterMs(command) });
 }

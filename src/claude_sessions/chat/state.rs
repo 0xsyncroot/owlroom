@@ -24,11 +24,12 @@ use super::super::{ClaudeHost, Moment, NOT_FOUND, NativeCommand, OutSink};
 use super::ask::Asks;
 use super::background::workspace_of;
 use super::coming::AllComing;
+use super::context::{ContextUse, Limits};
 use super::follow::Follower;
 use super::http::{self, Pass, Receiver, Reply};
 use super::lines::complete_end;
 use super::live::Live;
-use super::place::{Shown, Transcript};
+use super::place::{Folder, Shown, Transcript};
 use super::text::short;
 use super::{ChatEntry, ChatEvent, Current, place};
 
@@ -42,6 +43,7 @@ pub struct Chats(
     Mutex<HashMap<String, Arc<Chat>>>,
     /// Openings that were left, newest last: the open may still come.
     Mutex<VecDeque<Left>>,
+    Mutex<Limits>,
 );
 
 /// Session, viewer and opening.
@@ -124,6 +126,7 @@ pub(super) struct Run {
     pub pty_id: u64,
     pub since_ms: i64,
     pub config_dir: Option<PathBuf>,
+    pub folder: Folder,
     /// The transcript, once a hook has named it.
     pub path: Option<Transcript>,
     /// Until it has a transcript of its own.
@@ -251,6 +254,27 @@ impl Chats {
         lock(&self.0).get(id).cloned()
     }
 
+    /// May block, see [`Limits`].
+    pub(super) fn load_limits(&self, host: &dyn ClaudeHost) {
+        lock(&self.2).load(host);
+    }
+
+    pub(super) fn save_limits(&self, host: &dyn ClaudeHost) {
+        lock(&self.2).save(host);
+    }
+
+    /// How full the conversation is that `follower` reads, with `model`.
+    pub(super) fn context(&self, follower: &Follower, model: Option<&str>) -> ContextUse {
+        let told = follower.told.as_ref();
+        let report = follower.report.clone();
+        ContextUse {
+            used: follower.used.filter(|used| *used > 0),
+            limit: lock(&self.2).of(follower.path().folder(), model, told),
+            reported_at_ms: report.as_ref().map(|report| report.at_ms),
+            report,
+        }
+    }
+
     pub(super) fn left_early(&self, id: &str, viewer_id: &str, opening: &str) {
         let mut left = lock(&self.1);
         if left.len() >= MAX_LEFT {
@@ -339,6 +363,7 @@ impl Chats {
             pty_id,
             since_ms,
             config_dir: place::config_dir_of(command),
+            folder: Folder::new(&command.cwd),
             path: None,
             fork,
             started: false,

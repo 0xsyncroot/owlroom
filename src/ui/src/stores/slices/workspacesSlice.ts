@@ -291,12 +291,6 @@ export const createWorkspacesSlice: StateCreator<
         diffSelectionByWorkspace: selectionMap,
         diffSelectedFile: null,
         diffSelectedLayer: null,
-        diffContent: null,
-        diffError: null,
-        diffPreviewMode: "diff",
-        diffPreviewContent: null,
-        diffPreviewLoading: false,
-        diffPreviewError: null,
         diffMergeBase: null,
         pendingForks: {
           ...s.pendingForks,
@@ -408,12 +402,6 @@ export const createWorkspacesSlice: StateCreator<
         diffSelectionByWorkspace: selectionMap,
         diffSelectedFile: null,
         diffSelectedLayer: null,
-        diffContent: null,
-        diffError: null,
-        diffPreviewMode: "diff",
-        diffPreviewContent: null,
-        diffPreviewLoading: false,
-        diffPreviewError: null,
         diffMergeBase: null,
         pendingCreates: {
           ...s.pendingCreates,
@@ -675,12 +663,6 @@ export const createWorkspacesSlice: StateCreator<
         diffSelectionByWorkspace: selectionMap,
         diffSelectedFile: tabExists ? restored!.path : null,
         diffSelectedLayer: tabExists ? restored!.layer : null,
-        diffContent: null,
-        diffError: null,
-        diffPreviewMode: "diff",
-        diffPreviewContent: null,
-        diffPreviewLoading: false,
-        diffPreviewError: null,
         // diffMergeBase is a single global string keyed off whichever
         // workspace last set it. Clearing on switch prevents the file
         // viewer's git gutter (which reads diffMergeBase) from comparing

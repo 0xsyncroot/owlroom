@@ -4,6 +4,7 @@ use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::SystemTime;
 
 use super::super::{ClaudeHost, NOT_FOUND, NativeCommand};
@@ -115,6 +116,11 @@ impl Transcript {
         self.beside(&self.path.with_file_name(format!("{claude_id}.jsonl")))
     }
 
+    /// Claude Code has one for each folder that it works in.
+    pub(super) fn folder(&self) -> &Path {
+        self.path.parent().unwrap_or(&self.path)
+    }
+
     /// Something else that this Claude wrote.
     pub(super) fn beside(&self, path: &Path) -> Self {
         Self {
@@ -211,6 +217,45 @@ pub(super) fn is_inside(path: &Path, folder: &Path) -> bool {
         PathBuf::from(crate::path::strip_verbatim_prefix(&path))
     };
     plain(path).starts_with(plain(folder))
+}
+
+/// The folder that a Claude was started in.
+pub(super) struct Folder {
+    as_named: PathBuf,
+    /// Behind any links, as Claude Code writes it. Looked up when needed.
+    real: OnceLock<PathBuf>,
+}
+
+impl Folder {
+    pub(super) fn new(folder: &Path) -> Self {
+        Self {
+            as_named: folder.to_path_buf(),
+            real: OnceLock::new(),
+        }
+    }
+
+    /// Whether `other` is this folder or one in it. May block.
+    pub(super) fn holds(&self, other: &str) -> bool {
+        let real = || {
+            let real = || std::fs::canonicalize(&self.as_named);
+            self.real
+                .get_or_init(|| real().unwrap_or_else(|_| self.as_named.clone()))
+        };
+        is_in(&self.as_named, other) || is_in(real(), other)
+    }
+}
+
+fn is_in(folder: &Path, other: &str) -> bool {
+    let written = |path: &Path| {
+        let path = crate::path::plain(path);
+        // Names have no case there, and drives are written either way.
+        PathBuf::from(if cfg!(windows) {
+            path.to_lowercase()
+        } else {
+            path
+        })
+    };
+    written(Path::new(other)).starts_with(written(folder))
 }
 
 /// The transcript of the conversation that was saved for a session, from

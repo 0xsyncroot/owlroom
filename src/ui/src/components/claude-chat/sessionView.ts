@@ -62,6 +62,18 @@ const PANELS = new Set(
 
 export function opensPanel(command: string): boolean {
   const [, name, argument] = /^\/([\w:.-]+)(\s+\S)?/.exec(command.trim()) ?? [];
-  // With an argument it does the thing itself. A folder is always asked about.
-  return PANELS.has(name) && (!argument || name === "add-dir");
+  // With an argument it does the thing itself. What it asks about a folder, the
+  // app asks in its own dialog.
+  return PANELS.has(name) && !argument;
+}
+
+/** They do the thing themselves when they are told what to do. */
+const DOES_IT = /^\/(cd|add-dir|model|effort|autocompact)\s+\S/;
+
+/** How long a command may do nothing visible before it must have opened a
+ *  menu. A slow computer needs seconds to show what these ask or did, and the
+ *  terminal must not come up in between and go again. */
+export function menuAfterMs(command: string): number {
+  if (opensPanel(command)) return 0;
+  return DOES_IT.test(command.trim()) ? 10_000 : 1500;
 }

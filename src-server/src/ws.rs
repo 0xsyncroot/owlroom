@@ -616,6 +616,20 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                 continue;
             }
 
+            // Whether they are at their computer.
+            if request.get("method").and_then(|m| m.as_str()) == Some("set_my_presence") {
+                let id = request.get("id").cloned().unwrap_or_default();
+                let answer = match request["params"]["idle"].as_bool() {
+                    Some(is_idle) => {
+                        host.person_idle(&viewer.id, is_idle);
+                        Ok(serde_json::Value::Null)
+                    }
+                    None => Err("Missing idle".to_string()),
+                };
+                send_message(&writer, &handler::rpc_envelope(id, answer)).await;
+                continue;
+            }
+
             // They stay paired, and nobody waits for them any more.
             if request.get("method").and_then(|m| m.as_str()) == Some("leave_team") {
                 let id = request.get("id").cloned().unwrap_or_default();

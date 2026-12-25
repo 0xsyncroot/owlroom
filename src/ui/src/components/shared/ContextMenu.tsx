@@ -13,6 +13,7 @@ import { Icon } from "../ui";
 import { useAppStore } from "../../stores/useAppStore";
 import { viewportLayoutSize, viewportToFixed } from "../../utils/zoom";
 import i18n from "../../i18n";
+import { foldText } from "../claude-session/sentPrompts";
 import { clampMenuToViewport } from "./contextMenuUtils";
 import styles from "./ContextMenu.module.css";
 
@@ -43,6 +44,9 @@ export type ContextMenuItem =
       disabled?: boolean;
       /** Shown as the tooltip while the submenu is disabled, saying why. */
       disabledReason?: string;
+      /** A field above many children to find one by its name, and what it says
+       *  while it is empty. */
+      search?: string;
       children: ContextMenuItem[];
     }
   /// Non-interactive section label. Used by long submenus (e.g. the
@@ -117,10 +121,13 @@ function moveFocus(key: string, menu: HTMLElement | null, submenu: HTMLElement |
   if (!menu) return false;
   const active = document.activeElement;
   const inSubmenu = submenu?.contains(active) ?? false;
+  // These move through the text there.
+  if (active instanceof HTMLInputElement && !key.startsWith("Arrow")) return false;
+  if (active instanceof HTMLInputElement && active.value && /^Arrow(Left|Right)$/.test(key)) return false;
   if (key === "ArrowRight" || key === "ArrowLeft") {
     if (!submenu) return false;
     const target =
-      key === "ArrowLeft" ? menu.querySelector('[aria-expanded="true"]') : submenu.querySelector("button:not(:disabled)");
+      key === "ArrowLeft" ? menu.querySelector('[aria-expanded="true"]') : submenu.querySelector("input, button:not(:disabled)");
     if (key === "ArrowRight" ? inSubmenu : !inSubmenu) return false;
     (target as HTMLElement | null)?.focus();
     return true;
@@ -136,6 +143,40 @@ function moveFocus(key: string, menu: HTMLElement | null, submenu: HTMLElement |
   if (next === undefined || items.length === 0) return false;
   items[(next + items.length) % items.length].focus();
   return true;
+}
+
+/** The children of a submenu, below a field to find one when there is `label`. */
+function Searched({
+  label,
+  items,
+  children,
+}: {
+  label?: string;
+  items: ContextMenuItem[];
+  children: (items: ContextMenuItem[]) => ReactNode;
+}) {
+  const [query, setQuery] = useState("");
+  if (!label) return children(items);
+  const words = foldText(query.trim());
+  const found = items.filter((item) => !("label" in item) || foldText(item.label).includes(words));
+  return (
+    <>
+      <input
+        className={styles.search}
+        type="search"
+        placeholder={label}
+        aria-label={label}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          e.currentTarget.parentElement?.querySelector<HTMLElement>("button:not(:disabled)")?.click();
+        }}
+      />
+      {children(found)}
+    </>
+  );
 }
 
 export function ContextMenu({
@@ -166,6 +207,10 @@ export function ContextMenu({
     width: number;
     height: number;
   } | null>(null);
+
+  // More of them may come while it is open.
+  const opened = openSubmenu ? items[openSubmenu.index] : undefined;
+  const submenuLength = opened?.type === "submenu" ? opened.children.length : 0;
 
   const itemCount = items.filter((item) => item.type !== "separator").length;
   const separatorCount = items.length - itemCount;
@@ -225,7 +270,7 @@ export function ContextMenu({
       if (prev?.width === next.width && prev.height === next.height) return prev;
       return next;
     });
-  }, [openSubmenu]);
+  }, [openSubmenu, submenuLength]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -462,12 +507,16 @@ export function ContextMenu({
           onPointerDown={(ev) => ev.stopPropagation()}
           onMouseDown={(ev) => ev.stopPropagation()}
         >
-          {renderItems(submenuItem.children, {
-            isSubmenu: true,
-            onItemEnter: () => {
-              // Keep submenu open while the cursor is inside it; no-op.
-            },
-          })}
+          <Searched key={openSubmenu.index} label={submenuItem.search} items={submenuItem.children}>
+            {(children) =>
+              renderItems(children, {
+                isSubmenu: true,
+                onItemEnter: () => {
+                  // Keep submenu open while the cursor is inside it; no-op.
+                },
+              })
+            }
+          </Searched>
         </div>
       )}
     </div>

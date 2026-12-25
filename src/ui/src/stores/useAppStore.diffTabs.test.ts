@@ -10,8 +10,6 @@ function reset() {
     diffTabsByWorkspace: {},
     diffSelectedFile: null,
     diffSelectedLayer: null,
-    diffContent: null,
-    diffError: null,
     sessionsByWorkspace: {},
     selectedSessionIdByWorkspaceId: {},
     fileTabsByWorkspace: {},
@@ -23,7 +21,7 @@ function reset() {
 describe("openDiffTab", () => {
   beforeEach(reset);
 
-  it("appends the tab and sets it active", () => {
+  it("adds the tab and sets it active", () => {
     useAppStore.getState().openDiffTab(WS_A, "src/foo.ts", "unstaged");
 
     const state = useAppStore.getState();
@@ -34,22 +32,24 @@ describe("openDiffTab", () => {
     expect(state.diffSelectedLayer).toBe("unstaged");
   });
 
-  it("dedupes when re-opening the same (path, layer)", () => {
-    useAppStore.getState().openDiffTab(WS_A, "src/foo.ts", "unstaged");
-    useAppStore.getState().openDiffTab(WS_A, "src/foo.ts", "unstaged");
-
-    expect(useAppStore.getState().diffTabsByWorkspace[WS_A]).toHaveLength(1);
-  });
-
-  it("treats different layers of the same path as distinct tabs", () => {
+  it("keeps one tab for all changes, at the file asked for last", () => {
     useAppStore.getState().openDiffTab(WS_A, "src/foo.ts", "unstaged");
     useAppStore.getState().openDiffTab(WS_A, "src/foo.ts", "committed");
+    useAppStore.getState().openDiffTab(WS_A, "src/bar.ts", "unstaged");
 
-    const tabs = useAppStore.getState().diffTabsByWorkspace[WS_A];
-    expect(tabs).toEqual([
-      { path: "src/foo.ts", layer: "unstaged" },
-      { path: "src/foo.ts", layer: "committed" },
-    ]);
+    const state = useAppStore.getState();
+    expect(state.diffTabsByWorkspace[WS_A]).toEqual([{ path: "src/bar.ts", layer: "unstaged" }]);
+    expect(state.diffSelectedFile).toBe("src/bar.ts");
+  });
+
+  it("counts when the same file is asked for again, so that it comes back in sight", () => {
+    useAppStore.getState().openDiffTab(WS_A, "src/foo.ts", "unstaged");
+    const before = useAppStore.getState().diffAsked;
+    useAppStore.getState().openDiffTab(WS_A, "src/foo.ts", "unstaged");
+
+    const state = useAppStore.getState();
+    expect(state.diffAsked).toBe(before + 1);
+    expect(state.diffTabsByWorkspace[WS_A]).toHaveLength(1);
   });
 
   it("isolates tabs by workspace", () => {
@@ -72,39 +72,26 @@ describe("openDiffTab", () => {
 describe("closeDiffTab", () => {
   beforeEach(reset);
 
-  it("removes the tab from the strip", () => {
+  it("closes the changes and gives the room back", () => {
     useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-    useAppStore.getState().openDiffTab(WS_A, "b.ts", "unstaged");
-
-    useAppStore.getState().closeDiffTab(WS_A, "a.ts", "unstaged");
-
-    expect(useAppStore.getState().diffTabsByWorkspace[WS_A]).toEqual([
-      { path: "b.ts", layer: "unstaged" },
-    ]);
-  });
-
-  it("clears active-diff state when closing the active tab", () => {
-    useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-    useAppStore.setState({ diffContent: { path: "a.ts", hunks: [], is_binary: false } });
 
     useAppStore.getState().closeDiffTab(WS_A, "a.ts", "unstaged");
 
     const state = useAppStore.getState();
+    expect(state.diffTabsByWorkspace[WS_A]).toEqual([]);
     expect(state.diffSelectedFile).toBeNull();
     expect(state.diffSelectedLayer).toBeNull();
-    expect(state.diffContent).toBeNull();
   });
 
-  it("preserves active-diff state when closing a non-active tab", () => {
+  it("leaves another workspace's changes open", () => {
     useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-    useAppStore.getState().openDiffTab(WS_A, "b.ts", "unstaged");
-    // a.ts is now non-active (b.ts opened last and became active).
+    useAppStore.getState().openDiffTab(WS_B, "b.ts", "unstaged");
 
     useAppStore.getState().closeDiffTab(WS_A, "a.ts", "unstaged");
 
     const state = useAppStore.getState();
     expect(state.diffSelectedFile).toBe("b.ts");
-    expect(state.diffSelectedLayer).toBe("unstaged");
+    expect(state.diffTabsByWorkspace[WS_B]).toHaveLength(1);
   });
 
   it("is a no-op for an unknown (path, layer)", () => {
@@ -120,9 +107,9 @@ describe("closeDiffTab", () => {
 describe("selectDiffTab", () => {
   beforeEach(reset);
 
-  it("focuses the diff without mutating the tab list", () => {
+  it("shows the changes again without mutating the tab list", () => {
     useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-    useAppStore.getState().openDiffTab(WS_A, "b.ts", "unstaged");
+    useAppStore.getState().setDiffSelectedFile(null);
     const tabsBefore = useAppStore.getState().diffTabsByWorkspace[WS_A];
 
     useAppStore.getState().selectDiffTab("a.ts", "unstaged");
@@ -132,75 +119,20 @@ describe("selectDiffTab", () => {
     expect(state.diffSelectedLayer).toBe("unstaged");
     expect(state.diffTabsByWorkspace[WS_A]).toBe(tabsBefore);
   });
-
-  it("clears stale content/error when switching to a different tab", () => {
-    useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-    useAppStore.getState().openDiffTab(WS_A, "b.ts", "unstaged");
-    // Simulate a load completing for b.ts.
-    useAppStore.setState({
-      diffContent: { path: "b.ts", hunks: [], is_binary: false },
-      diffError: "boom",
-    });
-
-    useAppStore.getState().selectDiffTab("a.ts", "unstaged");
-
-    const state = useAppStore.getState();
-    expect(state.diffContent).toBeNull();
-    expect(state.diffError).toBeNull();
-  });
-
-  it("preserves content when re-selecting the already-active tab", () => {
-    useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-    const content = { path: "a.ts", hunks: [], is_binary: false };
-    useAppStore.setState({ diffContent: content });
-
-    useAppStore.getState().selectDiffTab("a.ts", "unstaged");
-
-    expect(useAppStore.getState().diffContent).toBe(content);
-  });
 });
 
-describe("openDiffTab clears stale content", () => {
+describe("selectSession leaves the changes beside the chat", () => {
   beforeEach(reset);
 
-  it("nulls diffContent/diffError when opening a different file", () => {
-    useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-    useAppStore.setState({
-      diffContent: { path: "a.ts", hunks: [], is_binary: false },
-      diffError: "boom",
-    });
-
-    useAppStore.getState().openDiffTab(WS_A, "b.ts", "unstaged");
-
-    const state = useAppStore.getState();
-    expect(state.diffContent).toBeNull();
-    expect(state.diffError).toBeNull();
-  });
-
-  it("preserves diffContent when re-opening the already-active tab", () => {
-    useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-    const content = { path: "a.ts", hunks: [], is_binary: false };
-    useAppStore.setState({ diffContent: content });
-
-    useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
-
-    expect(useAppStore.getState().diffContent).toBe(content);
-  });
-});
-
-describe("selectSession clears active diff", () => {
-  beforeEach(reset);
-
-  it("nulls diffSelectedFile so AppLayout swaps back to chat", () => {
+  it("changes only the chat", () => {
     useAppStore.getState().openDiffTab(WS_A, "a.ts", "unstaged");
     expect(useAppStore.getState().diffSelectedFile).toBe("a.ts");
 
     useAppStore.getState().selectSession(WS_A, "session-1");
 
     const state = useAppStore.getState();
-    expect(state.diffSelectedFile).toBeNull();
-    expect(state.diffSelectedLayer).toBeNull();
-    // Diff tabs themselves remain in the strip.
+    expect(state.diffSelectedFile).toBe("a.ts");
+    expect(state.diffSelectedLayer).toBe("unstaged");
     expect(state.diffTabsByWorkspace[WS_A]).toHaveLength(1);
     expect(state.selectedSessionIdByWorkspaceId[WS_A]).toBe("session-1");
   });
@@ -233,8 +165,8 @@ describe("workspace removal cleans up diff tabs", () => {
 });
 
 // Regression for issue 573: opening a Changes-panel diff entry while a file tab
-// is active in the FileViewer must release the file tab so AppLayout's
-// "file viewer beats diff viewer" precedence stops blocking the diff. The
+// is active in the FileViewer must release the file tab so that the
+// pane beside the chat, where a file goes before the changes, shows them. The
 // fix lives in the slice so every caller of openDiffTab gets the right
 // behavior automatically (previously only SessionTabs.switchToDiff
 // remembered to call clearActiveFileTab — RightSidebar's row click forgot).

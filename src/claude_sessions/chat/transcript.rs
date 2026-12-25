@@ -8,10 +8,12 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io;
+use std::sync::Arc;
 
+use super::context::{ContextReport, Told};
 use super::lines::{Backward, Forward, Line, complete_end, read_at};
 use super::row::{self, Item, QueueChange, Row, ToolResult};
-use super::{Body, ChatEntry, ToolStatus};
+use super::{Body, ChatEntry, Place, ToolStatus};
 
 /// A page may end early when its entries are this large together.
 const MAX_PAGE_BYTES: usize = 2 << 20;
@@ -40,6 +42,10 @@ pub(super) struct Page {
     pub queue: Vec<QueueChange>,
     pub model: Option<String>,
     pub effort: Option<String>,
+    pub used: Option<u64>,
+    pub told: Option<Told>,
+    pub report: Option<Arc<ContextReport>>,
+    pub place: Option<(Place, i64)>,
 }
 
 impl Page {
@@ -253,6 +259,11 @@ impl Walk {
         });
         self.page.model = self.page.model.take().or(row.model);
         self.page.effort = self.page.effort.take().or(row.effort);
+        self.page.used = self.page.used.or(row.used);
+        let report = row.told.as_ref().and_then(Told::report).cloned();
+        self.page.report = self.page.report.take().or(report);
+        self.page.told = self.page.told.take().or(row.told);
+        self.page.place = self.page.place.take().or(row.place);
         let mut entries = Vec::new();
         for item in row.items {
             match item {

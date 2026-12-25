@@ -44,6 +44,7 @@ import type {
 } from "../../types";
 import { TabShell, type NavDirection, type TabDragProps, type TabShellBaseProps } from "./TabShell";
 import { useTabContextMenu } from "./useTabContextMenu";
+import { selectPaneOpenIn } from "./useTabStripNeeded";
 import styles from "./SessionTabs.module.css";
 
 // `NavEntry` and `buildWorkspaceTabNavEntries` are imported from
@@ -84,6 +85,7 @@ const TAB_KEYS: Partial<Record<string, NavDirection>> = {
  *  way back to the session, then those tabs. */
 export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }: Props) {
   const { t } = useTranslation("chat");
+  const { t: tCommon } = useTranslation("common");
   const sessions = useAppStore(
     (s) => s.sessionsByWorkspace[workspaceId] ?? EMPTY_SESSIONS,
   );
@@ -137,8 +139,7 @@ export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }:
   const closeFileTab = useAppStore((s) => s.closeFileTab);
   const clearActiveFileTab = useAppStore((s) => s.clearActiveFileTab);
 
-  // The files stay open beside the chat. A diff needs the room, so they go
-  // back to the strip.
+  // The files stay open beside the chat.
   const switchToSession = useCallback(
     (sessionId: string) => selectSession(workspaceId, sessionId),
     [selectSession, workspaceId],
@@ -201,11 +202,12 @@ export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }:
       }),
     [diffTabs, fileTabs, terminalTabs, tabOrderForWorkspace],
   );
-  const filesBeside = show === "all" && activeFileTab !== null;
+  const paneOpen = useAppStore((s) => selectPaneOpenIn(s, workspaceId));
   const tabEntries = useMemo<NavEntry[]>(() => {
-    if (show === "files") return allEntries.filter((e) => e.kind === "file");
-    return filesBeside ? allEntries.filter((e) => e.kind !== "file") : allEntries;
-  }, [allEntries, filesBeside, show]);
+    const isBeside = (e: NavEntry) => e.kind === "file" || e.kind === "diff";
+    if (show === "files") return allEntries.filter(isBeside);
+    return paneOpen ? allEntries.filter((e) => !isBeside(e)) : allEntries;
+  }, [allEntries, paneOpen, show]);
   // Everything the arrow keys go through. The session always stands first.
   const navEntries = useMemo<NavEntry[]>(
     () =>
@@ -229,9 +231,8 @@ export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }:
     parseId: (raw) => raw,
     getId: (e) => e.key,
     getTitle: (e) => {
-      if (e.kind === "diff" || e.kind === "file") {
-        return e.path.split("/").pop() || e.path;
-      }
+      if (e.kind === "diff") return tCommon("rs_tab_changes");
+      if (e.kind === "file") return e.path.split("/").pop() || e.path;
       if (e.kind === "terminal") {
         return terminalTabById.get(e.terminalTabId)?.title ?? "";
       }
@@ -415,7 +416,7 @@ export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }:
               key="session"
               navKey={navKey}
               name={name}
-              isActive={diffSelectedFile === null && !terminalViewActive}
+              isActive={!terminalViewActive}
               onSelect={() => switchToSession(session.id)}
               onNavigate={(direction) => navigateTabs(navKey, direction)}
               onContextMenu={(e) =>
@@ -434,6 +435,7 @@ export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }:
           );
           if (!tab) return null;
           const isActive =
+            activeFileTab === null &&
             diffSelectedFile === tab.path &&
             diffSelectedLayer === tab.layer;
           return (
@@ -460,11 +462,7 @@ export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }:
             <TerminalStripTab
               key={navKey}
               tab={tab}
-              isActive={
-                terminalViewActive &&
-                activeTerminalTabId === tab.id &&
-                diffSelectedFile === null
-              }
+              isActive={terminalViewActive && activeTerminalTabId === tab.id}
               onSelect={() => selectTerminalTab(workspaceId, tab.id)}
               onClose={() => void closeEntries([entry])}
               onNavigate={(direction) => navigateTabs(navKey, direction)}
@@ -750,18 +748,14 @@ interface DiffTabProps extends TabShellBaseProps {
 
 function DiffTab({ tab, ...shell }: DiffTabProps) {
   const { t } = useTranslation("chat");
-  // Show just the basename in the tab; the full path goes in the tooltip
-  // (mirrors how editors label file tabs). `path.split("/").pop()` is fine
-  // because diff paths come from git and use forward slashes on every
-  // platform.
-  const basename = tab.path.split("/").pop() || tab.path;
+  const { t: tCommon } = useTranslation("common");
   return (
     <TabShell {...shell} closeLabel={t("session_close_diff")}>
       <span className={styles.icon}>
         <Icon name="file-diff" size={14} />
       </span>
       <span className={styles.name} title={tab.path}>
-        {basename}
+        {tCommon("rs_tab_changes")}
       </span>
     </TabShell>
   );

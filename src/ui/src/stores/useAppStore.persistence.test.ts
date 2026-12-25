@@ -71,12 +71,6 @@ function reset() {
     diffSelectionByWorkspace: {},
     diffSelectedFile: null,
     diffSelectedLayer: null,
-    diffContent: null,
-    diffError: null,
-    diffPreviewMode: "diff",
-    diffPreviewContent: null,
-    diffPreviewLoading: false,
-    diffPreviewError: null,
     sessionsByWorkspace: {
       "ws-a": [makeSession("s-a1", "ws-a"), makeSession("s-a2", "ws-a")],
       "ws-b": [makeSession("s-b1", "ws-b")],
@@ -130,12 +124,11 @@ describe("selectWorkspace diff selection persistence", () => {
 
   it("preserves diff tabs across workspace switches", () => {
     useAppStore.getState().openDiffTab("ws-a", "a.ts", "staged");
-    useAppStore.getState().openDiffTab("ws-a", "b.ts", "unstaged");
 
     useAppStore.getState().selectWorkspace("ws-b");
     useAppStore.getState().openDiffTab("ws-b", "c.ts", "committed");
 
-    expect(useAppStore.getState().diffTabsByWorkspace["ws-a"]).toHaveLength(2);
+    expect(useAppStore.getState().diffTabsByWorkspace["ws-a"]).toHaveLength(1);
     expect(useAppStore.getState().diffTabsByWorkspace["ws-b"]).toHaveLength(1);
   });
 
@@ -145,15 +138,14 @@ describe("selectWorkspace diff selection persistence", () => {
   });
 
   it("clears stale selection when leaving a workspace in chat view", () => {
-    // User opens a diff, then clicks a chat tab (which nulls diffSelectedFile
-    // via selectSession), then switches workspaces. The previously-saved
+    // User opens a diff, then hides it, then switches workspaces. The previously-saved
     // selection must be cleared so it doesn't resurrect on return.
     useAppStore.getState().openDiffTab("ws-a", "file.ts", "unstaged");
     useAppStore.getState().selectWorkspace("ws-b");
     useAppStore.getState().selectWorkspace("ws-a");
     expect(useAppStore.getState().diffSelectedFile).toBe("file.ts");
 
-    useAppStore.getState().selectSession("ws-a", "s-a1");
+    useAppStore.getState().setDiffSelectedFile(null);
     expect(useAppStore.getState().diffSelectedFile).toBeNull();
 
     useAppStore.getState().selectWorkspace("ws-b");
@@ -161,17 +153,6 @@ describe("selectWorkspace diff selection persistence", () => {
 
     useAppStore.getState().selectWorkspace("ws-a");
     expect(useAppStore.getState().diffSelectedFile).toBeNull();
-  });
-
-  it("clears diff content on workspace switch even when restoring selection", () => {
-    useAppStore.getState().openDiffTab("ws-a", "file.ts", "unstaged");
-    useAppStore.setState({ diffContent: { path: "file.ts", hunks: [], is_binary: false } });
-
-    useAppStore.getState().selectWorkspace("ws-b");
-    useAppStore.getState().selectWorkspace("ws-a");
-
-    expect(useAppStore.getState().diffSelectedFile).toBe("file.ts");
-    expect(useAppStore.getState().diffContent).toBeNull();
   });
 });
 

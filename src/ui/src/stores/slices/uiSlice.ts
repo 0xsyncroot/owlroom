@@ -481,7 +481,9 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (
     set((s) => ({
       documentPane: { documentId, version, compareTo },
       documentPaneWorkspaceId: s.selectedWorkspaceId,
-      // One pane at a time. The open files stay in the tab strip.
+      // One pane at a time. The open files and changes stay in the tab strip.
+      diffSelectedFile: null,
+      diffSelectedLayer: null,
       ...(s.selectedWorkspaceId && s.activeFileTabByWorkspace[s.selectedWorkspaceId] != null
         ? {
             activeFileTabByWorkspace: {

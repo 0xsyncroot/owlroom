@@ -7,6 +7,8 @@ use crate::model::diff::{
     GitStatusEntry, StagedDiffFiles,
 };
 
+pub mod shared;
+
 #[derive(Debug, Clone)]
 pub enum DiffError {
     CommandFailed(String),
@@ -807,6 +809,7 @@ pub async fn revert_file(
     file_path: &str,
     status: &FileStatus,
 ) -> Result<(), DiffError> {
+    let _changing = shared::changing(worktree_path);
     validate_file_path(file_path)?;
 
     match status {
@@ -831,6 +834,7 @@ pub async fn revert_file(
 /// "pathspec did not match any files". Pathspec literal mode (`--`) prevents
 /// glob expansion.
 pub async fn stage_file(worktree_path: &str, file_path: &str) -> Result<(), DiffError> {
+    let _changing = shared::changing(worktree_path);
     validate_file_path(file_path)?;
     run_git(worktree_path, &["add", "-A", "--", file_path]).await?;
     Ok(())
@@ -839,6 +843,7 @@ pub async fn stage_file(worktree_path: &str, file_path: &str) -> Result<(), Diff
 /// Unstage a single file (`git restore --staged -- <file>`). Leaves the
 /// worktree copy untouched.
 pub async fn unstage_file(worktree_path: &str, file_path: &str) -> Result<(), DiffError> {
+    let _changing = shared::changing(worktree_path);
     validate_file_path(file_path)?;
     run_git(worktree_path, &["restore", "--staged", "--", file_path]).await?;
     Ok(())
@@ -850,6 +855,7 @@ pub async fn unstage_file(worktree_path: &str, file_path: &str) -> Result<(), Di
 /// `-A` is required so deleted paths in the batch stage as removals rather
 /// than failing with "pathspec did not match any files".
 pub async fn stage_files(worktree_path: &str, file_paths: &[String]) -> Result<(), DiffError> {
+    let _changing = shared::changing(worktree_path);
     if file_paths.is_empty() {
         return Ok(());
     }
@@ -865,6 +871,7 @@ pub async fn stage_files(worktree_path: &str, file_paths: &[String]) -> Result<(
 /// Unstage many files in a single `git restore --staged` invocation.
 /// See [`stage_files`] for why this batches.
 pub async fn unstage_files(worktree_path: &str, file_paths: &[String]) -> Result<(), DiffError> {
+    let _changing = shared::changing(worktree_path);
     if file_paths.is_empty() {
         return Ok(());
     }
@@ -887,6 +894,7 @@ pub async fn discard_files(
     tracked: &[String],
     untracked: &[String],
 ) -> Result<(), DiffError> {
+    let _changing = shared::changing(worktree_path);
     for p in tracked.iter().chain(untracked.iter()) {
         validate_file_path(p)?;
     }
@@ -917,6 +925,7 @@ pub async fn discard_file(
     file_path: &str,
     is_untracked: bool,
 ) -> Result<(), DiffError> {
+    let _changing = shared::changing(worktree_path);
     validate_file_path(file_path)?;
 
     if is_untracked {

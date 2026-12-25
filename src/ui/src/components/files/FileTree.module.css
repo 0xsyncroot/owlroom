@@ -21,7 +21,6 @@
    * "tree" feel without a hardcoded class explosion. */
   padding-left: calc(8px + var(--depth, 0) * 12px);
   user-select: none;
-  transition: background var(--transition-fast);
 }
 
 .row:hover {

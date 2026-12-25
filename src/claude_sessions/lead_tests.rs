@@ -695,3 +695,36 @@ async fn people_of_an_earlier_run_are_expected() {
     sessions.room_closed();
     assert_eq!(names(), ["Hieu"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn somebody_is_idle_when_all_their_computers_are() {
+    let (rig, _) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let one = |id: &str| Viewer::new(id, "Mai", "BA").paired_as("a".into());
+    sessions.set_me(&Viewer::new(LOCAL_VIEWER, "Long", ""));
+    for id in ["c1", "c2"] {
+        sessions.viewer_joined(one(id));
+    }
+    let host = Viewer::new(LOCAL_VIEWER, "", "");
+    let idle = || {
+        let team = sessions.list_team(&host).into_iter();
+        let idle = team.filter(|one| one.is_idle).map(|one| one.name);
+        idle.collect::<Vec<_>>()
+    };
+    assert_eq!(idle(), [""; 0]);
+    sessions.person_idle("c1", true);
+    assert_eq!(idle(), [""; 0]);
+    sessions.person_idle("c2", true);
+    sessions.person_idle(LOCAL_VIEWER, true);
+    assert_eq!(idle(), ["Long", "Mai"]);
+    sessions.viewer_left("c1");
+    sessions.person_idle("c2", false);
+    assert_eq!(idle(), ["Long"]);
+    // Gone is not idle, and whoever comes back is there.
+    sessions.person_idle("c2", true);
+    sessions.viewer_left("c2");
+    sessions.person_idle(LOCAL_VIEWER, false);
+    assert_eq!(idle(), [""; 0]);
+    sessions.viewer_joined(one("c2"));
+    assert_eq!(idle(), [""; 0]);
+}

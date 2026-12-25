@@ -4,10 +4,10 @@ import { NEW_LEAD_DRAFT } from "../../stores/slices/claudeTeamSlice";
 import { useAppStore } from "../../stores/useAppStore";
 import type { TeamMember } from "../../types/claudeTeam";
 import { anyPersonLabel } from "../claude-session/people";
-import { PersonDot } from "../human-team/PersonDot";
 import { PersonSearch, usePeopleFound } from "../human-team/PersonSearch";
 import { isScopeOn } from "../human-team/remoteScopes";
 import { MANY } from "../human-team/team";
+import { TeamDot } from "../human-team/TeamDot";
 import { useTeam } from "../human-team/useTeam";
 import { Modal } from "../modals/Modal";
 import shared from "../modals/shared.module.css";
@@ -157,15 +157,10 @@ export function StartLeadModal() {
                           checked={on}
                           onChange={(e) => choose(member, { asked: e.target.checked })}
                         />
-                        <PersonDot name={member.name} color={member.color} away={member.is_away} />
+                        <TeamDot member={member} />
                         <span className={styles.name} title={name}>
                           {name}
                         </span>
-                        {member.is_away && (
-                          <span className={styles.away} title={t("panel:team_away_hint")}>
-                            {t("panel:team_away")}
-                          </span>
-                        )}
                       </label>
                       {on && (
                         <input

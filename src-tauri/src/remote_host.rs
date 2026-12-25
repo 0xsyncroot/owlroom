@@ -381,6 +381,11 @@ impl RpcHost for TauriRpcHost {
         self.state().claude_sessions.person_renamed(pairing, now)
     }
 
+    fn person_idle(&self, viewer_id: &str, is_idle: bool) {
+        let state = self.state();
+        state.claude_sessions.person_idle(viewer_id, is_idle);
+    }
+
     fn room_closed(&self) {
         self.state().claude_sessions.room_closed();
     }

@@ -44,6 +44,20 @@ describe("files of a paired machine", () => {
     expect(asked()[2][2]).toEqual({ workspace_id: "far-2", relative_path: "a.md", known: "f1" });
   });
 
+  it("lets go of what was looked at longest ago when it gets much", async () => {
+    const read = async (path: string) => {
+      invoke.mockReset().mockImplementation(async (_, { params }) =>
+        params.known
+          ? { mark: params.known }
+          : { mark: path, file: { path, content: "x".repeat(1_500_000) } },
+      );
+      await readWorkspaceFileForViewer("far-4", path);
+      return invoke.mock.calls[0][1].params.known !== undefined;
+    };
+    for (const path of ["a", "b", "a", "c"]) await read(path);
+    expect([await read("a"), await read("c"), await read("b")]).toEqual([true, true, false]);
+  });
+
   it("says in words what does not work", async () => {
     invoke.mockRejectedValueOnce("Unknown method: list_workspace_files");
     await expect(listWorkspaceFiles("far-3")).rejects.toThrow(/Update Owlroom/);

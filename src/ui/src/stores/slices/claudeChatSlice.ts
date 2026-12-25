@@ -42,8 +42,9 @@ const START: ClaudePlace = { turn: null, newest: "", opened: [], selection: [0, 
 export interface SentClaudeCommand {
   /** The last entry of the conversation before it. */
   after: string | null;
-  /** It is known to open something only the terminal shows. */
-  opensPanel: boolean;
+  /** When it did nothing visible for this long, it opened a menu that only
+   *  the terminal shows. */
+  menuAfterMs: number;
 }
 
 /** How far a person's answer to what Claude asks is. */

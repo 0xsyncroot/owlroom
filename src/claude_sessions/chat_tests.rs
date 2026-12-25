@@ -255,6 +255,80 @@ async fn what_claude_writes_arrives_once_and_with_its_sender() {
     assert!(!later.page.current.started);
 }
 
+/// Events come many times a second, and to everybody.
+#[tokio::test(flavor = "multi_thread")]
+async fn how_full_the_context_is_comes_with_each_event_and_what_fills_it_once() {
+    let (rig, id) = rig(|_| {});
+    let (_mai, _terminal) = super::history_tests::enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    let transcript = claude.transcript("c1.jsonl");
+    claude.starts(&transcript).await;
+    let answer = |n, tokens: u64| {
+        let mut row = line("assistant", n, json!([{"type": "text", "text": "Hi"}]));
+        row["message"]["model"] = json!("claude-opus-5-6");
+        row["message"]["usage"] = json!({"input_tokens": tokens});
+        row
+    };
+    write_line(&transcript, answer(1, 40_000));
+    let mut binh = watch(&rig, &id, "Binh").await.unwrap();
+    let nothing_told = json!({"used": 40_000, "limit": null, "reported_at_ms": null});
+    assert_eq!(binh.now["context"], nothing_told);
+
+    let text = "## Context Usage\n\n**Model:** claude-opus-5-6  \n**Tokens:** 41k / 400k (10%)\n\n\
+                ### Estimated usage by category\n\n| Category | Tokens | Percentage |\n|--|--|--|\n\
+                | Messages | 41k | 10% |\n";
+    let mut told = line("user", 2, json!(text));
+    told["isMeta"] = json!(true);
+    write_line(&transcript, told);
+    let all = json!([{"name": "Messages", "tokens": 41_000}]);
+    binh.until("the report", |w| w.now["context"]["report"]["parts"] == all)
+        .await;
+    assert_eq!(binh.now["context"]["limit"], 400_000);
+    write_line(&transcript, answer(3, 42_000));
+    binh.until("the next answer", |w| w.now["context"]["used"] == 42_000)
+        .await;
+    assert_eq!(binh.now["context"].get("report"), None, "once is enough");
+    assert_eq!(binh.now["context"]["limit"], 400_000);
+    let an = watch(&rig, &id, "An").await.unwrap();
+    assert_eq!(an.now["context"]["report"]["parts"], all);
+
+    // The next start of the app knows the limit.
+    let db = rig.host.open_db().unwrap();
+    let saved = || db.get_app_setting("claude_context_limits").unwrap();
+    until("it is saved", || saved().is_some()).await;
+    assert!(saved().unwrap().contains("|claude-opus-5-6\":["));
+    rig.sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_claude_that_was_sent_to_another_folder_says_where_it_is() {
+    let (rig, id) = rig(|_| {});
+    let (_mai, _terminal) = super::history_tests::enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    let transcript = claude.transcript("c1.jsonl");
+    claude.starts(&transcript).await;
+    let mut n = 0;
+    let mut says_in = |folder: &Path| {
+        n += 1;
+        let mut row = line("user", n, json!(format!("in {n}")));
+        row["cwd"] = json!(folder);
+        row["gitBranch"] = json!("main");
+        write_line(&transcript, row);
+    };
+    let started_in = std::fs::canonicalize(&rig.host.dir).unwrap();
+    says_in(&started_in.join("src"));
+    let mut binh = watch(&rig, &id, "Binh").await.unwrap();
+    assert_eq!(binh.now.get("moved_to"), None);
+    says_in(Path::new("/elsewhere/shop"));
+    let there = json!({"folder": "/elsewhere/shop", "branch": "main"});
+    binh.until("the other folder", |w| w.now["moved_to"] == there)
+        .await;
+    says_in(&started_in);
+    binh.until("the third one", |w| w.entries.len() == 3).await;
+    assert_eq!(binh.now.get("moved_to"), None);
+    rig.sessions.stop_all().await;
+}
+
 /// Claude shows the last line of a text when the command behind it is written,
 /// too. The transcript has the text after that, but with the time when the
 /// text was finished.

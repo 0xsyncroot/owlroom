@@ -28,15 +28,14 @@ const store = vi.hoisted(() => ({
 }));
 
 vi.mock("../../stores/useAppStore", () => ({
-  selectActiveFileTabPath: () => null,
+  selectFilePaneOpen: (state: typeof store) => state.diffSelectedFile !== null,
   useAppStore: <T,>(selector: (state: typeof store) => T): T => selector(store),
 }));
 
 vi.mock("../sessions/useLoadSessions", () => ({ useLoadSessions: () => {} }));
 vi.mock("../sidebar/Sidebar", () => ({ Sidebar: () => <div /> }));
-vi.mock("../chat/ChatPanel", () => ({ ChatPanel: () => <div /> }));
-vi.mock("../diff/DiffViewer", () => ({ DiffViewer: () => <div data-testid="diff-viewer" /> }));
-vi.mock("../file-viewer/FileViewer", () => ({ FileViewer: () => <div /> }));
+vi.mock("../chat/ChatPanel", () => ({ ChatPanel: () => <div data-testid="chat" /> }));
+vi.mock("../file-viewer/FilePane", () => ({ FilePane: () => <div data-testid="file-pane" /> }));
 vi.mock("../terminal/TerminalPanel", () => ({
   TerminalPanel: () => <div data-testid="terminal-panel" />,
 }));
@@ -188,23 +187,20 @@ describe("AppLayout terminal owner", () => {
     expect(container.querySelector('[data-testid="document-pane"]')).toBeNull();
   });
 
-  it("keeps the document pane beside the diff view, left of the right sidebar", async () => {
-    // The diff (or file) view replaces the chat in the center as before; the
-    // pane stays to its right and the right sidebar stays at the far right.
+  it("shows the changes beside the chat, in the document's place", async () => {
     store.selectedWorkspaceId = "ws-1";
     store.diffSelectedFile = "src/a.ts";
     store.documentPane = { documentId: "d1", version: null, compareTo: null };
     const container = await renderAppLayout();
 
-    const diff = container.querySelector('[data-testid="diff-viewer"]');
-    const pane = container.querySelector('[data-testid="document-pane"]');
+    const chat = container.querySelector('[data-testid="chat"]');
+    const pane = container.querySelector('[data-testid="file-pane"]');
     const sidebar = container.querySelector('[data-testid="right-sidebar"]');
-    expect(diff).not.toBeNull();
-    expect(pane).not.toBeNull();
-    expect(sidebar).not.toBeNull();
+    expect(chat?.closest('[aria-hidden="true"]')).toBeNull();
+    expect(container.querySelector('[data-testid="document-pane"]')).toBeNull();
     const follows = (a: Element, b: Element) =>
       (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    expect(follows(diff!, pane!)).toBe(true);
+    expect(follows(chat!, pane!)).toBe(true);
     expect(follows(pane!, sidebar!)).toBe(true);
   });
 });

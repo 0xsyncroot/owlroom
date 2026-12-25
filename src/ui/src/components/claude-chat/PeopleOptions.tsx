@@ -1,8 +1,7 @@
-import { useTranslation } from "react-i18next";
 import type { TeamMember } from "../../types/claudeTeam";
 import pickerStyles from "../chat/FileMentionPicker.module.css";
 import { foldText } from "../claude-session/sentPrompts";
-import { PersonDot } from "../human-team/PersonDot";
+import { TeamDot } from "../human-team/TeamDot";
 import styles from "./People.module.css";
 
 /** Who can be tagged with what was typed after "@": first the names that begin
@@ -46,7 +45,6 @@ export function PeopleOptions({
   onSelect: (person: TeamMember) => void;
   onHover: (index: number) => void;
 }) {
-  const { t } = useTranslation("panel");
   return (
     <>
       {people.map((person, i) => (
@@ -58,14 +56,9 @@ export function PeopleOptions({
           onClick={() => onSelect(person)}
           onMouseEnter={() => onHover(i)}
         >
-          <PersonDot name={person.name} color={person.color} size={20} away={person.is_away} />
+          <TeamDot member={person} />
           <span className={styles.name}>{person.name}</span>
           <span className={styles.role}>{person.role}</span>
-          {person.is_away && (
-            <span className={styles.away} title={t("team_away_hint")}>
-              {t("team_away")}
-            </span>
-          )}
         </div>
       ))}
       {dividerAfter && <div className={styles.divider} role="presentation" />}

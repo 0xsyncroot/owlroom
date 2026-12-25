@@ -30,6 +30,7 @@ mod ops_hooks;
 mod page_protocol;
 #[cfg(feature = "voice")]
 mod platform_speech;
+mod presence;
 mod pty;
 mod pty_frame;
 mod pty_tracker;
@@ -56,6 +57,7 @@ mod webview2_check;
 mod webview_memory;
 #[cfg(windows)]
 mod webview_recovery;
+mod window_background;
 mod window_state;
 
 use std::path::{Path, PathBuf};
@@ -1011,6 +1013,8 @@ fn main() {
                 tracing::warn!(target: "owlroom::tray", error = %e, "failed to setup tray");
             }
 
+            presence::follow(app.handle());
+
             // Start background SCM polling for PR status and CI checks.
             commands::scm::start_scm_polling(app.handle().clone());
 
@@ -1145,7 +1149,10 @@ fn main() {
                     window_state::schedule_main_window_save(window.clone());
                     webview_memory::follow(window);
                 }
-                tauri::WindowEvent::Focused(true) => webview_memory::follow(window),
+                tauri::WindowEvent::Focused(true) => {
+                    webview_memory::follow(window);
+                    presence::look_now();
+                }
                 tauri::WindowEvent::CloseRequested { api, .. } => {
                     window_state::save_main_window_now(window);
                     // On macOS, Cmd+W always hides (standard behavior).
@@ -1153,6 +1160,7 @@ fn main() {
                     {
                         api.prevent_close();
                         let _ = window.hide();
+                        presence::look_now();
                     }
                     // Elsewhere, hide to the tray only while somebody needs the
                     // app; otherwise the close ends it.
@@ -1163,6 +1171,7 @@ fn main() {
                         if has_tray && background::is_needed(window.app_handle()) {
                             api.prevent_close();
                             let _ = window.hide();
+                            presence::look_now();
                             webview_memory::set(window.app_handle(), true);
                             background::say_that_it_goes_on(window.app_handle());
                         }
@@ -1179,6 +1188,7 @@ fn main() {
             // Boot-health probation
             commands::boot::boot_stage,
             commands::boot::boot_ok,
+            window_background::set_window_background,
             // Repository
             commands::repository::add_repository,
             commands::repository::init_repository,
@@ -1556,6 +1566,7 @@ fn main() {
             commands::scm::list_scm_providers,
             commands::scm::get_scm_provider,
             commands::repo_web::get_repo_web_url,
+            commands::repo_web::list_folder_branches,
             commands::scm::set_scm_provider,
             commands::scm::load_scm_detail,
             commands::scm::scm_create_pr,

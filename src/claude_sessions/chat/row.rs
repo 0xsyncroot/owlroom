@@ -8,12 +8,13 @@ use serde_json::Value;
 use super::super::clean_identity;
 use super::super::history::{clean_prompt, clean_text, is_from_a_person, peer_message};
 use super::background::note_of;
+use super::context::{self, Told};
 use super::teammates::{self, Report};
 use super::text::{
     MAX_ID, MAX_TOOL_NAME, MAX_TOOL_TEXT, cap, inside, result_text, short, shorten_json, title,
     without_escapes,
 };
-use super::{Body, ChatEntry, ChatFile, NoteKind, Queued, ToolStatus, files};
+use super::{Body, ChatEntry, ChatFile, NoteKind, Place, Queued, ToolStatus, files};
 
 /// Longest text of one entry, in bytes.
 const MAX_TEXT: usize = 256 * 1024;
@@ -36,6 +37,11 @@ pub(super) struct Row {
     pub ends_tools: bool,
     pub model: Option<String>,
     pub effort: Option<String>,
+    /// The tokens in the context. 0 where the conversation was compacted.
+    pub used: Option<u64>,
+    pub told: Option<Told>,
+    /// Where Claude was, and when.
+    pub place: Option<(Place, i64)>,
 }
 
 #[derive(Debug)]
@@ -208,26 +214,43 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
     let (mut starts_turn, mut ends_tools, mut known) = (false, false, true);
     let message = &row["message"];
     let (mut model, mut effort) = (None, None);
+    let (mut used, mut told) = (None, None);
     match text("type")? {
         "user" => {
             starts_turn = made.user(row);
+            told = context::told(row, made.at_ms);
             ends_tools = starts_turn || made.was_interrupted();
         }
         "assistant" => {
             let name = message["model"].as_str().filter(|m| !m.starts_with('<'));
             model = name.map(short);
             effort = text("effort").map(short);
+            used = context::used(&message["usage"]);
             made.assistant(message, row["isApiErrorMessage"] == true);
         }
         "system" => {
             starts_turn = text("subtype") == Some("compact_boundary");
+            used = starts_turn.then_some(0);
+            told = context::told(row, made.at_ms);
             ends_tools = made.system(row);
         }
         "attachment" => made.attachment(&row["attachment"]),
         _ => known = false,
     }
     let items = made.items;
+    if let Some(Told::Report(report)) = &told {
+        used = Some(report.used);
+    }
+    // On no branch it says `HEAD`, also outside of any repository.
+    let branch = text("gitBranch").filter(|name| !name.is_empty() && *name != "HEAD");
+    let place = text("cwd").map(|folder| Place {
+        folder: folder.to_string(),
+        branch: branch.map(short),
+    });
     Some(Row {
+        used,
+        told,
+        place: place.map(|place| (place, made.at_ms)),
         // A compacted conversation goes on after what it was made from.
         parent: text("parentUuid")
             .or_else(|| text("logicalParentUuid"))
@@ -505,7 +528,7 @@ impl Made<'_> {
                 self.note(NoteKind::TurnEnd, "", row["durationMs"].as_u64());
                 return true;
             }
-            "local_command" => {
+            "local_command" if !context::is_printed(row) => {
                 self.command_output(row["content"].as_str().unwrap_or_default());
             }
             _ => {}

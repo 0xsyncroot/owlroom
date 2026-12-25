@@ -28,7 +28,6 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  transition: background var(--transition-fast);
 }
 
 .row:hover {

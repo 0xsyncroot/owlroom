@@ -239,6 +239,10 @@ export const selectActiveFileTabPath = (s: AppState): string | null => {
   return s.activeFileTabByWorkspace[wsId] ?? null;
 };
 
+/** Whether a file or the changes show beside the chat. */
+export const selectFilePaneOpen = (s: AppState): boolean =>
+  selectActiveFileTabPath(s) !== null || s.diffSelectedFile !== null;
+
 // Let service wrappers route calls for remote workspaces / sessions to the
 // paired server without importing the store (which would be a cycle).
 setRemoteRoutingResolver({

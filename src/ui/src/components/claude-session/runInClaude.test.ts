@@ -20,9 +20,9 @@ beforeEach(() => {
 it("sends the command and knows which ones open something in the terminal", async () => {
   await runInClaude("s1", "/tasks");
   expect(send).toHaveBeenCalledWith("s1", "/tasks");
-  expect(useAppStore.getState().claudeCommands.s1).toEqual({ after: null, opensPanel: true });
+  expect(useAppStore.getState().claudeCommands.s1).toEqual({ after: null, menuAfterMs: 0 });
   await runInClaude("s1", "/compact");
-  expect(useAppStore.getState().claudeCommands.s1.opensPanel).toBe(false);
+  expect(useAppStore.getState().claudeCommands.s1.menuAfterMs).toBe(1500);
 });
 
 it.each([
