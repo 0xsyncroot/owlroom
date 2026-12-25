@@ -144,7 +144,7 @@ If a change is intentionally undocumented (a debug-only flag, an internal env va
 
 ## Commits and pull requests
 
-- **Conventional commits:** types are listed in `.commitlintrc.yml`; the header is at most 100 characters.
+- **Conventional commits:** types are listed in `CONTRIBUTING.md`; the header is at most 100 characters. Nothing checks this by itself.
 - **Pick the type by who notices the change.** `feat`, `fix` and `perf` belong in the user-facing `CHANGELOG.md`, which is edited by hand. Contributor-facing work is `chore`, `refactor`, `test`, `ci`, or `docs`.
 - **PR title:** use the conventional-commit form, because a squash merge turns it into the commit.
 - **Opening a PR:** say what it closes (`Closes #N`), a summary, screenshots for UI changes, how to test it by hand, and which checks you ran.

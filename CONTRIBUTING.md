@@ -20,7 +20,10 @@ make check-tauri   # lint and tests of the desktop app crate
 1. Keep one topic in one pull request.
 2. Run the checks for what you changed, and say in the pull request which ones ran.
 3. Change the docs in `site/src/content/docs` and the "Unreleased" part of `CHANGELOG.md` when users notice the change.
-4. Write commit headers like `fix: keep the window open while Claude works`, at most 100 characters. The types are in [.commitlintrc.yml](.commitlintrc.yml).
+4. Write commit headers like `fix: keep the window open while Claude works`, at most 100 characters. The type is one of these:
+
+   - for changes that users notice: `feat`, `fix`, `perf`
+   - for the rest: `docs`, `refactor`, `style`, `test`, `build`, `ci`, `chore`, `revert`
 
 Your change is published under the [MIT License](LICENSE).
 
