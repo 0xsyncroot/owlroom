@@ -257,10 +257,13 @@ function SendNow({ onSendNow }: { onSendNow: () => void }) {
 
 /** A message on its way: Claude has not taken it up yet. */
 export function WaitingMessage({
-  message: { from, text, files, images = 0, names, by, sender = null },
+  message: { from, text, files, images = 0, names, by, own, sender = null },
+  together = false,
   onSendNow = null,
 }: {
   message: OnItsWay;
+  /** Others write here too, so this person's own say so. */
+  together?: boolean;
   onSendNow?: (() => void) | null;
 }) {
   const { t } = useTranslation("chat");
@@ -273,7 +276,9 @@ export function WaitingMessage({
       </div>
     );
   }
-  const name = by === undefined ? null : nameOf({ sender });
+  const others = by === undefined || own ? null : nameOf({ sender });
+  const isOwn = own || (by !== undefined && others === null);
+  const name = isOwn && together ? t("you_label") : others;
   return (
     <div
       className={styles.prompt}

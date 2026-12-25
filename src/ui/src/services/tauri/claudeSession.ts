@@ -277,6 +277,11 @@ export function getCoworkIdentity(): Promise<CoworkIdentity | null> {
   return invoke("get_cowork_identity");
 }
 
-export function setCoworkIdentity(name: string, role: string): Promise<CoworkIdentity | null> {
-  return invoke("set_cowork_identity", { name, role });
+/** Without an `emoji` the one from before stays. */
+export function setCoworkIdentity(
+  name: string,
+  role: string,
+  emoji?: string,
+): Promise<CoworkIdentity | null> {
+  return invoke("set_cowork_identity", { name, role, emoji });
 }

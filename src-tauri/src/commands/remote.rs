@@ -2,6 +2,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use owlroom::db::Database;
+use owlroom::model::Person;
 
 use crate::remote::{DiscoveredServer, RemoteConnectionInfo, RemoteConnectionManager};
 use crate::state::AppState;
@@ -31,10 +32,10 @@ fn connection_info(c: owlroom::model::RemoteConnection) -> RemoteConnectionInfo 
     }
 }
 
-/// The name and role a paired machine shows for this person.
-fn cowork_identity(state: &AppState) -> Result<super::claude_session::CoworkIdentity, String> {
+/// What a paired machine shows for this person.
+fn cowork_identity(state: &AppState) -> Result<Person, String> {
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    super::claude_session::CoworkIdentity::read(&db)
+    super::claude_session::CoworkIdentity::read(&db).map(|me| me.person())
 }
 
 #[tauri::command]
@@ -124,12 +125,12 @@ pub async fn pair_with_server(
     let auth = match &known {
         Some(known) => {
             transport
-                .authenticate_pairing_again(known, &pairing_token, &me.name, &me.role)
+                .authenticate_pairing_again(known, &pairing_token, &me)
                 .await?
         }
         None => {
             transport
-                .authenticate_pairing_as(&pairing_token, &me.name, &me.role)
+                .authenticate_pairing_as(&pairing_token, &me)
                 .await?
         }
     };
@@ -221,7 +222,7 @@ pub async fn connect_remote(
     // The name and role may have changed since the pairing.
     let me = cowork_identity(&state)?;
     let auth = transport
-        .authenticate_session_as(session_token, &me.name, &me.role)
+        .authenticate_session_as(session_token, &me)
         .await?;
 
     let info = RemoteConnectionInfo {

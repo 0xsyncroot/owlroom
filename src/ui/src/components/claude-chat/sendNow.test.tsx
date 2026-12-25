@@ -160,7 +160,8 @@ it("shows at once what somebody else sends, and who it is", async () => {
   expect(shown).toEqual([
     "Mai - BAUse the other tableWaiting for Claude",
     expect.stringMatching(/^Binh.*plan\.md.*2 images.*Waiting for Claude$/),
-    "Mine from elsewhereWaiting for Claude",
+    // Beside the ones of others.
+    "YouMine from elsewhereWaiting for Claude",
   ]);
   // Claude does not have them yet, so there is nothing to stop a turn for.
   expect(button("Send now")).toHaveLength(0);
@@ -168,6 +169,17 @@ it("shows at once what somebody else sends, and who it is", async () => {
   const queued = [{ text: "Use the other table", from: null, by: "c7", sender: coming[0].sender }];
   await change({ queued });
   expect(box.querySelector("[data-pending]")?.textContent).toBe("Mai - BAUse the other tableSend now");
+});
+
+it("doesn't name the only person there is", async () => {
+  const sender = { name: "Mai", role: "BA", color: 1 };
+  const mine = { by: "local", text: "Go on", images: 0, files: [], sender: null };
+  await show(true, { coming: [mine], queued: [{ text: "Typed", from: null, by: "local", sender: null }] });
+  const shown = () => [...box.querySelectorAll("[data-pending]")].map((b) => b.textContent);
+  expect(shown()).toEqual(["TypedSend now", "Go onWaiting for Claude"]);
+  // Somebody who typed in the terminal is known too.
+  await change({ coming: [mine], queued: [{ text: "Typed", from: null, by: "c7", sender }] });
+  expect(shown()).toEqual(["Mai - BATypedSend now", "YouGo onWaiting for Claude"]);
 });
 
 it("lets everybody write while it waits for one person", async () => {

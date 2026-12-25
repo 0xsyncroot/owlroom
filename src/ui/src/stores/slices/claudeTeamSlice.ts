@@ -52,6 +52,9 @@ export interface ClaudeTeamSlice {
   /** By connection id, or `THIS_MACHINE`. Missing while a machine hasn't
    *  told, or can't. */
   claudeTeams: Record<string, TeamMember[]>;
+  /** What stands for people instead of their initials, by `personKey`. Kept
+   *  while nobody follows a team: their dots are in many places. */
+  personEmojis: Record<string, string>;
   claudeOverviews: Record<string, ClaudeOverview>;
   /** A place in a conversation somebody wants to see. The chat of that
    *  session goes there and clears it. */
@@ -97,8 +100,30 @@ function withKey<T>(record: Record<string, T>, key: string, value: T | null): Re
   return next;
 }
 
+/** A person wherever only their name and colour are known. */
+export function personKey(name: string, color: number | null | undefined): string {
+  return `${color ?? ""} ${name}`;
+}
+
+/** The same object while nothing changed. */
+function withEmojis(
+  before: Record<string, string>,
+  members: TeamMember[] | null,
+): Record<string, string> {
+  let next = before;
+  for (const { name, color, emoji } of members ?? []) {
+    const key = personKey(name, color);
+    if (emoji === next[key]) continue;
+    if (next === before) next = { ...before };
+    if (emoji) next[key] = emoji;
+    else delete next[key];
+  }
+  return next;
+}
+
 export const createClaudeTeamSlice: StateCreator<AppState, [], [], ClaudeTeamSlice> = (set) => ({
   claudeTeams: {},
+  personEmojis: {},
   claudeOverviews: {},
   claudePlaceAsked: null,
   claudeActivityViews: {},
@@ -108,7 +133,10 @@ export const createClaudeTeamSlice: StateCreator<AppState, [], [], ClaudeTeamSli
   leadDraft: NEW_LEAD_DRAFT,
 
   setClaudeTeam: (connectionId, members) =>
-    set((s) => ({ claudeTeams: withKey(s.claudeTeams, connectionId ?? THIS_MACHINE, members) })),
+    set((s) => ({
+      claudeTeams: withKey(s.claudeTeams, connectionId ?? THIS_MACHINE, members),
+      personEmojis: withEmojis(s.personEmojis, members),
+    })),
   setClaudeOverview: (sessionId, overview) =>
     set((s) => ({ claudeOverviews: withKey(s.claudeOverviews, sessionId, overview) })),
   askForClaudePlace: (claudePlaceAsked) => set({ claudePlaceAsked }),

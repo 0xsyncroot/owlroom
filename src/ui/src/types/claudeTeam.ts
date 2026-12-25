@@ -12,6 +12,8 @@ export interface TeamMember {
   role: string;
   /** Which `--person-…` colour. Null when the machine gives none. */
   color: number | null;
+  /** Stands for them instead of their initials. */
+  emoji?: string;
   is_host: boolean;
   is_you: boolean;
   /** They joined and aren't connected now. Missing from older machines, which
@@ -19,6 +21,14 @@ export interface TeamMember {
   is_away?: boolean;
   /** Empty: connected, but not in a session. */
   sessions: TeamPlace[];
+}
+
+/** What somebody is called where they work with others. */
+export interface Person {
+  name: string;
+  role: string;
+  /** Empty: their initials stand for them. */
+  emoji: string;
 }
 
 /** Payload of the `claude-team` event: always the whole list. */

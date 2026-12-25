@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { ActivityPage } from "../../types/claudeActivity";
 import type { ClaudeOverview } from "../../types/claudeOverview";
-import type { TeamMember } from "../../types/claudeTeam";
+import type { Person, TeamMember } from "../../types/claudeTeam";
 import { sendRemoteCommand } from "./remote";
 import { viaSession } from "./remoteRouting";
 
@@ -12,6 +12,12 @@ export async function listTeam(connectionId: string | null): Promise<TeamMember[
     ? ((await sendRemoteCommand(connectionId, "list_team", {})) as TeamMember[] | null)
     : await invoke<TeamMember[] | null>("list_team");
   return team ?? [];
+}
+
+/** Call somebody on this machine so for everybody, until they change it
+ *  themselves. Without a name they have their own again. */
+export function renameTeamMember(id: string, person: Person): Promise<Person> {
+  return invoke("rename_team_member", { id, person });
 }
 
 /** Entries `listClaudeActivity` returns at most. */

@@ -7,7 +7,7 @@ use crate::claude_sessions::lead;
 use crate::claude_sessions::sharing::Scope;
 use crate::claude_sessions::tagging::By;
 use crate::claude_sessions::team::Personal;
-use crate::model::{ChatSession, SessionStatus};
+use crate::model::{ChatSession, Person, SessionStatus};
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
@@ -465,6 +465,74 @@ async fn two_people_never_have_one_name() {
     let long = "x".repeat(1_000_001);
     let refused = sessions.send_prompt(&id, &long, join("c4", "a")).await;
     assert!(refused.unwrap_err().contains("too long"));
+}
+
+/// Nobody has to connect again for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn somebody_with_a_new_name_is_still_the_same_person() {
+    let (rig, id) = rig_with("", |_| {});
+    let sessions = &rig.sessions;
+    let one = |id: &str, pairing: &str, name: &str| {
+        Viewer::new(id, name, "").paired_as(pairing.to_string())
+    };
+    let vdi = sessions.viewer_joined(one("c1", "a", "vdi-7"));
+    let mai = sessions.viewer_joined(one("c2", "b", "Mai"));
+    let (out, _terminal) = out_channel();
+    let opened = sessions.open(&id, vdi.clone(), 100, 30, out).await;
+    opened.unwrap();
+    let _host_in = enter(&rig, &id, LOCAL_VIEWER).await;
+    let pty_id = sessions.get(&id).unwrap().pty_id;
+    let mut team = sessions.team_events();
+    let says = |text: &str| {
+        sessions.mentions(&id, pty_id, text, By::Claude, None, Moment::now());
+    };
+    says("Which database, @vdi-7? And @Mai?");
+    assert_eq!(sessions.tags_waiting_for(&mai).len(), 1);
+
+    let given = Person::new("Mai", "BA").with_emoji("🦊");
+    let shown = sessions.person_renamed("a", &given).unwrap();
+    let expected = Person::new("Mai 2", "BA").with_emoji("🦊");
+    assert_eq!(shown, expected, "there is a Mai already");
+    let listed = |id: &str| {
+        let team = sessions.list_team(&mai).into_iter();
+        team.into_iter().find(|one| one.id == id).unwrap()
+    };
+    let now = listed("c1");
+    assert_eq!((&*now.name, now.emoji.as_deref()), ("Mai 2", Some("🦊")));
+    assert_eq!(now.color, vdi.color, "they keep their colour");
+    let session = sessions.get(&id).unwrap();
+    let inside = session.viewers.iter().find(|one| one.id == "c1").unwrap();
+    assert_eq!((&*inside.name, &*inside.role), ("Mai 2", "BA"));
+    let asked: Vec<&str> = session.waiting_for.iter().map(|one| &*one.name).collect();
+    assert_eq!(asked, ["Mai 2", "Mai"]);
+
+    // The connection goes on with the name it began with.
+    assert_eq!(sessions.colored(vdi.clone()).name, "Mai 2");
+    while team.try_recv().is_ok() {}
+    says("@Mai 2, are you there?");
+    assert!(told(&rig, &mut team, TAGGED, &vdi).is_some());
+
+    // Whoever is away is told under the new name what came under the old one.
+    sessions.viewer_left("c2");
+    says("@Mai and you?");
+    let id_of_mai = sessions.list_team(&Viewer::new(LOCAL_VIEWER, "", ""));
+    let id_of_mai = id_of_mai.into_iter().find(|one| one.name == "Mai");
+    let pairing = sessions.pairing_of(&id_of_mai.unwrap().id).unwrap();
+    assert_eq!(pairing, "b");
+    sessions.person_renamed("b", &Person::new("Bach", "SA"));
+    let bach = sessions.viewer_joined(one("c3", "b", "Bach"));
+    assert_eq!((&*bach.name, bach.color), ("Bach", mai.color));
+    assert!(!sessions.tags_waiting_for(&bach).is_empty());
+    assert_eq!(sessions.pairing_of("nobody"), None);
+    assert_eq!(sessions.person_renamed("nobody", &given), None);
+
+    // An empty name changes nothing, and taking the emoji back shows too.
+    let shown = sessions
+        .person_renamed("a", &Person::new("", "BA"))
+        .unwrap();
+    assert_eq!(shown, Person::new("Mai 2", "BA"));
+    assert_eq!(listed("c1").emoji, None);
+    sessions.stop_all().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

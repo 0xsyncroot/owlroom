@@ -288,7 +288,7 @@ describe("session list", () => {
   it("shows the newest prompt of a Claude session unless it waits, and takes its new name", async () => {
     const thuy = { id: 1, at_ms: 0, name: "Mai", role: "BA", preview: "Thêm ô tìm kiếm" };
     useAppStore.setState((s) => ({
-      coworkIdentity: { name: "Minh", role: "", machine_name: "PC" },
+      coworkIdentity: { name: "Minh", role: "", emoji: "", machine_name: "PC" },
       claudeSessions: {
         c1: makeClaude("c1", "c", { last_prompt: thuy }),
         c2: makeClaude("c2", "c", { last_prompt: { ...thuy, name: "Minh", role: "" } }),
@@ -367,7 +367,7 @@ describe("session list", () => {
       sessionsByWorkspace: {},
       agentQuestions: {},
       planApprovals: {},
-      coworkIdentity: { name: "Long", role: "", machine_name: "pc" },
+      coworkIdentity: { name: "Long", role: "", emoji: "", machine_name: "pc" },
     });
     const root = await renderOverview();
     const card = () => button(root, /ws-quiet/)?.textContent;

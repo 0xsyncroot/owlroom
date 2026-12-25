@@ -6,27 +6,31 @@ use owlroom::claude_sessions::chat::{AskAnswer, CHAT_EVENT, ChatPage, OlderEntri
 use owlroom::claude_sessions::notes::{InstructionFile, Instructions, Notes, Whose};
 use owlroom::claude_sessions::overview::Overview;
 use owlroom::claude_sessions::{
-    ClaudeSessions, LOCAL_VIEWER, LiveSession, NOT_FOUND, OpenReply, PtyOut, Viewer,
+    ClaudeSessions, LOCAL_VIEWER, LiveSession, NOT_FOUND, OpenReply, PtyOut, Viewer, clean_emoji,
     clean_identity, out_channel,
 };
 use owlroom::db::Database;
-use owlroom::model::{ChatSession, ClaudeSessionPrompt};
+use owlroom::model::{ChatSession, ClaudeSessionPrompt, Person};
 use serde::Serialize;
 use serde_json::json;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::claude_host::CLAUDE_SESSION_CHANGED;
 use crate::pty_frame::{OnOutput, sink_for};
+use crate::remote::RemoteConnectionManager;
 use crate::state::AppState;
 
 const NAME_SETTING: &str = "cowork_name";
 const ROLE_SETTING: &str = "cowork_role";
+const EMOJI_SETTING: &str = "cowork_emoji";
 
 /// How this person shows up on machines they work with.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CoworkIdentity {
     pub name: String,
     pub role: String,
+    /// Empty: their initials stand for them.
+    pub emoji: String,
     pub machine_name: String,
 }
 
@@ -37,6 +41,8 @@ impl CoworkIdentity {
                 .map(|value| clean_identity(&value.unwrap_or_default()))
                 .map_err(|e| e.to_string())
         };
+        let emoji = db.get_app_setting(EMOJI_SETTING);
+        let emoji = emoji.map_err(|e| e.to_string())?.unwrap_or_default();
         let machine_name = machine_name();
         let name = match setting(NAME_SETTING)? {
             name if name.is_empty() => machine_name.clone(),
@@ -45,17 +51,27 @@ impl CoworkIdentity {
         Ok(Self {
             name,
             role: setting(ROLE_SETTING)?,
+            emoji: clean_emoji(&emoji),
             machine_name,
         })
     }
 
-    /// An empty name goes back to the machine's name.
-    fn save(db: &Database, name: &str, role: &str) -> Result<Self, String> {
-        for (key, value) in [(NAME_SETTING, name), (ROLE_SETTING, role)] {
-            db.set_app_setting(key, &clean_identity(value))
-                .map_err(|e| e.to_string())?;
+    /// An empty name goes back to the machine's name. Without an `emoji` the
+    /// one before stays.
+    fn save(db: &Database, name: &str, role: &str, emoji: Option<&str>) -> Result<Self, String> {
+        let mut values = vec![
+            (NAME_SETTING, clean_identity(name)),
+            (ROLE_SETTING, clean_identity(role)),
+        ];
+        values.extend(emoji.map(|emoji| (EMOJI_SETTING, clean_emoji(emoji))));
+        for (key, value) in values {
+            db.set_app_setting(key, &value).map_err(|e| e.to_string())?;
         }
         Self::read(db)
+    }
+
+    pub(crate) fn person(&self) -> Person {
+        Person::new(&self.name, &self.role).with_emoji(&self.emoji)
     }
 }
 
@@ -66,8 +82,8 @@ pub(crate) fn machine_name() -> String {
 /// The person at this machine.
 pub(crate) fn local_viewer(state: &AppState) -> Viewer {
     let me = open_db(state).and_then(|db| CoworkIdentity::read(&db));
-    let (name, role) = me.map_or_else(|_| (machine_name(), String::new()), |me| (me.name, me.role));
-    let me = Viewer::new(LOCAL_VIEWER, &name, &role);
+    let me = me.map_or_else(|_| Person::new(machine_name(), ""), |me| me.person());
+    let me = Viewer::new(LOCAL_VIEWER, &me.name, &me.role).with_emoji(&me.emoji);
     state.claude_sessions.person_here(me)
 }
 
@@ -420,10 +436,13 @@ pub async fn get_cowork_identity(state: State<'_, AppState>) -> Result<CoworkIde
 pub async fn set_cowork_identity(
     name: String,
     role: String,
+    emoji: Option<String>,
     state: State<'_, AppState>,
+    remotes: State<'_, RemoteConnectionManager>,
 ) -> Result<CoworkIdentity, String> {
-    let me = CoworkIdentity::save(&open_db(&state)?, &name, &role)?;
+    let me = CoworkIdentity::save(&open_db(&state)?, &name, &role, emoji.as_deref())?;
     local_viewer(&state); // tells the others
+    remotes.introduce(&me.person()).await;
     Ok(me)
 }
 
@@ -437,10 +456,14 @@ mod tests {
         let me = CoworkIdentity::read(&db).unwrap();
         assert_eq!((me.name.as_str(), me.role.as_str()), (&*machine_name(), ""));
 
-        let me = CoworkIdentity::save(&db, "  Mai\n Anh ", "QA").unwrap();
+        let me = CoworkIdentity::save(&db, "  Mai\n Anh ", "QA", Some("🦊")).unwrap();
         assert_eq!((me.name.as_str(), me.role.as_str()), ("Mai  Anh", "QA"));
+        assert_eq!(me.emoji, "🦊");
 
-        let me = CoworkIdentity::save(&db, " ", "QA").unwrap();
+        let me = CoworkIdentity::save(&db, " ", "QA", None).unwrap();
         assert_eq!(me.name, machine_name());
+        assert_eq!(me.emoji, "🦊", "the form for a new machine has none");
+        let me = CoworkIdentity::save(&db, "Mai", "", Some("Mai")).unwrap();
+        assert_eq!(me.emoji, "");
     }
 }

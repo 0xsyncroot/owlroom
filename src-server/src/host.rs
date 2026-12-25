@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use owlroom::claude_sessions::team::Personal;
 use owlroom::claude_sessions::{OutSink, Viewer};
+use owlroom::model::Person;
 use owlroom::rpc::RpcError;
 use tokio::sync::broadcast;
 
@@ -78,6 +79,12 @@ pub trait RpcHost: Send + Sync + 'static {
 
     /// Whoever came through this pairing disconnected on purpose.
     fn person_left(&self, _pairing: &str) {}
+
+    /// Whoever came through this pairing is called so from now on. Returns
+    /// what the others see.
+    fn person_renamed(&self, _pairing: &str, _now: &Person) -> Option<Person> {
+        None
+    }
 
     /// The server begins: these joined earlier and may come back, each with
     /// the time (RFC 3339) they were seen last.
@@ -166,6 +173,10 @@ impl RpcHost for StandaloneHost {
 
     fn expect_people(&self, people: Vec<(Viewer, String)>) {
         self.state.claude.sessions().expect_people(people);
+    }
+
+    fn person_renamed(&self, pairing: &str, now: &Person) -> Option<Person> {
+        self.state.claude.sessions().person_renamed(pairing, now)
     }
 
     fn room_closed(&self) {

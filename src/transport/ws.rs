@@ -10,6 +10,7 @@ use tokio::sync::{Mutex, broadcast, oneshot, watch};
 use tokio_tungstenite::tungstenite::Message;
 
 use super::{ServerEvent, Transport};
+use crate::model::Person;
 
 /// Deadlines that keep a silently broken link from looking connected.
 #[derive(Debug, Clone, Copy)]
@@ -71,6 +72,16 @@ impl Drop for WebSocketTransport {
 pub struct ConnectionResult {
     pub transport: WebSocketTransport,
     pub cert_fingerprint: String,
+}
+
+/// `params`, and who it is.
+fn introduced(mut params: serde_json::Value, me: &Person) -> serde_json::Value {
+    params["client_name"] = me.name.as_str().into();
+    params["client_role"] = me.role.as_str().into();
+    if !me.emoji.is_empty() {
+        params["client_emoji"] = me.emoji.as_str().into();
+    }
+    params
 }
 
 impl WebSocketTransport {
@@ -250,15 +261,10 @@ impl WebSocketTransport {
     pub async fn authenticate_pairing_as(
         &self,
         pairing_token: &str,
-        name: &str,
-        role: &str,
+        me: &Person,
     ) -> Result<AuthResult, String> {
-        self.authenticate(serde_json::json!({
-            "pairing_token": pairing_token,
-            "client_name": name,
-            "client_role": role,
-        }))
-        .await
+        let token = serde_json::json!({ "pairing_token": pairing_token });
+        self.authenticate(introduced(token, me)).await
     }
 
     /// [`Self::authenticate_pairing_as`] for somebody who was paired before.
@@ -268,16 +274,13 @@ impl WebSocketTransport {
         &self,
         session_token: &str,
         pairing_token: &str,
-        name: &str,
-        role: &str,
+        me: &Person,
     ) -> Result<AuthResult, String> {
-        self.authenticate(serde_json::json!({
+        let tokens = serde_json::json!({
             "session_token": session_token,
             "pairing_token": pairing_token,
-            "client_name": name,
-            "client_role": role,
-        }))
-        .await
+        });
+        self.authenticate(introduced(tokens, me)).await
     }
 
     /// Authenticate with a saved session token.
@@ -287,19 +290,14 @@ impl WebSocketTransport {
     }
 
     /// [`Self::authenticate_session`], and tell the server the person's
-    /// current name and role. Older servers ignore both.
+    /// current name, role and emoji. Older servers ignore them.
     pub async fn authenticate_session_as(
         &self,
         session_token: &str,
-        name: &str,
-        role: &str,
+        me: &Person,
     ) -> Result<AuthResult, String> {
-        self.authenticate(serde_json::json!({
-            "session_token": session_token,
-            "client_name": name,
-            "client_role": role,
-        }))
-        .await
+        let token = serde_json::json!({ "session_token": session_token });
+        self.authenticate(introduced(token, me)).await
     }
 
     async fn authenticate(&self, params: serde_json::Value) -> Result<AuthResult, String> {

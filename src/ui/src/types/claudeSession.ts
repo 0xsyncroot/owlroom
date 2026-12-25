@@ -7,6 +7,8 @@ export interface SessionViewer {
   role: string;
   /** Which `--person-…` colour; an older host gives none. */
   color?: number | null;
+  /** Stands for them instead of their initials. */
+  emoji?: string;
 }
 
 /** Viewer id of the window on the machine that runs the session. */
@@ -160,6 +162,8 @@ export type ClaudeSessionEnd =
 export interface CoworkIdentity {
   name: string;
   role: string;
+  /** Empty: their initials stand for them. */
+  emoji: string;
   /** The name used while none is saved. */
   machine_name: string;
 }

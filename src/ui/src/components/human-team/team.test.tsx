@@ -94,7 +94,10 @@ describe("HumanTeam", () => {
       "Prices",
       "MMinh - DevYou",
     ]);
-    expect(container.querySelectorAll("button")).toHaveLength(3);
+    // Their sessions, and the names: this is the machine that is shared.
+    const buttons = [...container.querySelectorAll("button")];
+    const edits = buttons.filter((button) => button.title === "Change name and emoji");
+    expect([buttons.length, edits.length]).toEqual([6, 3]);
   });
 
   it("keeps those who are away, after everybody else", async () => {

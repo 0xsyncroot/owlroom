@@ -68,6 +68,26 @@ impl Room {
         self.away.retain(|one| one.viewer.pairing() != pairing);
     }
 
+    /// They are called `now`, and were known as `persons`.
+    pub(super) fn renamed(&mut self, persons: &[String], now: &Viewer) {
+        for one in &mut self.away {
+            if one.viewer.is_same_guest(now) {
+                one.viewer.look_like(now);
+            }
+        }
+        for tag in &mut self.tags {
+            if persons.contains(&tag.person) {
+                tag.person = now.person();
+            }
+        }
+    }
+
+    /// Whoever isn't here and came through this pairing.
+    pub(super) fn away_as(&self, pairing: &str) -> Option<&Viewer> {
+        let mut away = self.away.iter().map(|one| &one.viewer);
+        away.find(|viewer| viewer.pairing() == pairing)
+    }
+
     fn forget(&mut self, pairing: &str) {
         self.is_back(pairing);
         let is_theirs = |tag: &Tag| {

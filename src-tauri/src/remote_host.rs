@@ -19,6 +19,7 @@ use tokio::sync::broadcast;
 use owlroom::claude_sessions::team::Personal;
 use owlroom::claude_sessions::{OutSink, Viewer};
 use owlroom::db::Database;
+use owlroom::model::Person;
 use owlroom::rpc::RpcError;
 use owlroom_server::RpcHost;
 
@@ -374,6 +375,10 @@ impl RpcHost for TauriRpcHost {
 
     fn expect_people(&self, people: Vec<(Viewer, String)>) {
         self.state().claude_sessions.expect_people(people);
+    }
+
+    fn person_renamed(&self, pairing: &str, now: &Person) -> Option<Person> {
+        self.state().claude_sessions.person_renamed(pairing, now)
     }
 
     fn room_closed(&self) {

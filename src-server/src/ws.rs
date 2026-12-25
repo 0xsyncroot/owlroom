@@ -13,6 +13,7 @@ use owlroom::claude_sessions::team::Personal;
 use owlroom::claude_sessions::{OutSink, Viewer, out_channel};
 use owlroom::env_provider::EnvCache;
 use owlroom::env_provider::types::EnvMap;
+use owlroom::model::Person;
 use owlroom::plugin_runtime::PluginRegistry;
 use owlroom::transport::MAX_REQUEST_BYTES;
 use owlroom::transport::heard::{Heard, Listening};
@@ -386,12 +387,13 @@ async fn establish(
 
         let given = |key: &str| params.get(key).and_then(|value| value.as_str());
         let (given_name, given_role) = (given("client_name"), given("client_role"));
+        let given_emoji = given("client_emoji");
 
         // Try session token first, then pairing token.
         if let Some(session_token) = params.get("session_token").and_then(|t| t.as_str()) {
             let mut cfg = ctx.config.lock().await;
             if cfg.validate_session(session_token)
-                && let Some((name, role)) = cfg.identify(session_token, given_name, given_role)
+                && let Some(who) = cfg.identify(session_token, given_name, given_role, given_emoji)
             {
                 ctx.saving.soon();
                 let server_name = cfg.server.name.clone();
@@ -408,7 +410,7 @@ async fn establish(
                     writer,
                     heard,
                     session_token: session_token.to_string(),
-                    viewer: viewer(session_token, &name, &role),
+                    viewer: viewer(session_token, &who),
                 });
             }
             drop(cfg);
@@ -420,7 +422,7 @@ async fn establish(
 
             let mut cfg = ctx.config.lock().await;
             if let Some(session_token) = cfg.pair_as(pairing_token, name, role)
-                && let Some((name, role)) = cfg.identify(&session_token, None, None)
+                && let Some(who) = cfg.identify(&session_token, None, None, given_emoji)
             {
                 ctx.saving.soon();
                 let server_name = cfg.server.name.clone();
@@ -439,7 +441,7 @@ async fn establish(
                     read,
                     writer,
                     heard,
-                    viewer: viewer(&session_token, &name, &role),
+                    viewer: viewer(&session_token, &who),
                     session_token,
                 });
             }
@@ -592,6 +594,26 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                 .await;
                 tracing::info!(target: "owlroom::ws", peer = %addr, "client revoked its session");
                 break;
+            }
+
+            // What the person there is called, from now on.
+            if request.get("method").and_then(|m| m.as_str()) == Some("set_my_identity") {
+                let id = request.get("id").cloned().unwrap_or_default();
+                let params = request.get("params").cloned().unwrap_or_default();
+                let now: Option<Person> = serde_json::from_value(params).ok();
+                let mut cfg = config.lock().await;
+                let now = now.and_then(|now| cfg.call_oneself(&session_token, &now));
+                drop(cfg);
+                let answer = match now {
+                    Some(now) => {
+                        saving.soon();
+                        let shown = host.person_renamed(&pairing_of(&session_token), &now);
+                        Ok(serde_json::json!(shown.unwrap_or(now)))
+                    }
+                    None => Err("Missing name".to_string()),
+                };
+                send_message(&writer, &handler::rpc_envelope(id, answer)).await;
+                continue;
             }
 
             // They stay paired, and nobody waits for them any more.

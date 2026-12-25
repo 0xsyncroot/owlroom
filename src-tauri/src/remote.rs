@@ -5,6 +5,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{RwLock, broadcast};
 
 use owlroom::claude_sessions::team::TAGGED_EVENT;
+use owlroom::model::Person;
 use owlroom::transport::Transport;
 use owlroom::transport::ws::WebSocketTransport;
 
@@ -30,6 +31,9 @@ pub struct RemoteConnection {
     pub transport: Arc<WebSocketTransport>,
     _event_task: tokio::task::JoinHandle<()>,
 }
+
+/// How long a machine that doesn't answer may hold up a new name.
+const INTRODUCE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Manages all active remote connections.
 pub struct RemoteConnectionManager {
@@ -106,6 +110,28 @@ impl RemoteConnectionManager {
         // remote would otherwise block connect/disconnect for every server.
         drop(connections);
         transport.send(request).await
+    }
+
+    /// Tell every machine what the person here is called now. An older one
+    /// hears it when they connect again.
+    pub async fn introduce(&self, me: &Person) {
+        let transports: Vec<_> = {
+            let connections = self.connections.read().await;
+            connections
+                .iter()
+                .map(|c| Arc::clone(&c.transport))
+                .collect()
+        };
+        let request = serde_json::json!({ "method": "set_my_identity", "params": me });
+        let tell = transports.iter().map(|transport| async {
+            let answer = transport.send(request.clone());
+            match tokio::time::timeout(INTRODUCE_TIMEOUT, answer).await {
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => tracing::warn!(target: "owlroom::remote", "new name not told: {e}"),
+                Err(_) => tracing::warn!(target: "owlroom::remote", "new name not told in time"),
+            }
+        });
+        futures_util::future::join_all(tell).await;
     }
 
     /// Like [`Self::send`], but unwraps the JSON-RPC envelope: returns the

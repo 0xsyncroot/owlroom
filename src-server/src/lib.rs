@@ -26,6 +26,7 @@ use crate::auth::ServerConfig;
 pub use crate::host::{RpcHost, StandaloneHost};
 pub use crate::liveness::Liveness;
 use crate::saving::Saving;
+use owlroom::model::Person;
 
 /// Revocation notices buffered per connection. A connection that lags
 /// re-checks its token against the config instead.
@@ -103,6 +104,7 @@ pub struct ServerHandle {
     pub server_name: String,
     pub bind: String,
     pub port: u16,
+    people: People,
     shutdown: tokio::sync::watch::Sender<bool>,
     task: tokio::task::JoinHandle<()>,
 }
@@ -112,6 +114,11 @@ impl ServerHandle {
     /// the mDNS advertisement. Idempotent.
     pub fn stop(&mut self) {
         let _ = self.shutdown.send(true);
+    }
+
+    /// For [`People::call`] without holding on to the server.
+    pub fn people(&self) -> People {
+        self.people.clone()
     }
 
     /// [`Self::stop`], then wait until the listener is closed and every
@@ -128,6 +135,29 @@ impl ServerHandle {
     /// listener error).
     pub async fn wait(self) {
         let _ = self.task.await;
+    }
+}
+
+/// The people who paired with a running server.
+#[derive(Clone)]
+pub struct People {
+    config: Arc<tokio::sync::Mutex<ServerConfig>>,
+    /// The last connection writes the list down and then lets go of it.
+    saving: std::sync::Weak<Saving>,
+    host: std::sync::Weak<dyn RpcHost>,
+}
+
+impl People {
+    /// The host calls whoever came through `pairing` so, until they change it
+    /// themselves. Without a name they have their own again.
+    pub async fn call(&self, pairing: &str, now: &Person) -> Result<Person, String> {
+        let gone = || "Sharing is off".to_string();
+        let (saving, host) = (self.saving.upgrade(), self.host.upgrade());
+        let (saving, host) = saving.zip(host).ok_or_else(gone)?;
+        let now = self.config.lock().await.call(pairing, now);
+        let now = now.ok_or("They are no longer paired with this machine")?;
+        saving.soon();
+        Ok(host.person_renamed(pairing, &now).unwrap_or(now))
     }
 }
 
@@ -212,11 +242,17 @@ pub async fn start_with(
     let passing: Vec<_> = passing
         .map(|source| tokio::spawn(outgoing::pass_on(source, events.clone())))
         .collect();
+    let saving = Arc::new(saving);
+    let people = People {
+        config: Arc::clone(&config),
+        saving: Arc::downgrade(&saving),
+        host: Arc::downgrade(&host),
+    };
     let ctx = ws::ConnectionContext {
         host,
         events,
         config,
-        saving: Arc::new(saving),
+        saving,
         revocations: tokio::sync::broadcast::channel(REVOCATION_CHANNEL_CAPACITY).0,
         shutdown: shutdown_rx.clone(),
         liveness,
@@ -281,6 +317,7 @@ pub async fn start_with(
         server_name,
         bind: options.bind,
         port,
+        people,
         shutdown: shutdown_tx,
         task,
     })

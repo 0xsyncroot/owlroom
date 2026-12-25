@@ -45,11 +45,16 @@ export function stillPending(
 export interface OnItsWay extends ClaudeQueued {
   /** Claude has it in its own queue and takes it after this turn. */
   inQueue: boolean;
+  /** Sent by this person. */
+  own?: boolean;
   files?: StoredAttachment[];
   /** What is known of the files of somebody else's. */
   images?: number;
   names?: string[];
 }
+
+const ownOf = (by: string | undefined, ownId: string | null) =>
+  by !== undefined && by === ownId ? { own: true } : {};
 
 /** Everything that is on its way to Claude, each message once: the session
  *  tells what waits in Claude's own queue and what people have sent, this
@@ -61,8 +66,14 @@ export function onTheWay(
   ownId: string | null = null,
 ): OnItsWay[] {
   const shown: OnItsWay[] = [
-    ...queued.map((q) => ({ ...q, inQueue: true })),
-    ...coming.map(({ files, ...c }) => ({ ...c, names: files, from: null, inQueue: false })),
+    ...queued.map((q) => ({ ...q, inQueue: true, ...ownOf(q.by, ownId) })),
+    ...coming.map(({ files, ...c }) => ({
+      ...c,
+      names: files,
+      from: null,
+      inQueue: false,
+      ...ownOf(c.by, ownId),
+    })),
   ];
   const left = shown.filter((q) => q.from === null);
   const fresh = pending.filter(({ text, files }) => {
@@ -75,6 +86,7 @@ export function onTheWay(
     const [ours] = left.splice(at, 1);
     delete ours.by;
     delete ours.sender;
+    ours.own = true;
     if (!ours.inQueue) {
       // The session has the beginning of a long one, and no files.
       delete ours.images;
@@ -85,5 +97,5 @@ export function onTheWay(
     if (files) Object.assign(ours, { text, files });
     return false;
   });
-  return [...shown, ...fresh.map(({ text, files }) => ({ text, from: null, files, inQueue: false }))];
+  return [...shown, ...fresh.map(({ text, files }) => ({ text, from: null, files, inQueue: false, own: true }))];
 }

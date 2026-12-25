@@ -941,17 +941,31 @@ impl Hub {
 
     /// Whoever sits here is called `me` from now on. Returns the sessions
     /// that show it.
-    pub(super) fn rename_local(&self, me: &Viewer) -> Vec<String> {
+    pub(super) fn renamed(&self, before: &[Viewer], now: &Viewer) -> Vec<String> {
         let mut renamed = Vec::new();
-        for (id, session) in &mut self.lock().sessions {
+        let state = &mut *self.lock();
+        let persons: Vec<String> = before.iter().map(Viewer::person).collect();
+        for person in state.tagged.values_mut().flatten() {
+            if persons.contains(person) {
+                *person = now.person();
+            }
+        }
+        for (id, session) in &mut state.sessions {
             let slots = session.slots.iter_mut().map(|s| &mut s.joined.viewer);
             let sender = session.last_send.iter_mut().map(|send| &mut send.viewer);
             let mut changed = false;
             for viewer in slots.chain(sender) {
-                if viewer.is_local() && viewer != me {
-                    viewer.name.clone_from(&me.name);
-                    viewer.role.clone_from(&me.role);
-                    viewer.color = me.color;
+                if viewer.is_same_guest(now) {
+                    let was = viewer.clone();
+                    viewer.look_like(now);
+                    changed |= *viewer != was;
+                }
+            }
+            for asked in &mut session.waiting_for {
+                let is_asked = |one: &Viewer| (&one.name, &one.role) == (&asked.name, &asked.role);
+                if before.iter().any(is_asked) {
+                    asked.name.clone_from(&now.name);
+                    asked.role.clone_from(&now.role);
                     changed = true;
                 }
             }

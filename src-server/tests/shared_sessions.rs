@@ -9,6 +9,7 @@ use std::time::Duration;
 use common::{Server, call, event, output_bytes, request, until};
 use futures_util::{SinkExt, StreamExt};
 use owlroom::claude_sessions::{OutSink, PtyOut, Viewer};
+use owlroom::model::Person;
 use owlroom::rpc::RpcError;
 use owlroom::transport::Transport;
 use owlroom::transport::ws::WebSocketTransport;
@@ -182,7 +183,8 @@ async fn the_next_server_expects_those_who_did_not_leave() {
     let config: owlroom_server::auth::ServerConfig = toml::from_str(&config).unwrap();
     let token = &config.sessions[1].token;
     // With the link of the invitation, as the same person.
-    let auth = client.authenticate_pairing_again(token, &server.pairing_token, "Hieu", "SA");
+    let hieu = Person::new("Hieu", "SA");
+    let auth = client.authenticate_pairing_again(token, &server.pairing_token, &hieu);
     assert_eq!(auth.await.unwrap().session_token, None);
     call(&client, "list_claude_sessions", json!({})).await;
     assert_eq!(host.viewers()[0].pairing(), pairings[1]);
@@ -221,7 +223,7 @@ async fn the_host_learns_who_the_other_person_is() {
     let new = server.connect().await;
     let name = format!("  Bach\n\u{1b}[31m\u{202e}{}", "x".repeat(300));
     let auth = new
-        .authenticate_pairing_as(&server.pairing_token, &name, "Dev\r\n")
+        .authenticate_pairing_as(&server.pairing_token, &Person::new(&name, "Dev\r\n"))
         .await
         .unwrap();
     let viewer = list(&new).await;
@@ -232,7 +234,9 @@ async fn the_host_learns_who_the_other_person_is() {
     // It takes a new name and role along when it reconnects.
     let token = auth.session_token.unwrap();
     let again = server.connect().await;
-    let auth = again.authenticate_session_as(&token, "Bách", "BA").await;
+    let auth = again
+        .authenticate_session_as(&token, &Person::new("Bách", "BA"))
+        .await;
     assert!(auth.unwrap().session_token.is_none());
     assert_eq!(person(&list(&again).await), ("Bách", "BA"));
     let later = server.connect().await;
@@ -246,6 +250,38 @@ async fn the_host_learns_who_the_other_person_is() {
     let (method, sender) = host.calls.lock().unwrap().last().cloned().unwrap();
     assert_eq!(method, "send_chat_message");
     assert_eq!(person(&sender), ("Bách", "BA"));
+}
+
+/// The host calls somebody otherwise, and it lasts.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_name_the_host_gives_stays_until_they_change_it() {
+    let host = FakeHost::new();
+    let server = Server::start(host.clone()).await;
+    let client = server.connect().await;
+    let me = Person::new("vdi-7", "");
+    let auth = client.authenticate_pairing_as(&server.pairing_token, &me);
+    let token = auth.await.unwrap().session_token.unwrap();
+    let seen = async |client: &WebSocketTransport| {
+        call(client, "list_claude_sessions", json!({})).await;
+        host.viewers().pop().unwrap()
+    };
+    let pairing = seen(&client).await.pairing().to_string();
+
+    let people = server.handle.people();
+    let given = Person::new("Mai", "BA").with_emoji("🦊");
+    assert_eq!(people.call(&pairing, &given).await.unwrap(), given);
+    assert!(people.call("nobody", &given).await.is_err());
+    let again = server.connect().await;
+    again.authenticate_session_as(&token, &me).await.unwrap();
+    let mai = seen(&again).await;
+    assert_eq!((&*mai.name, mai.emoji.as_deref()), ("Mai", Some("🦊")));
+
+    let own = Person::new("Bach", "SA");
+    call(&again, "set_my_identity", json!(own)).await;
+    let later = server.connect().await;
+    later.authenticate_session_as(&token, &own).await.unwrap();
+    let bach = seen(&later).await;
+    assert_eq!((&*bach.name, bach.emoji), ("Bach", None));
 }
 
 /// What a server from before roles reads, and what an old client sent.
@@ -288,10 +324,15 @@ async fn the_fields_of_older_versions_stay_as_they_were() {
     let t = t.unwrap().transport;
     t.authenticate_pairing("p", "n").await.unwrap();
     t.authenticate_session("t").await.unwrap();
-    let paired = t.authenticate_pairing_as("p", "n", "r").await.unwrap();
+    let paired = t
+        .authenticate_pairing_as("p", &Person::new("n", "r"))
+        .await
+        .unwrap();
     assert_eq!(paired.session_token.as_deref(), Some("t"));
     assert_eq!(paired.server_name, "old");
-    t.authenticate_session_as("t", "n", "r").await.unwrap();
+    t.authenticate_session_as("t", &Person::new("n", "r"))
+        .await
+        .unwrap();
     assert_eq!(
         old_server.await.unwrap(),
         [

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use common::{call, event, request, see};
 use owlroom::db::Database;
-use owlroom::model::Repository;
+use owlroom::model::{Person, Repository};
 use owlroom::transport::Transport;
 use owlroom::transport::ws::WebSocketTransport;
 use serde_json::{Value, json};
@@ -115,8 +115,9 @@ impl Machine {
     async fn join(&self, name: &str) -> WebSocketTransport {
         let client = WebSocketTransport::connect("127.0.0.1", self.port, None).await;
         let client = client.unwrap().transport;
-        let paired = client.authenticate_pairing_as(&self.token, name, "BA");
-        paired.await.unwrap();
+        let me = Person::new(name, "BA");
+        let paired = client.authenticate_pairing_as(&self.token, &me).await;
+        paired.unwrap();
         client
     }
 
@@ -390,13 +391,48 @@ async fn ten_people_write_at_once_and_all_see_it() {
 
 /// The app of somebody is closed when they are asked something.
 #[tokio::test(flavor = "multi_thread")]
+async fn a_new_name_shows_at_once_and_after_connecting_again() {
+    let machine = Machine::start().await;
+    let mai = machine.join("Mai").await;
+    let hieu = WebSocketTransport::connect("127.0.0.1", machine.port, None).await;
+    let hieu = hieu.unwrap().transport;
+    let me = Person::new("vdi-7", "");
+    let paired = hieu.authenticate_pairing_as(&machine.token, &me).await;
+    let token = paired.unwrap().session_token.unwrap();
+    let (_, session) = workspace(&mai, "names").await;
+    call(&hieu, "open_claude_session", of(&session)).await;
+    let mut events = mai.event_stream();
+
+    let now = json!({"name": " Hieu\n", "role": "SA", "emoji": "🦊"});
+    let shown = call(&hieu, "set_my_identity", now.clone()).await;
+    assert_eq!(shown, json!({"name": "Hieu", "role": "SA", "emoji": "🦊"}));
+    let is_told = |members: &Value| {
+        let mut members = members.as_array().unwrap().iter();
+        members.any(|one| one["name"] == "Hieu" && one["role"] == "SA" && one["emoji"] == "🦊")
+    };
+    event(&mut events, |e| {
+        e.event == "claude-team" && is_told(&e.payload["members"])
+    })
+    .await;
+    assert!(request(&hieu, "set_my_identity", json!([])).await.is_err());
+
+    // An app that says less than it did changes nothing.
+    hieu.close().await.unwrap();
+    let back = WebSocketTransport::connect("127.0.0.1", machine.port, None).await;
+    let back = back.unwrap().transport;
+    back.authenticate_session(&token).await.unwrap();
+    assert!(is_told(&call(&back, "list_team", json!({})).await));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn whoever_was_away_learns_who_tagged_them() {
     let machine = Machine::start().await;
     let mai = machine.join("Mai").await;
     let hieu = WebSocketTransport::connect("127.0.0.1", machine.port, None).await;
     let hieu = hieu.unwrap().transport;
-    let paired = hieu.authenticate_pairing_as(&machine.token, "Hieu", "SA");
-    let token = paired.await.unwrap().session_token.unwrap();
+    let me = Person::new("Hieu", "SA");
+    let paired = hieu.authenticate_pairing_as(&machine.token, &me).await;
+    let token = paired.unwrap().session_token.unwrap();
     let (_, session) = workspace(&mai, "tags").await;
     for client in [&mai, &hieu] {
         call(client, "open_claude_session", of(&session)).await;

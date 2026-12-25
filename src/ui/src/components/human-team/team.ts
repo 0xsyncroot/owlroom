@@ -26,6 +26,7 @@ export function teamFromSessions(
           name: viewer.name,
           role: viewer.role,
           color: viewer.color ?? null,
+          emoji: viewer.emoji,
           is_host: viewer.id === LOCAL_VIEWER,
           is_you: viewer.id === ownId,
           sessions: [],

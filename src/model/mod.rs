@@ -25,6 +25,7 @@ pub mod factory_review_loop;
 pub mod factory_status;
 mod metric_detail;
 mod metrics;
+mod person;
 mod pinned_prompt;
 mod remote_connection;
 mod repository;
@@ -86,6 +87,7 @@ pub use metrics::{
     AgentCommit, AgentSession, AnalyticsMetrics, DashboardMetrics, DeletedWorkspaceSummary,
     HeatmapCell, RepoLeaderRow, SessionDot, WorkspaceMetrics,
 };
+pub use person::Person;
 pub use pinned_prompt::{PinnedPrompt, PinnedPromptLaunch};
 pub use remote_connection::RemoteConnection;
 pub use repository::Repository;

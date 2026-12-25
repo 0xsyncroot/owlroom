@@ -177,6 +177,7 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         | "fork_claude_session"
         | "get_cowork_identity"
         | "set_cowork_identity"
+        | "rename_team_member"
         | "set_workspace_shared"
         | "set_project_shared"
         | "list_shared_workspaces"

@@ -14,7 +14,7 @@ import { useAppStore } from "../../stores/useAppStore";
 import { LOCAL_VIEWER } from "../../types/claudeSession";
 import { Button, Icon, LoadingLabel, Mascot, WorkingSign } from "../ui";
 import { claudeNeedsYou, claudeStatusState } from "../claude-session/claudeStatus";
-import { anyPersonLabel, ownViewerId } from "../claude-session/people";
+import { anyPersonLabel, ownViewerId, personLabel } from "../claude-session/people";
 import { useClaudePlace } from "../activity/useClaudePlace";
 import { useSettled } from "../claude-session/useSettled";
 import { useWorkspaceFileOpener } from "../chat/useWorkspaceFileOpener";
@@ -58,6 +58,11 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
     return entry ? ownViewerId(s, entry) : null;
   });
   const waiting = useMemo(() => onTheWay(pending, queued, coming, ownId), [pending, queued, coming, ownId]);
+  const together =
+    !!session &&
+    (session.connectionId !== null ||
+      session.viewers.length > 1 ||
+      waiting.some((m) => !m.own && !!m.sender));
   // One press is for all of them.
   const lastInQueue = waiting.findLastIndex((m) => m.inQueue && m.from === null);
   const [group] = useState(turnGrouper);
@@ -196,6 +201,7 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
                 <WaitingMessage
                   key={i}
                   message={message}
+                  together={together}
                   onSendNow={i === lastInQueue && working ? onSendNow : null}
                 />
               ))}
@@ -273,6 +279,13 @@ function useNameOf(sessionId: string): ChatSurface["nameOf"] {
   );
   const ownName = useAppStore((s) => s.coworkIdentity?.name || s.coworkIdentity?.machine_name);
   const ownRole = useAppStore((s) => s.coworkIdentity?.role ?? "");
+  // The host may call this person otherwise, or somebody else had the name.
+  const nameThere = useAppStore((s) => {
+    const session = selectClaudeSession(sessionId)(s);
+    const ownId = session && ownViewerId(s, session);
+    const me = ownId && session.viewers.find((viewer) => viewer.id === ownId);
+    return me ? personLabel(me) : null;
+  });
   const hostLabel = useAppStore((s) => {
     if (!connectionId) return null;
     const host = selectClaudeSession(sessionId)(s)?.viewers.find((v) => v.id === LOCAL_VIEWER);
@@ -287,8 +300,9 @@ function useNameOf(sessionId: string): ChatSurface["nameOf"] {
       if (!sender.name.trim()) return t("claude_chat_another_session");
       const role = sender.role ?? "";
       if (connectionId && sender.name === ownName && role === ownRole) return null;
-      return anyPersonLabel(t, { name: sender.name, role });
+      const label = anyPersonLabel(t, { name: sender.name, role });
+      return connectionId && label === nameThere ? null : label;
     },
-    [connectionId, hostLabel, ownName, ownRole, t],
+    [connectionId, hostLabel, nameThere, ownName, ownRole, t],
   );
 }

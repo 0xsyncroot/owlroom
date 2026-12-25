@@ -19,6 +19,19 @@
   font-size: 10px;
 }
 
+/* The colour stays around it. */
+.dot[data-emoji] {
+  background: color-mix(in srgb, var(--person) 30%, transparent);
+  box-shadow: inset 0 0 0 1px var(--person);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dot[data-emoji][data-size="16"] {
+  font-size: 10px;
+}
+
 /* The second person of a colour. */
 .dot[data-ring] {
   outline: 1px solid var(--person);

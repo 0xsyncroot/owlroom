@@ -7,6 +7,7 @@ import { anyPersonLabel } from "../claude-session/people";
 import { OverviewRow, OverviewSection, useFew } from "../right-sidebar/overview/OverviewParts";
 import { openSession } from "../sessions/sessionActions";
 import { Icon } from "../ui";
+import { editPerson, mayEdit } from "./editPerson";
 import { PersonDot } from "./PersonDot";
 import { PersonSearch, usePeopleFound } from "./PersonSearch";
 import { bySession, MANY, placeRows, type PlaceRow } from "./team";
@@ -37,7 +38,12 @@ export function HumanTeam({ connectionId }: { connectionId: string | null }) {
       </li>
     ) : null;
   const person = (member: TeamMember, isHere: boolean) => (
-    <Person key={member.id} member={member} hereIn={many && isHere ? sessionId : null} />
+    <Person
+      key={member.id}
+      member={member}
+      hereIn={many && isHere ? sessionId : null}
+      editable={mayEdit(member, connectionId)}
+    />
   );
   return (
     <OverviewSection
@@ -71,9 +77,10 @@ interface PersonProps {
   member: TeamMember;
   /** The session whose heading they stand under: it needs no row. */
   hereIn: string | null;
+  editable: boolean;
 }
 
-const Person = memo(function Person({ member, hereIn }: PersonProps) {
+const Person = memo(function Person({ member, hereIn, editable }: PersonProps) {
   const { t } = useTranslation(["panel", "chat"]);
   const { t: tChat } = useTranslation("chat");
   // As text, so that a change somewhere else draws nothing here.
@@ -106,6 +113,11 @@ const Person = memo(function Person({ member, hereIn }: PersonProps) {
         icon={<PersonDot name={member.name} color={member.color} size={20} away={member.is_away} />}
         title={member.is_away ? `${name} · ${t("panel:team_away_hint")}` : name}
         value={about}
+        action={
+          editable
+            ? { icon: "edit", label: t("panel:person_edit"), onClick: () => editPerson(member) }
+            : undefined
+        }
       >
         <span className={member.is_away ? `${styles.main} ${styles.dim}` : styles.main}>{name}</span>
       </OverviewRow>

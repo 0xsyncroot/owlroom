@@ -16,6 +16,7 @@ use super::overview::OVERVIEW_EVENT;
 use super::room::Room;
 use super::team_names::{free_color, unique_name};
 use super::{LiveSession, Moment, Viewer};
+use crate::model::Person;
 
 pub const TEAM_EVENT: &str = "claude-team";
 pub const TAGGED_EVENT: &str = "claude-session-tagged";
@@ -58,6 +59,8 @@ pub struct Member {
     pub name: String,
     pub role: String,
     pub color: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emoji: Option<String>,
     pub is_host: bool,
     pub is_you: bool,
     /// They joined and aren't connected now. Whoever tags them reaches them
@@ -183,6 +186,44 @@ impl State {
         viewer.called(name)
     }
 
+    /// Whoever came through `pairing` is called so from now on. Returns how
+    /// they were known, and how they are now: with a number when somebody else
+    /// has that name.
+    fn rename(&mut self, pairing: &str, now: &Person) -> Option<(Vec<Viewer>, Viewer)> {
+        if pairing.is_empty() {
+            return None;
+        }
+        let here = self.here.iter().filter(|one| one.pairing() == pairing);
+        let before: Vec<Viewer> = here.chain(self.room.away_as(pairing)).cloned().collect();
+        let given = Viewer::new(&before.first()?.id, &now.name, &now.role)
+            .paired_as(pairing.to_string())
+            .with_emoji(&now.emoji);
+        let others = self.me.iter().chain(&self.here);
+        let others = others.filter(|other| other.pairing() != pairing);
+        let mut taken: Vec<&str> = others.map(|other| other.name.as_str()).collect();
+        // Those who were here may come back.
+        let known = self.colors.keys().filter_map(|one| one.split_once('\n'));
+        let known = known.filter(|(other, _)| *other != pairing);
+        taken.extend(known.map(|(_, name)| name));
+        let name = match given.name.is_empty() {
+            true => before[0].name.clone(),
+            false => unique_name(&given.name, taken),
+        };
+        self.names.insert(given.person(), name.clone());
+        let mut now = given.called(name);
+        now.color = before[0].color;
+        // The one of the name before stays theirs: the history has it.
+        if let Some(color) = now.color {
+            self.colors.insert(now.person(), color);
+        }
+        for one in self.here.iter_mut().filter(|one| one.is_same_guest(&now)) {
+            one.look_like(&now);
+        }
+        let persons: Vec<String> = before.iter().map(Viewer::person).collect();
+        self.room.renamed(&persons, &now);
+        Some((before, now))
+    }
+
     /// The remembered colour may belong to somebody else by now.
     fn color_for_newcomer(&mut self, viewer: &Viewer) -> u32 {
         let person = viewer.person();
@@ -207,6 +248,7 @@ impl State {
                     name: viewer.name.clone(),
                     role: viewer.role.clone(),
                     color: viewer.color,
+                    emoji: viewer.emoji.clone(),
                     is_host: viewer.is_local(),
                     is_you: false,
                     is_away: false,
@@ -241,6 +283,7 @@ impl State {
             name: viewer.name.clone(),
             role: viewer.role.clone(),
             color: viewer.color,
+            emoji: viewer.emoji.clone(),
             is_host: false,
             is_you: false,
             is_away: true,
@@ -358,14 +401,36 @@ impl ClaudeSessions {
             name => unique_name(name, guests.map(|guest| guest.name.as_str())),
         };
         let me = me.clone().called(name).with_color(color);
-        if state.me.replace(me.clone()).as_ref() == Some(&me) {
+        let before = state.me.replace(me.clone());
+        if before.as_ref() == Some(&me) {
             return;
         }
         drop(state);
-        for id in self.hub.rename_local(&me) {
+        for id in self.hub.renamed(before.as_slice(), &me) {
             self.touched(&id);
         }
         self.team_changed();
+    }
+
+    /// Whoever came through `pairing` is called so from now on, here or away.
+    /// Returns what the others see.
+    pub fn person_renamed(&self, pairing: &str, now: &Person) -> Option<Person> {
+        let (before, now) = self.team.state().rename(pairing, now)?;
+        for id in self.hub.renamed(&before, &now) {
+            self.touched(&id);
+        }
+        self.team_changed();
+        let emoji = now.emoji.unwrap_or_default();
+        Some(Person::new(now.name, now.role).with_emoji(emoji))
+    }
+
+    /// The pairing that the [`Member`] with this id came through.
+    pub fn pairing_of(&self, member_id: &str) -> Option<String> {
+        let state = self.team.state();
+        let away = state.room.away(Moment::now().ms).map(|one| &one.viewer);
+        let mut guests = state.here.iter().chain(away);
+        let guest = guests.find(|one| one.id == member_id)?;
+        Some(guest.pairing().to_string()).filter(|pairing| !pairing.is_empty())
     }
 
     /// Somebody connected. Returns them with their colour, and the name they
@@ -461,20 +526,27 @@ impl ClaudeSessions {
         self.colored(given)
     }
 
-    /// `viewer` with their colour, if they have one, and the host with the
-    /// name that nobody else has.
+    /// `viewer` with their colour, if they have one, and with the name they
+    /// have by now.
     pub fn colored(&self, viewer: Viewer) -> Viewer {
-        let viewer = match self.team.state().me.as_ref() {
-            Some(me) if viewer.is_local() && !viewer.name.is_empty() => {
-                viewer.called(me.name.clone())
-            }
-            _ => viewer,
+        let host = self.team.state().me.as_ref().map(|me| me.name.clone());
+        let viewer = match host {
+            Some(name) if viewer.is_local() && !viewer.name.is_empty() => viewer.called(name),
+            _ => self.as_known(viewer),
         };
         let color = || self.team.color_of(&viewer.name, viewer.is_local());
         match viewer.color.or_else(color) {
             Some(color) => viewer.with_color(color),
             None => viewer,
         }
+    }
+
+    /// A connection goes on with the name it began with.
+    fn as_known(&self, mut viewer: Viewer) -> Viewer {
+        if let Some(known) = (self.team.state().here.iter()).find(|one| one.id == viewer.id) {
+            viewer.look_like(known);
+        }
+        viewer
     }
 
     /// Who is where: in sessions that run, and reading the chat of others.
@@ -523,7 +595,8 @@ impl ClaudeSessions {
                 }
             }
             Some(CHANGED_EVENT) if payload["pty_id"].is_u64() => {
-                let is_tagged = id().is_some_and(|id| self.hub.is_tagged(id, viewer));
+                let person = self.as_known(viewer.clone());
+                let is_tagged = id().is_some_and(|id| self.hub.is_tagged(id, &person));
                 let was_right = payload["tagged"] == is_tagged;
                 let mut event = event.clone();
                 event["payload"]["tagged"] = json!(is_tagged);
@@ -539,7 +612,8 @@ impl ClaudeSessions {
             }
             Some(TAGGED_EVENT) => {
                 let to = event["to"].as_array().into_iter().flatten();
-                let is_tagged = to.into_iter().any(|to| *to == *viewer.person());
+                let person = self.as_known(viewer.clone()).person();
+                let is_tagged = to.into_iter().any(|to| *to == *person);
                 let is_shared = id().is_some_and(|id| self.is_shared(id));
                 match is_tagged && is_shared {
                     true => Personal::Changed(json!({ "event": TAGGED_EVENT, "payload": payload })),

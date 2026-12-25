@@ -69,7 +69,7 @@ describe("people", () => {
     expect(otherViewers(here, ownViewerId(none, here)).map((v) => v.id)).toEqual(["c-1", "c-2"]);
     const there = makeEntry({ viewers, connectionId: "conn" });
     expect(ownViewerId({ ...none, claudeViewerIds: { conn: "c-2" } }, there)).toBe("c-2");
-    const me = { name: "Mai", role: "BA", machine_name: "PC" };
+    const me = { name: "Mai", role: "BA", emoji: "", machine_name: "PC" };
     expect(ownViewerId({ ...none, coworkIdentity: me }, there)).toBe("c-1");
     expect(ownViewerId(none, there)).toBeNull();
   });

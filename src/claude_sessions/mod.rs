@@ -19,6 +19,7 @@ pub mod chat;
 mod command_line;
 #[cfg(feature = "native-pty")]
 mod decisions;
+mod emoji;
 pub mod fork;
 mod gist;
 #[cfg(feature = "native-pty")]
@@ -141,6 +142,9 @@ pub struct Viewer {
     /// The same for everybody who looks at this machine, and nobody else's
     /// as long as they are here. The host's own app gives it.
     pub color: Option<u32>,
+    /// What they picked to stand for them (see [`clean_emoji`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emoji: Option<String>,
     #[serde(skip)]
     connection: Connection,
 }
@@ -173,6 +177,7 @@ impl Viewer {
             name: clean_identity(name),
             role: clean_identity(role),
             color: None,
+            emoji: None,
             connection: Connection::default(),
         }
     }
@@ -195,6 +200,11 @@ impl Viewer {
         self
     }
 
+    pub fn with_emoji(mut self, emoji: &str) -> Self {
+        self.emoji = Some(clean_emoji(emoji)).filter(|emoji| !emoji.is_empty());
+        self
+    }
+
     /// Who it is on this machine, the same after they connect again.
     pub fn person(&self) -> String {
         if self.is_local() {
@@ -206,6 +216,24 @@ impl Viewer {
     #[cfg(feature = "native-pty")]
     fn called(self, name: String) -> Self {
         Self { name, ..self }
+    }
+
+    /// Look like `other` to everybody.
+    #[cfg(feature = "native-pty")]
+    fn look_like(&mut self, other: &Self) {
+        self.name.clone_from(&other.name);
+        self.role.clone_from(&other.role);
+        self.emoji.clone_from(&other.emoji);
+        self.color = other.color.or(self.color);
+    }
+
+    /// The host, or somebody who came through the same pairing.
+    #[cfg(feature = "native-pty")]
+    fn is_same_guest(&self, other: &Self) -> bool {
+        match self.is_local() || other.is_local() {
+            true => self.is_local() && other.is_local(),
+            false => !self.pairing().is_empty() && self.pairing() == other.pairing(),
+        }
     }
 
     /// Someone who may send only until `ended` is set.
@@ -236,6 +264,8 @@ impl Viewer {
         self.id == LOCAL_VIEWER
     }
 }
+
+pub use emoji::clean_emoji;
 
 /// Trim, drop control and invisible formatting characters, keep at most
 /// [`MAX_IDENTITY_CHARS`]. Names come from other machines and end up in the

@@ -1294,6 +1294,7 @@ fn main() {
             commands::claude_session::get_cowork_identity,
             commands::claude_session::set_cowork_identity,
             commands::claude_team::list_team,
+            commands::claude_team::rename_team_member,
             commands::claude_team::set_workspace_shared,
             commands::claude_team::set_project_shared,
             commands::claude_team::list_shared_workspaces,

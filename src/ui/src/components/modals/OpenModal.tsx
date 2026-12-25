@@ -1,6 +1,8 @@
 import { useAppStore } from "../../stores/useAppStore";
 import { StartLeadModal } from "../lead/StartLeadModal";
 import { START_LEAD_MODAL } from "../lead/startLead";
+import { PersonModal } from "../human-team/PersonModal";
+import { PERSON_MODAL } from "../human-team/editPerson";
 import { InstructionsModal } from "../claude-notes/InstructionsModal";
 import { MemoryModal } from "../claude-notes/MemoryModal";
 import { INSTRUCTIONS_MODAL, MEMORY_MODAL } from "../claude-notes/notesModel";
@@ -77,6 +79,8 @@ export function OpenModal() {
       return <CreateScheduledTaskModal />;
     case START_LEAD_MODAL:
       return <StartLeadModal />;
+    case PERSON_MODAL:
+      return <PersonModal />;
     case INSTRUCTIONS_MODAL:
       return <InstructionsModal />;
     case MEMORY_MODAL:

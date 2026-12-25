@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Change your name and pick an emoji** in the Human Team: point at your row and click the pencil. Everybody sees it at once. Whoever shares the computer can do it for all people.
+- **A message that waits shows who sent it**, also when it was typed in the terminal. Your own says "You".
+
 ## 0.0.3 - 2026-12-25
 
 - **Files open beside the chat.** **Expand** gives a file the whole width, and **Show session** brings the chat back.

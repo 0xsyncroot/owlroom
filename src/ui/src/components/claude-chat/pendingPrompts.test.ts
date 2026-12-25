@@ -50,14 +50,15 @@ describe("onTheWay", () => {
   it("shows a message once that waits in Claude's queue as well", () => {
     const queued = [{ text: "Fix  it", from: null }, { text: "Fix it", from: "Lead" }];
     expect(onTheWay([sent("Fix it"), sent("Then test")], queued)).toEqual([
-      ...queued.map((message) => ({ ...message, inQueue: true })),
-      { text: "Then test", from: null, inQueue: false },
+      { ...queued[0], inQueue: true, own: true },
+      { ...queued[1], inQueue: true },
+      { text: "Then test", from: null, inQueue: false, own: true },
     ]);
   });
   it("keeps the files and the words of what Claude has in its queue", () => {
     const queued = [{ text: "/tmp/a.png Look at this", from: null }];
     expect(onTheWay([{ ...sent("Look at this"), files: [file] }], queued)).toEqual([
-      { text: "Look at this", from: null, files: [file], inQueue: true },
+      { text: "Look at this", from: null, files: [file], inQueue: true, own: true },
     ]);
   });
   it("shows two equal messages twice", () => {
@@ -84,7 +85,16 @@ describe("onTheWay", () => {
     const long = "word ".repeat(300);
     const [shown, ...more] = onTheWay([sent(long)], [], [from("me", `${long.slice(0, 1000)}…`)], "me");
     expect(more).toEqual([]);
-    expect(shown).toEqual({ text: long, from: null, inQueue: false });
+    expect(shown).toEqual({ text: long, from: null, inQueue: false, own: true });
+  });
+  it("knows this person's own, also from the terminal", () => {
+    const queued = [{ text: "typed", from: null, by: "me", sender: from("me", "").sender }];
+    const shown = onTheWay([], queued, [from("me", "sent"), from("Mai", "hers")], "me");
+    expect(shown.map(({ text: body, own }) => [body, own])).toEqual([
+      ["typed", true],
+      ["sent", true],
+      ["hers", undefined],
+    ]);
   });
   it("does not take somebody else's words for the ones of this window", () => {
     expect(onTheWay([sent("go")], [{ text: "go", from: null, by: "Mai" }], [], "me")).toHaveLength(2);

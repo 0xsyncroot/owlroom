@@ -82,7 +82,7 @@ function People({ others, lastSent }: { others: SessionViewer[]; lastSent: strin
       >
         {others.slice(0, NAMES_SHOWN).map((viewer, i) => (
           <span key={viewer.id} className={styles.person}>
-            <PersonDot name={viewer.name} color={viewer.color} size={16} />
+            <PersonDot name={viewer.name} color={viewer.color} emoji={viewer.emoji} size={16} />
             <span className={styles.peopleNames}>{names[i]}</span>
           </span>
         ))}
