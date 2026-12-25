@@ -6,14 +6,31 @@
 //! system dialog and the process exits — the user has no path forward.
 //!
 //! This module probes the well-known Evergreen Runtime registry keys *before*
-//! Tauri starts. If the runtime is missing, we show a native `MessageBoxW`
-//! (no webview required) with a button that opens Microsoft's download page,
-//! then exit cleanly so the shell doesn't surface a crash.
+//! Tauri starts. If the runtime is missing, we ask with a native `MessageBoxW`
+//! (no webview required). The Windows download for computers without internet
+//! brings Microsoft's installer with it (see `release.yml`): then we run that
+//! and go on. Otherwise a button opens Microsoft's download page, and we exit
+//! cleanly so the shell doesn't surface a crash.
 //!
 //! No-op on non-Windows targets.
 
-/// Run the WebView2 probe. On Windows, exits the process with a native error
-/// dialog if the runtime isn't installed. No-op elsewhere.
+#[cfg(any(windows, test))]
+use std::path::{Path, PathBuf};
+
+/// Where `release.yml` puts Microsoft's installer, next to `Owlroom.exe`.
+#[cfg(any(windows, test))]
+const BUNDLED_INSTALLER: [&str; 2] = ["webview2", "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"];
+
+#[cfg(any(windows, test))]
+fn bundled_installer(app: &Path) -> Option<PathBuf> {
+    let mut path = app.parent()?.to_path_buf();
+    path.extend(BUNDLED_INSTALLER);
+    path.is_file().then_some(path)
+}
+
+/// Run the WebView2 probe. On Windows, installs a missing runtime when its
+/// installer came with the app, and otherwise exits the process with a native
+/// error dialog. No-op elsewhere.
 pub fn ensure_installed() {
     #[cfg(windows)]
     imp::ensure_installed();
@@ -23,8 +40,10 @@ pub fn ensure_installed() {
 mod imp {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
+    use std::path::Path;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        IDOK, MB_ICONERROR, MB_OKCANCEL, MB_SETFOREGROUND, MB_SYSTEMMODAL, MessageBoxW,
+        IDOK, MB_ICONERROR, MB_ICONINFORMATION, MB_OKCANCEL, MB_SETFOREGROUND, MB_SYSTEMMODAL,
+        MESSAGEBOX_STYLE, MessageBoxW,
     };
     use winreg::RegKey;
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
@@ -38,7 +57,37 @@ mod imp {
         if is_runtime_installed() {
             return;
         }
+        let app = std::env::current_exe().ok();
+        if let Some(installer) = app.as_deref().and_then(super::bundled_installer) {
+            if !ask(
+                "Owlroom needs Microsoft's WebView2 Runtime, which isn't installed on this \
+                system. Its installer came with Owlroom.\n\n\
+                Click OK to install it now. This takes a minute or two and needs no internet. \
+                Owlroom opens when it is done.\n\n\
+                Click Cancel to quit.",
+                MB_ICONINFORMATION,
+            ) {
+                std::process::exit(1);
+            }
+            install(&installer);
+            if is_runtime_installed() {
+                return;
+            }
+        }
         show_missing_dialog_and_exit();
+    }
+
+    /// Runs Microsoft's installer with its own window and waits for it. It
+    /// installs for this user only, and for everybody when Owlroom runs as
+    /// administrator. The registry tells whether it worked.
+    fn install(installer: &Path) {
+        match owlroom::process::std_command(installer)
+            .arg("/install")
+            .status()
+        {
+            Ok(status) => tracing::info!(%status, "the WebView2 installer is done"),
+            Err(error) => tracing::error!(%error, "could not start the WebView2 installer"),
+        }
     }
 
     /// Check the three registry locations where the Evergreen Runtime stamps
@@ -79,14 +128,27 @@ mod imp {
     }
 
     fn show_missing_dialog_and_exit() -> ! {
-        let title = to_wide("Owlroom — WebView2 Runtime required");
-        let body = to_wide(
+        if ask(
             "Owlroom needs the Microsoft Edge WebView2 Runtime, which isn't installed \
             on this system.\n\n\
             Click OK to open Microsoft's download page. After installing the \
             Evergreen Runtime, relaunch Owlroom.\n\n\
+            No internet on this computer? Use the Owlroom download with \"offline\" in its \
+            name.\n\n\
             Click Cancel to quit.",
-        );
+            MB_ICONERROR,
+        ) {
+            let _ = owlroom::process::std_command("cmd")
+                .args(["/C", "start", "", DOWNLOAD_URL])
+                .spawn();
+        }
+        std::process::exit(1);
+    }
+
+    /// Asks with OK and Cancel. True for OK.
+    fn ask(text: &str, icon: MESSAGEBOX_STYLE) -> bool {
+        let title = to_wide("Owlroom — WebView2 Runtime required");
+        let body = to_wide(text);
         // SAFETY: MessageBoxW with null hWnd is always safe; the pointers are
         // to local, NUL-terminated UTF-16 buffers that outlive the call.
         let result = unsafe {
@@ -94,15 +156,10 @@ mod imp {
                 std::ptr::null_mut(),
                 body.as_ptr(),
                 title.as_ptr(),
-                MB_OKCANCEL | MB_ICONERROR | MB_SYSTEMMODAL | MB_SETFOREGROUND,
+                MB_OKCANCEL | icon | MB_SYSTEMMODAL | MB_SETFOREGROUND,
             )
         };
-        if result == IDOK as i32 {
-            let _ = owlroom::process::std_command("cmd")
-                .args(["/C", "start", "", DOWNLOAD_URL])
-                .spawn();
-        }
-        std::process::exit(1);
+        result == IDOK
     }
 
     fn to_wide(s: &str) -> Vec<u16> {
@@ -130,5 +187,32 @@ mod imp {
             assert!(EVERGREEN_GUID.starts_with('{'));
             assert!(EVERGREEN_GUID.ends_with('}'));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_installer_only_when_it_came_with_the_app() {
+        let folder = tempfile::tempdir().unwrap();
+        let app = folder.path().join("Owlroom.exe");
+        assert_eq!(bundled_installer(&app), None);
+
+        let installer = folder
+            .path()
+            .join("webview2")
+            .join("MicrosoftEdgeWebView2RuntimeInstallerX64.exe");
+        std::fs::create_dir(installer.parent().unwrap()).unwrap();
+        std::fs::write(&installer, "").unwrap();
+        assert_eq!(bundled_installer(&app), Some(installer));
+    }
+
+    /// The release puts the installer where the app looks for it.
+    #[test]
+    fn the_release_uses_the_same_place() {
+        let release = include_str!("../../.github/workflows/release.yml");
+        assert!(release.contains(&format!("Owlroom/{}", BUNDLED_INSTALLER.join("/"))));
     }
 }

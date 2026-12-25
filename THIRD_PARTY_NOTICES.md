@@ -41,6 +41,8 @@ Some crates bring code in other languages:
 | Oniguruma, in `onig_sys` | Copyright (c) 2002-2021 K. Kosako | BSD-2-Clause |
 | WebView2 loader, in `webview2-com-sys` (Windows only) | Copyright (C) Microsoft Corporation | BSD-3-Clause |
 
+The Windows download with `offline` in its name also has Microsoft's own installer of the WebView2 Runtime, unchanged. Microsoft [lets apps bring it along](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution); its own license terms apply.
+
 The Windows installer is made with [NSIS](https://nsis.sourceforge.io/License) (zlib/libpng license).
 
 ## Packages in the window

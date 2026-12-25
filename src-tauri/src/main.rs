@@ -477,8 +477,8 @@ fn main() {
 
     // Windows only: if the WebView2 Runtime is missing, Tauri's webview
     // initialization would fail with a generic system error dialog and exit.
-    // Probe the runtime registry up-front and show a native MessageBox with
-    // a download link instead. No-op on macOS/Linux.
+    // Probe the runtime registry up-front and show a native MessageBox that
+    // installs it or has a download link. No-op on macOS/Linux.
     webview2_check::ensure_installed();
 
     // Determine database and worktree paths. Reuse the values resolved

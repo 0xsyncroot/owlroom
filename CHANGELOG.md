@@ -4,6 +4,10 @@ Owlroom is based on [Claudette](https://github.com/utensils/Claudette) 0.30.0. C
 
 ## Unreleased
 
+## 0.0.3 - 2026-12-25
+
+- **Windows without internet:** a second download, with `offline` in its name, brings Microsoft's WebView2 with it. Owlroom installs it when it is missing.
+
 ## 0.0.2 - 2026-12-25
 
 - **Windows:** Owlroom brings Microsoft's Visual C++ files with it. 0.0.1 did not open on a computer without them.

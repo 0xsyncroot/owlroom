@@ -4,10 +4,11 @@
 | System | File |
 |---|---|
 | Windows 10 and 11, x64 | `…_x64.zip` |
+| The same, for a computer without WebView2 and without internet | `…_x64_offline.zip` |
 | Ubuntu 22.04, Debian 12 and newer, x64 | `…_amd64.deb` |
 | macOS 11 and newer, Apple silicon | `…_aarch64.dmg` |
 
-**Windows:** there is nothing to install. Extract the zip and open `Owlroom.exe`.
+**Windows:** there is nothing to install. Extract the zip and open `Owlroom.exe`. If it says that WebView2 is missing, use the `offline` zip: it has Microsoft's installer in it, and Owlroom runs it for you.
 
 You also need [Claude Code](https://code.claude.com/docs/en/setup), installed and signed in.
 
