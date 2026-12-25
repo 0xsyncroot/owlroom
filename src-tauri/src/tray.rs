@@ -480,6 +480,8 @@ pub(crate) struct Place<'a> {
     pub session_id: Option<&'a str>,
     /// Of the session, as the person knows it.
     pub name: Option<&'a str>,
+    /// What Claude needs. The name is the title then.
+    pub says: Option<&'a str>,
 }
 
 impl<'a> From<&'a str> for Place<'a> {
@@ -528,8 +530,13 @@ pub(crate) fn notify_attention<'a>(
     let resolved =
         resolve_notification(&db, &app_state.cesp_playback, NotificationEvent::from(kind));
 
-    let title = t(locale, "notification_title");
-    let body = t_args(locale, "notification_body", &[("ws_name", &ws_name)]);
+    let (title, body) = match place.says {
+        Some(says) => (ws_name.clone(), says.to_string()),
+        None => (
+            t(locale, "notification_title"),
+            t_args(locale, "notification_body", &[("ws_name", &ws_name)]),
+        ),
+    };
 
     send_notification(app, place, &title, &body, &resolved.sound, resolved.volume);
 

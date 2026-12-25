@@ -17,6 +17,11 @@
   "quit_cancel": "取消",
   "notification_title": "Owlroom — 需要输入",
   "notification_body": "{{ws_name}} 正在等待你的回应",
+  "notification_allow": "Claude 需要你的许可：{{what}}",
+  "notification_plan": "待审阅的计划：{{what}}",
+  "notification_needs_you": "Claude 正在等待你的回答",
+  "notification_done": "Claude 已完成",
+  "notification_failed": "本轮以错误结束",
   "notification_tagged_by": "{{name}} 标记了你",
   "notification_tagged_by_claude": "Claude 向你提问",
   "notification_unknown_workspace": "一个智能体"

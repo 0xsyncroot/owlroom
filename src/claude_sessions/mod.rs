@@ -20,6 +20,7 @@ mod command_line;
 #[cfg(feature = "native-pty")]
 mod decisions;
 pub mod fork;
+mod gist;
 #[cfg(feature = "native-pty")]
 mod grid;
 #[cfg(feature = "native-pty")]
@@ -429,6 +430,9 @@ pub struct LiveSession {
     /// What it does right now. `None` when it doesn't work, or only thinks
     /// and writes. It changes at most once a second.
     pub step: Option<step::ClaudeStep>,
+    /// How Claude's last answer begins, for a notice on this machine.
+    #[serde(skip)]
+    pub gist: Option<String>,
 }
 
 /// Somebody whose answer a session needs.
@@ -696,8 +700,10 @@ mod identity_tests {
             is_lead: false,
             claude_name: None,
             step: None,
+            gist: Some("Done.".into()),
         };
         let v = serde_json::to_value(&session).unwrap();
+        assert_eq!(v.get("gist"), None, "only for notices here");
         assert_eq!(v["state"], "running");
         assert_eq!(v["waiting"]["reason"], "confirm");
         assert_eq!(v["permission_mode"], "auto_root");

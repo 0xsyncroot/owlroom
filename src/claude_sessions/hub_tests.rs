@@ -394,8 +394,11 @@ fn hooks_say_what_claude_waits_for() {
     assert!(send(&note("Interrupt", None, ""), 12));
     assert_eq!(waiting(), None);
 
-    send(&note("Stop", None, ""), 13);
+    let mut done = note("Stop", None, "");
+    done.gist = Some("All tests pass.".into());
+    send(&done, 13);
     assert_eq!(waiting().unwrap().0, WaitReason::Done);
+    assert_eq!(hub.get(ID).unwrap().gist, done.gist);
     assert!(send(&note("UserPromptSubmit", None, ""), 14));
     assert_eq!(waiting(), None);
     send(&note("StopFailure", None, ""), 15);

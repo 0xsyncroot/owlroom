@@ -79,6 +79,9 @@ pub(super) struct HookEvent {
     /// What Claude asks, or said last in its turn.
     #[serde(default)]
     pub said: Option<String>,
+    /// How that began, see [`super::gist`].
+    #[serde(default)]
+    pub gist: Option<String>,
     /// Why an `Interrupt` came: `stop` or `permission_denied`.
     #[serde(default)]
     pub stopped_for: Option<String>,
@@ -184,7 +187,9 @@ fn read_event(input: &Value) -> Option<HookEvent> {
         ("Stop", _) => text("last_assistant_message").map(the_end),
         _ => None,
     };
+    let gist = text("last_assistant_message").filter(|_| event == "Stop");
     Some(HookEvent {
+        gist: gist.and_then(super::gist::of),
         said: said.map(|said| clean_text(&said)),
         call: call.map(|tool| call_of(tool, &input["tool_input"])),
         prompt_id: text("prompt_id").map(short),

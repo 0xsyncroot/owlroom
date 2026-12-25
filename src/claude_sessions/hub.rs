@@ -112,6 +112,8 @@ struct Session {
     first_prompt: Option<LastPrompt>,
     waiting_for: Vec<Asked>,
     step: Option<ClaudeStep>,
+    /// How Claude's last answer began.
+    gist: Option<String>,
     /// Someone, or the app itself (`None`), told the process to end.
     stopped: Option<Option<Viewer>>,
 }
@@ -242,6 +244,7 @@ impl Session {
             is_lead: false,
             claude_name: None,
             step: self.step.clone().filter(|_| self.running),
+            gist: self.gist.clone(),
         }
     }
 
@@ -399,7 +402,10 @@ impl Session {
             }
             _ if event.subagent => false,
             "Notification" => !must_answer && self.wait_for(event.reason, detail, now),
-            "Stop" => self.wait_for(Some(WaitReason::Done), None, now),
+            "Stop" => {
+                self.gist = event.gist.clone();
+                self.wait_for(Some(WaitReason::Done), None, now)
+            }
             "StopFailure" => self.wait_for(Some(WaitReason::Failed), None, now),
             "Interrupt" | "SessionEnd" => self.wait_for(None, None, now),
             // A prompt queued behind an open question does not answer it.
@@ -503,6 +509,7 @@ impl Hub {
                 first_prompt: started.first_prompt,
                 waiting_for: Vec::new(),
                 step: None,
+                gist: None,
                 look_again: None,
                 stopped: None,
             },

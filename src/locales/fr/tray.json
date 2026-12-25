@@ -17,6 +17,11 @@
   "quit_cancel": "Annuler",
   "notification_title": "Owlroom — Saisie requise",
   "notification_body": "{{ws_name}} attend votre réponse",
+  "notification_allow": "Claude a besoin de votre accord : {{what}}",
+  "notification_plan": "Plan à examiner : {{what}}",
+  "notification_needs_you": "Claude attend votre réponse",
+  "notification_done": "Claude a terminé",
+  "notification_failed": "Le tour s'est terminé par une erreur",
   "notification_tagged_by": "{{name}} vous a mentionné",
   "notification_tagged_by_claude": "Claude vous pose une question",
   "notification_unknown_workspace": "Un agent"

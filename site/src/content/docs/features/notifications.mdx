@@ -19,7 +19,7 @@ Five events can play a sound:
 
 ## Tags
 
-When somebody tags you with `@`, a notice such as "Mai tagged you in Checkout" appears at the top right of the Owlroom window for 12 seconds. A click opens the session. While the window is hidden, the notice comes from the system. The session also gets a purple dot. See [Tag people](/owlroom/features/working-together/#tag-people).
+When somebody tags you with `@`, a notice such as "Mai tagged you in Checkout" appears at the top right of the Owlroom window for 12 seconds. A click opens the session. While another app is in front or the window is hidden, the notice also comes from the system. The session also gets a purple dot. See [Tag people](/owlroom/features/working-together/#tag-people).
 
 ## Settings
 
@@ -64,11 +64,23 @@ A melodic one to start with is **[Elise](https://github.com/utensils/openpeon-el
 
 Notifications also work while Owlroom is minimised, hidden behind another app, or in the system tray.
 
+A Claude session tells you something in this way when it is not in front of you: another app is in front, or another session is open.
+
+| When | Title | Text |
+|------|-------|------|
+| Claude asks a question | The session's name | The question |
+| Claude needs your OK, or has a plan | The session's name | What Claude wants to run, or the plan's title |
+| Claude is done | The session's name | How its answer begins |
+| The turn ended with an error | The session's name | That it ended with an error |
+| Somebody tags you | "Mai tagged you" | The message |
+
+A newer notice of a session replaces the one before. When many sessions end their turns together, only the first three show; the dots in the sidebar tell about the others. A session that a [lead session](/owlroom/features/lead-sessions/) opened does not tell when it is done.
+
 Native notifications are integrated with the system tray:
 
 - macOS uses `mac-notification-sys` for click-to-navigate banners
 - Linux uses `tauri-plugin-notification`
-- Windows shows them at the bottom right, under the name Owlroom. A click opens the session, also later in the notification center, where a missed notice stays. **Settings → System → Notifications** in Windows can turn them off
+- Windows shows them at the bottom right, under the name Owlroom. A click opens the session, also later in the notification center, where a missed notice stays. **Settings → System → Notifications** in Windows can turn them off. Windows 11 only shows them for apps in the start menu, so Owlroom adds itself there when it starts
 
 The tray icon and the dots in the sidebar show which sessions need you, also with the sound off.
 

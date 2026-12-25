@@ -49,9 +49,10 @@ function onTagged(tag: SessionTagged): void {
   const s = useAppStore.getState();
   if (isOnScreen(s, tag.workspace_id, tag.chat_session_id)) return;
   s.setClaudeTagged(tag.chat_session_id, tag.workspace_id);
-  // Out of sight, the system tells it (Rust).
   if (document.visibilityState === "hidden") return;
   s.addTagNotice(tag);
+  // The system tells it, with sound, while another app is in front (Rust).
+  if (!document.hasFocus()) return;
   // A question of Claude on this machine has rung already. What a session
   // under a lead does rings for nobody.
   if (tag.by === null && tag.connection_id === null && !hasParent(s, tag)) return;

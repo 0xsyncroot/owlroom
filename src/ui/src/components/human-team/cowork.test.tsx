@@ -157,6 +157,14 @@ describe("tags", () => {
     expect(container).toBeTruthy();
   });
 
+  it("leaves the sound to the system while another app is in front", async () => {
+    await renderUi(<App />);
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    await tag();
+    expect(useAppStore.getState().claudeTagNotices).toHaveLength(1);
+    expect(played()).toEqual([]);
+  });
+
   it("is quiet when sounds are off, and for a question that has rung already", async () => {
     await renderUi(<App />);
     settings.notification_sound_ask = "None";

@@ -38,6 +38,8 @@ mod remote_pty;
 #[cfg(feature = "server")]
 mod remote_share;
 mod single_instance;
+#[cfg(windows)]
+mod start_menu_windows;
 mod state;
 mod subprocess_cleanup;
 mod tag_notice;
@@ -48,6 +50,8 @@ mod usage;
 mod voice;
 mod webview2_check;
 mod webview_memory;
+#[cfg(windows)]
+mod webview_recovery;
 mod window_state;
 
 use std::path::{Path, PathBuf};
@@ -677,6 +681,9 @@ fn main() {
     let remote_manager = remote::RemoteConnectionManager::new();
     let mcp_supervisor = std::sync::Arc::new(owlroom::mcp_supervisor::McpSupervisor::new());
 
+    #[cfg(windows)]
+    notification_windows::name_this_process();
+
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -944,7 +951,9 @@ fn main() {
             // Restore the main window before showing it. The window starts
             // hidden in tauri.conf.json so users never see the default
             // 1200x800/maximized placement flash before saved bounds apply.
-            window_state::restore_main_window(app);
+            window_state::restore_main_window(app.handle(), true, true);
+            #[cfg(windows)]
+            webview_recovery::watch(app.handle());
 
             // Register the UNUserNotificationCenter delegate and request
             // authorization. Replaces the old `mac-notification-sys`
@@ -1744,6 +1753,10 @@ fn shutdown_runtime_handler(_app: &tauri::AppHandle, _event: tauri::RunEvent) {
             // Navigate to session needing attention, if any.
             tray::navigate_to_attention(_app);
         }
+        #[cfg(windows)]
+        tauri::RunEvent::ExitRequested {
+            code: None, api, ..
+        } if webview_recovery::is_reopening() => api.prevent_exit(),
         // Kill the embedded server process (if we spawned one) before
         // the tokio runtime tears down. Using synchronous POSIX kill
         // ensures the child is dead before our process exits, preventing

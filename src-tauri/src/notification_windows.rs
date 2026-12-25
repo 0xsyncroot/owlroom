@@ -1,8 +1,8 @@
 //! Notices in the corner of the Windows desktop.
 //!
-//! Windows drops the notice of an app it doesn't know, without an error. An
-//! installer makes an app known with a shortcut; one that was only copied has
-//! to register its name itself.
+//! Windows drops the notice of an app it doesn't know, without an error, or
+//! only puts it into the notification centre. An installer makes an app known
+//! with a shortcut; one that was only copied has to add it itself.
 //!
 //! A notice leaves the corner after a few seconds and stays in the
 //! notification centre. Windows tells of a click there only to a COM class
@@ -28,6 +28,7 @@ use windows::core::{BOOL, GUID, HSTRING, IUnknown, Interface, PCWSTR, Ref, Resul
 use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
 
+use crate::start_menu_windows::{self, Entry};
 use crate::tray::Place;
 
 /// Not the bundle identifier: Windows remembers a name that was once unknown
@@ -38,6 +39,13 @@ const CLICKS: GUID = GUID::from_u128(0xf9997764_048b_4880_b054_7fec122e8be7);
 /// `build.rs` makes it.
 const ICON: &[u8] = include_bytes!("../icons/128x128.png");
 
+/// Before the first window opens.
+pub(crate) fn name_this_process() {
+    if let Err(e) = start_menu_windows::name_this_process(APP_ID) {
+        tracing::warn!(target: "owlroom::notify", error = %e, "could not set the app's name");
+    }
+}
+
 /// Once, at the start: a notice of an earlier run may still be there.
 pub(crate) fn start(app: &AppHandle) {
     let app = app.clone();
@@ -47,6 +55,12 @@ pub(crate) fn start(app: &AppHandle) {
         }
         if let Err(e) = receive_clicks(app) {
             tracing::warn!(target: "owlroom::notify", error = %e, "clicks on notices won't arrive");
+        }
+        // Not for a build that is only tried out.
+        if !cfg!(debug_assertions)
+            && let Err(e) = add_to_start_menu()
+        {
+            tracing::warn!(target: "owlroom::notify", error = %e, "notices may not show in the corner");
         }
     });
 }
@@ -64,8 +78,22 @@ pub(crate) fn send(place: Place<'_>, title: &str, body: &str) {
     });
 }
 
+fn add_to_start_menu() -> Result<()> {
+    let entry = Entry {
+        name: APP_ID,
+        app_id: APP_ID,
+        clicks: &CLICKS,
+    };
+    start_menu_windows::ensure(&entry, &std::env::current_exe()?)
+}
+
 fn show(place: &str, title: &str, body: &str) -> Result<()> {
     let notice = ToastNotification::CreateToastNotification(&content(place, title, body)?)?;
+    // The newest one of a session takes the place of the one before.
+    if let Some((_, Some(session))) = from_text(place) {
+        let tag: String = session.chars().take(64).collect();
+        notice.SetTag(&HSTRING::from(tag))?;
+    }
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))?.Show(&notice)
 }
 

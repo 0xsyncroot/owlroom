@@ -128,6 +128,12 @@ windows = { version = "0.61", features = [
     "Win32_System_Variant",
     "Win32_Media_Audio",
     "Win32_Media_Speech",
+    # `start_menu_windows`: a shortcut that carries the app's id.
+    "Win32_Storage_EnhancedStorage",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
 ] }
 # The code that `windows::core::implement` writes names this crate.
 windows-core = "0.61"

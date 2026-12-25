@@ -12,15 +12,23 @@ pub fn follow(window: &Window) {
     set(window.app_handle(), is_hidden);
 }
 
+#[cfg(windows)]
+static IS_LOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// For a new window.
+#[cfg(windows)]
+pub fn start_over(app: &tauri::AppHandle, low: bool) {
+    IS_LOW.store(false, std::sync::atomic::Ordering::SeqCst);
+    set(app, low);
+}
+
 /// Call with `false` before the window is shown again.
 #[cfg(not(windows))]
 pub fn set(_: &tauri::AppHandle, _low: bool) {}
 
 #[cfg(windows)]
 pub fn set(app: &tauri::AppHandle, low: bool) {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    static IS_LOW: AtomicBool = AtomicBool::new(false);
-    if IS_LOW.swap(low, Ordering::SeqCst) == low {
+    if IS_LOW.swap(low, std::sync::atomic::Ordering::SeqCst) == low {
         return;
     }
     let Some(webview) = app.get_webview_window("main") else {

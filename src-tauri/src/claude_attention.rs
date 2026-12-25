@@ -1,16 +1,17 @@
-//! "Claude needs you" and "Claude is done" for native sessions: sound, tray
+//! "Claude needs you" and "Claude is done" for native sessions: notice, sound, tray
 //! and the review a session carries out. Runs in Rust, because the webview
 //! may be asleep while the window is hidden.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
 use owlroom::agent::{AgentEvent, parse_stream_line};
 use owlroom::claude_sessions::{ActivityState, LiveSession, WaitReason};
 use owlroom::db::Database;
+use owlroom::i18n::{Locale, t, t_args};
 use owlroom::model::{AgentStatus, ChatSession};
 
 use crate::commands::factory::notifications as factory_notifications;
@@ -25,6 +26,13 @@ const UNTITLED: &str = "New chat";
 /// counts as broken off. Longer than the gap between the last output and the
 /// hook that says how the turn ended.
 const BROKEN_OFF_AFTER: Duration = Duration::from_secs(5);
+
+/// Windows shows one notice after the other, for some seconds each. When many
+/// sessions end their turns together, the list in the app tells about the rest.
+const DONE_AT_ONCE: usize = 3;
+const AT_ONCE_WITHIN: Duration = Duration::from_secs(15);
+
+static TOLD_DONE: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
 
 /// Notices what is new in each `changed` call.
 pub(crate) struct Attention {
@@ -205,6 +213,7 @@ async fn follow_up(app: AppHandle, session: LiveSession, step: Step) {
         let suppressed = (db.as_ref())
             .is_ok_and(|db| factory_notifications::should_suppress_tray_attention(db, id));
         if !suppressed {
+            let says = (db.as_ref().ok()).map(|db| words(tray::locale_from_db(db), &session));
             let row = db
                 .ok()
                 .and_then(|db| db.get_chat_session(id).ok().flatten());
@@ -212,6 +221,7 @@ async fn follow_up(app: AppHandle, session: LiveSession, step: Step) {
                 workspace_id: &session.workspace_id,
                 session_id: Some(id),
                 name: shown_name(row.as_ref(), &session),
+                says: says.as_deref(),
             };
             tray::notify_attention(&app, place, kind);
         }
@@ -236,7 +246,57 @@ async fn follow_up(app: AppHandle, session: LiveSession, step: Step) {
             &session.workspace_id,
         )
         .await;
+        if has_room(&TOLD_DONE, Instant::now()) {
+            tell_done(&app, &session);
+        }
     }
+}
+
+/// The sound is out already.
+fn tell_done(app: &AppHandle, session: &LiveSession) {
+    let Ok(db) = Database::open(&app.state::<AppState>().db_path) else {
+        return;
+    };
+    let id = session.chat_session_id.as_str();
+    let locale = tray::locale_from_db(&db);
+    let row = db.get_chat_session(id).ok().flatten();
+    let workspaces = || db.list_workspaces().unwrap_or_default().into_iter();
+    let title = shown_name(row.as_ref(), session)
+        .map(str::to_string)
+        .or_else(|| (workspaces().find(|w| w.id == session.workspace_id)).map(|w| w.name))
+        .unwrap_or_else(|| t(locale, "notification_unknown_workspace"));
+    let place = tray::Place {
+        workspace_id: &session.workspace_id,
+        session_id: Some(id),
+        ..tray::Place::default()
+    };
+    tray::send_notification(app, place, &title, &words(locale, session), "None", 0.0);
+}
+
+/// Whether one more notice about the end of a turn is bearable now.
+fn has_room(told: &Mutex<Vec<Instant>>, now: Instant) -> bool {
+    let mut told = told.lock().unwrap_or_else(PoisonError::into_inner);
+    told.retain(|&at| now.duration_since(at) < AT_ONCE_WITHIN);
+    let room = told.len() < DONE_AT_ONCE;
+    if room {
+        told.push(now);
+    }
+    room
+}
+
+/// What the notice says under the name of the session.
+fn words(locale: Locale, session: &LiveSession) -> String {
+    let waiting = session.waiting.as_ref();
+    let detail = waiting.and_then(|waiting| waiting.detail.as_deref());
+    let about = |key: &str| detail.map(|what| t_args(locale, key, &[("what", what)]));
+    let (words, otherwise) = match waiting.map(|waiting| waiting.reason) {
+        Some(WaitReason::Confirm) => (about("notification_allow"), "notification_needs_you"),
+        Some(WaitReason::Plan) => (about("notification_plan"), "notification_needs_you"),
+        Some(WaitReason::Question) => (detail.map(str::to_string), "notification_needs_you"),
+        Some(WaitReason::Failed) => (None, "notification_failed"),
+        Some(WaitReason::Done) | None => (session.gist.clone(), "notification_done"),
+    };
+    words.unwrap_or_else(|| t(locale, otherwise))
 }
 
 /// What the list calls it: its name, or how it began while it has none.
@@ -362,10 +422,40 @@ pub(crate) mod tests {
             is_lead: false,
             claude_name: None,
             step: None,
+            gist: None,
         }
     }
 
     use ActivityState::{Exited, Idle, Running};
+
+    #[test]
+    fn a_notice_says_what_claude_said_or_needs() {
+        let says = |reason, detail: Option<&str>, gist: Option<&str>| {
+            let mut session = live("s", Idle, Some(reason));
+            session.waiting.as_mut().unwrap().detail = detail.map(str::to_string);
+            session.gist = gist.map(str::to_string);
+            words(Locale::En, &session)
+        };
+        let gist = Some("All tests pass.");
+        assert_eq!(says(WaitReason::Done, None, gist), "All tests pass.");
+        assert_eq!(says(WaitReason::Done, None, None), "Claude is done");
+        let failed = says(WaitReason::Failed, None, gist);
+        assert_eq!(failed, "The turn ended with an error");
+        // What it said in an earlier turn is not what it needs now.
+        assert_eq!(says(WaitReason::Question, Some("Tea?"), gist), "Tea?");
+        let allow = says(WaitReason::Confirm, Some("Bash: npm test"), gist);
+        assert_eq!(allow, "Claude needs your OK: Bash: npm test");
+        let plan = says(WaitReason::Plan, None, gist);
+        assert_eq!(plan, "Claude is waiting for your answer");
+    }
+
+    #[test]
+    fn many_turns_that_end_together_are_not_all_told() {
+        let (told, start) = (Mutex::default(), Instant::now());
+        let room = |at| has_room(&told, at);
+        assert_eq!((0..5).filter(|_| room(start)).count(), DONE_AT_ONCE);
+        assert!(room(start + AT_ONCE_WITHIN));
+    }
 
     #[test]
     fn each_question_is_announced_once() {

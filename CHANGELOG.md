@@ -11,6 +11,7 @@ The first release: many Claude Code sessions in one window, for you or your team
 - **Work in any folder**, with or without git. Owlroom makes no copy and no branch.
 - **Chat or terminal** for the same session. Claude's questions, plans and permissions are cards in the chat.
 - **See who needs you.** One dot for each session: working, finished, waiting or failed.
+- **A notice in the corner of the desktop** when Claude is done or needs you, and when somebody tags you.
 - **Work together.** Share a session or a project with people on paired machines. Nobody sees a session before you share it.
 - **Lead sessions.** Give Claude a list of work, and it gives each part to another session.
 - **Your own Claude Code.** Owlroom runs the `claude` you have installed, with your settings. Sessions open with `--dangerously-skip-permissions`; you can change that under Settings → Claude.

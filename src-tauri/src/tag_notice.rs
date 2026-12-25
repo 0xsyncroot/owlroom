@@ -1,5 +1,5 @@
 //! "Somebody mentions you in a session": a notice of the system, with sound,
-//! while the window is hidden. The window shows its own otherwise.
+//! while another app is in front. The window shows its own otherwise.
 
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
@@ -13,7 +13,7 @@ use crate::tray::{self, NotificationEvent, Place};
 
 /// For the event `name` of this or another machine.
 pub(crate) fn follow(app: &AppHandle, name: &str, payload: &Value) {
-    if name != TAGGED_EVENT || is_visible(app) || is_told_already(app, payload) {
+    if name != TAGGED_EVENT || is_in_front(app) || is_told_already(app, payload) {
         return;
     }
     let (app, payload) = (app.clone(), payload.clone());
@@ -32,11 +32,9 @@ fn is_told_already(app: &AppHandle, payload: &Value) -> bool {
     session.is_some_and(|session| session.parent_session_id.is_none())
 }
 
-fn is_visible(app: &AppHandle) -> bool {
+fn is_in_front(app: &AppHandle) -> bool {
     let window = app.get_webview_window("main");
-    window.is_some_and(|window| {
-        window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
-    })
+    window.is_some_and(|window| window.is_focused().unwrap_or(false))
 }
 
 fn show(app: &AppHandle, payload: &Value) {
@@ -54,7 +52,7 @@ fn show(app: &AppHandle, payload: &Value) {
     let place = Place {
         workspace_id: payload["workspace_id"].as_str().unwrap_or_default(),
         session_id: payload["chat_session_id"].as_str(),
-        name: None,
+        ..Place::default()
     };
     tray::send_notification(app, place, &title, text, &sound.sound, sound.volume);
 }

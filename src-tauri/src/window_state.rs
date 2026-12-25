@@ -76,7 +76,7 @@ impl SavedWindowState {
     }
 }
 
-pub fn restore_main_window(app: &tauri::App) {
+pub fn restore_main_window(app: &tauri::AppHandle, show: bool, focus: bool) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
@@ -110,8 +110,12 @@ pub fn restore_main_window(app: &tauri::App) {
         let _ = window.maximize();
     }
 
-    let _ = window.show();
-    let _ = window.set_focus();
+    if show {
+        let _ = window.show();
+    }
+    if focus {
+        let _ = window.set_focus();
+    }
     save_after_restore_settles(window);
 }
 
