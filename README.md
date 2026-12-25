@@ -10,6 +10,13 @@ Owlroom is a desktop app for Windows, macOS and Linux. It runs many [Claude Code
 
 It is not an official Anthropic product. It is based on [Claudette](https://github.com/utensils/Claudette) by Utensils.
 
+<img src="assets/screenshots/session.png" alt="A session shown as a chat, with the other sessions in the sidebar" />
+
+<p>
+  <img src="assets/screenshots/dashboard.png" alt="The dashboard shows which sessions work and which need you" width="49%" />
+  <img src="assets/screenshots/question.png" alt="Claude asks a question, with answers to choose from" width="49%" />
+</p>
+
 ## What it does
 
 - **Real Claude Code.** Opening a session is the same as typing `claude` in that folder. Your sign-in, model, MCP servers, plugins, hooks and `CLAUDE.md` apply. An internal gateway set through `ANTHROPIC_BASE_URL` works too.
@@ -25,7 +32,7 @@ It is not an official Anthropic product. It is based on [Claudette](https://gith
 
 ## Build and install
 
-Download the file for Windows, Linux or macOS from the [Releases page](https://github.com/0xsyncroot/owlroom/releases). The files are not signed, so your system warns when you open them; the release notes say what to click. On Windows there is nothing to install: extract the zip and open `Owlroom.exe`. The app does not update itself: put the new version in the place of the old one.
+Download the file for Windows, Linux or macOS from the [Releases page](https://github.com/0xsyncroot/owlroom/releases). The files are not signed, so your system warns when you open them; the release notes say what to click. On Windows there is nothing to install: extract the zip and open `Owlroom.exe`. For a computer without WebView2 and without internet, take the zip with `offline` in its name. The app does not update itself: put the new version in the place of the old one.
 
 You can also build it from source.
 
