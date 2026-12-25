@@ -880,7 +880,7 @@ impl WorkspaceEnv {
             workspace_path: ws.worktree_path.clone().unwrap_or_default(),
             root_path: repo_path.to_string(),
             default_branch,
-            branch_name: ws.branch_name.clone(),
+            branch_name: crate::workspace_sync::branch_of(ws),
             session_vars: Vec::new(),
         }
     }

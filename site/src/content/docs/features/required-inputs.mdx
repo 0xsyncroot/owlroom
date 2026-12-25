@@ -27,7 +27,7 @@ Changes save automatically (~400 ms after you stop typing). An empty schema clea
 
 When a repo has declared inputs, creating a workspace opens a prompt that collects values for every declared field. The prompt validates against each type — typing `abc` for a number, or leaving a *required* string blank, blocks the **Create workspace** button — so a misconfigured workspace can't be created. Non-required fields show a muted "· optional" cue next to the label and accept blank submissions; their env var ends up as the empty string.
 
-Cancelling the prompt aborts the entire create flow; no worktree is allocated and no branch is created.
+Cancelling the prompt aborts the entire create flow; no session is created.
 
 ## Where the values show up
 

@@ -1,8 +1,6 @@
-import { memo, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { subscribeSecond } from "../../hooks/useNow";
-import { useAppStore } from "../../stores/useAppStore";
 import type { ClaudeNoteEntry, ClaudePromptEntry } from "../../types/claudeChat";
 import { formatDurationMs } from "../chat/chatHelpers";
 import { useSettled } from "../claude-session/useSettled";
@@ -16,6 +14,7 @@ import { MessageMore } from "./MessageMenu";
 import type { OnItsWay } from "./pendingPrompts";
 import { TaskCard } from "./TaskCard";
 import type { Turn as TurnData, TurnBlock } from "./turns";
+import { useLiveText } from "./useLiveText";
 import { useOpened } from "./useOpened";
 import { Work } from "./Work";
 import styles from "./Turn.module.css";
@@ -96,44 +95,9 @@ export function ClaudeText({ text, growing }: { text: string; growing?: boolean 
   );
 }
 
-const liveText = (sessionId: string) =>
-  useAppStore.getState().claudeChats[sessionId]?.live?.text ?? "";
-
-/** Tells of new text at once, but in one second only once: what comes after
- *  that waits for the beat of everything that moves (`steppedLoops`). */
-function subscribeLiveText(sessionId: string, listener: () => void): () => void {
-  let known = liveText(sessionId);
-  let told = false;
-  let waits = false;
-  const stopStore = useAppStore.subscribe(() => {
-    const text = liveText(sessionId);
-    if (text === known) return;
-    known = text;
-    if (told) waits = true;
-    else {
-      told = true;
-      listener();
-    }
-  });
-  const stopSeconds = subscribeSecond(() => {
-    told = waits;
-    waits = false;
-    if (told) listener();
-  });
-  return () => {
-    stopStore();
-    stopSeconds();
-  };
-}
-
 /** The text Claude is writing right now. Nothing around it is drawn with it. */
 export function LiveText({ sessionId }: { sessionId: string }) {
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeLiveText(sessionId, listener),
-    [sessionId],
-  );
-  const text = useSyncExternalStore(subscribe, () => liveText(sessionId));
-  return <ClaudeText text={text} growing />;
+  return <ClaudeText text={useLiveText(sessionId)} growing />;
 }
 
 function Note({ entry }: { entry: ClaudeNoteEntry }) {

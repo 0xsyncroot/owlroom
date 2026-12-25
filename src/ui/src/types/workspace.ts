@@ -33,6 +33,11 @@ export interface Workspace {
    *  the user has not allowed. Optional for the same reason as `sleeping`;
    *  read it through `isCodeUntrusted`. */
   code_trust?: "trusted" | "untrusted";
+  /** It works right in the project's folder, next to whatever else works
+   *  there, and `branch_name` is whatever is checked out: empty without git or
+   *  on no branch. Absent from an older paired server; then it has a git
+   *  worktree of its own. */
+  in_project?: boolean;
   /** Non-null when this workspace belongs to a remote connection. */
   remote_connection_id: string | null;
 }

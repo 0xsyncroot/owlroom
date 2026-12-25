@@ -163,6 +163,7 @@ impl FactoryHost for TestHost {
                 base_branch_override: None,
                 branch_name_override,
                 code_trust: claudette::model::CodeTrust::Trusted,
+                place: claudette::ops::project_folder::Place::OwnCopy,
             },
         )
         .await
@@ -1856,6 +1857,7 @@ mod start {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: claudette::model::CodeTrust::Trusted,
         })
         .unwrap();

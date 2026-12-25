@@ -98,7 +98,8 @@ export function useSessionMenu(
       view: isClaude && awake && !chatMissing ? view : null,
       remote: !machineShared || !live ? "later" : live.shared ? "on" : "off",
       earlierOpen,
-      archiveDeletesBranch: here && archiveDeletesBranch,
+      archiveDeletesBranch: here && !ws.in_project && archiveDeletesBranch,
+      inProject: here && ws.in_project === true,
     },
     {
       newNested: awake ? () => createNestedSession(workspaceId) : undefined,
@@ -210,7 +211,8 @@ export function useSessionMenu(
             openModal("deleteWorkspace", {
               wsId: ws.id,
               wsName: ws.name,
-              checkLoss: active && ws.worktree_path !== null,
+              checkLoss: active && !ws.in_project && ws.worktree_path !== null,
+              inProject: ws.in_project === true,
             })
         : undefined,
     },

@@ -28,7 +28,7 @@
   "no_repos": "没有项目",
   "no_workspaces": "此项目中没有会话",
   "new_workspace_option": "✦ 每次运行新建会话",
-  "new_workspace_hint": "每次运行都会创建一个拥有自己代码副本的新会话。",
+  "new_workspace_hint": "每次运行都会在项目文件夹中创建一个新会话。",
   "new_session_option": "✦ 每次运行新建会话",
   "new_session_hint": "每次运行都会在相同文件上启动新会话。",
   "reuse_session_hint": "每次运行都会将提示词发送到此会话。",

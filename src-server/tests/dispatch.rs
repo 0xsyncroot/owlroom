@@ -318,6 +318,25 @@ async fn subagent_model_and_background_stop_route_through_dispatch() {
     assert!(err.contains("not running"), "unexpected error: {err}");
 }
 
+/// What a person on another machine opens works in the project's folder, and
+/// archiving it leaves the folder alone.
+#[tokio::test]
+async fn a_new_session_works_in_the_projects_folder() {
+    let f = setup().await;
+    let new = json!({"repository_id": f.repo.id, "name": "remote-ws"});
+    let created = dispatch(&f.state, "create_workspace", new).await.unwrap();
+    let ws = &created["workspace"];
+    assert_eq!(ws["worktree_path"], json!(f.repo.path));
+    assert_eq!(ws["in_project"], true);
+    let branch = claudette::git::branch_at(std::path::Path::new(&f.repo.path));
+    assert_eq!(ws["branch_name"], json!(branch.unwrap()));
+
+    let archive = json!({"workspace_id": ws["id"]});
+    let archived = dispatch(&f.state, "archive_workspace", archive).await;
+    assert_eq!(archived, Ok(json!(null)));
+    assert!(std::path::Path::new(&f.repo.path).join(".git").is_dir());
+}
+
 #[tokio::test]
 async fn a_workspace_with_a_private_session_is_not_archived() {
     let f = setup().await;

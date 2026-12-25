@@ -467,7 +467,7 @@ async fn resolve_env(
     let info = claudette::plugin_runtime::host_api::WorkspaceInfo {
         id: ws.id.clone(),
         name: ws.name.clone(),
-        branch: ws.branch_name.clone(),
+        branch: claudette::workspace_sync::branch_of(ws),
         worktree_path: plan.worktree.to_string_lossy().into_owned(),
         repo_path: plan.repo.as_ref().map_or(String::new(), |r| r.path.clone()),
         repo_id: plan.repo.as_ref().map(|r| r.id.clone()),

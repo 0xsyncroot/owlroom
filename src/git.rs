@@ -210,6 +210,9 @@ mod base_fetch;
 pub use base_fetch::fetch_remote;
 
 mod refs;
+pub use refs::branch_at;
+pub(crate) use refs::place_in_checkout;
+pub use refs::{commit as commit_of, is_outside};
 
 mod worktree_delete;
 pub use worktree_delete::{
@@ -432,8 +435,12 @@ pub async fn default_branch(
     repo_path: &str,
     remote_override: Option<&str>,
 ) -> Result<String, GitError> {
-    if let Some(branch) = refs::default_branch(repo_path, remote_override).await {
-        return Ok(branch);
+    let unknown = || GitError::CommandFailed("Could not determine default branch".into());
+    if let Some(known) = refs::default_branch(repo_path, remote_override).await {
+        return known.ok_or_else(unknown);
+    }
+    if is_outside(Path::new(repo_path)) {
+        return Err(GitError::NotAGitRepo);
     }
     let remote = match remote_override {
         Some(r) => r.to_string(),
@@ -507,9 +514,7 @@ pub async fn default_branch(
         return Ok(current);
     }
 
-    Err(GitError::CommandFailed(
-        "Could not determine default branch".into(),
-    ))
+    Err(unknown())
 }
 
 /// How long [`fetch_refspec`] waits for the remote.
@@ -873,7 +878,12 @@ fn canonicalize_worktree_path(worktree_path: &str) -> Result<String, GitError> {
     let abs_path = std::path::Path::new(worktree_path)
         .canonicalize()
         .map_err(|e| GitError::CommandFailed(e.to_string()))?;
-    Ok(crate::path::strip_verbatim_prefix(&abs_path.to_string_lossy()).to_string())
+    Ok(crate::path::plain(&abs_path))
+}
+
+fn is_same_folder(a: &str, b: &str) -> bool {
+    let real = |path: &str| Path::new(path).canonicalize();
+    a == b || matches!((real(a), real(b)), (Ok(a), Ok(b)) if a == b)
 }
 
 pub async fn remove_worktree(
@@ -881,6 +891,11 @@ pub async fn remove_worktree(
     worktree_path: &str,
     force: bool,
 ) -> Result<(), GitError> {
+    if is_same_folder(repo_path, worktree_path) {
+        return Err(GitError::CommandFailed(
+            "This is the project's own folder, not a worktree".into(),
+        ));
+    }
     let args = if force {
         vec!["worktree", "remove", "--force", worktree_path]
     } else {
@@ -888,6 +903,11 @@ pub async fn remove_worktree(
     };
     run_git(repo_path, &args).await?;
     Ok(())
+}
+
+/// Whether it is worth asking git for worktrees besides `repo_path` itself.
+pub fn has_worktrees(repo_path: &str) -> bool {
+    refs::has_worktrees(Path::new(repo_path))
 }
 
 /// Run `git worktree prune` to clear `.git/worktrees/` entries whose
@@ -939,6 +959,11 @@ pub async fn has_unmerged_commits(
 /// Delete a branch. Tries safe `-d` first; falls back to force `-D`
 /// if `-d` fails.
 pub async fn branch_delete(repo_path: &str, branch: &str) -> Result<(), GitError> {
+    if branch.is_empty() {
+        return Err(GitError::CommandFailed(
+            "There is no branch to delete".into(),
+        ));
+    }
     if run_git(repo_path, &["branch", "-d", "--", branch])
         .await
         .is_ok()
@@ -1008,27 +1033,39 @@ pub async fn get_remote_url(
 ) -> Result<String, GitError> {
     let remote = match remote_override {
         Some(r) => r.to_string(),
-        None => {
-            let output = run_git(repo_path, &["remote"]).await?;
-            output
-                .lines()
-                .next()
-                .map(|l| l.to_string())
-                .ok_or_else(|| GitError::CommandFailed("No remote configured".into()))?
-        }
+        None => (list_remotes(repo_path).await?.into_iter().next())
+            .ok_or_else(|| GitError::CommandFailed("No remote configured".into()))?,
     };
-
-    run_git(repo_path, &["remote", "get-url", &remote]).await
+    let known = refs::remotes(repo_path).await.unwrap_or_default();
+    let url = known.into_iter().find(|(name, _)| *name == remote);
+    // A short form of the user's own (`insteadOf`) is for git to write out.
+    let is_whole = |url: &String| url.contains("://") || url.contains('@');
+    match url.and_then(|(_, url)| url).filter(is_whole) {
+        Some(url) => Ok(url),
+        None => run_git(repo_path, &["remote", "get-url", &remote]).await,
+    }
 }
 
 /// List all configured remotes for a repository.
 pub async fn list_remotes(repo_path: &str) -> Result<Vec<String>, GitError> {
+    if let Some(known) = refs::remotes(repo_path).await {
+        return Ok(known.into_iter().map(|(name, _)| name).collect());
+    }
+    if is_outside(Path::new(repo_path)) {
+        return Err(GitError::NotAGitRepo);
+    }
     let output = run_git(repo_path, &["remote"]).await?;
     Ok(output.lines().map(|l| l.to_string()).collect())
 }
 
 /// List all remote-tracking branches (e.g. "origin/main", "upstream/develop").
 pub async fn list_remote_tracking_branches(repo_path: &str) -> Result<Vec<String>, GitError> {
+    if let Some(known) = refs::remote_branches(repo_path).await {
+        return Ok(known);
+    }
+    if is_outside(Path::new(repo_path)) {
+        return Err(GitError::NotAGitRepo);
+    }
     let output = run_git(repo_path, &["branch", "-r", "--format=%(refname:short)"]).await?;
     Ok(output
         .lines()
@@ -1111,6 +1148,12 @@ pub async fn current_branch(repo_path: &str) -> Result<String, GitError> {
     let branch = match refs::head(repo_path).await {
         Some(refs::Head::Branch(branch)) => return Ok(branch),
         Some(refs::Head::Detached) => "HEAD".to_string(),
+        Some(refs::Head::Unborn(branch)) => {
+            return Err(GitError::CommandFailed(format!(
+                "The branch {branch} has no commit yet"
+            )));
+        }
+        None if is_outside(Path::new(repo_path)) => return Err(GitError::NotAGitRepo),
         None => run_git(repo_path, &["rev-parse", "--abbrev-ref", "HEAD"]).await?,
     };
     if branch == "HEAD" {

@@ -23,6 +23,9 @@ export interface SessionMenuFacts {
   earlierOpen?: boolean;
   /** "Delete branch on archive" is on: Archive can't be undone then. */
   archiveDeletesBranch: boolean;
+  /** It works in the project's folder, so a new session there is simply
+   *  another one of the project. */
+  inProject?: boolean;
 }
 
 type Action = () => void | Promise<void>;
@@ -135,7 +138,7 @@ export function buildSessionMenu(
   const { setView } = actions;
 
   const start: ContextMenuItem[] = [
-    ...line("chat-new", t("session_new_nested"), actions.newNested, { shortcut: shortcuts.newNested }),
+    ...line("chat-new", t(facts.inProject ? "new_workspace" : "session_new_nested"), actions.newNested, { shortcut: shortcuts.newNested }),
     ...line("lead", t("session_new_lead"), actions.newLead),
     ...(actions.newWith?.length
       ? [

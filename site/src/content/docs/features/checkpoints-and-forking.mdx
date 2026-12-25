@@ -36,7 +36,7 @@ For databases that grew before content-addressed storage shipped, a one-time bac
 Each turn in the chat has a **Roll back to before this turn** button below it. It opens a dialog:
 
 - **Roll back** — truncate the chat session to this point and discard later messages.
-- **Also restore files to this checkpoint** — tick it to also restore the worktree's tracked files to the snapshot taken at that checkpoint.
+- **Also restore files to this checkpoint** — tick it to also restore the worktree's tracked files to the snapshot taken at that checkpoint. Only for a session with its own copy of the files: in the project's folder, Coclaude would overwrite what you or other sessions changed.
 
 Rollbacks are scoped to a single chat session, so a rollback in one tab can't prune messages in another. If the agent is currently running a turn, rollback is blocked — stop the agent first.
 

@@ -10,6 +10,7 @@
 //! are driven from the Tauri command layer both periodically and on workspace
 //! selection.
 
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -17,7 +18,48 @@ use tokio::sync::Semaphore;
 
 use crate::db::Database;
 use crate::git;
-use crate::model::WorkspaceStatus;
+use crate::model::{Workspace, WorkspaceStatus};
+
+/// The branch that work in `ws` happens on. Empty in the project's own folder
+/// when that is on no branch or in no repository.
+pub fn branch_of(ws: &Workspace) -> String {
+    match &ws.worktree_path {
+        Some(folder) if ws.in_project => git::branch_at(Path::new(folder)).unwrap_or_default(),
+        _ => ws.branch_name.clone(),
+    }
+}
+
+/// Fill in the branch to show. A workspace in the project's own folder comes
+/// from the database without one; it follows whatever is checked out there.
+pub fn show_branch(ws: &mut Workspace) {
+    if ws.in_project {
+        ws.branch_name = branch_of(ws);
+    }
+}
+
+/// The same for many, off the async threads. Those that share a folder look
+/// into it once.
+pub async fn show_branches(workspaces: &mut [Workspace]) {
+    let in_project = workspaces.iter().filter(|ws| ws.in_project);
+    let folders: HashSet<_> = in_project
+        .filter_map(|ws| ws.worktree_path.clone())
+        .collect();
+    if folders.is_empty() {
+        return;
+    }
+    let look = move || -> HashMap<String, String> {
+        let branch = |folder: &str| git::branch_at(Path::new(folder)).unwrap_or_default();
+        folders
+            .into_iter()
+            .map(|f| (f.clone(), branch(&f)))
+            .collect()
+    };
+    let branches = tokio::task::spawn_blocking(look).await.unwrap_or_default();
+    for ws in workspaces.iter_mut().filter(|ws| ws.in_project) {
+        let branch = ws.worktree_path.as_ref().and_then(|f| branches.get(f));
+        ws.branch_name = branch.cloned().unwrap_or_default();
+    }
+}
 
 /// Caps concurrent `git rev-parse` invocations driven by the periodic
 /// branch reconcile. Bounded so a user with dozens of active workspaces
@@ -64,9 +106,15 @@ pub async fn reconcile_all_workspace_branches(
                 let id = ws.id.clone();
                 let wt_path = wt_path.clone();
                 let stored_branch = ws.branch_name.clone();
+                let in_project = ws.in_project;
                 let sem = Arc::clone(&sem);
                 async move {
                     let _permit = sem.acquire_owned().await.ok();
+                    if in_project {
+                        let read = move || git::branch_at(Path::new(&wt_path));
+                        let branch = tokio::task::spawn_blocking(read).await.ok()?;
+                        return Some((id, branch.unwrap_or_default(), false));
+                    }
                     match git::current_branch(&wt_path).await {
                         Ok(branch) => {
                             let drifted = branch != stored_branch;
@@ -132,6 +180,9 @@ pub async fn reconcile_single_workspace_branch(
     let Some(wt_path) = ws.worktree_path.as_ref() else {
         return Ok(None);
     };
+    if ws.in_project {
+        return Ok(Some(branch_of(&ws)));
+    }
     let Ok(branch) = git::current_branch(wt_path).await else {
         return Ok(None);
     };
@@ -199,6 +250,7 @@ mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: crate::model::CodeTrust::Trusted,
         }
     }

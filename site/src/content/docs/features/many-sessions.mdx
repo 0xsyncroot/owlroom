@@ -67,11 +67,11 @@ A session is idle when it has no dot, nothing runs in it and nobody waits for it
 - [leads](/co-claude/features/lead-sessions/), the sessions they opened, and [forks](/co-claude/features/claude-sessions/#fork);
 - sessions of a [factory](/co-claude/features/factories/).
 
-Sessions on the same files sleep together, so one that is in use keeps the others awake.
+Sessions that are nested under another one sleep together with it, so one that is in use keeps the others awake.
 
 ### Archive
 
-**Archive** also removes the session's copy of the code from the disk. **Settings → Git and worktrees** shows how much space the copies take.
+**Archive** also frees the disk space of a session that has its own copy of the files. **Settings → Git and worktrees** shows how much space the copies take.
 
 ## If it is still slow
 

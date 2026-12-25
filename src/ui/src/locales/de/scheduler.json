@@ -28,7 +28,7 @@
   "no_repos": "Keine Projekte",
   "no_workspaces": "Keine Sitzungen in diesem Projekt",
   "new_workspace_option": "✦ Neue Sitzung bei jeder Ausführung",
-  "new_workspace_hint": "Jeder Lauf erstellt eine neue Sitzung mit eigener Kopie des Codes.",
+  "new_workspace_hint": "Jeder Lauf erstellt eine neue Sitzung im Projektordner.",
   "new_session_option": "✦ Neue Sitzung bei jeder Ausführung",
   "new_session_hint": "Jeder Lauf startet eine neue Sitzung an denselben Dateien.",
   "reuse_session_hint": "Jeder Lauf sendet den Prompt an diese Sitzung.",

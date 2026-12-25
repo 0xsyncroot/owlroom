@@ -69,6 +69,7 @@ fn workspace(id: &str) -> Workspace {
         sort_order: 0,
         input_values: None,
         sleeping: false,
+        in_project: false,
         code_trust: claudette::model::CodeTrust::Trusted,
     }
 }
@@ -2608,6 +2609,8 @@ async fn a_fix_round_whose_branch_was_deleted_is_refused_and_plans_nothing() {
     let f = fx();
     let (task, worker, branch, base) = archived_with_a_real_branch(&f).await;
     git(f._dir.path(), &["branch", "-D", &branch]).await;
+    // The lead still hears of the review, which is an event of its own.
+    settle_wakes().await;
     let (runs_before, events_before) = (f.run_count(), f.event_count());
     let err = resume_run_with(&f.host, fix_input(&worker))
         .await

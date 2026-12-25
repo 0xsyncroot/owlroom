@@ -89,6 +89,7 @@ pub async fn rollback_to_checkpoint(
             .iter()
             .find(|w| w.id == workspace_id)
             .ok_or("Workspace not found")?;
+        claudette::ops::project_folder::check_files_can_go_back(ws)?;
         let wt = ws
             .worktree_path
             .as_ref()
@@ -262,6 +263,7 @@ pub async fn clear_conversation(
             .iter()
             .find(|w| w.id == workspace_id)
             .ok_or("Workspace not found")?;
+        claudette::ops::project_folder::check_files_can_go_back(ws)?;
         let wt = ws
             .worktree_path
             .as_ref()

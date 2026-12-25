@@ -61,6 +61,8 @@ pub(super) fn top_level_bucket(path: &str) -> &str {
 #[tauri::command]
 pub async fn list_workspace_files(
     workspace_id: String,
+    // Just the names, without starting git for them.
+    names_only: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<Vec<FileEntry>, String> {
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
@@ -74,7 +76,16 @@ pub async fn list_workspace_files(
         .as_ref()
         .ok_or("Workspace has no worktree")?;
 
+    if names_only == Some(true) {
+        return list_plain(worktree_path.into()).await;
+    }
     collect_workspace_file_entries(worktree_path).await
+}
+
+async fn list_plain(folder: std::path::PathBuf) -> Result<Vec<FileEntry>, String> {
+    tokio::task::spawn_blocking(move || super::plain_folder::list(&folder))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Stream `git ls-files` from `worktree_path` in two passes:
@@ -95,6 +106,10 @@ pub async fn list_workspace_files(
 pub(super) async fn collect_workspace_file_entries(
     worktree_path: &str,
 ) -> Result<Vec<FileEntry>, String> {
+    let folder = std::path::PathBuf::from(worktree_path);
+    if claudette::git::is_outside(&folder) {
+        return list_plain(folder).await;
+    }
     let file_tree_status = claudette::diff::file_tree_git_status_with_suppressed(worktree_path)
         .await
         .map_err(|e| format!("Failed to load git status: {e}"))?;

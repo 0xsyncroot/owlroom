@@ -5,6 +5,8 @@ import { useAppStore } from "../../stores/useAppStore";
 import { subagentModelLabel } from "../../utils/subagentModel";
 import { getReasoningLevels } from "../chat/reasoningControls";
 import { useClaudeCommand } from "../right-sidebar/overview/useClaudeCommand";
+import { useMachine } from "../machines/machine";
+import { wslSystem } from "../right-sidebar/overview/overviewModel";
 import { ContextMenu, type ContextMenuItem } from "../shared/ContextMenu";
 import { Icon } from "../ui";
 import { usePermissionMode } from "./usePermissionMode";
@@ -108,6 +110,20 @@ function Mode({ sessionId, workspaceId }: ComposerFooterProps) {
   );
 }
 
+/** The machine that Claude works on, when it isn't simply this one. */
+function Machine({ connectionId, path }: { connectionId: string | null; path?: string | null }) {
+  const { label } = useMachine(connectionId ?? "");
+  const wsl = connectionId ? null : wslSystem(path);
+  const name = connectionId ? label : wsl;
+  if (!name) return null;
+  return (
+    <span className={styles.part} title={name}>
+      <Icon name={wsl ? "terminal" : "system"} size={14} />
+      <span className={styles.name}>{name}</span>
+    </span>
+  );
+}
+
 /** Under the message box: where Claude works, and with what. */
 export function ComposerFooter(props: ComposerFooterProps) {
   const { workspaceId } = props;
@@ -115,15 +131,17 @@ export function ComposerFooter(props: ComposerFooterProps) {
   const repoName = useAppStore(
     (s) => s.repositories.find((r) => r.id === workspace?.repository_id)?.name,
   );
+  const path = workspace?.worktree_path;
   return (
     <div className={styles.footer}>
       <span className={styles.place}>
         {repoName && (
-          <span className={styles.part} title={workspace?.worktree_path ?? repoName}>
+          <span className={styles.part} title={path ?? repoName}>
             <Icon name="folder" size={14} />
             <span className={styles.name}>{repoName}</span>
           </span>
         )}
+        <Machine connectionId={workspace?.remote_connection_id ?? null} path={path} />
         {workspace?.branch_name && (
           <span className={styles.part} title={workspace.branch_name}>
             <Icon name="branch" size={14} />

@@ -13,3 +13,8 @@ export function listWorkspaceFiles(
 ): Promise<FileEntry[]> {
   return invoke("list_workspace_files", { workspaceId });
 }
+
+/** The same without what git knows of them, and without starting git. */
+export function listFileNames(workspaceId: string): Promise<FileEntry[]> {
+  return invoke("list_workspace_files", { workspaceId, namesOnly: true });
+}

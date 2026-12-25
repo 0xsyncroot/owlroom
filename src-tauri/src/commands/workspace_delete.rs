@@ -55,7 +55,8 @@ fn commit_delete_in_db(db_path: &Path, id: &str) -> Result<DeleteCommit, String>
 
     ops_workspace::check_removable(&db, id).map_err(|e| e.to_string())?;
     let repo_id = ws.repository_id.clone();
-    let worktree_path = ws.worktree_path.clone();
+    // Nothing in the project's own folder goes, and others may work there.
+    let worktree_path = ws.worktree_path.clone().filter(|_| !ws.in_project);
     let branch_name = ws.branch_name.clone();
 
     let repos = db.list_repositories().map_err(|e| e.to_string())?;
@@ -263,6 +264,7 @@ mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: claudette::model::CodeTrust::Trusted,
         }
     }

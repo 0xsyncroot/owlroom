@@ -243,7 +243,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
               {fold}
             </span>
           )}
-          {showBranch && !lead && !child && ws.branch_name && (
+          {showBranch && !lead && !child && !ws.in_project && ws.branch_name && (
             <span className={styles.wsBranch}>{ws.branch_name}</span>
           )}
           {child && (

@@ -256,7 +256,7 @@ pub(super) fn saved(
     }
     // Claude names the folder after its own cwd, which has no links.
     let real = Path::new(&worktree).canonicalize().ok();
-    let real = real.map(|real| at(crate::path::strip_verbatim_prefix(&real.to_string_lossy())));
+    let real = real.map(|real| at(&crate::path::plain(&real)));
     Ok(Some(real.unwrap_or(named)))
 }
 
@@ -293,6 +293,17 @@ pub(super) fn no_proxy(command: &NativeCommand, port: u16) -> Vec<(&'static str,
     keys.iter().map(with_ours).collect()
 }
 
+/// Claude's own switch, see <https://code.claude.com/docs/en/env-vars>.
+const NO_PLUGIN_LIST: &str = "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL";
+
+/// Claude clones its list of plugins from GitHub by itself. Where GitHub can't
+/// be reached, every session tries again and again, and thirty of them took
+/// the whole computer. Whoever has set the switch decides.
+pub(super) fn no_plugin_list(command: &NativeCommand) -> Option<(&'static str, OsString)> {
+    let is_set = env_of(command, NO_PLUGIN_LIST).is_some();
+    (!is_set).then(|| (NO_PLUGIN_LIST, "1".into()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,6 +319,14 @@ mod tests {
             paste_prompt: None,
             permission_mode: PermissionMode::Cli,
         }
+    }
+
+    #[test]
+    fn claude_fetches_no_plugin_list_unless_it_was_asked_to() {
+        let off = Some((NO_PLUGIN_LIST, OsString::from("1")));
+        assert_eq!(no_plugin_list(&command(&[], &[NO_PLUGIN_LIST])), off);
+        let asked = command(&[(NO_PLUGIN_LIST, "0")], &[]);
+        assert_eq!(no_plugin_list(&asked), None);
     }
 
     #[test]

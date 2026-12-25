@@ -197,6 +197,8 @@ describe("filterSidebarWorkspaces", () => {
       workspace("override-main", { repository_id: "repo-2", branch_name: "main" }),
       workspace("override-other", { repository_id: "repo-2", branch_name: "origin" }),
       workspace("unknown-base", { repository_id: "repo-3", branch_name: "main" }),
+      // In the project's own folder, which is often on that branch.
+      workspace("in-project", { branch_name: "main", in_project: true }),
     ];
     const base = {
       showArchived: false,
@@ -206,11 +208,11 @@ describe("filterSidebarWorkspaces", () => {
     };
     expect(
       filterSidebarWorkspaces(rows, { ...base, hideBaseBranch: false }).map((w) => w.id),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
     // repo-3 has neither a detected default nor an override, so its "main" stays.
     expect(
       filterSidebarWorkspaces(rows, { ...base, hideBaseBranch: true }).map((w) => w.id),
-    ).toEqual(["feature", "override-other", "unknown-base"]);
+    ).toEqual(["feature", "override-other", "unknown-base", "in-project"]);
   });
 
   it("matches a base branch with or without its remote prefix", () => {

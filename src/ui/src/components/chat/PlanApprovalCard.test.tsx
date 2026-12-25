@@ -17,7 +17,7 @@ vi.mock("react-i18next", () => ({
 
 const serviceMocks = vi.hoisted(() => ({
   readPlanFile: vi.fn(),
-  listWorkspaceFiles: vi.fn(),
+  listFileNames: vi.fn(),
   openInEditor: vi.fn(),
   sendRemoteCommand: vi.fn(),
   openUrl: vi.fn(),
@@ -25,7 +25,7 @@ const serviceMocks = vi.hoisted(() => ({
 
 vi.mock("../../services/tauri", () => ({
   readPlanFile: serviceMocks.readPlanFile,
-  listWorkspaceFiles: serviceMocks.listWorkspaceFiles,
+  listFileNames: serviceMocks.listFileNames,
   openInEditor: serviceMocks.openInEditor,
   sendRemoteCommand: serviceMocks.sendRemoteCommand,
   openUrl: serviceMocks.openUrl,
@@ -89,11 +89,11 @@ function makeApproval(overrides: Partial<PlanApproval> = {}): PlanApproval {
 
 beforeEach(() => {
   serviceMocks.readPlanFile.mockReset();
-  serviceMocks.listWorkspaceFiles.mockReset();
+  serviceMocks.listFileNames.mockReset();
   serviceMocks.openInEditor.mockReset();
   serviceMocks.sendRemoteCommand.mockReset();
   serviceMocks.openUrl.mockReset();
-  serviceMocks.listWorkspaceFiles.mockResolvedValue([
+  serviceMocks.listFileNames.mockResolvedValue([
     {
       path: "app/services/tax_bill_stage_dispatcher.rb",
       is_directory: false,

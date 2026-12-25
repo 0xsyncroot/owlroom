@@ -1001,6 +1001,7 @@ impl FactoryHost for TauriHost<'_> {
             None,
             None,
             branch_name_override,
+            claudette::ops::project_folder::Place::OwnCopy,
             false,
             None,
             self.app,

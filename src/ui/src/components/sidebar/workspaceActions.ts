@@ -28,7 +28,8 @@ interface ArchiveScript {
 /** The archive script the person still has to look at, if there is one. */
 async function scriptToConfirm(ws: Workspace | undefined): Promise<(ArchiveScript & { repoId: string }) | null> {
   const repo = useAppStore.getState().repositories.find((r) => r.id === ws?.repository_id);
-  if (!repo) return null;
+  // It cleans up a copy; the project's own folder stays as it is.
+  if (!repo || ws?.in_project) return null;
   let script: string | null = repo.archive_script ?? null;
   let source: ArchiveScript["source"] = "settings";
   try {
@@ -114,8 +115,8 @@ export async function renameWorkspaceRow(wsId: string, value: string): Promise<v
   }
 }
 
-/** Open a new session with its own copy of the project's code, on the machine
- *  the project is on. `model` decides the agent; null keeps the default. */
+/** Open a new session in the project's folder, on the machine the project is
+ *  on. `model` decides the agent; null keeps the default. */
 export async function createProjectSession(
   repoId: string,
   model: NewChatModelChoice | null = null,

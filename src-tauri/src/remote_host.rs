@@ -441,7 +441,7 @@ impl TauriRpcHost {
             workspace.id.clone(),
             repo.path.clone(),
             default_branch,
-            workspace.branch_name.clone(),
+            claudette::workspace_sync::branch_of(&workspace),
             Default::default(),
             self.app.clone(),
             self.state(),

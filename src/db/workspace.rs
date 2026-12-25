@@ -45,7 +45,7 @@ pub(super) fn insert_workspace_in(
             ws.id,
             ws.repository_id,
             ws.name,
-            ws.branch_name,
+            own_branch(ws),
             ws.worktree_path,
             ws.status.as_str(),
             ws.status_line,
@@ -63,6 +63,13 @@ pub(super) fn insert_workspace_in(
         params![uuid::Uuid::new_v4().to_string(), ws.id],
     )?;
     Ok(())
+}
+
+/// The branch to store: only one that the app made. A workspace in the
+/// project's own folder has none, so nothing that cleans up can ever remove a
+/// branch of the user's.
+fn own_branch(ws: &Workspace) -> &str {
+    if ws.in_project { "" } else { &ws.branch_name }
 }
 
 impl Database {
@@ -121,7 +128,7 @@ impl Database {
                     ws.id,
                     ws.repository_id,
                     ws.name,
-                    ws.branch_name,
+                    own_branch(ws),
                     ws.worktree_path,
                     ws.status.as_str(),
                     ws.status_line,
@@ -183,11 +190,13 @@ impl Database {
                     }
                 }
             });
+            let branch_name: String = row.get(3)?;
             Ok(Workspace {
                 id: row.get(0)?,
                 repository_id: row.get(1)?,
                 name: row.get(2)?,
-                branch_name: row.get(3)?,
+                in_project: branch_name.is_empty(),
+                branch_name,
                 worktree_path: row.get(4)?,
                 status,
                 agent_status,
@@ -831,7 +840,8 @@ impl Database {
         Ok(())
     }
 
-    /// Rename a workspace's name and branch. Relies on the
+    /// Rename a workspace's name and branch. One in the project's own folder
+    /// keeps having no branch. Relies on the
     /// `UNIQUE(repository_id, name)` constraint — callers should handle
     /// constraint-violation errors to retry with a suffix.
     pub fn rename_workspace(
@@ -841,7 +851,9 @@ impl Database {
         new_branch_name: &str,
     ) -> Result<(), rusqlite::Error> {
         let rows_affected = self.conn.execute(
-            "UPDATE workspaces SET name = ?1, branch_name = ?2 WHERE id = ?3",
+            "UPDATE workspaces SET name = ?1,
+                branch_name = CASE branch_name WHEN '' THEN '' ELSE ?2 END
+             WHERE id = ?3",
             params![new_name, new_branch_name, id],
         )?;
         if rows_affected != 1 {
@@ -895,7 +907,7 @@ impl Database {
         new_branch_name: &str,
     ) -> Result<(), rusqlite::Error> {
         self.conn.execute(
-            "UPDATE workspaces SET branch_name = ?1 WHERE id = ?2",
+            "UPDATE workspaces SET branch_name = ?1 WHERE id = ?2 AND branch_name != ''",
             params![new_branch_name, id],
         )?;
         Ok(())

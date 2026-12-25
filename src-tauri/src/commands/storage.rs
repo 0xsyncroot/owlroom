@@ -113,7 +113,8 @@ pub async fn compute_storage_stats(
             continue;
         }
         let size_source = match ws.worktree_path.as_deref() {
-            Some(p) if Path::new(p).is_dir() => {
+            // The project's own folder is no space that the app takes up.
+            Some(p) if !ws.in_project && Path::new(p).is_dir() => {
                 let path = PathBuf::from(p);
                 SizeSource::DirWalk(tokio::task::spawn_blocking(move || {
                     directory_size_bytes(&path)

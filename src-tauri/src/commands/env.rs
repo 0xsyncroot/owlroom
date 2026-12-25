@@ -1240,7 +1240,7 @@ fn resolve_target_from_db(db: &Database, target: &EnvTarget) -> Result<EnvResolv
             let ws_info = WorkspaceInfo {
                 id: ws.id.clone(),
                 name: ws.name.clone(),
-                branch: ws.branch_name.clone(),
+                branch: claudette::workspace_sync::branch_of(&ws),
                 worktree_path: worktree.clone(),
                 repo_path: repo.path,
                 repo_id: Some(repo_id.clone()),
@@ -1286,7 +1286,7 @@ fn resolve_worktree_target_from_db(
         let ws_info = WorkspaceInfo {
             id: ws.id.clone(),
             name: ws.name.clone(),
-            branch: ws.branch_name.clone(),
+            branch: claudette::workspace_sync::branch_of(&ws),
             worktree_path: worktree_path.clone(),
             repo_path: repo.path,
             repo_id: Some(repo_id.clone()),
@@ -1957,6 +1957,7 @@ mod tests {
                 sort_order: 0,
                 input_values: None,
                 sleeping: false,
+                in_project: false,
                 code_trust: trust,
             })
             .unwrap();

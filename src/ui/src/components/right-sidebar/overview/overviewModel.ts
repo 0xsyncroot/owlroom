@@ -27,6 +27,23 @@ export function cutPath(path: string): { folder: string; name: string; end: stri
   return { folder, name: name.slice(0, -NAME_END), end: name.slice(-NAME_END) };
 }
 
+/** The user's own folder, on this machine or on another one. */
+const HOME = /^(?:[a-z]:[\\/]users[\\/][^\\/]+|\/home\/[^/]+|\/users\/[^/]+|\/root)(?=[\\/]|$)/i;
+
+/** Where a project's folder is, without the part its name says already:
+ *  "~/develop" for "co-claude" in /home/me/develop/co-claude. */
+export function folderAbove(path: string, project: string | undefined): string {
+  const { folder } = cutPath(path);
+  const last = path.slice(folder.length).replace(/^[\\/]|[\\/]$/g, "");
+  const said = !!folder && !!project && project.split("/").at(-1) === last;
+  return (said ? folder : path).replace(HOME, "~");
+}
+
+/** The Linux system in WSL that a folder on Windows belongs to. */
+export function wslSystem(path: string | null | undefined): string | null {
+  return path?.match(/^\\\\wsl(?:\.localhost|\$)\\([^\\]+)/i)?.[1] ?? null;
+}
+
 const slashes = (path: string) => path.replaceAll("\\", "/");
 
 /** A path as the tabs name it, or null for one outside the project. */

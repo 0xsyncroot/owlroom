@@ -18,7 +18,7 @@ import { isMacHotkeyPlatform } from "../../hotkeys/platform";
 import { useSlashPicker } from "../../hooks/useSlashPicker";
 import {
   listSlashCommands,
-  listWorkspaceFiles,
+  listFileNames,
   recordSlashCommandUsage,
   type FileEntry,
   type SlashCommand,
@@ -607,7 +607,7 @@ function useMentions({
   useEffect(() => {
     if (!wanted || files) return;
     let cancelled = false;
-    listWorkspaceFiles(workspaceId)
+    listFileNames(workspaceId)
       .then((found) => !cancelled && setFiles(found))
       .catch((error) => console.error("Failed to load workspace files:", error));
     return () => {

@@ -31,7 +31,7 @@ const MAX_PROMPT_BYTES: usize = 1_000_000;
 /// How long Claude may take to accept input after it started.
 const READY_WAIT: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 30 });
 /// How long a prompt waits behind others.
-const TURN_WAIT: Duration = Duration::from_secs(15);
+const TURN_WAIT: Duration = Duration::from_secs(if cfg!(test) { 15 } else { 60 });
 pub(super) const POLL: Duration = Duration::from_millis(25);
 /// How far back to look for an open list of choices, in bytes.
 const SCREEN_BYTES: usize = 4 * 1024;

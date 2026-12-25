@@ -99,6 +99,17 @@ pub fn strip_verbatim_prefix(s: &str) -> &str {
     }
 }
 
+/// A canonical path as people write it, and as programs take it for the
+/// folder to start in: Windows puts `\\?\` before it, or `\\?\UNC\` for one
+/// on a share or in WSL.
+pub fn plain(canonical: &std::path::Path) -> String {
+    let path = canonical.to_string_lossy();
+    match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => strip_verbatim_prefix(&path).to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,6 +192,16 @@ mod tests {
         // which is not a valid UNC path at all.
         let unc = r"\\?\UNC\server\share\file.txt";
         assert_eq!(strip_verbatim_prefix(unc), unc);
+    }
+
+    #[test]
+    fn a_folder_in_wsl_is_written_as_people_do() {
+        let plain = |path: &str| plain(std::path::Path::new(path));
+        let shop = r"\\wsl.localhost\Ubuntu-24.04\root\shop";
+        assert_eq!(plain(r"\\?\UNC\wsl.localhost\Ubuntu-24.04\root\shop"), shop);
+        assert_eq!(plain(shop), shop);
+        assert_eq!(plain(r"\\?\C:\work\shop"), r"C:\work\shop");
+        assert_eq!(plain("/work/shop"), "/work/shop");
     }
 
     #[test]

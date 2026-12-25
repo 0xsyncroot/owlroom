@@ -58,7 +58,7 @@ claudette routine resume weekday-prs
 claudette routine delete weekday-prs
 ```
 
-`routine create` accepts literal prompts, `@file` prompts, and `-` for stdin, matching `chat send`. Pass `--new-session` to create a fresh chat session in the target workspace on each fire, or `--new-workspace` to create a fresh git worktree workspace (with its default session) in the target repository on each fire. `routine resume` also re-arms a task that was switched off automatically (archived workspace, dispatch error) and clears its failure count. A one-shot wakeup that already fired can't be resumed — use `routine run` to fire it again.
+`routine create` accepts literal prompts, `@file` prompts, and `-` for stdin, matching `chat send`. Pass `--new-session` to create a fresh chat session in the target workspace on each fire, or `--new-workspace` to create a fresh workspace (with its default session) in the target repository's folder on each fire. `routine resume` also re-arms a task that was switched off automatically (archived workspace, dispatch error) and clears its failure count. A one-shot wakeup that already fired can't be resumed — use `routine run` to fire it again.
 
 <a id="loops-and-schedules-view"></a>
 
@@ -124,7 +124,7 @@ The **New scheduled task** button at the top of the page opens a dialog with two
 - **One time** — pick a target, optional model, date/time, and prompt.
 - **Recurring (cron)** — pick a target, optional model, standard 5-field cron expression (e.g. `0 9 * * 1-5`), optional routine name, recurring or one-time mode, and prompt.
 
-**Choosing a target.** The dialog has a cascading picker: select a **Project**, then either an existing **workspace** in it *or* **✦ New session each run**. When targeting an existing workspace, pick an existing **session** *or* **✦ New session each run**. New-session tasks create a brand-new chat session in the workspace every time they fire — so a recurring loop gets a clean session per run instead of piling onto one. New-workspace tasks create a brand-new git worktree workspace (with setup scripts and environment provisioning) and fresh default chat session in the repository each time they fire, and work even when the repository has no active workspaces yet. (The cascade can target any repository or workspace, not just the one you currently have open.)
+**Choosing a target.** The dialog has a cascading picker: select a **Project**, then either an existing **workspace** in it *or* **✦ New session each run**. When targeting an existing workspace, pick an existing **session** *or* **✦ New session each run**. New-session tasks create a brand-new chat session in the workspace every time they fire — so a recurring loop gets a clean session per run instead of piling onto one. New-workspace tasks create a brand-new workspace and default chat session in the project's folder each time they fire, and work even when the repository has no active workspaces yet. (The cascade can target any repository or workspace, not just the one you currently have open.)
 
 **Choosing a model.** Leave **Model** on **Default model** to inherit your configured default provider and model at fire time, or pick any enabled provider's model (Claude, Codex, Antigravity, Ollama, etc.) to pin it on the task.
 

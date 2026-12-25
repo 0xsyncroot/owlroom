@@ -603,9 +603,9 @@ async fn resolve_codex_login_workspace_env(
         let disabled = crate::commands::env::load_disabled_providers(&db, &repo_id);
         let code_trust = claudette::code_trust::for_workspace(&db, &workspace.id);
         let ws_info = WorkspaceInfo {
+            branch: claudette::workspace_sync::branch_of(&workspace),
             id: workspace.id,
             name: workspace.name,
-            branch: workspace.branch_name,
             worktree_path: worktree.to_string_lossy().into_owned(),
             repo_path: repo.path,
             repo_id: Some(repo_id.clone()),
@@ -800,6 +800,7 @@ mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: claudette::model::CodeTrust::Trusted,
         };
 

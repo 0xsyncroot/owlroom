@@ -102,15 +102,6 @@ export function loadWorkspaceFilesCached(
   return promise;
 }
 
-export function prewarmWorkspaceFiles(
-  workspaceId: string,
-  refreshNonce: number,
-): void {
-  loadWorkspaceFilesCached(workspaceId, refreshNonce).catch((err) => {
-    console.debug("[workspaceFileCache] Failed to prewarm workspace files:", err);
-  });
-}
-
 export function pruneWorkspaceFilesCache(activeWorkspaceIds: Set<string>): void {
   for (const workspaceId of workspaceFilesCache.keys()) {
     if (!activeWorkspaceIds.has(workspaceId)) {

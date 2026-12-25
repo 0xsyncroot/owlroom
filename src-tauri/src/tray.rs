@@ -1,3 +1,5 @@
+use std::sync::{Mutex, PoisonError};
+
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -7,6 +9,7 @@ use claudette::db::Database;
 use claudette::i18n::{Locale, t, t_args};
 use claudette::model::WorkspaceStatus;
 
+use crate::one_at_a_time::OneAtATime;
 use crate::state::{AppState, AttentionKind};
 
 /// Notification event types for per-event sound selection.
@@ -243,10 +246,14 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
 
-    let menu = match &db {
-        Some(db) => build_tray_menu_with_db(app, db)?,
-        None => build_tray_menu(app)?,
+    let lines = match &db {
+        Some(db) => menu_lines(state.inner(), db)?,
+        None => {
+            let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
+            menu_lines(state.inner(), &db)?
+        }
     };
+    let menu = build_menu(app, &lines)?;
     // Use the user's selected style for the initial icon. rebuild_tray will
     // re-read it on every state change so runtime preference changes take
     // effect without a restart.
@@ -356,6 +363,8 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), String> {
         .build(app)
         .map_err(|e| e.to_string())?;
 
+    // Of an earlier tray, if there was one.
+    *SHOWN.lock().unwrap_or_else(PoisonError::into_inner) = None;
     if let Ok(mut guard) = state.tray_handle.lock() {
         *guard = Some(tray);
     }
@@ -363,9 +372,28 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Rebuild the tray menu and update the icon to reflect current state.
+/// Between two updates of the tray while sessions change all the time.
+const TRAY_PAUSE: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Bring the menu and the icon of the tray to the current state, soon and
+/// beside the caller: each item of the menu waits for the main thread, so
+/// thirty sessions that change at once must not each make one.
 /// No-op if the tray is not active.
 pub fn rebuild_tray(app: &AppHandle) {
+    static UPDATES: OneAtATime = OneAtATime::new();
+    if UPDATES.ask() {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            UPDATES.run(TRAY_PAUSE, || update_tray(&app));
+        });
+    }
+}
+
+/// The lines of the menu that the tray has now, so that it is only made anew
+/// when one of them changes. Empty before the first.
+static SHOWN: Mutex<Option<Lines>> = Mutex::new(None);
+
+fn update_tray(app: &AppHandle) {
     let state = app.state::<AppState>();
     let tray = {
         let Ok(guard) = state.tray_handle.lock() else {
@@ -384,14 +412,23 @@ pub fn rebuild_tray(app: &AppHandle) {
     // current repos/workspaces, but the rest continues to work).
     let db = Database::open(&state.db_path).ok();
 
-    let menu = match &db {
-        Some(db) => build_tray_menu_with_db(app, db),
-        None => build_tray_menu(app),
+    let lines = match &db {
+        Some(db) => menu_lines(state.inner(), db),
+        None => return,
     };
-    let Ok(menu) = menu else {
+    let Ok(lines) = lines else {
         return;
     };
-    let _ = tray.set_menu(Some(menu));
+    let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    if shown.as_ref() != Some(&lines) {
+        let Ok(menu) = build_menu(app, &lines) else {
+            return;
+        };
+        if tray.set_menu(Some(menu)).is_ok() {
+            *shown = Some(lines);
+        }
+    }
+    drop(shown);
 
     let tray_state = compute_tray_state(state.inner(), db.as_ref());
     // Re-read the user's icon-style preference each rebuild so runtime
@@ -436,6 +473,10 @@ pub fn rebuild_tray(app: &AppHandle) {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Place<'a> {
     pub workspace_id: &'a str,
+    #[cfg_attr(
+        not(windows),
+        allow(dead_code, reason = "only Windows' notices say it")
+    )]
     pub session_id: Option<&'a str>,
     /// Of the session, as the person knows it.
     pub name: Option<&'a str>,
@@ -667,20 +708,22 @@ fn compute_tray_state_from_agents_with(
     TrayState::Idle
 }
 
-/// Build a menu listing workspaces grouped by repository. Opens its own
-/// DB connection — prefer `build_tray_menu_with_db` when the caller
-/// already has a `Database` open so we don't pay the file-open twice.
-fn build_tray_menu(app: &AppHandle) -> Result<Menu<tauri::Wry>, String> {
-    let state = app.state::<AppState>();
-    let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    build_tray_menu_with_db(app, &db)
+/// What the menu says: the workspaces grouped by repository.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Lines {
+    locale: Locale,
+    items: Vec<Line>,
 }
 
-/// Build the tray menu using an already-open DB. This is the hot path —
-/// `rebuild_tray` runs on every agent state change, so avoid re-opening
-/// the SQLite file per call.
-fn build_tray_menu_with_db(app: &AppHandle, db: &Database) -> Result<Menu<tauri::Wry>, String> {
-    let state = app.state::<AppState>();
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Line {
+    id: String,
+    text: String,
+    /// The name of a repository is only a header.
+    opens: bool,
+}
+
+fn menu_lines(state: &AppState, db: &Database) -> Result<Lines, String> {
     let repos = db.list_repositories().map_err(|e| e.to_string())?;
     let workspaces = db.list_workspaces().map_err(|e| e.to_string())?;
     let locale = locale_from_db(db);
@@ -710,20 +753,13 @@ fn build_tray_menu_with_db(app: &AppHandle, db: &Database) -> Result<Menu<tauri:
         }
     }
 
-    // Build menu items.
-    let mut items: Vec<Box<dyn tauri::menu::IsMenuItem<tauri::Wry>>> = Vec::new();
-
+    let mut items = Vec::new();
     for (repo_name, repo_id, ws_list) in &by_repo {
-        // Repo name as a disabled header.
-        let header = MenuItem::with_id(
-            app,
-            format!("repo:{repo_id}"),
-            repo_name,
-            false,
-            None::<&str>,
-        )
-        .map_err(|e| e.to_string())?;
-        items.push(Box::new(header));
+        items.push(Line {
+            id: format!("repo:{repo_id}"),
+            text: repo_name.clone(),
+            opens: false,
+        });
 
         for ws in ws_list {
             // Aggregate across all sessions in this workspace.
@@ -763,11 +799,23 @@ fn build_tray_menu_with_db(app: &AppHandle, db: &Database) -> Result<Menu<tauri:
             } else {
                 t(locale, "status_idle")
             };
-            let label = format!("  {}  {}", ws.name, status);
-            let item = MenuItem::with_id(app, format!("ws:{}", ws.id), &label, true, None::<&str>)
-                .map_err(|e| e.to_string())?;
-            items.push(Box::new(item));
+            items.push(Line {
+                id: format!("ws:{}", ws.id),
+                text: format!("  {}  {}", ws.name, status),
+                opens: true,
+            });
         }
+    }
+    Ok(Lines { locale, items })
+}
+
+fn build_menu(app: &AppHandle, lines: &Lines) -> Result<Menu<tauri::Wry>, String> {
+    let locale = lines.locale;
+    let mut items: Vec<Box<dyn tauri::menu::IsMenuItem<tauri::Wry>>> = Vec::new();
+    for Line { id, text, opens } in &lines.items {
+        let item =
+            MenuItem::with_id(app, id, text, *opens, None::<&str>).map_err(|e| e.to_string())?;
+        items.push(Box::new(item));
     }
 
     // Separator + Show + Quit.

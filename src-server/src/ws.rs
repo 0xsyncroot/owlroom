@@ -33,6 +33,7 @@ use crate::host::RpcHost;
 use crate::limits::{Guarded, Known, Rooms};
 use crate::liveness::{self, Liveness};
 use crate::outgoing::{self, Events};
+use crate::saving::Saving;
 
 /// Server-side application state — mirrors src-tauri's AppState but without Tauri dependencies.
 pub struct ServerState {
@@ -223,7 +224,7 @@ pub struct ConnectionContext {
     pub host: Arc<dyn RpcHost>,
     pub(crate) events: Events,
     pub config: Arc<tokio::sync::Mutex<ServerConfig>>,
-    pub config_path: Arc<PathBuf>,
+    pub(crate) saving: Arc<Saving>,
     /// Session tokens revoked on this server. Every connection listens so
     /// one revocation ends all connections authenticated with that token.
     pub revocations: broadcast::Sender<String>,
@@ -306,8 +307,9 @@ fn viewer(session_token: &str, name: &str, role: &str) -> Viewer {
 
 /// Handshake and authenticate. `None` means the connection was dropped.
 ///
-/// Cancellation-safe at every await: config mutations and their `save`
-/// happen together under the lock, with no await in between.
+/// Cancellation-safe at every await: a change to the config and the request to
+/// save it happen together under the lock, with no await in between. Nobody
+/// waits for the disk here.
 async fn establish(
     ctx: &ConnectionContext,
     acceptor: tokio_rustls::TlsAcceptor,
@@ -397,7 +399,7 @@ async fn establish(
             if cfg.validate_session(session_token)
                 && let Some((name, role)) = cfg.identify(session_token, given_name, given_role)
             {
-                let _ = cfg.save(&ctx.config_path);
+                ctx.saving.soon();
                 let server_name = cfg.server.name.clone();
                 drop(cfg);
 
@@ -426,7 +428,7 @@ async fn establish(
             if let Some(session_token) = cfg.pair_as(pairing_token, name, role)
                 && let Some((name, role)) = cfg.identify(&session_token, None, None)
             {
-                let _ = cfg.save(&ctx.config_path);
+                ctx.saving.soon();
                 let server_name = cfg.server.name.clone();
                 drop(cfg);
 
@@ -479,7 +481,7 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
         host,
         events,
         config,
-        config_path,
+        saving,
         revocations,
         mut shutdown,
         liveness,
@@ -583,15 +585,12 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                     .cloned()
                     .unwrap_or(serde_json::Value::Null);
                 leaving.store(true, Ordering::SeqCst);
-                let revoked = {
-                    let mut cfg = config.lock().await;
-                    let revoked = cfg.revoke_session(&session_token);
-                    let _ = cfg.save(&config_path);
-                    revoked
-                };
+                let revoked = config.lock().await.revoke_session(&session_token);
                 // End every other connection still using this token.
                 let _ = revocations.send(session_token.clone());
                 host.pairing_removed(&pairing_of(&session_token)).await;
+                // Only then is it also gone after a restart.
+                saving.done().await;
                 send_message(
                     &writer,
                     &handler::rpc_envelope(id, Ok(serde_json::json!({ "revoked": revoked }))),

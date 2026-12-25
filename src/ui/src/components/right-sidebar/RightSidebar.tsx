@@ -166,9 +166,6 @@ export const RightSidebar = memo(function RightSidebar() {
   const changesTabVisible = activeTab === "changes";
   // Hidden, the panel is still mounted. The Overview does nothing then.
   const overviewVisible = useAppStore((s) => s.rightSidebarVisible) && activeTab === "tasks";
-  // It says how much changed: it asks when it comes up and when the agent
-  // stops, not all the time.
-  const needsDiff = changesTabVisible || overviewVisible;
 
   const activeSessionId = useAppStore(selectActiveSessionId);
   const taskHistory = useWorkspaceTaskHistory(
@@ -269,7 +266,8 @@ export const RightSidebar = memo(function RightSidebar() {
   }, [workspaces]);
 
   useLayoutEffect(() => {
-    if (!selectedWorkspaceId || !needsDiff) return;
+    // Only who looks at the changes makes git look for them.
+    if (!selectedWorkspaceId || !changesTabVisible) return;
     if (isPendingPlaceholder) {
       // Placeholder workspace — the backend doesn't have this id yet.
       // Skip the fetch entirely; the effect re-runs when commit swaps
@@ -294,11 +292,11 @@ export const RightSidebar = memo(function RightSidebar() {
     clearDiffFiles,
     setDiffLoading,
     isPendingPlaceholder,
-    needsDiff,
+    changesTabVisible,
   ]);
 
   useEffect(() => {
-    if (!selectedWorkspaceId || isPendingPlaceholder || !needsDiff) return;
+    if (!selectedWorkspaceId || isPendingPlaceholder || !changesTabVisible) return;
     const cached = getCachedDiffResult(selectedWorkspaceId, refreshNonce);
     setDiffLoading(cached === null);
     const version = ++diffLoadVersion.current;
@@ -326,7 +324,7 @@ export const RightSidebar = memo(function RightSidebar() {
     setDiffLoading,
     isDiffResultStillValid,
     isPendingPlaceholder,
-    needsDiff,
+    changesTabVisible,
   ]);
 
   // Live-refresh diff files while agent is running.
@@ -374,7 +372,7 @@ export const RightSidebar = memo(function RightSidebar() {
     if (
       !selectedWorkspaceId ||
       isPendingPlaceholder ||
-      !needsDiff ||
+      !changesTabVisible ||
       wasRunning !== true ||
       isRunning
     ) return;
@@ -411,7 +409,7 @@ export const RightSidebar = memo(function RightSidebar() {
     setDiffLoading,
     isDiffResultStillValid,
     isPendingPlaceholder,
-    needsDiff,
+    changesTabVisible,
   ]);
 
   // Idle polling: refresh diff while agent is not running so manually-edited
@@ -598,7 +596,7 @@ export const RightSidebar = memo(function RightSidebar() {
           onClick={() => setActiveTab("changes")}
         >
           {t("rs_tab_changes")}
-          {diffFiles.length > 0 && (
+          {changesTabVisible && diffFiles.length > 0 && (
             <span className={styles.tabBadge}>{diffFiles.length}</span>
           )}
         </button>

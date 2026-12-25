@@ -42,6 +42,12 @@ function everything(): SessionMenuActions {
 }
 
 describe("the menu of a session row", () => {
+  it("offers another session of the project next to one in its folder", () => {
+    const top = labels(buildSessionMenu(t, facts({ inProject: true }), everything()));
+    expect(top).toContain("new_workspace");
+    expect(top).not.toContain("session_new_nested");
+  });
+
   it("loses nothing the workspace row and the session tab offered", () => {
     const top = labels(buildSessionMenu(t, facts(), everything()));
     for (const label of [

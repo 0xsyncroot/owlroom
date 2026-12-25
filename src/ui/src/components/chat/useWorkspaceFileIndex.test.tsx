@@ -8,11 +8,11 @@ import { useAppStore } from "../../stores/useAppStore";
 import { __testing as workspaceFileCacheTesting } from "../../utils/workspaceFileCache";
 
 const serviceMocks = vi.hoisted(() => ({
-  listWorkspaceFiles: vi.fn(),
+  listFileNames: vi.fn(),
 }));
 
 vi.mock("../../services/tauri", () => ({
-  listWorkspaceFiles: serviceMocks.listWorkspaceFiles,
+  listFileNames: serviceMocks.listFileNames,
 }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean })
@@ -47,8 +47,8 @@ async function render(workspaceId: string): Promise<void> {
 beforeEach(() => {
   latestResolve = null;
   workspaceFileCacheTesting.reset();
-  serviceMocks.listWorkspaceFiles.mockReset();
-  serviceMocks.listWorkspaceFiles.mockResolvedValue([
+  serviceMocks.listFileNames.mockReset();
+  serviceMocks.listFileNames.mockResolvedValue([
     { path: "Cargo.toml", is_directory: false },
     { path: "README.md", is_directory: false },
     { path: "src/main.rs", is_directory: false },
@@ -79,7 +79,7 @@ describe("useWorkspaceFileIndex", () => {
       await Promise.resolve();
     });
 
-    expect(serviceMocks.listWorkspaceFiles).toHaveBeenCalledTimes(1);
+    expect(serviceMocks.listFileNames).toHaveBeenCalledTimes(1);
     expect(latestResolve?.("Cargo.toml")).toBe("Cargo.toml");
     expect(latestResolve?.("@Cargo.toml")).toBe("Cargo.toml");
     expect(latestResolve?.("./README.md")).toBe("README.md");
@@ -97,7 +97,7 @@ describe("useWorkspaceFileIndex", () => {
       await Promise.resolve();
     });
 
-    expect(serviceMocks.listWorkspaceFiles).toHaveBeenCalledTimes(1);
+    expect(serviceMocks.listFileNames).toHaveBeenCalledTimes(1);
   });
 
   it("reloads the index when the workspace file tree refreshes", async () => {
@@ -112,7 +112,7 @@ describe("useWorkspaceFileIndex", () => {
       await Promise.resolve();
     });
 
-    expect(serviceMocks.listWorkspaceFiles).toHaveBeenCalledTimes(2);
+    expect(serviceMocks.listFileNames).toHaveBeenCalledTimes(2);
   });
 
   it("resolves absolute paths that point into a Coclaude worktree to the matching workspace file", async () => {
@@ -153,7 +153,7 @@ describe("useWorkspaceFileIndex", () => {
   });
 
   it("does not cache rejected workspace file loads", async () => {
-    serviceMocks.listWorkspaceFiles
+    serviceMocks.listFileNames
       .mockRejectedValueOnce(new Error("temporary failure"))
       .mockResolvedValueOnce([
         { path: "README.md", is_directory: false },
@@ -170,7 +170,7 @@ describe("useWorkspaceFileIndex", () => {
       await Promise.resolve();
     });
 
-    expect(serviceMocks.listWorkspaceFiles).toHaveBeenCalledTimes(2);
+    expect(serviceMocks.listFileNames).toHaveBeenCalledTimes(2);
     expect(latestResolve?.("README.md")).toBe("README.md");
   });
 });

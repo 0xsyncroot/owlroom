@@ -41,7 +41,26 @@ pub async fn load_initial_data(state: State<'_, AppState>) -> Result<InitialData
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
 
     let repositories = db.list_repositories().map_err(|e| e.to_string())?;
-    let workspaces = db.list_workspaces().map_err(|e| e.to_string())?;
+    let mut workspaces = db.list_workspaces().map_err(|e| e.to_string())?;
+    let last_messages = db.last_message_per_workspace().map_err(|e| e.to_string())?;
+    let last_prompts = db.last_claude_prompts().map_err(|e| e.to_string())?;
+    let scm_cache = db.load_all_scm_status_cache().map_err(|e| e.to_string())?;
+    let workspace_scm_links = super::review_state::links(&db)?;
+    let manual_workspace_order_repo_ids = db
+        .list_app_settings_with_prefix(WORKSPACE_ORDER_MODE_PREFIX)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .filter_map(|(key, value)| {
+            (value == "manual")
+                .then(|| {
+                    key.strip_prefix(WORKSPACE_ORDER_MODE_PREFIX)
+                        .map(str::to_string)
+                })
+                .flatten()
+        })
+        .collect();
+    // Many may join at once: nobody keeps a connection while they wait.
+    drop(db);
 
     let worktree_base_dir = {
         let dir = state.worktree_base_dir.read().await;
@@ -104,13 +123,13 @@ pub async fn load_initial_data(state: State<'_, AppState>) -> Result<InitialData
             .collect();
 
         let results = futures::future::join_all(backfill_futures).await;
-        let db2 = Database::open(&state.db_path).map_err(|e| e.to_string())?;
+        let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
         for (id, remote, branch) in &results {
             if let Some(r) = remote {
-                let _ = db2.update_repository_default_remote(id, Some(r));
+                let _ = db.update_repository_default_remote(id, Some(r));
             }
             if let Some(b) = branch {
-                let _ = db2.update_repository_base_branch(id, Some(b));
+                let _ = db.update_repository_base_branch(id, Some(b));
             }
             if let Some(repo) = repositories.iter_mut().find(|r| r.id == *id) {
                 if repo.default_remote.is_none() {
@@ -152,7 +171,7 @@ pub async fn load_initial_data(state: State<'_, AppState>) -> Result<InitialData
     // unbounded git probes at startup.
     let workspace_branch_futures: Vec<_> = workspaces
         .iter()
-        .filter(|ws| ws.status == claudette::model::WorkspaceStatus::Active)
+        .filter(|ws| ws.status == claudette::model::WorkspaceStatus::Active && !ws.in_project)
         .filter_map(|ws| {
             ws.worktree_path
                 .as_ref()
@@ -176,33 +195,12 @@ pub async fn load_initial_data(state: State<'_, AppState>) -> Result<InitialData
         workspace_branch_results.into_iter().collect();
 
     // Update workspace branch_name with current branch from worktree.
-    let workspaces: Vec<Workspace> = workspaces
-        .into_iter()
-        .map(|mut ws| {
-            if let Some(current) = workspace_current_branches.get(&ws.id) {
-                ws.branch_name = current.clone();
-            }
-            ws
-        })
-        .collect();
-
-    let last_messages = db.last_message_per_workspace().map_err(|e| e.to_string())?;
-    let last_prompts = db.last_claude_prompts().map_err(|e| e.to_string())?;
-    let scm_cache = db.load_all_scm_status_cache().map_err(|e| e.to_string())?;
-    let workspace_scm_links = super::review_state::links(&db)?;
-    let manual_workspace_order_repo_ids = db
-        .list_app_settings_with_prefix(WORKSPACE_ORDER_MODE_PREFIX)
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .filter_map(|(key, value)| {
-            (value == "manual")
-                .then(|| {
-                    key.strip_prefix(WORKSPACE_ORDER_MODE_PREFIX)
-                        .map(str::to_string)
-                })
-                .flatten()
-        })
-        .collect();
+    for ws in &mut workspaces {
+        if let Some(current) = workspace_current_branches.get(&ws.id) {
+            ws.branch_name = current.clone();
+        }
+    }
+    claudette::workspace_sync::show_branches(&mut workspaces).await;
 
     Ok(InitialData {
         repositories,

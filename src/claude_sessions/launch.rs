@@ -137,10 +137,8 @@ pub fn claude_transcript_exists(working_dir: &Path, session_id: &str, config_dir
     };
     // Claude names the folder after its own cwd, which has no symlinks.
     exists(working_dir)
-        || working_dir.canonicalize().is_ok_and(|real| {
-            let real = real.to_string_lossy();
-            exists(Path::new(crate::path::strip_verbatim_prefix(&real)))
-        })
+        || (working_dir.canonicalize())
+            .is_ok_and(|real| exists(Path::new(&crate::path::plain(&real))))
 }
 
 /// The config folder the session will use: its account's, else the user's.

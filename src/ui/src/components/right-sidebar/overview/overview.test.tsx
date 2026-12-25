@@ -4,13 +4,21 @@ import "../../../i18n";
 import { useAppStore } from "../../../stores/useAppStore";
 import type { ClaudeOverview, ClaudeTask } from "../../../types/claudeOverview";
 import type { ClaudeToolEntry } from "../../../types/claudeChat";
-import type { Workspace } from "../../../types";
+import type { Repository, Workspace } from "../../../types";
 import { makeEntry } from "../../claude-session/testing";
 import { actUi, cleanupUi, renderUi } from "../../ui/test-render";
 import { BackgroundTasks } from "./BackgroundTasks";
 import { EnvironmentSection } from "./EnvironmentSection";
 import { FilesSection } from "./FilesSection";
-import { checklistOf, cutPath, fewAround, insideProject, taskCalls } from "./overviewModel";
+import {
+  checklistOf,
+  cutPath,
+  fewAround,
+  folderAbove,
+  insideProject,
+  taskCalls,
+  wslSystem,
+} from "./overviewModel";
 
 const host = vi.hoisted(() => ({ send: vi.fn(async () => {}) }));
 vi.mock("../../claude-session/sendClaudePrompt", () => ({ sendClaudePrompt: host.send }));
@@ -122,6 +130,14 @@ describe("environment", () => {
     expect(container.querySelectorAll("li")).toHaveLength(3);
     expect(container.querySelector('[role="switch"]')).toBeNull();
   });
+
+  it("shows the project with the folder above it, and no branch where there is none", async () => {
+    useAppStore.setState({ repositories: [{ id: "r1", name: "shop" } as Repository] });
+    const plain = { ...workspace, branch_name: "", in_project: true };
+    const { container } = await renderUi(<EnvironmentSection workspace={plain} sessionId="x" />);
+    const rows = [...container.querySelectorAll("li")].map((row) => row.textContent);
+    expect(rows).toEqual(["This computer", "shop·~"]);
+  });
 });
 
 describe("files", () => {
@@ -150,6 +166,25 @@ describe("the model", () => {
       name: "/postcodes-with-country-",
       end: "prefix.test.ts",
     });
+  });
+
+  it("says where a project's folder is without its name", () => {
+    expect(folderAbove("/home/me/develop/shop", "shop")).toBe("~/develop");
+    expect(folderAbove("/root/work/shop", "work/shop")).toBe("~/work");
+    expect(folderAbove("C:\\Users\\Me\\work\\shop", "shop")).toBe("~\\work");
+    expect(folderAbove("/srv/shop", "shop")).toBe("/srv");
+    // A copy of its own has another name, and a renamed project too.
+    expect(folderAbove("/home/me/.claudette/workspaces/shop/calm-ivy", "shop")).toBe(
+      "~/.claudette/workspaces/shop/calm-ivy",
+    );
+    expect(folderAbove("/homes/me/shop", undefined)).toBe("/homes/me/shop");
+  });
+
+  it("knows a folder in WSL", () => {
+    expect(wslSystem("\\\\wsl.localhost\\Ubuntu-24.04\\root\\shop")).toBe("Ubuntu-24.04");
+    expect(wslSystem("\\\\wsl$\\Debian\\home")).toBe("Debian");
+    expect(wslSystem("\\\\server\\share\\shop")).toBeNull();
+    expect(wslSystem(null)).toBeNull();
   });
 
   it("shows the list from where Claude is", () => {

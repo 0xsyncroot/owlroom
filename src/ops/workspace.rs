@@ -36,6 +36,7 @@ use crate::model::{
 };
 use crate::workspace_alloc::{allocate_workspace_name, is_valid_workspace_name};
 
+use super::project_folder::{self, Place};
 use super::{NotificationEvent, OpsError, OpsHooks, WorkspaceChangeKind};
 
 const CREATE_WORKTREE_ALLOCATION_ATTEMPTS: usize = 5;
@@ -85,6 +86,9 @@ pub struct CreateParams<'a> {
     /// `Untrusted` for commits from a fork, or when that is unknown. Applies
     /// before the first file is checked out. See [`crate::code_trust`].
     pub code_trust: CodeTrust,
+    /// In the project's own folder there is no branch to choose, so
+    /// `branch_prefix` and the two overrides are for [`Place::OwnCopy`] only.
+    pub place: Place,
 }
 
 /// Validate a repository's declared input schema against a supplied value
@@ -153,9 +157,9 @@ pub struct CreateOutput {
     pub older_base: Option<String>,
 }
 
-/// Create a new workspace: allocate a name, create a git worktree + branch,
-/// insert the DB row (which auto-creates a default chat session), and fire
-/// hooks.
+/// Create a new workspace: allocate a name, for [`Place::OwnCopy`] create a
+/// git worktree + branch, insert the DB row (which auto-creates a default chat
+/// session), and fire hooks.
 ///
 /// **Setup script execution is intentionally a separate concern** — see
 /// [`resolve_and_run_setup`]. The GUI's `create_workspace_inner` runs
@@ -221,6 +225,23 @@ async fn create_inner(
     // behind. Every caller (GUI, IPC, WS server) gets this check uniformly.
     let validated_inputs =
         validate_repository_inputs(repo, params.input_values).map_err(OpsError::Validation)?;
+
+    if params.place == Place::Project {
+        if params.base_branch_override.is_some() || params.branch_name_override.is_some() {
+            return Err(OpsError::Validation(
+                "A workspace on a branch of its own needs its own copy".to_string(),
+            ));
+        }
+        let ws = project_folder::insert(db, repo, params.name)?;
+        return finish(
+            db,
+            hooks,
+            ws,
+            validated_inputs,
+            preserve_supplied_name,
+            None,
+        );
+    }
 
     let repo_path = repo.path.clone();
     let existing_workspaces = db.list_workspaces()?;
@@ -337,7 +358,7 @@ async fn create_inner(
         })?
     };
 
-    let mut ws = Workspace {
+    let ws = Workspace {
         id: uuid::Uuid::new_v4().to_string(),
         repository_id: params.repo_id.to_string(),
         name: allocation.name,
@@ -348,60 +369,81 @@ async fn create_inner(
         status_line: String::new(),
         created_at: now_iso(),
         sort_order: 0,
-        // Populated below after `insert_workspace` succeeds. Left `None`
-        // here only so the struct is valid mid-creation; the persisted
-        // value comes from `validated_inputs`.
+        // [`finish`] writes them down.
         input_values: None,
         sleeping: false,
+        in_project: false,
         code_trust,
     };
+    let created = db
+        .insert_workspace(&ws)
+        .map_err(OpsError::Db)
+        .and_then(|()| {
+            let keep_name = preserve_supplied_name;
+            finish(db, hooks, ws, validated_inputs, keep_name, older_base)
+        });
+    if created.is_err() {
+        let _ = git::remove_worktree(&repo_path, &actual_path, true).await;
+        let _ = git::branch_delete(&repo_path, &allocation.branch_name).await;
+    }
+    created
+}
 
-    if let Err(e) = db.insert_workspace(&ws) {
-        let _ = git::remove_worktree(&repo_path, &actual_path, true).await;
-        let _ = git::branch_delete(&repo_path, &ws.branch_name).await;
-        return Err(OpsError::Db(e));
-    }
-    // Persist any declared input values to the dedicated column. The
-    // workspace row was inserted without them — `insert_workspace`'s SQL
-    // only writes the original columns — so the agent/terminal/script env
-    // merges would read NULL without this. If the write fails, roll back
-    // the row too — otherwise the DB ends up with a workspace pointing at
-    // a worktree we're about to delete, with `input_values` NULL — exactly
-    // the state we use to mean "no inputs declared".
-    if let Some(values) = validated_inputs.as_ref()
-        && let Err(e) = db.set_workspace_input_values(&ws.id, Some(values))
-    {
-        let _ = db.delete_workspace(&ws.id);
-        let _ = git::remove_worktree(&repo_path, &actual_path, true).await;
-        let _ = git::branch_delete(&repo_path, &ws.branch_name).await;
-        return Err(OpsError::Db(e));
-    }
-    ws.input_values = validated_inputs;
+/// What every new workspace gets once its row is there. Takes the row away
+/// again when something fails.
+fn finish(
+    db: &Database,
+    hooks: &dyn OpsHooks,
+    mut ws: Workspace,
+    input_values: Option<HashMap<String, String>>,
+    keep_name: bool,
+    older_base: Option<String>,
+) -> Result<CreateOutput, OpsError> {
+    let default_session_id = match write_down(db, &ws.id, input_values.as_ref(), keep_name) {
+        Ok(id) => id,
+        Err(e) => {
+            let _ = db.delete_workspace(&ws.id);
+            return Err(e);
+        }
+    };
+    ws.input_values = input_values;
     // Patch sort_order to the value the DB assigned so the workspace this
     // op returns lands at the bottom of its repo group immediately, instead
     // of rendering at sort_order=0 until the next workspace-list reload.
     if let Ok(Some(o)) = db.lookup_workspace_sort_order(&ws.id) {
         ws.sort_order = o;
     }
-
-    if preserve_supplied_name {
-        db.claim_branch_auto_rename(&ws.id)?;
-    }
-
-    let default_session_id = db
-        .default_session_id_for_workspace(&ws.id)?
-        .ok_or_else(|| {
-            OpsError::Other("Workspace insert did not create a default chat session".to_string())
-        })?;
+    crate::workspace_sync::show_branch(&mut ws);
 
     hooks.workspace_changed(&ws.id, WorkspaceChangeKind::Created);
     hooks.notification(NotificationEvent::SessionStart);
 
     Ok(CreateOutput {
+        worktree_path: ws.worktree_path.clone().unwrap_or_default(),
         workspace: ws,
         default_session_id,
-        worktree_path: actual_path,
         older_base,
+    })
+}
+
+/// The id of the session that a new workspace starts with.
+fn write_down(
+    db: &Database,
+    id: &str,
+    input_values: Option<&HashMap<String, String>>,
+    keep_name: bool,
+) -> Result<String, OpsError> {
+    // `insert_workspace`'s SQL doesn't write them. A row without them means
+    // "no inputs declared", and the agent, terminal and script env would lack
+    // them.
+    if let Some(values) = input_values {
+        db.set_workspace_input_values(id, Some(values))?;
+    }
+    if keep_name {
+        db.claim_branch_auto_rename(id)?;
+    }
+    db.default_session_id_for_workspace(id)?.ok_or_else(|| {
+        OpsError::Other("Workspace insert did not create a default chat session".to_string())
     })
 }
 
@@ -943,6 +985,7 @@ pub async fn resolve_branch_prefix(mode: &str, custom_value: &str) -> String {
 pub struct ArchiveParams<'a> {
     pub workspace_id: &'a str,
     /// Whether to delete the workspace's branch as well as the worktree.
+    /// Nothing is deleted in the project's own folder.
     /// Reflects the `git_delete_branch_on_archive` app setting — the GUI
     /// reads it from the DB; other callers (CLI, scripts) typically pass
     /// `false` unless the user explicitly opts in.
@@ -959,7 +1002,7 @@ pub struct ArchiveOutput {
     pub was_last_workspace: bool,
     /// The workspace's prior worktree path, if any. Callers use this to
     /// invalidate env-provider watchers and terminal sessions that pointed
-    /// at the now-defunct worktree.
+    /// at the now-defunct worktree. `None` for the project's own folder.
     pub worktree_path: Option<String>,
     /// `repository_id` of the archived workspace, surfaced so callers can
     /// run repo-scoped cleanup without re-querying the DB.
@@ -1002,7 +1045,9 @@ pub async fn archive(
         .ok_or_else(|| OpsError::NotFound("Repository not found".to_string()))?;
 
     let repository_id = ws.repository_id.clone();
-    let worktree_path = ws.worktree_path.clone();
+    // The project's own folder stays as it is, and others may work there.
+    let worktree_path = ws.worktree_path.clone().filter(|_| !ws.in_project);
+    let delete_branch = params.delete_branch && !ws.in_project;
     let branch_name = ws.branch_name.clone();
     let workspace_id = ws.id.clone();
     let repo_path = repo.path.clone();
@@ -1028,13 +1073,13 @@ pub async fn archive(
         }
     }
 
-    let branch_deleted = if params.delete_branch {
+    let branch_deleted = if delete_branch {
         git::branch_delete(&repo_path, &branch_name).await.is_ok()
     } else {
         false
     };
 
-    if params.delete_branch {
+    if delete_branch {
         // Branch is gone — nothing left to restore. Hard-delete via
         // `delete_workspace_with_summary` so lifetime stats survive
         // in `deleted_workspace_summaries`.
@@ -1083,7 +1128,7 @@ pub async fn archive(
     // distinction to UI subscribers so the frontend can `removeWorkspace`
     // (Deleted) instead of `updateWorkspace { status: Archived }` against
     // a row that no longer exists.
-    let kind = if params.delete_branch {
+    let kind = if delete_branch {
         WorkspaceChangeKind::Deleted
     } else {
         WorkspaceChangeKind::Archived
@@ -1247,7 +1292,7 @@ pub struct RestoreOutput {
 }
 
 /// Restore a previously archived workspace: re-create the git worktree
-/// for its existing branch, flip the DB row back to `Active`, and fire
+/// for its existing branch (not in the project's own folder), flip the DB row back to `Active`, and fire
 /// [`WorkspaceChangeKind::Restored`].
 ///
 /// The worktree directory is recomputed from `worktree_base /
@@ -1291,21 +1336,16 @@ pub async fn restore(
     super::review_workspace::check_restorable(db, &ws.id)?;
 
     let workspace_id = ws.id.clone();
-    let branch_name = ws.branch_name.clone();
-    let repo_path = repo.path.clone();
-    let worktree_path = worktree_base.join(&repo.path_slug).join(&ws.name);
-    let worktree_path_str = worktree_path.to_string_lossy().to_string();
-
-    let actual_path =
-        git::restore_worktree(&repo_path, &branch_name, &worktree_path_str, ws.code_trust).await?;
+    let actual_path = project_folder::folder_to_restore(repo, ws, worktree_base).await?;
 
     db.update_workspace_status(&workspace_id, &WorkspaceStatus::Active, Some(&actual_path))?;
 
-    let updated = db
+    let mut updated = db
         .list_workspaces()?
         .into_iter()
         .find(|w| w.id == workspace_id)
         .ok_or_else(|| OpsError::NotFound("Workspace not found after restore".to_string()))?;
+    crate::workspace_sync::show_branch(&mut updated);
 
     hooks.workspace_changed(&workspace_id, WorkspaceChangeKind::Restored);
 
@@ -1433,6 +1473,7 @@ mod tests {
             base_branch_override: base_branch,
             branch_name_override: None,
             code_trust,
+            place: Place::OwnCopy,
         };
         create(db, &RecordingHooks::default(), base, params)
             .await
@@ -1527,6 +1568,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -1557,6 +1599,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -1590,6 +1633,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: Some("feat/release"),
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -1610,6 +1654,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: Some("feat/release"),
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await;
@@ -1651,6 +1696,7 @@ mod tests {
                 base_branch_override: Some("feat/release"),
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -1702,6 +1748,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await;
@@ -1762,6 +1809,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -1809,6 +1857,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -1877,6 +1926,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -1928,6 +1978,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -2058,6 +2109,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -2100,6 +2152,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -2188,6 +2241,7 @@ mod tests {
                     base_branch_override: None,
                     branch_name_override: None,
                     code_trust: CodeTrust::Trusted,
+                    place: Place::OwnCopy,
                 },
             )
             .await
@@ -2253,6 +2307,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -2269,6 +2324,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: CodeTrust::Trusted,
+                place: Place::OwnCopy,
             },
         )
         .await
@@ -2341,6 +2397,7 @@ mod tests {
                     base_branch_override: None,
                     branch_name_override: None,
                     code_trust: CodeTrust::Trusted,
+                    place: Place::OwnCopy,
                 },
             )
             .await

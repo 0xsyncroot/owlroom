@@ -4,7 +4,7 @@ import {
   extractClaudetteWorktreeRelativePath,
   parseFilePathTarget,
 } from "../../utils/filePathLinks";
-import { loadWorkspaceFilesCached } from "../../utils/workspaceFileCache";
+import { listFileNames, type FileEntry } from "../../services/tauri";
 
 export interface WorkspaceFileIndex {
   resolve: (path: string) => string | null;
@@ -108,7 +108,7 @@ function loadWorkspaceFileIndexCached(
     refreshIndexCacheLru(workspaceId, cached);
     return cached.promise;
   }
-  const promise = loadWorkspaceFilesCached(workspaceId, refreshNonce)
+  const promise = listFileNames(workspaceId)
     .then(buildFileIndex)
     .catch((err) => {
       const current = indexCache.get(workspaceId);
@@ -165,7 +165,7 @@ function formatLineSuffix(parsed: ReturnType<typeof parseFilePathTarget>): strin
 }
 
 function buildFileIndex(
-  entries: Awaited<ReturnType<typeof loadWorkspaceFilesCached>>,
+  entries: FileEntry[],
 ): FileIndexData {
   const paths = new Set<string>();
   const uniqueBasenames = new Map<string, string | null>();

@@ -5,12 +5,11 @@ import { selectClaudeSession } from "../../../stores/slices/claudeSessionsSlice"
 import { useAppStore } from "../../../stores/useAppStore";
 import type { Workspace } from "../../../types";
 import type { ClaudeSessionEntry } from "../../../types/claudeSession";
-import { formatChurn } from "../../../utils/format";
 import { useMachine } from "../../machines/machine";
 import { setSessionRemote } from "../../sessions/sessionActions";
 import { Icon, Switch, type IconName } from "../../ui";
-import { changesChurn } from "../changesSummaryModel";
 import { OverviewRow, OverviewSection, PathText } from "./OverviewParts";
+import { folderAbove, wslSystem } from "./overviewModel";
 import { useClaudeCommand } from "./useClaudeCommand";
 import styles from "./Overview.module.css";
 
@@ -24,13 +23,14 @@ export const EnvironmentSection = memo(function EnvironmentSection({
 }) {
   const { t } = useTranslation("panel");
   const claude = useAppStore(selectClaudeSession(sessionId));
+  const wsl = wslSystem(workspace.worktree_path);
   return (
     <OverviewSection title={t("environment")}>
       {workspace.remote_connection_id ? (
         <OtherMachineRow connectionId={workspace.remote_connection_id} />
       ) : (
-        <OverviewRow icon={<Icon name="system" size={16} />}>
-          <span className={styles.main}>{t("this_machine")}</span>
+        <OverviewRow icon={<Icon name={wsl ? "terminal" : "system"} size={16} />}>
+          <span className={styles.main}>{wsl ?? t("this_machine")}</span>
         </OverviewRow>
       )}
       <FolderRow workspace={workspace} />
@@ -87,29 +87,26 @@ function FolderRow({ workspace }: { workspace: Workspace }) {
       onClick={open}
     >
       {project && <span className={styles.project}>{project}</span>}
-      {path && <PathText path={path} />}
+      {project && path && <span className={styles.dot}>·</span>}
+      {path && (
+        <span className={styles.where}>
+          <PathText path={folderAbove(path, project)} />
+        </span>
+      )}
     </OverviewRow>
   );
 }
 
 function BranchRow({ workspace }: { workspace: Workspace }) {
   const { t } = useTranslation("panel");
-  const files = useAppStore((s) => s.diffFiles);
-  const { added, removed } = changesChurn(files);
+  // No git there, or no branch checked out.
+  if (!workspace.branch_name) return null;
   return (
     <OverviewRow
       icon={<Icon name="branch" size={16} />}
       title={`${workspace.branch_name}\n${t("show_changes")}`}
       onClick={() =>
         useAppStore.getState().setRightSidebarTabForWorkspace(workspace.id, "changes")
-      }
-      value={
-        added + removed > 0 && (
-          <span className={styles.number}>
-            <span className={styles.added}>{formatChurn(added, "added")}</span>{" "}
-            <span className={styles.removed}>{formatChurn(removed, "removed")}</span>
-          </span>
-        )
       }
     >
       <span className={styles.main}>{workspace.branch_name}</span>

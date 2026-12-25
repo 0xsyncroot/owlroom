@@ -28,7 +28,7 @@
   "no_repos": "No projects",
   "no_workspaces": "No sessions in this project",
   "new_workspace_option": "✦ New session each run",
-  "new_workspace_hint": "Each run creates a new session with its own copy of the code.",
+  "new_workspace_hint": "Each run creates a new session in the project's folder.",
   "new_session_option": "✦ New session each run",
   "new_session_hint": "Each run starts a new session on the same files.",
   "reuse_session_hint": "Each run sends the prompt to this session.",

@@ -296,6 +296,34 @@ describe("createWorkspaceOrchestrated", () => {
     expect(useAppStore.getState().activeModal).toBeNull();
   });
 
+  it("leaves the setup script alone in the project's own folder", async () => {
+    for (const setup_script_auto_run of [true, false]) {
+      useAppStore.setState({
+        repositories: [makeRepo({ setup_script: "echo hi", setup_script_auto_run })],
+      });
+      mockGenerateWorkspaceName.mockResolvedValue({
+        slug: "calm-protea",
+        display: "calm protea",
+        message: null,
+      });
+      mockCreateWorkspace.mockResolvedValue({
+        workspace: { ...makeWorkspace("w1"), in_project: true },
+        default_session_id: "s1",
+        setup_result: null,
+      });
+      mockGetRepoConfig.mockResolvedValue({
+        has_config_file: false,
+        setup_script: null,
+        archive_script: null,
+        instructions: null,
+        parse_error: null,
+      });
+      await createWorkspaceOrchestrated("repo-1");
+      expect(mockRunWorkspaceSetup).not.toHaveBeenCalled();
+      expect(useAppStore.getState().activeModal).toBeNull();
+    }
+  });
+
   it("opens the confirmSetupScript modal when the repo did NOT opt in", async () => {
     useAppStore.setState({
       repositories: [

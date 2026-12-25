@@ -13,6 +13,11 @@ const mocks = vi.hoisted(() => ({
   setClaudeSessionShared: vi.fn(),
   stopClaudeSession: vi.fn(),
   message: vi.fn(),
+  createProjectSession: vi.fn(),
+}));
+vi.mock("../sidebar/workspaceActions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sidebar/workspaceActions")>()),
+  createProjectSession: mocks.createProjectSession,
 }));
 vi.mock("../../services/tauri/claudeSession", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../services/tauri/claudeSession")>()),
@@ -31,6 +36,7 @@ vi.mock("../chat/applySelectedModel", () => ({ applySelectedModel: mocks.applySe
 
 import { useAppStore } from "../../stores/useAppStore";
 import { makeEntry } from "../claude-session/testing";
+import { makeWorkspace } from "../sidebar/sidebarTreeFixtures";
 import { closeSessions, createNestedSession, loadSessions, openSession, renameSession, setSessionRemote, stopSession } from "./sessionActions";
 
 const WS = "w";
@@ -66,6 +72,7 @@ beforeEach(() => {
   mocks.archiveChatSession.mockResolvedValue(null);
   mocks.applySelectedModel.mockResolvedValue(undefined);
   useAppStore.setState({
+    workspaces: [],
     selectedWorkspaceId: WS,
     sessionsByWorkspace: { [WS]: [a, b] },
     selectedSessionIdByWorkspaceId: { [WS]: "a" },
@@ -130,6 +137,28 @@ describe("a new session on the same files", () => {
     await createNestedSession(WS, { model: "gpt-5-codex", provider: "codex" });
     expect(mocks.applySelectedModel).toHaveBeenCalledWith("c", "gpt-5-codex", "codex");
     expect(store().selectedSessionIdByWorkspaceId[WS]).toBe("c");
+  });
+
+  it("opens another one of the project next to one in the project's folder", async () => {
+    const row = makeWorkspace(WS, { repository_id: "r1", in_project: true });
+    store().setSessionsForWorkspace(WS, [a]);
+    useAppStore.setState({ workspaces: [row] });
+    await createNestedSession(WS);
+    expect(mocks.createProjectSession).toHaveBeenCalledWith("r1", null);
+    expect(mocks.createChatSession).not.toHaveBeenCalled();
+
+    // It joins the row that lost its last session, a copy of its own, and
+    // what is on another machine.
+    mocks.createChatSession.mockResolvedValue(session("c"));
+    store().setSessionsForWorkspace(WS, []);
+    await createNestedSession(WS);
+    store().setSessionsForWorkspace(WS, [a]);
+    useAppStore.setState({ workspaces: [{ ...row, in_project: false }] });
+    await createNestedSession(WS);
+    useAppStore.setState({ workspaces: [{ ...row, remote_connection_id: "far" }] });
+    await createNestedSession(WS);
+    expect(mocks.createChatSession).toHaveBeenCalledTimes(3);
+    expect(mocks.createProjectSession).toHaveBeenCalledOnce();
   });
 
   it("makes one for two quick clicks", async () => {

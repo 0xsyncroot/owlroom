@@ -283,6 +283,7 @@ mod tests {
                 base_branch_override: None,
                 branch_name_override: None,
                 code_trust: crate::model::CodeTrust::Trusted,
+                place: crate::ops::project_folder::Place::OwnCopy,
             },
         )
         .await

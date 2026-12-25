@@ -22,6 +22,7 @@ export function DeleteWorkspaceModal() {
   // Set for an active workspace: before deleting, show what it would lose
   // (commits not on the base branch, uncommitted files).
   const checkLoss = modalData.checkLoss === true;
+  const inProject = modalData.inProject === true;
   const [lossState, setLossState] = useState<LossState>(
     checkLoss ? { status: "checking" } : { status: "unknown" },
   );
@@ -65,7 +66,7 @@ export function DeleteWorkspaceModal() {
     <Modal title={t("delete_workspace_title")} onClose={closeModal}>
       <div className={shared.warning}>
         <SafeTrans
-          i18nKey="delete_workspace_warning"
+          i18nKey={inProject ? "delete_workspace_warning_in_project" : "delete_workspace_warning"}
           ns="modals"
           values={{ name: wsName }}
           components={{ strong: <strong /> }}

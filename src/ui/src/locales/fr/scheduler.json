@@ -28,7 +28,7 @@
   "no_repos": "Aucun projet",
   "no_workspaces": "Aucune session dans ce projet",
   "new_workspace_option": "✦ Nouvelle session à chaque exécution",
-  "new_workspace_hint": "Chaque exécution crée une nouvelle session avec sa propre copie du code.",
+  "new_workspace_hint": "Chaque exécution crée une nouvelle session dans le dossier du projet.",
   "new_session_option": "✦ Nouvelle session à chaque exécution",
   "new_session_hint": "Chaque exécution ouvre une nouvelle session sur les mêmes fichiers.",
   "reuse_session_hint": "Chaque exécution envoie le prompt à cette session.",

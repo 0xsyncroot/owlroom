@@ -182,8 +182,7 @@ fn list_claude_plugins(config_dir: &Path, plugins_dir: &Path) -> Result<Vec<Stri
 pub(crate) fn codex_args(working_dir: &Path) -> Vec<String> {
     let mut paths = vec![working_dir.to_string_lossy().into_owned()];
     if let Ok(canonical) = working_dir.canonicalize() {
-        let canonical = canonical.to_string_lossy();
-        paths.push(crate::path::strip_verbatim_prefix(&canonical).to_string());
+        paths.push(crate::path::plain(&canonical));
     }
     paths.dedup();
     let entries: Vec<String> = paths

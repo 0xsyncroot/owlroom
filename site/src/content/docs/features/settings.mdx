@@ -165,8 +165,8 @@ Manage [pinned prompts](/co-claude/features/pinned-prompts/): reusable prompt sn
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Branch name prefix | What the branches of new sessions start with: **Git username**, **Custom** or **None**. **Custom** shows a field for the text. | Git username |
-| Delete branch on archive | Delete local branch when archiving a session | Off |
+| Branch name prefix | What the branches of sessions with their own copy of the files start with: **Git username**, **Custom** or **None**. **Custom** shows a field for the text. | Git username |
+| Delete branch on archive | Delete the local branch when archiving a session that has its own copy of the files | Off |
 | Archive on merge | Automatically archive a session when its pull request is merged. Only fires when the merge is attributable to that session — see [Auto-archive on merge](/co-claude/features/scm-providers/#auto-archive-on-merge). | Off |
 | Auto-fix CI failures | Start a new agent session when the CI of a session's branch transitions from passing/running to failed. The session prompt includes failed checks and, when supported by the SCM provider, failed log output. | Off |
 | CI automation: Model | Picks the agent for auto-fix sessions. Claude then uses its own model; other agents use the model you pick. Leave unset to use the global default. | Use default model |
@@ -182,7 +182,7 @@ Manage [pinned prompts](/co-claude/features/pinned-prompts/): reusable prompt sn
 
 ### Delete branch on archive
 
-When enabled, archiving a session deletes its local branch, including commits that aren't merged anywhere, and removes the session instead of keeping it as archived, so it can't be restored. The sidebar menu shows **Archive and delete branch** in red while this is on.
+When enabled, archiving a session that has its own copy of the files deletes its local branch, including commits that aren't merged anywhere, and removes the session instead of keeping it as archived, so it can't be restored. The sidebar menu shows **Archive and delete branch** in red while this is on.
 
 ### Auto-fix CI failures
 
@@ -311,9 +311,9 @@ Coclaude sets the following `CLAUDETTE_*` environment variables in every subproc
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `CLAUDETTE_WORKSPACE_NAME` | Workspace name (the session's own copy) | `fix-auth-bug` |
+| `CLAUDETTE_WORKSPACE_NAME` | Workspace name | `fix-auth-bug` |
 | `CLAUDETTE_WORKSPACE_ID` | Workspace UUID | `a1b2c3d4-...` |
-| `CLAUDETTE_WORKSPACE_PATH` | Worktree absolute path | `/Users/me/.claudette/workspaces/myrepo/fix-auth-bug` |
+| `CLAUDETTE_WORKSPACE_PATH` | Absolute path of the folder the session works in | `/Users/me/code/myrepo` |
 | `CLAUDETTE_ROOT_PATH` | Repository root path | `/Users/me/code/myrepo` |
 | `CLAUDETTE_DEFAULT_BRANCH` | Default branch name | `main` |
 | `CLAUDETTE_BRANCH_NAME` | Branch of the workspace | `sean/fix-auth-bug` |

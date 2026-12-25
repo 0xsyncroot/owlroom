@@ -10,7 +10,7 @@ import { MessagesWithTurns } from "./MessagesWithTurns";
 
 const serviceMocks = vi.hoisted(() => ({
   invoke: vi.fn(() => Promise.resolve()),
-  listWorkspaceFiles: vi.fn(() => Promise.resolve([])),
+  listFileNames: vi.fn(() => Promise.resolve([])),
   openUrl: vi.fn(() => Promise.resolve()),
   loadAttachmentData: vi.fn(),
   getClaudeAuthStatus: vi.fn(() =>
@@ -110,8 +110,8 @@ async function render(node: React.ReactNode): Promise<HTMLElement> {
 
 beforeEach(() => {
   serviceMocks.invoke.mockClear();
-  serviceMocks.listWorkspaceFiles.mockClear();
-  serviceMocks.listWorkspaceFiles.mockResolvedValue([]);
+  serviceMocks.listFileNames.mockClear();
+  serviceMocks.listFileNames.mockResolvedValue([]);
   serviceMocks.openUrl.mockClear();
   serviceMocks.claudeAuthLogin.mockClear();
   serviceMocks.getClaudeAuthStatus.mockClear();
@@ -271,7 +271,7 @@ describe("MessagesWithTurns edit summaries", () => {
   });
 
   it("opens agent-mentioned file names in the Monaco file tab", async () => {
-    serviceMocks.listWorkspaceFiles.mockResolvedValue([
+    serviceMocks.listFileNames.mockResolvedValue([
       { path: "README.md", is_directory: false },
     ] as never);
     useAppStore.setState({
@@ -313,7 +313,7 @@ describe("MessagesWithTurns edit summaries", () => {
   });
 
   it("does not link unresolved agent-mentioned file names", async () => {
-    serviceMocks.listWorkspaceFiles.mockResolvedValue([
+    serviceMocks.listFileNames.mockResolvedValue([
       { path: "CHANGELOG.md", is_directory: false },
     ] as never);
     useAppStore.setState({
@@ -346,7 +346,7 @@ describe("MessagesWithTurns edit summaries", () => {
   });
 
   it("opens resolved at-sign file mentions in user messages", async () => {
-    serviceMocks.listWorkspaceFiles.mockResolvedValue([
+    serviceMocks.listFileNames.mockResolvedValue([
       { path: "README.md", is_directory: false },
     ] as never);
     useAppStore.setState({
@@ -387,7 +387,7 @@ describe("MessagesWithTurns edit summaries", () => {
   });
 
   it("does not link unresolved at-sign mentions in user messages", async () => {
-    serviceMocks.listWorkspaceFiles.mockResolvedValue([
+    serviceMocks.listFileNames.mockResolvedValue([
       { path: "README.md", is_directory: false },
     ] as never);
     useAppStore.setState({
@@ -452,7 +452,7 @@ describe("MessagesWithTurns edit summaries", () => {
   });
 
   it("opens localhost file URLs from agent output in Monaco without navigating", async () => {
-    serviceMocks.listWorkspaceFiles.mockResolvedValue([
+    serviceMocks.listFileNames.mockResolvedValue([
       { path: "README.md", is_directory: false },
     ] as never);
     const worktreePath =
@@ -513,7 +513,7 @@ describe("MessagesWithTurns edit summaries", () => {
   });
 
   it("opens multiple file links from one agent message without dropping prior tabs", async () => {
-    serviceMocks.listWorkspaceFiles.mockResolvedValue([
+    serviceMocks.listFileNames.mockResolvedValue([
       { path: "README.md", is_directory: false },
       { path: "simple-wave.svg", is_directory: false },
     ] as never);

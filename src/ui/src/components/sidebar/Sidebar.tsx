@@ -473,7 +473,7 @@ export const Sidebar = memo(function Sidebar() {
             sidebarHideBaseBranch &&
             workspaces.some((ws) => {
               const base = baseBranchByRepo.get(ws.repository_id);
-              return !ws.remote_connection_id && !!base && isOnBaseBranch(ws.branch_name, base);
+              return !ws.remote_connection_id && !ws.in_project && !!base && isOnBaseBranch(ws.branch_name, base);
             });
           const repoFilterActive = isRepoFilterActive(sidebarRepoFilter);
           const hasNoWorkspaces = !workspaces.some((ws) => !ws.remote_connection_id);

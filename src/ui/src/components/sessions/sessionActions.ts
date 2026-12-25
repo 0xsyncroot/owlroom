@@ -19,6 +19,8 @@ import { errorText } from "../claude-session/openError";
 import { openSessionTerminal } from "../claude-session/openSessionTerminal";
 import { otherViewers, ownViewerId } from "../claude-session/people";
 import { restartClaudeSession } from "../claude-session/restartClaudeSession";
+import { createProjectSession } from "../sidebar/workspaceActions";
+import { projectForNew } from "./projectForNew";
 import { groupSessions } from "./sessionGroup";
 import { sessionNameIn } from "./sessionName";
 
@@ -81,6 +83,8 @@ export async function createNestedSession(
   workspaceId: string,
   model: NewChatModelChoice | null = null,
 ): Promise<void> {
+  const project = projectForNew(workspaceId);
+  if (project) return createProjectSession(project, model);
   let gate = gates.get(workspaceId);
   if (!gate) gates.set(workspaceId, (gate = createSerialGate()));
   try {

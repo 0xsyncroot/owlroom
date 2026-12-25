@@ -40,10 +40,7 @@ struct Folder {
 impl Folder {
     fn new(path: &Path) -> Self {
         let real = path.canonicalize().ok();
-        let real = real.map(|real| {
-            let real = real.to_string_lossy().into_owned();
-            PathBuf::from(crate::path::strip_verbatim_prefix(&real))
-        });
+        let real = real.map(|real| PathBuf::from(crate::path::plain(&real)));
         Self {
             path: path.to_path_buf(),
             real: real.unwrap_or_else(|| path.to_path_buf()),

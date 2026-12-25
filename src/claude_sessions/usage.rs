@@ -83,6 +83,8 @@ struct Run {
     claude_id: Option<String>,
     transcript: Option<Transcript>,
     folder: String,
+    /// What `folder` was at when its commits were last looked for.
+    commit: Option<String>,
     runtime: Option<tokio::runtime::Handle>,
     /// Its hooks tell when a turn begins and ends.
     has_hooks: bool,
@@ -297,6 +299,7 @@ fn take(
                 return Ok(());
             };
             (run.folder, run.runtime) = (folder, runtime);
+            run.commit = crate::git::commit_of(Path::new(&run.folder));
             let session = db.get_chat_session(&run.id)?;
             // The row of a new fork still has the conversation of its original.
             let claude_id = match db.claude_fork_id(&run.id)? {
@@ -379,6 +382,7 @@ impl Run {
             claude_id: None,
             transcript: None,
             folder: String::new(),
+            commit: None,
             runtime: None,
             has_hooks: false,
             turn: None,
@@ -489,6 +493,14 @@ impl Run {
         // Claude also goes on by itself, when work in the background is done.
         let looked = std::mem::replace(&mut self.looked, at);
         let since = self.turn.take().unwrap_or(looked);
+        // Most turns make none, and on Windows each `git` is work for the
+        // whole computer.
+        let commit = crate::git::commit_of(Path::new(&self.folder));
+        let is_same = commit.is_some() && commit == self.commit;
+        self.commit = commit;
+        if is_same || (self.commit.is_none() && crate::git::is_outside(Path::new(&self.folder))) {
+            return;
+        }
         let Some(runtime) = &self.runtime else { return };
         let found = runtime.block_on(async {
             let look = crate::git::commits_since(&self.folder, &since);
@@ -496,7 +508,7 @@ impl Run {
         });
         let found = match found {
             Ok(Ok(found)) => found,
-            // Not every folder has a repository, or a commit in it.
+            // Not every repository has a commit.
             Ok(Err(_)) | Err(_) => {
                 tracing::debug!(target: "claudette::metrics", "no commits can be read for a session");
                 return;

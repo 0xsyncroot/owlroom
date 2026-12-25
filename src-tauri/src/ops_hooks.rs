@@ -57,7 +57,11 @@ impl OpsHooks for TauriHooks {
                     .ok()
                     .and_then(|db| db.list_workspaces().ok())
             })
-            .and_then(|all| all.into_iter().find(|w| w.id == workspace_id));
+            .and_then(|all| all.into_iter().find(|w| w.id == workspace_id))
+            .map(|mut ws| {
+                claudette::workspace_sync::show_branch(&mut ws);
+                ws
+            });
 
         let payload = WorkspacesChangedEvent {
             kind: match kind {
@@ -114,7 +118,11 @@ impl OpsHooks for TauriHooks {
                 })
                 .map(|all| {
                     all.into_iter()
-                        .map(|w| (w.id.clone(), w))
+                        .filter(|w| workspace_ids.contains(&w.id))
+                        .map(|mut w| {
+                            claudette::workspace_sync::show_branch(&mut w);
+                            (w.id.clone(), w)
+                        })
                         .collect::<std::collections::HashMap<_, _>>()
                 })
         };

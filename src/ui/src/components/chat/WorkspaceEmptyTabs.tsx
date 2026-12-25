@@ -150,10 +150,12 @@ export const WorkspaceEmptyTabs = memo(function WorkspaceEmptyTabs({
               </span>
             </span>
             <span className={styles.activeProjectMeta}>
-              <span>
-                <Icon name="branch" size={14} aria-hidden="true" />
-                {workspace.branch_name}
-              </span>
+              {workspace.branch_name && (
+                <span>
+                  <Icon name="branch" size={14} aria-hidden="true" />
+                  {workspace.branch_name}
+                </span>
+              )}
               {workspaceAge && (
                 <span>
                   <Icon name="clock" size={14} aria-hidden="true" />

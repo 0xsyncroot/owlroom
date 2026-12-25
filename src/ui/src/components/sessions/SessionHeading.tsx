@@ -89,12 +89,15 @@ export function SessionPlaceText({ workspaceId }: { workspaceId: string }) {
   const base = useAppStore((s) => (repo ? s.defaultBranches[repo.id] : undefined));
   const totals = formatWorkspaceTotals(useWorkspaceUsageTotals(workspaceId), t);
   if (!ws) return null;
-  const branch = base ? `${ws.branch_name} › ${base.replace(/^origin\//, "")}` : ws.branch_name;
   const project = repo?.name ?? ws.name;
-  const more = [`${project} / ${ws.name}`, branch, totals].filter(Boolean).join("\n");
+  // Its own branch goes back to the base one some day.
+  const branch =
+    base && !ws.in_project ? `${ws.branch_name} › ${base.replace(/^origin\//, "")}` : ws.branch_name;
+  const place = ws.in_project ? ws.worktree_path : `${project} / ${ws.name}`;
+  const more = [place, branch, totals].filter(Boolean).join("\n");
   return (
     <span className={styles.place} title={more}>
-      {project} / {ws.branch_name}
+      {[project, ws.branch_name].filter(Boolean).join(" / ")}
     </span>
   );
 }

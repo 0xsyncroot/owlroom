@@ -21,12 +21,17 @@ use super::{Moment, NOT_FOUND, Viewer};
 /// How long somebody gets to send or remove what they typed.
 const DRAFT_WAIT: Duration = Duration::from_secs(4);
 const ECHO_WAIT: Duration = Duration::from_secs(2);
+/// The same while nothing tells that Claude has read the paste: on a busy
+/// computer it may stand still for long.
+const STILL_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 30 });
 /// Between the paste showing up and Enter, so they are not read as one.
 const BEFORE_ENTER: Duration = Duration::from_millis(60);
 /// A redraw comes in pieces, and the box is not whole in between.
 const REDRAW_WAIT: Duration = Duration::from_millis(300);
 /// How long Claude may take to let go of the message after Enter.
 const SENT_WAIT: Duration = Duration::from_secs(5);
+/// The same while Claude draws nothing at all.
+const SENT_STILL_WAIT: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 30 });
 const ECHO_CHARS: usize = 16;
 const ECHO_BYTES: usize = 256 * 1024;
 /// Takes a paste out again: Ctrl+U, which erases one row, more often than a
@@ -70,31 +75,45 @@ impl ClaudeSessions {
         id: &str,
         running: &'a Running,
     ) -> Result<tokio::sync::MutexGuard<'a, ()>, String> {
-        let deadline = Instant::now() + DRAFT_WAIT;
+        let (asked_at, before) = (Instant::now(), self.drawn(id)?);
         let mut was_empty = true;
         loop {
             let input = running.input.lock().await;
             let input_box = self.hub.input_box(id);
             let is_empty = input_box.as_ref().is_none_or(|shown| shown.is_empty());
             let is_hidden = input_box.is_none() && self.hub.had_box(id);
-            if is_empty && !is_hidden && !self.hub.has_draft(id) {
-                *lock(&running.left_behind) = None;
-                return Ok(input);
-            }
-            let ours = lock(&running.left_behind).clone();
-            if let Some(shown) = &input_box
-                && ours.is_some_and(|ours| shown.holds(&ours))
-            {
+            let has_draft = self.hub.has_draft(id);
+            let drawn = self.drawn(id)?;
+            let (is_settled, is_ours) = {
+                let mut left = lock(&running.left_behind);
+                let is_settled = left.is_settled(drawn);
+                if is_empty && !is_hidden && !has_draft && is_settled {
+                    left.forget();
+                    return Ok(input);
+                }
+                let shown = input_box.as_ref();
+                let is_ours = shown.is_some_and(|shown| left.is_all_of(shown, has_draft));
+                (is_settled, is_ours)
+            };
+            if is_ours && is_settled {
                 // Claude drew it after we had given up.
                 self.erase(id, running).await?;
             }
             was_empty &= input_box.is_some() && is_empty;
-            if Instant::now() >= deadline {
+            // Nobody typed, and Claude has drawn nothing since: what shows is
+            // most likely the message before ours, which it has taken.
+            let is_old = !is_empty && !has_draft && drawn == before;
+            let wait = if is_old { STILL_WAIT } else { DRAFT_WAIT };
+            if asked_at.elapsed() >= wait.max(DRAFT_WAIT) {
                 // The keys looked like a draft, but the box knows better.
                 if was_empty && self.hub.forget_draft(id, DRAFT_WAIT) {
                     return Ok(input);
                 }
-                let why = if is_hidden { Seen::NoBox } else { Seen::Other };
+                let why = match (is_hidden, is_ours) {
+                    (true, _) => Seen::NoBox,
+                    (_, true) => Seen::Message,
+                    _ => Seen::Other,
+                };
                 return Err(why.why_not());
             }
             drop(input);
@@ -135,7 +154,7 @@ impl ClaudeSessions {
         let sent = match running.pty.write(b"\r").await {
             Ok(()) => self.let_go(id, running, &message, taken).await,
             Err(e) => {
-                *lock(&running.left_behind) = Some(message);
+                lock(&running.left_behind).add(&message);
                 Err(e)
             }
         };
@@ -175,7 +194,7 @@ impl ClaudeSessions {
         if !message.text.is_empty() {
             running.pty.write(pasted(&message.text).as_bytes()).await?;
         }
-        let deadline = Instant::now() + ECHO_WAIT;
+        let pasted_at = Instant::now();
         loop {
             let seen = self.look(id, message);
             let is_there = match seen {
@@ -189,7 +208,10 @@ impl ClaudeSessions {
             if is_there {
                 break;
             }
-            if Instant::now() >= deadline {
+            // An empty box, whatever else Claude draws, has not had it.
+            let is_unread = self.drawn(id)? == before || seen == Seen::Nothing;
+            let wait = if is_unread { STILL_WAIT } else { ECHO_WAIT };
+            if pasted_at.elapsed() >= wait {
                 self.nothing_open(id)?;
                 return Err(seen.why_not());
             }
@@ -247,7 +269,7 @@ impl ClaudeSessions {
         running: &Running,
         message: &Arc<Message>,
     ) -> Result<bool, String> {
-        *lock(&running.left_behind) = Some(message.clone());
+        lock(&running.left_behind).add(message);
         if matches!(self.look(id, message), Seen::Other | Seen::NoBox) {
             return Ok(false);
         }
@@ -271,6 +293,7 @@ impl ClaudeSessions {
         let mut before = 0;
         for _ in 0..ERASE_TIMES {
             before = self.drawn(id)?;
+            lock(&running.left_behind).typed(before);
             running.pty.write(ERASE).await?;
             tokio::time::sleep(BETWEEN_ERASES).await;
         }
@@ -290,17 +313,25 @@ impl ClaudeSessions {
         let Ok(before) = self.drawn(id) else {
             return Ok(());
         };
-        let deadline = Instant::now() + SENT_WAIT;
+        let pressed_at = Instant::now();
         let is_sent =
             |seen: Seen| !matches!(seen, Seen::Message | Seen::Part) || self.hub.taken(id) > taken;
         while !is_sent(self.look(id, message)) {
-            if Instant::now() < deadline {
+            let stands_still = self.drawn(id).is_ok_and(|now| now == before);
+            let wait = if stands_still {
+                SENT_STILL_WAIT
+            } else {
+                SENT_WAIT
+            };
+            if pressed_at.elapsed() < wait {
                 tokio::time::sleep(POLL).await;
                 continue;
             }
-            if self.drawn(id).is_ok_and(|now| now == before) {
+            if stands_still {
                 // It may read Enter later.
-                *lock(&running.left_behind) = Some(message.clone());
+                let mut left = lock(&running.left_behind);
+                left.add(message);
+                left.typed(before);
                 return Err(NOT_CONFIRMED.to_string());
             }
             self.take_out(id, running, message).await?;

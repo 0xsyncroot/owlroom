@@ -34,7 +34,9 @@ export function filterSidebarWorkspaces(
     if (!showArchived && ws.status === "Archived") return false;
     if (hideSleeping && ws.sleeping) return false;
     if (repoFilter !== "all" && !repoFilter.includes(ws.repository_id)) return false;
-    if (hideBaseBranch) {
+    // That is for copies left on the base branch; the project's own folder is
+    // often on it.
+    if (hideBaseBranch && !ws.in_project) {
       const base = baseBranchByRepo.get(ws.repository_id);
       if (base && isOnBaseBranch(ws.branch_name, base)) return false;
     }

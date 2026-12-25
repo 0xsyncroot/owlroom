@@ -86,7 +86,7 @@ export function FuzzyFinder() {
                 >
                   <div className={styles.resultName}>{names[ws.id]}</div>
                   <div className={styles.resultMeta}>
-                    {repo?.name} · {ws.branch_name}
+                    {[repo?.name, ws.branch_name].filter(Boolean).join(" · ")}
                   </div>
                 </div>
               );

@@ -5,6 +5,7 @@ import { useAppStore, type AppState } from "../../stores/useAppStore";
 import type { Repository } from "../../types/repository";
 import { ProjectMarks } from "../human-team/SessionMarks";
 import { LevelsAbove } from "../machines/levels";
+import { wslSystem } from "../right-sidebar/overview/overviewModel";
 import { projectSignal } from "../sessions/sessionRowState";
 import { SignalDot } from "../sessions/SessionDot";
 import { RepoIcon } from "../shared/RepoIcon";
@@ -16,8 +17,8 @@ import { RowButtons } from "./RowButtons";
 import styles from "./Sidebar.module.css";
 import { createProjectSession } from "./workspaceActions";
 
-/** A project's row: its name in bold, what is going on inside, and "+" for a
- *  new session with its own copy of the code. */
+/** A project's row: its name, what is going on inside, and "+" for a new
+ *  session in its folder. */
 export const ProjectHeader = memo(function ProjectHeader({
   repo,
   collapsed,
@@ -42,6 +43,7 @@ export const ProjectHeader = memo(function ProjectHeader({
   const usable = remote || repo.path_valid;
   const signal = useCallback((s: AppState) => projectSignal(s, repo.id), [repo.id]);
   const target = { repoId: repo.id, repoName: repo.name };
+  const wsl = wslSystem(repo.path);
 
   return (
     <div
@@ -60,6 +62,11 @@ export const ProjectHeader = memo(function ProjectHeader({
     >
       <span className={styles.repoName} title={t("project_tooltip", { path: repo.path })}>
         <span className={styles.repoTitle}>{repo.name}</span>
+        {wsl && (
+          <span className={styles.repoIcon} role="img" aria-label={wsl} title={wsl}>
+            <Icon name="terminal" size={14} />
+          </span>
+        )}
         {repo.icon && (
           <span className={styles.repoIcon}>
             <RepoIcon icon={repo.icon} />

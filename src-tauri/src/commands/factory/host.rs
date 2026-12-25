@@ -451,6 +451,7 @@ impl FactoryHost for TauriHost {
             None,
             base_branch_override,
             None,
+            claudette::ops::project_folder::Place::OwnCopy,
             super::notifications::should_suppress_worker_workspace_sound(&self.db_path),
             Some(on_row_created),
             &self.app,

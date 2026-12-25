@@ -7,7 +7,6 @@ use claudette::config;
 use claudette::db::{Database, is_duplicate_repository_path_error};
 use claudette::git;
 use claudette::model::{Repository, RepositoryInputField, validate_input_schema};
-use claudette::process::command;
 
 use crate::state::AppState;
 
@@ -56,10 +55,22 @@ pub struct RepoConfigInfo {
     pub parse_error: Option<String>,
 }
 
-/// The path as people write it: Windows' canonical form starts with `\\?\`,
-/// which looks broken on screen and which `cmd.exe` refuses.
-fn plain_path(canonical: &std::path::Path) -> String {
-    claudette::path::strip_verbatim_prefix(&canonical.to_string_lossy()).to_string()
+const ALREADY_ADDED: &str = "This folder is already in Coclaude.";
+
+/// The folder at `path`. Any will do, with or without git, as in an editor.
+fn folder_at(path: &str) -> Result<String, String> {
+    let canon = std::fs::canonicalize(path).map_err(|e| format!("Invalid path: {e}"))?;
+    if !canon.is_dir() {
+        return Err("This is not a folder.".to_string());
+    }
+    Ok(claudette::path::plain(&canon))
+}
+
+/// What the project in `folder` is called in the list.
+fn name_for(db: &Database, folder: &str) -> Result<String, String> {
+    let repos = db.list_repositories().map_err(|e| e.to_string())?;
+    let taken: Vec<&str> = repos.iter().map(|r| r.name.as_str()).collect();
+    Ok(claudette::ops::project_folder::project_name(folder, &taken))
 }
 
 /// Whether `path` is registered, also under the `\\?\` form that earlier
@@ -68,7 +79,8 @@ fn plain_path(canonical: &std::path::Path) -> String {
 fn already_added(db: &Database, path: &str, except: Option<&str>) -> Result<bool, String> {
     let repos = db.list_repositories().map_err(|e| e.to_string())?;
     Ok(repos.iter().any(|r| {
-        Some(r.id.as_str()) != except && claudette::path::strip_verbatim_prefix(&r.path) == path
+        Some(r.id.as_str()) != except
+            && claudette::path::plain(std::path::Path::new(&r.path)) == path
     }))
 }
 
@@ -78,19 +90,12 @@ pub async fn add_repository(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Repository, String> {
-    git::validate_repo(&path).await.map_err(|e| {
-        let err = e.to_string();
-        crate::missing_cli::handle_err(&app, &err).unwrap_or(err)
-    })?;
-
-    let canon = std::fs::canonicalize(&path).map_err(|e| format!("Invalid path: {e}"))?;
-    let canon_str = plain_path(&canon);
-
-    let name = canon
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| canon_str.clone());
-
+    let canon_str = folder_at(&path)?;
+    let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
+    if already_added(&db, &canon_str, None)? {
+        return Err(ALREADY_ADDED.to_string());
+    }
+    let name = name_for(&db, &canon_str)?;
     let path_slug = slug_from_path(&canon_str);
 
     let remotes = git::list_remotes(&canon_str).await.unwrap_or_default();
@@ -121,13 +126,9 @@ pub async fn add_repository(
         path_valid: true,
     };
 
-    let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    if already_added(&db, &repo.path, None)? {
-        return Err("This repository is already in Coclaude.".to_string());
-    }
     db.insert_repository(&repo).map_err(|e| {
         if is_duplicate_repository_path_error(&e) {
-            "This repository is already in Coclaude.".to_string()
+            ALREADY_ADDED.to_string()
         } else {
             e.to_string()
         }
@@ -245,20 +246,13 @@ pub async fn update_repository_required_inputs(
 pub async fn relink_repository(
     id: String,
     path: String,
-    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    git::validate_repo(&path).await.map_err(|e| {
-        let err = e.to_string();
-        crate::missing_cli::handle_err(&app, &err).unwrap_or(err)
-    })?;
-
-    let canon = std::fs::canonicalize(&path).map_err(|e| format!("Invalid path: {e}"))?;
-    let canon_str = plain_path(&canon);
+    let canon_str = folder_at(&path)?;
 
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
     if already_added(&db, &canon_str, Some(&id))? {
-        return Err("This repository is already in Coclaude.".to_string());
+        return Err(ALREADY_ADDED.to_string());
     }
     db.update_repository_path(&id, &canon_str)
         .map_err(|e| e.to_string())?;
@@ -290,7 +284,7 @@ pub async fn remove_repository(
         .collect();
 
     // Remove each worktree (best-effort).
-    for ws in &repo_workspaces {
+    for ws in repo_workspaces.iter().filter(|ws| !ws.in_project) {
         if let Some(ref wt_path) = ws.worktree_path {
             let _ = git::remove_worktree(&repo.path, wt_path, true).await;
         }
@@ -476,105 +470,12 @@ pub async fn init_repository(
 
     let dir = Path::new(&parent_path).join(&name);
     std::fs::create_dir(&dir).map_err(|e| format!("Failed to create directory: {e}"))?;
-
-    // All error paths from here must clean up the directory we just created.
-    let result = init_repository_inner(&dir, &name, &app, state).await;
-    if result.is_err() {
-        let _ = std::fs::remove_dir_all(&dir);
+    let added = add_repository(dir.to_string_lossy().into_owned(), app, state).await;
+    if added.is_err() {
+        // Empty as it was made.
+        let _ = std::fs::remove_dir(&dir);
     }
-    result
-}
-
-async fn init_repository_inner(
-    dir: &Path,
-    name: &str,
-    app: &AppHandle,
-    state: State<'_, AppState>,
-) -> Result<Repository, String> {
-    let git_bin = claudette::git::resolve_git_path_blocking();
-    let init_ok = command(&git_bin)
-        .arg("-C")
-        .arg(dir)
-        .args(["init", "-b", "main"])
-        .output()
-        .await
-        .map(|o| o.status.success())
-        .unwrap_or(false);
-    if !init_ok {
-        return Err("git init failed — is git installed?".to_string());
-    }
-
-    // Set a repo-local identity so the empty commit succeeds even when the
-    // user has no global git config. These values live only in .git/config.
-    let _ = command(&git_bin)
-        .arg("-C")
-        .arg(dir)
-        .args(["config", "user.email", "claudette@localhost"])
-        .output()
-        .await;
-    let _ = command(&git_bin)
-        .arg("-C")
-        .arg(dir)
-        .args(["config", "user.name", "Coclaude"])
-        .output()
-        .await;
-
-    let commit_ok = command(&git_bin)
-        .arg("-C")
-        .arg(dir)
-        .args(["commit", "--allow-empty", "-m", "init"])
-        .output()
-        .await
-        .map(|o| o.status.success())
-        .unwrap_or(false);
-    if !commit_ok {
-        return Err("Failed to create initial commit".to_string());
-    }
-
-    let canon = std::fs::canonicalize(dir).map_err(|e| format!("Invalid path: {e}"))?;
-    let canon_str = plain_path(&canon);
-    let repo_name = canon
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| name.to_string());
-    let path_slug = slug_from_path(&canon_str);
-
-    let repo = Repository {
-        id: uuid::Uuid::new_v4().to_string(),
-        path: canon_str,
-        name: repo_name,
-        path_slug,
-        icon: None,
-        created_at: now_iso(),
-        setup_script: None,
-        custom_instructions: None,
-        sort_order: 0,
-        branch_rename_preferences: None,
-        setup_script_auto_run: false,
-        archive_script: None,
-        archive_script_auto_run: false,
-        base_branch: Some("main".to_string()),
-        default_remote: None,
-        required_inputs: None,
-        path_valid: true,
-    };
-
-    let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    if already_added(&db, &repo.path, None)? {
-        return Err("This repository is already in Coclaude.".to_string());
-    }
-    db.insert_repository(&repo).map_err(|e| {
-        if is_duplicate_repository_path_error(&e) {
-            "This repository is already in Coclaude.".to_string()
-        } else {
-            e.to_string()
-        }
-    })?;
-
-    crate::tray::rebuild_tray(app);
-    crate::commands::env::spawn_repo_env_warmup(app.clone(), repo.id.clone());
-
-    Ok(repo)
+    added
 }
 
 fn slug_from_path(path: &str) -> String {

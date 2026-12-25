@@ -78,6 +78,14 @@ pub async fn load_diff_files(
         cached_resolve_workspace_merge_base(&state.merge_base_cache, &state.db_path, &workspace_id)
             .await?;
     let worktree_path = &worktree_path;
+    if merge_base.is_empty() {
+        return Ok(DiffFilesResult {
+            files: Vec::new(),
+            merge_base,
+            staged_files: None,
+            commits: Vec::new(),
+        });
+    }
 
     // Get both the flat file list (backward compat) and staged groups
     let (files, staged_files, commits) = tokio::join!(
@@ -127,9 +135,13 @@ pub async fn compute_workspace_merge_base(
     workspace_id: String,
     state: State<'_, AppState>,
 ) -> Result<String, String> {
-    cached_resolve_workspace_merge_base(&state.merge_base_cache, &state.db_path, &workspace_id)
-        .await
-        .map(|(sha, _)| sha)
+    let (sha, _) =
+        cached_resolve_workspace_merge_base(&state.merge_base_cache, &state.db_path, &workspace_id)
+            .await?;
+    match sha.is_empty() {
+        true => Err("This folder is in no git repository".to_string()),
+        false => Ok(sha),
+    }
 }
 
 #[tauri::command]
@@ -306,6 +318,7 @@ mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: claudette::model::CodeTrust::Trusted,
         }
     }

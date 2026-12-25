@@ -12,7 +12,7 @@ Coclaude is a desktop app for Windows, macOS and Linux that runs many [Claude Co
 
 - **Real Claude Code.** Opening a session is the same as typing `claude` in that folder. Your sign-in, model, MCP servers, plugins, hooks and `CLAUDE.md` apply. An internal gateway set through `ANTHROPIC_BASE_URL` works too.
 - **Many sessions.** A dot on each session and a dashboard show which ones work, are done or need you. Put the idle ones to sleep together to free memory.
-- **Own copy of the code.** Each session you start from a project gets its own git worktree, so sessions don't change each other's files.
+- **Right in your folder.** A project is a folder, with or without git, like in an editor. Sessions run Claude there. Coclaude makes no copy or branch and changes nothing in it.
 - **Fork.** Go on from a conversation in a second session and keep the first.
 - **Work together.** Turn on Remote for a session, tag people with `@`, and see who asked and decided what.
 - **Lead sessions.** One Claude session splits a list of work and opens the sessions it needs.

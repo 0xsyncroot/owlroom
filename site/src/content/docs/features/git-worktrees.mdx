@@ -1,9 +1,9 @@
 ---
 title: Git worktrees
-description: Automatic git worktree management for branch-based parallel development.
+description: Sessions that have their own copy of the project's files.
 ---
 
-Coclaude uses **git worktrees** to give each workspace its own isolated copy of your repository. This is what makes parallel agents possible without merge conflicts.
+A session you start with **+** works right in the project's folder. Coclaude makes no copy of it. Some sessions need files of their own, because agents work at the same time without you. They get a **git worktree**.
 
 ## What are Git worktrees?
 
@@ -11,13 +11,13 @@ A git worktree is a feature of git that lets you check out multiple branches of 
 
 ## Automatic management
 
-When you create a workspace in Coclaude:
+[Factories](/co-claude/features/factories/), pull request reviews, forks from a turn, `claudette workspace create` and `claudette batch` make worktrees. For each one:
 
 1. A new **branch** is created from your repository's default branch
 2. A **worktree** is checked out to a directory under your configured worktree base path (default: `~/.claudette/workspaces`)
 3. Your **setup script** runs in the new worktree (if configured)
 
-When you archive a workspace, the worktree and its directory are cleaned up automatically.
+When you archive such a workspace, its worktree is cleaned up automatically. The project's own folder is never cleaned up.
 
 ## Discovering existing worktrees
 
@@ -30,7 +30,7 @@ Both open the **Existing worktrees found** dialog, which lists each untracked wo
 
 ## Branch naming
 
-New workspace branches are given a random name initially. After your first prompt, the agent automatically renames the branch to something descriptive based on the work being done.
+The branch of a worktree starts with a random name. After your first prompt, the agent automatically renames it to something descriptive based on the work being done. Coclaude never renames or deletes the branch in the project's own folder.
 
 You can configure branch naming behavior in [Settings > Git and worktrees](/co-claude/features/settings/):
 
@@ -40,7 +40,7 @@ You can configure branch naming behavior in [Settings > Git and worktrees](/co-c
 
 ## Branch cleanup
 
-When archiving a workspace, Coclaude can also delete its local branch (**Settings › Git and worktrees › Delete branch on archive**). With this on, archiving can't be undone: the branch is deleted even if it has commits that aren't merged anywhere, and the workspace is removed rather than kept as archived, so there is nothing to restore. The sidebar menu says so: **Archive** becomes **Archive and delete branch**, shown in red.
+When archiving a workspace with its own worktree, Coclaude can also delete its local branch (**Settings › Git and worktrees › Delete branch on archive**). With this on, archiving can't be undone: the branch is deleted even if it has commits that aren't merged anywhere, and the workspace is removed rather than kept as archived, so there is nothing to restore. The sidebar menu says so: **Archive** becomes **Archive and delete branch**, shown in red.
 
 ## Bulk cleanup of archived workspaces
 

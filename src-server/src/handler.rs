@@ -605,7 +605,7 @@ pub async fn resolve_workspace_env(
     let ws_info = claudette::plugin_runtime::host_api::WorkspaceInfo {
         id: ws.id.clone(),
         name: ws.name.clone(),
-        branch: ws.branch_name.clone(),
+        branch: claudette::workspace_sync::branch_of(ws),
         worktree_path: worktree_path.to_string(),
         repo_path: repo.map(|r| r.path.clone()).unwrap_or_default(),
         repo_id: Some(ws.repository_id.clone()),
@@ -657,7 +657,10 @@ fn now_iso() -> String {
 async fn handle_load_initial_data(state: &ServerState) -> Result<serde_json::Value, String> {
     let db = open_db(state)?;
     let repositories = db.list_repositories().map_err(|e| e.to_string())?;
-    let workspaces = db.list_workspaces().map_err(|e| e.to_string())?;
+    let mut workspaces = db.list_workspaces().map_err(|e| e.to_string())?;
+    let last_messages = db.last_message_per_workspace().map_err(|e| e.to_string())?;
+    // Many may join at once: nobody keeps a connection while they wait.
+    drop(db);
 
     let worktree_base_dir = {
         let dir = state.worktree_base_dir.read().await;
@@ -700,7 +703,7 @@ async fn handle_load_initial_data(state: &ServerState) -> Result<serde_json::Val
     // Resolve current branch for each active workspace with a valid worktree path.
     let workspace_branch_futures: Vec<_> = workspaces
         .iter()
-        .filter(|ws| ws.status == claudette::model::WorkspaceStatus::Active)
+        .filter(|ws| ws.status == claudette::model::WorkspaceStatus::Active && !ws.in_project)
         .filter_map(|ws| {
             ws.worktree_path
                 .as_ref()
@@ -722,17 +725,12 @@ async fn handle_load_initial_data(state: &ServerState) -> Result<serde_json::Val
         workspace_branch_results.into_iter().collect();
 
     // Update workspace branch_name with current branch from worktree.
-    let workspaces: Vec<_> = workspaces
-        .into_iter()
-        .map(|mut ws| {
-            if let Some(current) = workspace_current_branches.get(&ws.id) {
-                ws.branch_name = current.clone();
-            }
-            ws
-        })
-        .collect();
-
-    let last_messages = db.last_message_per_workspace().map_err(|e| e.to_string())?;
+    for ws in &mut workspaces {
+        if let Some(current) = workspace_current_branches.get(&ws.id) {
+            ws.branch_name = current.clone();
+        }
+    }
+    claudette::workspace_sync::show_branches(&mut workspaces).await;
 
     Ok(json!({
         "repositories": repositories,
@@ -1815,25 +1813,17 @@ async fn handle_create_workspace(
     use claudette::ops::{NoopHooks, workspace as ops_workspace};
 
     let mut db = open_db(state)?;
-    let repo = db
-        .get_repository(repository_id)
-        .map_err(|e| e.to_string())?
-        .ok_or("Repository not found")?;
-
     let worktree_base_dir = state.worktree_base_dir.read().await.clone();
-    // Same branch-prefix setting the desktop app uses.
-    let (prefix_mode, prefix_custom) = ops_workspace::read_branch_prefix_settings(&db);
-    let branch_prefix = ops_workspace::resolve_branch_prefix(&prefix_mode, &prefix_custom).await;
-
     let params = ops_workspace::CreateParams {
         repo_id: repository_id,
         name,
-        branch_prefix: &branch_prefix,
+        branch_prefix: "",
         // Validated against the repo's declared inputs inside the op.
         input_values: input_values.as_ref(),
         base_branch_override: None,
         branch_name_override: None,
         code_trust: claudette::model::CodeTrust::Trusted,
+        place: claudette::ops::project_folder::Place::Project,
     };
     let out = if preserve_supplied_name {
         ops_workspace::create_preserving_supplied_name(
@@ -1848,36 +1838,11 @@ async fn handle_create_workspace(
     }
     .map_err(|e| e.to_string())?;
 
-    // Run the setup script (if configured) for parity with the GUI path.
-    // Like the desktop, setup runs before the env-provider resolve, so the
-    // only env it gets on top of the inherited one is the workspace inputs.
-    let inputs_env = input_values.map(|values| {
-        let mut env = claudette::env_provider::ResolvedEnv::default();
-        for (k, v) in values {
-            env.vars.insert(k, Some(v));
-        }
-        env
-    });
-    let mut workspace_with_inputs = out.workspace.clone();
-    workspace_with_inputs.input_values = db
-        .get_workspace_input_values(&out.workspace.id)
-        .ok()
-        .flatten();
-    let setup_result = ops_workspace::resolve_and_run_setup(
-        &workspace_with_inputs,
-        std::path::Path::new(&repo.path),
-        std::path::Path::new(&out.worktree_path),
-        repo.setup_script.as_deref(),
-        repo.base_branch.as_deref(),
-        repo.default_remote.as_deref(),
-        inputs_env.as_ref(),
-    )
-    .await;
-
     Ok(json!({
         "workspace": out.workspace,
         "default_session_id": out.default_session_id,
-        "setup_result": setup_result,
+        // The setup script prepares fresh copies; this folder is in use.
+        "setup_result": null,
         "older_base": out.older_base,
     }))
 }
@@ -2020,6 +1985,9 @@ async fn handle_load_diff_files(
         .worktree_path
         .as_ref()
         .ok_or("Workspace has no worktree")?;
+    if claudette::git::is_outside(std::path::Path::new(worktree_path)) {
+        return Ok(json!({ "files": [], "merge_base": "", "staged_files": null }));
+    }
 
     let repo = db
         .get_repository(&ws.repository_id)
@@ -2587,6 +2555,7 @@ mod tests {
                 sort_order: 0,
                 input_values: None,
                 sleeping: false,
+                in_project: false,
                 code_trust: claudette::model::CodeTrust::Trusted,
             })
             .unwrap();

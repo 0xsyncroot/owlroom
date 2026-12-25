@@ -4,8 +4,11 @@
 use crate::agent::sanitize_branch_name;
 use crate::db::Database;
 use crate::git;
+use crate::model::Workspace;
 use crate::names::is_generated;
+use crate::workspace_sync::branch_of;
 
+use super::project_folder::free_name;
 use super::workspace::{read_branch_prefix_settings, resolve_branch_prefix};
 
 const MAX_LEN: usize = 40;
@@ -33,6 +36,9 @@ pub async fn rename_after_title(
     let Some(workspace) = workspace else {
         return Ok(None);
     };
+    if workspace.in_project {
+        return rename_in_project(&db, workspace, &slug);
+    }
     let Some(path) = workspace.worktree_path else {
         return Ok(None);
     };
@@ -62,6 +68,29 @@ pub async fn rename_after_title(
     let prefix = resolve_branch_prefix(&mode, &custom).await;
     let old = (&*workspace.name, &*workspace.branch_name);
     rename_to_free(db, workspace_id, old, &path, &prefix, &slug).await
+}
+
+/// In the project's own folder only the name changes: the branch is the user's.
+fn rename_in_project(
+    db: &Database,
+    workspace: Workspace,
+    slug: &str,
+) -> Result<Option<Renamed>, String> {
+    let text = |e: rusqlite::Error| e.to_string();
+    if slug.is_empty()
+        || !is_generated(&workspace.name)
+        || !db.claim_branch_auto_rename(&workspace.id).map_err(text)?
+    {
+        return Ok(None);
+    }
+    let name = free_name(db, &workspace.repository_id, slug).map_err(|e| e.to_string())?;
+    db.update_workspace_name(&workspace.id, &name)
+        .map_err(text)?;
+    Ok(Some(Renamed {
+        branch_name: branch_of(&workspace),
+        workspace_id: workspace.id,
+        name,
+    }))
 }
 
 /// Rename the workspace and its branch to `slug`, or `slug-2`, `slug-3` when

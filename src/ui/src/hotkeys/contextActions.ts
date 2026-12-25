@@ -28,6 +28,7 @@ import {
 import i18n from "../i18n";
 import { useAppStore } from "../stores/useAppStore";
 import type { ChatSession } from "../types/chat";
+import { projectForNew } from "../components/sessions/projectForNew";
 import { sessionNameIn } from "../components/sessions/sessionName";
 // Static import (was previously a `await import(...)` inside
 // `executeNewWorkspace`). The dynamic form was ineffective in production
@@ -162,8 +163,8 @@ export function chatCloseConfirmKind(args: {
  *     trigger the FilesPanel inline-create flow at the workspace root.
  *     Unhides + switches the right sidebar so the inline editor is
  *     actually visible.
- *   - Otherwise (chat or diff): create a fresh chat session in the
- *     current workspace and switch to it.
+ *   - Otherwise (chat or diff): open a new session of the project, or in the
+ *     same copy of the code when the current one has its own.
  *
  * Returns immediately when no workspace is selected; the caller
  * doesn't need to guard.
@@ -179,6 +180,12 @@ export function executeNewTab(overrides?: Partial<ContextActionDeps>): void {
     if (!store.rightSidebarVisible) store.toggleRightSidebar();
     if ((store.rightSidebarTabByWorkspace[wsId] ?? "files") !== "files") store.setRightSidebarTabForWorkspace(wsId, "files");
     store.requestNewFileAtRoot(wsId);
+    return;
+  }
+
+  const project = projectForNew(wsId);
+  if (project) {
+    executeNewWorkspace(project);
     return;
   }
 

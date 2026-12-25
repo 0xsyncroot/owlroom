@@ -333,6 +333,7 @@ mod tests {
                 sort_order: 0,
                 input_values: None,
                 sleeping: false,
+                in_project: false,
                 code_trust: claudette::model::CodeTrust::Trusted,
             })
             .unwrap();

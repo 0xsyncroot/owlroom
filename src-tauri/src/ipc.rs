@@ -501,9 +501,10 @@ async fn dispatch_method(
                 .map_err(|e| e.to_string())
         }),
         "list_workspaces" => with_db(app, |db| {
-            db.list_workspaces()
-                .map(|v| serde_json::to_value(v).unwrap_or_default())
-                .map_err(|e| e.to_string())
+            let mut all = db.list_workspaces().map_err(|e| e.to_string())?;
+            all.iter_mut()
+                .for_each(claudette::workspace_sync::show_branch);
+            serde_json::to_value(all).map_err(|e| e.to_string())
         }),
         "list_chat_sessions" => handle_list_chat_sessions(app, params).await,
         "get_subagent_runs" => {
@@ -712,6 +713,9 @@ async fn handle_create_workspace(
         input_values,
         None,
         None,
+        // `claudette batch` lets many work at the same time, each on files of
+        // its own.
+        claudette::ops::project_folder::Place::OwnCopy,
         false,
         None,
         app,
@@ -1942,7 +1946,7 @@ fn build_workspace_info(
     Ok(WorkspaceInfo {
         id: workspace.id.clone(),
         name: workspace.name.clone(),
-        branch: workspace.branch_name.clone(),
+        branch: claudette::workspace_sync::branch_of(&workspace),
         worktree_path: workspace
             .worktree_path
             .clone()
@@ -1996,6 +2000,7 @@ pub(crate) mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: claudette::model::CodeTrust::Trusted,
         }
     }
@@ -2412,6 +2417,7 @@ pub(crate) mod tests {
                 sort_order: 0,
                 input_values: None,
                 sleeping: false,
+                in_project: false,
                 code_trust: claudette::model::CodeTrust::Trusted,
             })
             .unwrap();

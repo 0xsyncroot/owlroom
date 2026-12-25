@@ -62,6 +62,10 @@ async fn run_git(path: &str, args: &[&str]) -> Result<String, DiffError> {
     let args = match args.split_first() {
         Some((&"diff", rest)) => {
             cmd.args(["diff", "--no-ext-diff"]);
+            // `path` may be further down in the repository.
+            if !rest.contains(&"--no-index") {
+                cmd.arg("--relative");
+            }
             rest
         }
         _ => args,
@@ -163,6 +167,9 @@ struct WorkspaceMergeBaseInputs {
 /// command — keeping a single source of truth means the gutter and diff
 /// viewer can never disagree about which SHA "the merge base" is.
 ///
+/// The commit is empty when the workspace is in no repository, so that there is
+/// nothing to compare.
+///
 /// # Send-safety
 ///
 /// This function is intentionally **not** `async`. It performs the
@@ -206,6 +213,9 @@ pub fn resolve_workspace_merge_base(
     // The returned async block owns only `inputs_result` (no &Database).
     async move {
         let inputs = inputs_result?;
+        if crate::git::is_outside(Path::new(&inputs.worktree_path)) {
+            return Ok((String::new(), inputs.worktree_path));
+        }
 
         let base_branch = match inputs.base_branch {
             Some(b) => b,
@@ -347,19 +357,51 @@ pub struct FileTreeGitStatus {
 pub async fn file_tree_git_status_with_suppressed(
     worktree_path: &str,
 ) -> Result<FileTreeGitStatus, DiffError> {
-    let output = run_git(worktree_path, &["status", "--porcelain=v2", "-uall", "-z"]).await?;
-    let mut parsed = parse_file_tree_git_status(&output, worktree_path);
+    let status = ["status", "--porcelain=v2", "-uall", "-z", "--", "."];
+    let output = run_git(worktree_path, &status).await?;
+    // These paths start at the top of the repository.
+    let (top, inside) = crate::git::place_in_checkout(Path::new(worktree_path));
+    let top = top.to_string_lossy();
+    let mut parsed = parse_file_tree_git_status(&output, &top);
     let suppressed_paths = suppress_unstaged_rename_deletion_ghosts(
-        worktree_path,
+        &top,
         &mut parsed.statuses,
         &parsed.unstaged_deleted_head_oids,
         &parsed.untracked_paths,
     )
     .await;
-    Ok(FileTreeGitStatus {
+    let found = FileTreeGitStatus {
         statuses: parsed.statuses,
         suppressed_paths,
+    };
+    Ok(match inside.is_empty() {
+        true => found,
+        false => found.seen_from(&inside),
     })
+}
+
+impl FileTreeGitStatus {
+    /// The same with paths that start in the folder `inside`.
+    fn seen_from(self, inside: &str) -> Self {
+        let cut = |path: &str| path.strip_prefix(inside).map(str::to_string);
+        let statuses = self.statuses.into_iter().filter_map(|(path, mut entry)| {
+            if let FileStatus::Renamed { from } = &mut entry.status {
+                match cut(from) {
+                    Some(inner) => *from = inner,
+                    None => entry.status = FileStatus::Added,
+                }
+            }
+            Some((cut(&path)?, entry))
+        });
+        Self {
+            statuses: statuses.collect(),
+            suppressed_paths: self
+                .suppressed_paths
+                .iter()
+                .filter_map(|p| cut(p))
+                .collect(),
+        }
+    }
 }
 
 struct FileTreeStatusParse {
@@ -905,6 +947,7 @@ pub async fn commit_file_diff(
         worktree_path,
         &[
             "show",
+            "--relative",
             "--format=",
             "--no-color",
             commit_hash,
@@ -927,7 +970,7 @@ pub async fn commits_in_range(
 
     let output = run_git(
         worktree_path,
-        &["log", &pretty_arg, "--name-status", &range],
+        &["log", &pretty_arg, "--relative", "--name-status", &range],
     )
     .await?;
 

@@ -12,6 +12,7 @@ use claudette::git;
 use claudette::mcp_supervisor::McpSupervisor;
 use claudette::model::{AgentStatus, ChatMessage, ChatRole, Workspace, WorkspaceStatus};
 use claudette::names::NameGenerator;
+use claudette::ops::project_folder::{self, Place};
 use claudette::ops::workspace::{self as ops_workspace, CreateParams, SetupResult};
 use claudette::ops::{NoopHooks, NotificationEvent, OpsHooks, WorkspaceChangeKind};
 // Windows fallback terminal launchers intentionally allocate a visible
@@ -107,6 +108,7 @@ pub async fn create_workspace(
         input_values,
         None,
         None,
+        Place::Project,
         false,
         None,
         &app,
@@ -137,6 +139,7 @@ pub(crate) async fn create_workspace_inner(
     input_values: Option<std::collections::HashMap<String, String>>,
     base_branch_override: Option<&str>,
     branch_name_override: Option<&str>,
+    place: Place,
     suppress_session_start_sound: bool,
     on_row_created: Option<&OnRowCreated<'_>>,
     app: &AppHandle,
@@ -144,8 +147,13 @@ pub(crate) async fn create_workspace_inner(
 ) -> Result<CreateWorkspaceResult, String> {
     let mut db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
 
-    let (prefix_mode, prefix_custom) = ops_workspace::read_branch_prefix_settings(&db);
-    let prefix = ops_workspace::resolve_branch_prefix(&prefix_mode, &prefix_custom).await;
+    let prefix = match place {
+        Place::Project => String::new(),
+        Place::OwnCopy => {
+            let (mode, custom) = ops_workspace::read_branch_prefix_settings(&db);
+            ops_workspace::resolve_branch_prefix(&mode, &custom).await
+        }
+    };
     let worktree_base = state.worktree_base_dir.read().await.clone();
 
     let params = CreateParams {
@@ -163,6 +171,7 @@ pub(crate) async fn create_workspace_inner(
         branch_name_override,
         // Fork PRs come in through the review op, which passes `Untrusted`.
         code_trust: claudette::model::CodeTrust::Trusted,
+        place,
     };
     let out = if preserve_supplied_name {
         ops_workspace::create_preserving_supplied_name(
@@ -296,7 +305,9 @@ pub(crate) async fn provision_created_workspace(
     let mut workspace_with_inputs = workspace.clone();
     workspace_with_inputs.input_values = validated_inputs.clone();
 
-    let setup_result = if skip_setup {
+    // The script is there to prepare a fresh copy. In the project's own folder
+    // the user has done that already.
+    let setup_result = if skip_setup || workspace.in_project {
         None
     } else {
         // Stream setup-script output into the workspace's Claudette
@@ -673,7 +684,7 @@ async fn resolve_env_for_workspace(
     let ws_info = claudette::plugin_runtime::host_api::WorkspaceInfo {
         id: ws.id.clone(),
         name: ws.name.clone(),
-        branch: ws.branch_name.clone(),
+        branch: claudette::workspace_sync::branch_of(ws),
         worktree_path: worktree.to_string(),
         repo_path: repo_path.to_string(),
         repo_id: Some(ws.repository_id.clone()),
@@ -808,7 +819,11 @@ pub(crate) async fn archive_workspace_inner(
     // settings; we read it sync before the op so we can pass the boolean
     // through cleanly without the op needing DB access for settings.
     // CLI/IPC callers can override this per-call via `delete_branch_override`.
+    let in_project = (db.list_workspaces().map_err(|e| e.to_string())?.iter())
+        .any(|w| w.id == id && w.in_project);
     let delete_branch = match delete_branch_override {
+        // There the branch is the user's.
+        _ if in_project => false,
         Some(b) => b,
         None => {
             db.get_app_setting("git_delete_branch_on_archive")
@@ -859,8 +874,9 @@ pub(crate) async fn archive_workspace_inner(
     // does not block the archive. The frontend gates this via
     // `archive_script_auto_run` + a confirmation modal — when the user
     // declines, it passes `skip_archive_script: true` and the script is
-    // bypassed entirely.
-    let archive_result: Option<SetupResult> = if skip_archive_script {
+    // bypassed entirely. It cleans up a copy, so it never runs in the
+    // project's own folder.
+    let archive_result: Option<SetupResult> = if skip_archive_script || in_project {
         None
     } else {
         let workspaces = db.list_workspaces().map_err(|e| e.to_string())?;
@@ -1000,18 +1016,13 @@ pub async fn restore_workspace(
         .iter()
         .find(|w| w.id == id)
         .ok_or("Workspace not found")?;
-    let branch_name = ws.branch_name.clone();
-    let workspace_name = ws.name.clone();
     let repository_id = ws.repository_id.clone();
-    let code_trust = ws.code_trust;
 
     let repos = db.list_repositories().map_err(|e| e.to_string())?;
     let repo = repos
         .iter()
         .find(|r| r.id == repository_id)
         .ok_or("Repository not found")?;
-    let repo_path = repo.path.clone();
-    let path_slug = repo.path_slug.clone();
 
     // Atomically claim the row out of Archived BEFORE the async git
     // restore. Bulk delete's `try_delete_archived_workspace_with_summary`
@@ -1040,8 +1051,6 @@ pub async fn restore_workspace(
     }
 
     let worktree_base = state.worktree_base_dir.read().await;
-    let worktree_path: PathBuf = worktree_base.join(&path_slug).join(&workspace_name);
-    let worktree_path_str = worktree_path.to_string_lossy().to_string();
 
     // Run git restore. On failure roll the status back to Archived so a
     // partial restore doesn't leave the user with an Active row that
@@ -1049,8 +1058,7 @@ pub async fn restore_workspace(
     // and the failure path matches the pre-fix behavior the user
     // expects.
     let actual_path =
-        match git::restore_worktree(&repo_path, &branch_name, &worktree_path_str, code_trust).await
-        {
+        match project_folder::folder_to_restore(repo, ws, worktree_base.as_path()).await {
             Ok(p) => p,
             Err(e) => {
                 // Roll the status back so a partial restore doesn't
@@ -1304,7 +1312,7 @@ async fn delete_workspaces_bulk_body(
             (
                 ws.id.clone(),
                 TargetMeta {
-                    worktree_path: ws.worktree_path.clone(),
+                    worktree_path: ws.worktree_path.clone().filter(|_| !ws.in_project),
                     branch_name: ws.branch_name.clone(),
                     repo_path,
                 },
@@ -1693,6 +1701,9 @@ pub async fn discover_worktrees(
         .find(|r| r.id == repo_id)
         .ok_or("Repository not found")?;
 
+    if !git::has_worktrees(&repo.path) {
+        return Ok(Vec::new());
+    }
     let worktrees = git::list_worktrees(&repo.path)
         .await
         .map_err(|e| e.to_string())?;
@@ -1993,6 +2004,7 @@ pub async fn import_worktrees(
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             // A review worktree whose workspace row was removed stays
             // untrusted when it is imported again.
             code_trust: claudette::code_trust::trust_at(&canon),

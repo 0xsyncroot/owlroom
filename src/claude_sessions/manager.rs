@@ -16,8 +16,8 @@ use super::history;
 use super::hook::{self, HookEvent};
 use super::hub::{self, Hub, JoinError, Joining, Prompt, Started};
 use super::input::is_only_answers;
+use super::left_behind::LeftBehind;
 use super::looks::Looks;
-use super::message::Message;
 use super::pty::{self, Pty};
 use super::question::HOST_DECIDES;
 use super::reader::spawn_paced_reader;
@@ -48,8 +48,7 @@ pub(super) struct Running {
     pub turn: tokio::sync::Mutex<()>,
     /// Held for one key press or one whole prompt, so they never mix.
     pub input: tokio::sync::Mutex<()>,
-    /// A message of ours that may turn up in the input box later.
-    pub left_behind: Mutex<Option<Arc<Message>>>,
+    pub left_behind: Mutex<LeftBehind>,
     /// Where it runs.
     pub folder: String,
     workspace_id: String,

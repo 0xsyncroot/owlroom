@@ -103,12 +103,20 @@ impl Database {
             .optional()
     }
 
+    /// The project's folder is now at `path`, also for the workspaces that work
+    /// right in it.
     pub fn update_repository_path(&self, id: &str, path: &str) -> Result<(), rusqlite::Error> {
-        self.conn.execute(
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute(
             "UPDATE repositories SET path = ?1 WHERE id = ?2",
             params![path, id],
         )?;
-        Ok(())
+        tx.execute(
+            "UPDATE workspaces SET worktree_path = ?1
+             WHERE repository_id = ?2 AND branch_name = '' AND worktree_path IS NOT NULL",
+            params![path, id],
+        )?;
+        tx.commit()
     }
 
     /// Batch-update sort_order for repositories based on the provided ID order.

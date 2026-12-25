@@ -374,6 +374,7 @@ fn reviewed_with(
         sort_order: 0,
         input_values: None,
         sleeping: false,
+        in_project: false,
         code_trust: CodeTrust::Trusted,
     };
     db.insert_workspace(&workspace).unwrap();

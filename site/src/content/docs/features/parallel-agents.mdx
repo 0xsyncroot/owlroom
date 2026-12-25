@@ -1,22 +1,27 @@
 ---
 title: Sessions side by side
-description: Run several agents at the same time, each with its own copy of the project.
+description: Run several agents at the same time in the same project.
 ---
 
-Coclaude can run several agents at the same time. Each works in its own copy of the project.
+Coclaude can run several agents at the same time, in one project or in many.
 
 ## How it works
 
-When you start a session with **+** next to a project:
+**+** next to a project starts a session with your default agent in the project's folder. For Claude that is the real `claude` CLI, as a [Claude session](/co-claude/features/claude-sessions/). Coclaude makes no copy and no branch, and starts no git for it. It is like opening several terminals in the same folder.
 
-1. Coclaude makes a **git worktree**: a new copy of the code on a new branch.
-2. A session with your default agent starts in that copy. For Claude that is the real `claude` CLI, as a [Claude session](/co-claude/features/claude-sessions/).
-3. The agent changes only its own copy. It does not touch the files of your other sessions.
+So one agent can build a feature while another writes tests and a third answers questions, all in the same project.
 
-So one agent can build a feature while another fixes a bug and a third writes tests, all in the same project.
+### When sessions must not touch the same files
+
+Sessions of one project see each other's changes at once. When two of them would change the same files, give one a copy of its own:
+
+- Ask Claude to work in a worktree. Claude Code makes and removes it by itself.
+- Or make one yourself with `git worktree add`, and [import it](/co-claude/features/git-worktrees/#discovering-existing-worktrees) as a session.
+
+[Factories](/co-claude/features/factories/), pull request reviews, forks from a turn and [`claudette batch`](/co-claude/features/cli-client/) make such copies automatically, because their agents work on their own at the same time.
 
 :::note[The word workspace]
-These pages and the `claudette` CLI call a session's copy of the project, with everything open in it, a **workspace**. In the app you see its session instead.
+These pages and the `claudette` CLI call a session with everything open in it a **workspace**. In the app you see its session instead.
 :::
 
 ## Your first session
@@ -111,9 +116,11 @@ The sidebar workspace menu's **Open in terminal** action uses the detected termi
 
 ## A session's menu
 
-Right-click a session in the sidebar for its actions: rename, sleep, archive, copy the path, open the folder in your file manager, and so on. **Delete…**, at the bottom of the menu in red, removes the session for good: its copy of the code, its branch and its conversation. Before you confirm, it lists what would be lost, such as commits that aren't on the base branch and files with uncommitted changes. **Archive** keeps the branch and chat history, so you can restore the session later.
+Right-click a session in the sidebar for its actions: rename, sleep, archive, copy the path, open the folder in your file manager, and so on. **Delete…**, at the bottom of the menu in red, removes the session for good. **Archive** keeps its conversation, so you can restore the session later.
 
-Archiving removes the worktree from disk. If the worktree still has uncommitted or untracked files, Coclaude keeps the directory so that work isn't lost, deletes only the files git ignores (build output such as `target/` or `node_modules`, and ignored files like `.env`), and reuses the directory when you restore the workspace.
+For a session in the project's folder, both only take it off the list. The folder, its files and its branches stay as they are.
+
+A session with its own copy of the files is different. **Delete…** also deletes the copy and its branch, and first lists what would be lost, such as commits that aren't on the base branch and files with uncommitted changes. **Archive** removes the copy from disk and keeps the branch. If the copy still has uncommitted or untracked files, Coclaude keeps the directory so that work isn't lost, deletes only the files git ignores (build output such as `target/` or `node_modules`, and ignored files like `.env`), and reuses the directory when you restore the workspace.
 
 ## Sleeping workspaces
 
@@ -146,7 +153,7 @@ Sleep is available for local workspaces only. Workspaces on a paired remote mach
 
 ## Setup and archive scripts
 
-A project can run a script when a session gets its copy of the code, and another when it is archived. Use these for project-specific provisioning that the agent shouldn't have to do every time:
+A project can run a script when a session gets its own copy of the files, and another when that is archived. They never run in the project's own folder. Use these for project-specific provisioning that the agent shouldn't have to do every time:
 
 - **Setup script** — runs once after the worktree is created. Good for `bun install`, `pnpm install`, `cargo fetch`, `nix develop --build` — anything that primes the dev environment.
 - **Archive script** — runs once before the worktree is removed. Good for cleanup of side-effect resources (Docker volumes, ngrok tunnels, etc.).

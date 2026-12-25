@@ -71,6 +71,7 @@ async fn server_with_untrusted_workspace(
             base_branch_override: None,
             branch_name_override: None,
             code_trust: CodeTrust::Untrusted,
+            place: claudette::ops::project_folder::Place::OwnCopy,
         },
     )
     .await

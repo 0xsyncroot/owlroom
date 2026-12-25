@@ -1,9 +1,10 @@
 //! Claude's input box, read from the screen.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use super::grid::Screen;
-use super::message::Message;
+use super::message::{Message, are_all_of};
 use super::screen::dense;
 
 /// A line of the box is at least this long, however narrow the terminal is.
@@ -75,6 +76,11 @@ impl InputBox {
             && (self.holds(message)
                 || message.is_shown_as(&self.text, true)
                 || message.is_begun_as(&self.text))
+    }
+
+    /// Nothing but some of these messages, and pastes that Claude folded up.
+    pub(super) fn is_made_of(&self, messages: &[Arc<Message>]) -> bool {
+        !self.is_empty() && !self.cut && are_all_of(messages, &self.text)
     }
 
     /// Only the first `count` pictures of the message.
@@ -193,5 +199,28 @@ mod tests {
         assert!(holds("[Pasted text #3 +12 lines]", "a\nb"));
         assert!(!holds("old [Pasted text #3 +12 lines]", "a\nb"));
         assert!(!holds("[Pasted text #1][Pasted text #2]", "a\nb"));
+    }
+
+    #[test]
+    fn several_messages_may_stand_in_a_row() {
+        let of = |inside: &str, messages: &[&str]| {
+            let screen = format!("──────\n❯ {inside}\n──────");
+            let messages = messages.iter().map(|text| Arc::new(Message::new(text)));
+            read(&screen)
+                .unwrap()
+                .is_made_of(&messages.collect::<Vec<_>>())
+        };
+        // What 2.1.354 showed after it had stood still.
+        assert!(of("say one end[Pasted text #1 +1 line]", &["say one end"]));
+        assert!(of(
+            "say one endsay two end",
+            &["say two end", "say one end"]
+        ));
+        assert!(of("[Pasted text #1 +1 line] ab", &["a", "ab"]));
+        assert!(!of("old words say one end", &["say one end"]));
+        assert!(!of("say one end and more", &["say one end"]));
+        assert!(!of("say one", &["say one end"]));
+        assert!(!of("[Pasted text #1 +1 line]", &[]));
+        assert!(!of("", &["say one end"]));
     }
 }

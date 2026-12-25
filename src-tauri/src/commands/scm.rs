@@ -56,6 +56,8 @@ struct ScmPollSettingsSnapshot {
     /// `workspace_id` → `created_at`, so the auto-archive gate can reject a
     /// merged PR that predates the workspace without a second DB round-trip.
     workspace_created_at: HashMap<String, String>,
+    /// `workspace_id` → whose checks it sees, see [`checks_of`].
+    checks_of: HashMap<String, String>,
     global_archive: bool,
     per_repo_archive: HashMap<String, bool>,
     global_ci_auto_fix: bool,
@@ -115,7 +117,10 @@ async fn lookup_workspace_context(
     // If they differ, sync the DB and use the fresh value going forward.
     // Failures (missing worktree, detached HEAD, etc.) fall back silently to
     // the stored value so SCM lookups still proceed.
-    if let Some(worktree) = ctx.workspace.worktree_path.clone()
+    if ctx.workspace.in_project {
+        // The user changes branches there, and none is stored.
+        claudette::workspace_sync::show_branch(&mut ctx.workspace);
+    } else if let Some(worktree) = ctx.workspace.worktree_path.clone()
         && let Ok(actual) = claudette::git::current_branch(&worktree).await
         && actual != ctx.workspace.branch_name
     {
@@ -1056,7 +1061,10 @@ fn scm_cache_entry_fresh(
 
 async fn workspace_head_sha(workspace: &claudette::model::Workspace) -> Option<String> {
     let worktree = workspace.worktree_path.as_deref()?;
-    claudette::git::head_commit(worktree).await.ok()
+    match claudette::git::commit_of(std::path::Path::new(worktree)) {
+        Some(commit) => Some(commit),
+        None => claudette::git::head_commit(worktree).await.ok(),
+    }
 }
 
 async fn scm_fetch_lock_for_key(
@@ -1537,6 +1545,19 @@ fn is_scm_pollable(ws: &claudette::model::Workspace) -> bool {
             .is_some_and(|path| !path.trim().is_empty())
 }
 
+/// Under what name the last state of a workspace's checks is remembered. All
+/// that work in the project's own folder see those of the branch there, so
+/// that one failure starts one session to fix it, not one for each of them.
+fn checks_of(ws: &claudette::model::Workspace) -> String {
+    match ws.in_project {
+        true => {
+            let branch = claudette::workspace_sync::branch_of(ws);
+            format!("{}\n{branch}", ws.repository_id)
+        }
+        false => ws.id.clone(),
+    }
+}
+
 fn load_scm_poll_settings_snapshot(db: &Database) -> ScmPollSettingsSnapshot {
     let active_workspaces: Vec<claudette::model::Workspace> = db
         .list_workspaces()
@@ -1547,6 +1568,10 @@ fn load_scm_poll_settings_snapshot(db: &Database) -> ScmPollSettingsSnapshot {
     let workspace_created_at: HashMap<String, String> = active_workspaces
         .iter()
         .map(|ws| (ws.id.clone(), ws.created_at.clone()))
+        .collect();
+    let checks_of = active_workspaces
+        .iter()
+        .map(|ws| (ws.id.clone(), checks_of(ws)))
         .collect();
     let active: Vec<(String, String)> = active_workspaces
         .into_iter()
@@ -1651,6 +1676,7 @@ fn load_scm_poll_settings_snapshot(db: &Database) -> ScmPollSettingsSnapshot {
     ScmPollSettingsSnapshot {
         workspace_ids: active,
         workspace_created_at,
+        checks_of,
         global_archive,
         per_repo_archive,
         global_ci_auto_fix,
@@ -1855,13 +1881,14 @@ pub fn start_scm_polling(app_handle: tauri::AppHandle) {
                         .unwrap_or(settings.global_ci_auto_fix);
 
                     if ci_auto_fix_enabled {
+                        let checks_of = settings.checks_of.get(&ws_id).unwrap_or(&ws_id);
                         let current_status =
                             claudette::scm::types::derive_overall_ci_status(&detail.ci_checks);
                         // Read without holding the guard across the factory
                         // lookup below, which opens SQLite.
                         let (prev_status, prev_triggered) = {
                             let ci_map = app_state.ci_last_status.read().await;
-                            let prev = ci_map.get(&ws_id);
+                            let prev = ci_map.get(checks_of);
                             (
                                 prev.and_then(|s| s.overall_status.clone()),
                                 prev.and_then(|s| s.last_auto_fix_triggered),
@@ -1888,7 +1915,7 @@ pub fn start_scm_polling(app_handle: tauri::AppHandle) {
 
                         if !should_create_auto_fix {
                             app_state.ci_last_status.write().await.insert(
-                                ws_id.clone(),
+                                checks_of.clone(),
                                 crate::state::CiTransitionState {
                                     overall_status: current_status.clone(),
                                     last_auto_fix_triggered: prev_triggered,
@@ -1922,7 +1949,7 @@ pub fn start_scm_polling(app_handle: tauri::AppHandle) {
                                 .ci_last_status
                                 .write()
                                 .await
-                                .insert(ws_id.clone(), next_state);
+                                .insert(checks_of.clone(), next_state);
                         }
                     }
                 }
@@ -2292,7 +2319,9 @@ async fn auto_archive_workspace(
             Some(ws) => ws,
             None => return,
         };
-        if !auto_archive_allowed(&db, &ws.id) {
+        // What a session in the project's own folder does is not over with the
+        // branch that is checked out there.
+        if ws.in_project || !auto_archive_allowed(&db, &ws.id) {
             return;
         }
         let repo_path = db
@@ -2775,6 +2804,7 @@ mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: claudette::model::CodeTrust::Trusted,
         }
     }
@@ -2948,6 +2978,29 @@ mod tests {
         .unwrap();
         claudette::factory::lead::complete_factory_with_lead(&db, &factory.id).unwrap();
         assert!(auto_archive_allowed(&db, "worker"));
+    }
+
+    #[test]
+    fn a_failed_check_counts_once_for_all_in_the_projects_folder() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::create_dir(folder.path().join(".git")).unwrap();
+        let on = |branch: &str| {
+            let head = format!("ref: refs/heads/{branch}\n");
+            std::fs::write(folder.path().join(".git/HEAD"), head).unwrap();
+        };
+        let session = |id| {
+            let mut ws = fixture_workspace(id, "r1", "");
+            ws.worktree_path = Some(folder.path().to_string_lossy().into_owned());
+            ws.in_project = true;
+            ws
+        };
+        on("work");
+        let before = checks_of(&session("w1"));
+        assert_eq!(before, checks_of(&session("w2")));
+        on("other");
+        assert_ne!(before, checks_of(&session("w1")));
+        // A copy of its own has a branch of its own.
+        assert_eq!(checks_of(&fixture_workspace("w3", "r1", "x")), "w3");
     }
 
     #[test]

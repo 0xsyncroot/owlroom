@@ -32,7 +32,10 @@ export function RollbackModal() {
   const messageId = (modalData.messageId as string) ?? null;
   const messagePreview = modalData.messagePreview as string;
   const messageContent = (modalData.messageContent as string) ?? "";
-  const hasFileChanges = modalData.hasFileChanges as boolean;
+  // In the project's folder it would undo what the person and other sessions
+  // changed there, too.
+  const ownFiles = useAppStore((s) => !s.workspaces.find((w) => w.id === workspaceId)?.in_project);
+  const canRestoreFiles = ownFiles && (modalData.hasFileChanges as boolean);
   const isClearAll = !checkpointId;
 
   const handleRollback = async () => {
@@ -106,7 +109,7 @@ export function RollbackModal() {
           </div>
         )}
       </div>
-      {hasFileChanges && (
+      {canRestoreFiles && (
         <label className={shared.checkboxRow}>
           <input
             type="checkbox"

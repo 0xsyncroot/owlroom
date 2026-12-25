@@ -422,7 +422,7 @@ async fn ensure_persistent_session_for_remote_control(
     let ws_info_for_env = claudette::plugin_runtime::host_api::WorkspaceInfo {
         id: workspace.id.clone(),
         name: workspace.name.clone(),
-        branch: workspace.branch_name.clone(),
+        branch: claudette::workspace_sync::branch_of(workspace),
         worktree_path: worktree_path.to_string(),
         repo_path: repo_path.to_string(),
         repo_id: repo.as_ref().map(|r| r.id.clone()),
@@ -1489,6 +1489,7 @@ mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: claudette::model::CodeTrust::Trusted,
         }
     }

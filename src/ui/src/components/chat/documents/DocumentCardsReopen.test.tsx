@@ -30,7 +30,7 @@ import "../../../i18n";
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(() => Promise.resolve()),
   getDocument: vi.fn(),
-  listWorkspaceFiles: vi.fn(() => Promise.resolve([])),
+  listFileNames: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));

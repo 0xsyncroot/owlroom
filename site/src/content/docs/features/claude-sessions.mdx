@@ -11,8 +11,8 @@ Coclaude adds only what it needs to manage the session: its id, and hooks that r
 
 ## Start a session
 
-- **+** next to a project starts a session in a new copy of the code, on its own branch.
-- Right-click a session and choose **New session on the same files** for a second session in the same folder.
+- **+** next to a project starts a session in the project's folder, on the branch that is checked out there. Start as many as you like.
+- Right-click a session and choose **New session** for another one. For a session with its own copy of the files, the entry is **New session on the same files**.
 - Right-click a project or a session and choose [**New lead session…**](/co-claude/features/lead-sessions/) to let one session open others.
 
 The first time in a folder, Claude Code asks whether you trust it. Coclaude shows this as a dialog, **Trust this folder?**, with the folder and the computer. **Trust folder** goes on and **Cancel** doesn't open the session. `Escape` puts the dialog away; **Show question** brings it back. Only the person at the computer that runs the session can answer.
@@ -151,7 +151,7 @@ The right panel has three tabs: **Overview**, **Files** and **Changes**. It is o
 - **Close the window** while Claude works, or while **Share this machine** is on: Coclaude goes to the system tray, Claude goes on, and people on other machines stay connected. Start Coclaude again, or click its tray icon, to get the window back. Otherwise closing the window ends Coclaude. The conversations stay.
 - **Stop Claude** in the session's menu ends Claude Code for everybody in the session. The conversation stays. **Restart Claude** continues it.
 - **Sleep** stops everything that runs for a session and keeps its files and conversation. See [Many sessions on small machines](/co-claude/features/many-sessions/#sleep).
-- **Archive** also removes the session's copy of the code. Its branch and conversation stay, so you can restore it, unless you turned on [**Delete branch on archive**](/co-claude/features/settings/#delete-branch-on-archive).
+- **Archive** takes the session off the list and keeps its conversation, so you can restore it. The project's folder stays as it is. When the session has its own copy of the files, that goes and its branch stays, unless you turned on [**Delete branch on archive**](/co-claude/features/settings/#delete-branch-on-archive).
 
 ## The session names itself
 
@@ -162,7 +162,7 @@ You don't have to name a session. Coclaude shows the first of these that it has:
 3. The first words of the first message.
 4. "New session" with the time it was opened.
 
-The branch of a new copy of the code starts with a made-up name. Claude's first title renames it too, once, as long as nothing was pushed. The folder keeps its name.
+When a session has its own copy of the files, the branch of the copy starts with a made-up name. Claude's first title renames it too, once, as long as nothing was pushed. Coclaude never renames the branch in the project's own folder.
 
 A [lead](/co-claude/features/lead-sessions/) is called "Lead", and a session that it opened has the name the lead gave it. Claude's title doesn't replace these names, because the sessions use them to write to each other. You can still rename them.
 
@@ -177,6 +177,8 @@ Scheduled messages, the [`claudette` CLI](/co-claude/features/cli-client/), the 
 ## Sign-in and gateways
 
 The CLI gets your environment unchanged, including `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_CUSTOM_HEADERS`, `CLAUDE_CODE_OAUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK` and `ANTHROPIC_FOUNDRY_API_KEY`. An internal gateway works the same way it does in your own terminal. See [Shell environment](/co-claude/features/shell-environment/) for how Coclaude reads your shell profile. On Windows there is no profile capture, so set these as user environment variables, not in `$PROFILE`.
+
+Coclaude adds one variable of its own: `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1`. Without it, Claude Code clones its official plugin list from GitHub when a session starts, and on a machine that can't reach GitHub every session keeps trying. Plugins and marketplaces you already have keep working. To let Claude Code fetch the list by itself, set the variable to `0` in your environment, or add it once with `/plugin marketplace add anthropics/claude-plugins-official`.
 
 ## What Claude sessions do not use
 

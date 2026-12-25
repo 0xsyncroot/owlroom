@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use super::{GitError, list_worktrees, remove_worktree, run_git};
+use super::{GitError, is_same_folder, list_worktrees, remove_worktree, run_git};
 
 /// What [`remove_or_reclaim_worktree`] did with the worktree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +33,11 @@ pub async fn remove_or_reclaim_worktree(
     let Err(refusal) = remove_worktree(repo_path, worktree_path, false).await else {
         return Ok(WorktreeRemoval::Removed);
     };
-    if !is_this_repositorys_worktree(repo_path, worktree_path).await {
+    // Git lists the project's own folder among them, but nothing in there is
+    // ours to clean.
+    if is_same_folder(repo_path, worktree_path)
+        || !is_this_repositorys_worktree(repo_path, worktree_path).await
+    {
         return Err(refusal);
     }
     // -X: only files git ignores. -d: whole ignored directories.
@@ -51,11 +55,7 @@ pub async fn kept_worktree(
     worktree_path: &str,
 ) -> Option<String> {
     let wanted = Path::new(worktree_path);
-    let is_main = match (wanted.canonicalize(), Path::new(repo_path).canonicalize()) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
-    };
-    if is_main {
+    if is_same_folder(repo_path, worktree_path) {
         return None;
     }
     match surviving_worktree(repo_path, wanted, branch_name).await {

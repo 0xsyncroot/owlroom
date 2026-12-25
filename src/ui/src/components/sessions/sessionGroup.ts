@@ -69,13 +69,13 @@ export function groupSessions<T extends GroupSession>(sessions: readonly T[] | u
   return { main, nested };
 }
 
-type NamedWorkspace = Pick<Workspace, "name" | "branch_name" | "status">;
+type NamedWorkspace = Pick<Workspace, "name" | "branch_name" | "status" | "in_project">;
 
 /** The name a person gave the folder, or null when it was made up. */
-export function folderName({ name, branch_name: branch }: NamedWorkspace): string | null {
-  // The branch is made from the name and doesn't change with it. So a name
-  // that isn't in the branch was given later.
-  const renamed = !!branch && branch !== name && !branch.endsWith(`/${name}`);
+export function folderName({ name, branch_name: branch, in_project }: NamedWorkspace): string | null {
+  // A branch of its own is made from the name and doesn't change with it. So a
+  // name that isn't in the branch was given later.
+  const renamed = !in_project && !!branch && branch !== name && !branch.endsWith(`/${name}`);
   return renamed || !isGeneratedName(name) ? name : null;
 }
 

@@ -730,6 +730,7 @@ async fn dispatch_task_prompt_inner(app: AppHandle, task: ScheduledTask, source:
             input_values,
             None,
             None,
+            claudette::ops::project_folder::Place::Project,
             false,
             None,
             &app,

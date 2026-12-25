@@ -291,7 +291,8 @@ async function runCreateWorkspaceOrchestrated(
         .repositories.find((r) => r.id === repoId);
       const script = config.setup_script ?? repo?.setup_script;
       const source = config.setup_script ? "repo" : "settings";
-      if (script && !isCodeUntrusted(result.workspace)) {
+      // It prepares a fresh copy; the project's own folder is in use already.
+      if (script && !result.workspace.in_project && !isCodeUntrusted(result.workspace)) {
         if (repo?.setup_script_auto_run) {
           const wsId = result.workspace.id;
           const store = useAppStore.getState();

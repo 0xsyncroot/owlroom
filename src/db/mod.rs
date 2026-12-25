@@ -89,6 +89,10 @@ pub(crate) fn retry_on_busy<T>(
     }
 }
 
+mod kept;
+use kept::Conn;
+pub use kept::KeptOpen;
+
 mod repository;
 pub use repository::is_duplicate_repository_path_error;
 
@@ -142,7 +146,7 @@ mod claude_usage;
 pub(crate) mod test_support;
 
 pub struct Database {
-    conn: Connection,
+    conn: Conn,
 }
 
 /// Freelist / orphan-blob work owed after a workspace delete has committed.
@@ -179,7 +183,19 @@ impl Database {
     /// their own DEBUG span ([`Database::migrate`]) since they only
     /// fire on first call.
     #[tracing::instrument(level = "trace", target = "claudette::db", skip_all, fields(path = %path.display()))]
+    ///
+    /// Uses a connection again that [`Database::keep_open`] kept.
     pub fn open(path: &Path) -> Result<Self, rusqlite::Error> {
+        if let Some(conn) = Conn::again(path) {
+            let db = Self { conn };
+            if db.heal_orphaned_sessions().is_ok() {
+                return Ok(db);
+            }
+        }
+        kept::let_others_go_on(|| Self::open_new(path))
+    }
+
+    fn open_new(path: &Path) -> Result<Self, rusqlite::Error> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| {
                 rusqlite::Error::InvalidPath(
@@ -190,7 +206,9 @@ impl Database {
         let is_fresh_file = is_fresh_database_file(path);
         let mut conn = Connection::open(path)?;
         Self::configure_connection(&mut conn, is_fresh_file)?;
-        let db = Self { conn };
+        let db = Self {
+            conn: Conn::new(conn, path),
+        };
         db.migrate()?;
         Ok(db)
     }
@@ -199,7 +217,9 @@ impl Database {
     pub fn open_in_memory() -> Result<Self, rusqlite::Error> {
         let mut conn = Connection::open_in_memory()?;
         Self::configure_connection(&mut conn, true)?;
-        let db = Self { conn };
+        let db = Self {
+            conn: Conn::own(conn),
+        };
         db.migrate()?;
         Ok(db)
     }
@@ -1178,7 +1198,9 @@ mod tests {
     fn test_migrations_document_lifecycle_reads_old_rows_as_draft() {
         let mut conn = Connection::open_in_memory().unwrap();
         Database::configure_connection(&mut conn, true).unwrap();
-        let db = Database { conn };
+        let db = Database {
+            conn: Conn::own(conn),
+        };
         let pos = MIGRATIONS
             .iter()
             .position(|m| m.id == "20261209231521_document_lifecycle")
@@ -1213,7 +1235,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut conn = Connection::open_in_memory().unwrap();
         Database::configure_connection(&mut conn, true).unwrap();
-        let db = Database { conn };
+        let db = Database {
+            conn: Conn::own(conn),
+        };
         let pos = MIGRATIONS
             .iter()
             .position(|m| m.id == "20261210011606_document_decisions")
@@ -1266,7 +1290,9 @@ mod tests {
         // ended sessions, then apply the migration: no backfill, all NULL.
         let mut conn = Connection::open_in_memory().unwrap();
         Database::configure_connection(&mut conn, true).unwrap();
-        let db = Database { conn };
+        let db = Database {
+            conn: Conn::own(conn),
+        };
         let pos = MIGRATIONS
             .iter()
             .position(|m| m.id == END_REASON_MIGRATION)
@@ -1314,7 +1340,9 @@ mod tests {
     #[test]
     fn test_backfill_from_user_version_19() {
         let conn = build_legacy_db_at_version(19);
-        let db = Database { conn };
+        let db = Database {
+            conn: Conn::own(conn),
+        };
         db.migrate().unwrap();
 
         let ids = applied_ids(&db);
@@ -1332,7 +1360,9 @@ mod tests {
     fn test_backfill_from_user_version_0() {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
-        let db = Database { conn };
+        let db = Database {
+            conn: Conn::own(conn),
+        };
         db.migrate().unwrap();
         assert_eq!(count_applied(&db) as usize, MIGRATIONS.len());
     }
@@ -1340,7 +1370,9 @@ mod tests {
     #[test]
     fn test_partial_backfill_from_mid_version() {
         let conn = build_legacy_db_at_version(10);
-        let db = Database { conn };
+        let db = Database {
+            conn: Conn::own(conn),
+        };
         db.migrate().unwrap();
 
         // All 19 legacy + none extra: migrations 1-10 got backfilled rows,

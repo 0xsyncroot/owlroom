@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useAppStore } from "../../stores/useAppStore";
-import { addRepository, initRepository, getDefaultBranch, discoverWorktrees } from "../../services/tauri";
+import { addRepository, initRepository, getDefaultBranch } from "../../services/tauri";
 import { detectMcpServers } from "../../services/mcp";
 import { Modal } from "./Modal";
 import shared from "./shared.module.css";
@@ -73,19 +73,6 @@ export function AddRepoModal() {
         // MCP detection is best-effort.
       }
 
-      try {
-        const worktrees = await discoverWorktrees(repo.id);
-        if (worktrees.length > 0) {
-          openModal("importWorktrees", {
-            repoId: repo.id,
-            pendingMcps: mcps.length > 0 ? mcps : undefined,
-          });
-          return;
-        }
-      } catch {
-        // Worktree discovery is best-effort.
-      }
-
       if (mcps.length > 0) {
         openModal("mcpSelection", { repoId: repo.id, detectedMcps: mcps });
         return;
@@ -105,7 +92,6 @@ export function AddRepoModal() {
     try {
       const repo = await initRepository(parentPath.trim(), projectName.trim());
       addRepo(repo);
-      setDefaultBranches({ ...defaultBranches, [repo.id]: "main" });
       closeModal();
     } catch (e) {
       setError(String(e));

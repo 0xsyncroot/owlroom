@@ -1,6 +1,7 @@
 //! Real processes in real terminals: `sh` scripts stand in for `claude`.
 
 use super::*;
+use crate::claude_sessions::message::Message;
 use crate::claude_sessions::prompt::{
     NOT_CONFIRMED, NOT_TAKEN, SOMEONE_IS_TYPING, STILL_STARTING, WAITING_FOR_ANSWER,
 };
@@ -739,6 +740,53 @@ async fn a_late_echo_does_not_block_the_next_message() {
     let erased = "\x15".repeat(60);
     let first = format!("\x1b[200~do it now\x1b[201~{erased}{erased}");
     assert_eq!(input, first + "\x1b[200~next\x1b[201~\r");
+    rig.sessions.stop_all().await;
+}
+
+/// Claude stood still and took Enter and the erasing for one more paste.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_busy_claude_made_of_our_keys_does_not_block_the_next_message() {
+    let echo = draw("do it now");
+    let folded = draw("do it now[Pasted text #1 +1 line]");
+    let script = format!(
+        "take 21; {echo}take 1; until [ -e go ]; do sleep 0.02; done; {folded}take 60; {EMPTY}take 16; {}take 1; {EMPTY}exec cat >> input",
+        draw("next")
+    );
+    let rig = Rig::new(&with_a_box(&script));
+    let sender = Viewer::new(LOCAL_VIEWER, "", "");
+    let send = async |text: &str| rig.sessions.send_prompt(ID, text, sender.clone()).await;
+    assert_eq!(send("do it now").await.unwrap_err(), NOT_CONFIRMED);
+    let first = "\x1b[200~do it now\x1b[201~\r";
+    let input = || String::from_utf8(read(&rig.file("input"))).unwrap();
+    assert_eq!(input(), first);
+    std::fs::write(rig.file("go"), "").unwrap();
+    until("the paste", || {
+        rig.sessions
+            .hub
+            .input_box(ID)
+            .is_some_and(|shown| shown.holds(&Message::new("do it now[Pasted text #1 +1 line]")))
+    })
+    .await;
+    send("next").await.unwrap();
+    let erased = "\x15".repeat(60);
+    let all = format!("{first}{erased}\x1b[200~next\x1b[201~\r");
+    until("the next message", || input() == all).await;
+    rig.sessions.stop_all().await;
+}
+
+/// More keys would only join what it has not read yet.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_typed_while_claude_stands_still() {
+    let rig = Rig::new(&with_a_box("exec cat >> input"));
+    let sender = Viewer::new(LOCAL_VIEWER, "", "");
+    let send = async |text: &str| rig.sessions.send_prompt(ID, text, sender.clone()).await;
+    assert_eq!(send("do it now").await.unwrap_err(), NOT_TAKEN);
+    let before = read(&rig.file("input")).len();
+    let soon = tokio::time::timeout(Duration::from_secs(2), send("next")).await;
+    assert!(soon.is_err(), "it waits");
+    assert_eq!(read(&rig.file("input")).len(), before);
+    // Whatever became of it: nobody is typing.
+    assert_eq!(send("next").await.unwrap_err(), NOT_TAKEN);
     rig.sessions.stop_all().await;
 }
 

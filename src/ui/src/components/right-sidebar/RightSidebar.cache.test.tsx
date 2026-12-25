@@ -154,6 +154,25 @@ afterEach(async () => {
 });
 
 describe("RightSidebar changes cache", () => {
+  it("makes git look for changes only while someone looks at them", async () => {
+    serviceMocks.loadDiffFiles.mockResolvedValue(diffResult("src/a.ts"));
+    useAppStore.setState({
+      rightSidebarVisible: true,
+      rightSidebarTabByWorkspace: {},
+      workspaces: [makeWorkspace("looked-at-a"), makeWorkspace("looked-at-b")],
+      selectedWorkspaceId: "looked-at-a",
+    });
+    const container = await renderSidebar();
+    await act(async () => useAppStore.setState({ selectedWorkspaceId: "looked-at-b" }));
+    expect(serviceMocks.loadDiffFiles).not.toHaveBeenCalled();
+
+    await act(async () =>
+      useAppStore.getState().setRightSidebarTabForWorkspace("looked-at-b", "changes"),
+    );
+    expect(serviceMocks.loadDiffFiles).toHaveBeenCalledWith("looked-at-b");
+    expect(fileRow(container, "src/a.ts")).not.toBeNull();
+  });
+
   it("renders cached changes immediately when switching back to a workspace", async () => {
     const firstA = deferred<DiffFilesResult>();
     const firstB = deferred<DiffFilesResult>();

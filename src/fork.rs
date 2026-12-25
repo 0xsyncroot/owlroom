@@ -272,6 +272,7 @@ async fn fork_after_worktree(
         sort_order: 0,
         input_values: source_ws.input_values.clone(),
         sleeping: false,
+        in_project: false,
         code_trust: source_ws.code_trust,
     };
     db.insert_workspace(&new_ws)?;
@@ -679,6 +680,7 @@ mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust: crate::model::CodeTrust::Trusted,
         }
     }
@@ -1237,6 +1239,7 @@ mod tests {
             sort_order: 0,
             input_values: None,
             sleeping: false,
+            in_project: false,
             code_trust,
         };
         db.insert_workspace(&source_ws).unwrap();

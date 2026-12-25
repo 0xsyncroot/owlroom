@@ -7,15 +7,15 @@ This page takes you from an empty app to a first change made by Claude. You need
 
 ## 1. Add a project
 
-Click **Add project** in the sidebar and choose a folder with a git repository.
+Click **Add project** in the sidebar and choose a folder. Any folder will do, with or without git, like in an editor. Coclaude only looks at it: it makes no copy and changes nothing in it.
+
+The project is called like the folder. When you have two with the same name, the second one also shows the folder above it, for example `work/app`.
 
 ## 2. Start a session
 
-Click **+** next to the project's name in the sidebar. Coclaude then:
+Click **+** next to the project's name in the sidebar. Coclaude starts Claude Code in the project's folder, the same as typing `claude` there in a terminal.
 
-- makes a new copy of the code on its own branch (a [git worktree](/co-claude/features/git-worktrees/)), so sessions don't change each other's files;
-- runs the project's [setup script](/co-claude/features/per-repo-settings/#setup-script), if there is one. It shows you the script first;
-- starts Claude Code in that copy.
+Under the message box you see the folder and the branch that is checked out. The right panel also shows the path. A project whose folder is in WSL has a terminal mark next to its name.
 
 ## 3. Answer the first question
 
@@ -51,9 +51,9 @@ The chat is one view of the session. The two icons at the top right switch betwe
 
 Open **Changes** in the right panel. It lists every file that changed. Click a file to see the difference.
 
-To test the result, open a terminal with `` ⌘/Ctrl + ` ``. It starts in the session's copy of the code.
+To test the result, open a terminal with `` ⌘/Ctrl + ` ``. It starts in the project's folder.
 
-When you are happy, merge the session's branch the way you usually do, or ask Claude to open a pull request.
+When you are happy, commit the way you usually do, or ask Claude to commit or to open a pull request.
 
 ## Next steps
 

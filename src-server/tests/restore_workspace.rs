@@ -110,6 +110,7 @@ async fn restore_workspace_recreates_worktree_for_archived() {
             base_branch_override: None,
             branch_name_override: None,
             code_trust: claudette::model::CodeTrust::Trusted,
+            place: claudette::ops::project_folder::Place::OwnCopy,
         },
     )
     .await
@@ -197,6 +198,7 @@ async fn restore_workspace_errors_when_workspace_already_active() {
             base_branch_override: None,
             branch_name_override: None,
             code_trust: claudette::model::CodeTrust::Trusted,
+            place: claudette::ops::project_folder::Place::OwnCopy,
         },
     )
     .await

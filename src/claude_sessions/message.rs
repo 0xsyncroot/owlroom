@@ -1,5 +1,8 @@
 //! A message as it is pasted into Claude, and what it looks like there.
 
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
 use super::attachments::{Prompt, is_picture};
 use super::is_invisible_format;
 use super::screen::dense;
@@ -90,6 +93,32 @@ impl Message {
         }
         in_common(&all, &shown) * 10 >= shown.len() * 9 && shown.len() * 2 >= all.len()
     }
+}
+
+/// Whether `shown` is nothing but some of `messages`, each as often as it
+/// likes, and Claude's marks for pastes and pictures.
+pub(super) fn are_all_of(messages: &[Arc<Message>], shown: &str) -> bool {
+    let shown = visible(shown);
+    let is_text = |message: &&Arc<Message>| !message.seen.is_empty();
+    // Where the next part may begin. One text may begin like another.
+    let mut places = BTreeSet::from([0]);
+    while let Some(at) = places.pop_first() {
+        let rest = &shown[at..];
+        if rest.is_empty() {
+            return !messages.is_empty();
+        }
+        let texts = messages.iter().filter(is_text);
+        places.extend(
+            texts
+                .filter(|message| rest.starts_with(&message.seen))
+                .map(|message| at + message.seen.len()),
+        );
+        let is_mark = ["[Pastedtext#", "[Image#"]
+            .iter()
+            .any(|start| rest.starts_with(start));
+        places.extend(rest.find(']').filter(|_| is_mark).map(|end| at + end + 1));
+    }
+    false
 }
 
 /// `shown` behind up to `most` numbered pictures, and how many these were.

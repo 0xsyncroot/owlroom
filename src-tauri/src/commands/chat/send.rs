@@ -1992,7 +1992,7 @@ pub async fn send_chat_message(
     let ws_info_for_env = claudette::plugin_runtime::host_api::WorkspaceInfo {
         id: ws.id.clone(),
         name: ws.name.clone(),
-        branch: ws.branch_name.clone(),
+        branch: claudette::workspace_sync::branch_of(ws),
         worktree_path: worktree_path.clone(),
         repo_path: repo_path.to_string(),
         repo_id: repo.as_ref().map(|r| r.id.clone()),
@@ -2887,22 +2887,24 @@ pub async fn send_chat_message(
     // early exit) can't re-trigger a rename on a later prompt because the
     // claim has already been taken. The flag tracks the claim, not the
     // outcome: a Haiku/git failure below intentionally does not release it.
-    let claimed_rename = if has_repo && should_run_auto_naming(remote_control_active_for_turn) {
-        match db.claim_branch_auto_rename(&workspace_id) {
-            Ok(claimed) => claimed,
-            Err(e) => {
-                tracing::warn!(
-                    target: "claudette::chat",
-                    workspace_id = %workspace_id,
-                    error = %e,
-                    "claim_branch_auto_rename failed"
-                );
-                false
+    // It names a branch, and in the project's own folder that is the user's.
+    let claimed_rename =
+        if has_repo && !ws.in_project && should_run_auto_naming(remote_control_active_for_turn) {
+            match db.claim_branch_auto_rename(&workspace_id) {
+                Ok(claimed) => claimed,
+                Err(e) => {
+                    tracing::warn!(
+                        target: "claudette::chat",
+                        workspace_id = %workspace_id,
+                        error = %e,
+                        "claim_branch_auto_rename failed"
+                    );
+                    false
+                }
             }
-        }
-    } else {
-        false
-    };
+        } else {
+            false
+        };
 
     crate::tray::rebuild_tray(&app);
 

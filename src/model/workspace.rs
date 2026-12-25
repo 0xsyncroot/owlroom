@@ -127,6 +127,12 @@ pub struct Workspace {
     /// (agent processes, terminals, SCM polling, branch reconcile, scheduled
     /// tasks) is stopped or skipped until the user opens it again.
     pub sleeping: bool,
+    /// Whether it works right in the project's own folder, as an editor that
+    /// opens the folder does. Then neither the folder nor the branch in it is
+    /// the app's to change or remove, so `branch_name` is never stored: it is
+    /// empty as it comes from the database, and
+    /// [`crate::workspace_sync::show_branch`] looks up the one to show.
+    pub in_project: bool,
     /// Whether code from the worktree's own files may run
     /// (`workspaces.code_trust`). See [`crate::code_trust`].
     pub code_trust: CodeTrust,

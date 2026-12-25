@@ -8,6 +8,7 @@ mod liveness;
 pub mod mdns;
 mod outgoing;
 mod private_file;
+mod saving;
 pub mod snapshot;
 pub mod tls;
 pub mod ws;
@@ -23,6 +24,7 @@ use tokio::sync::oneshot;
 use crate::auth::ServerConfig;
 pub use crate::host::{RpcHost, StandaloneHost};
 pub use crate::liveness::Liveness;
+use crate::saving::Saving;
 
 /// Revocation notices buffered per connection. A connection that lags
 /// re-checks its token against the config instead.
@@ -167,7 +169,7 @@ pub async fn start_with(
     let pairing_token = config.auth.pairing_token.clone();
     let server_name = config.server.name.clone();
     let config = Arc::new(tokio::sync::Mutex::new(config));
-    let config_path = Arc::new(config_path);
+    let (saving, saved) = Saving::start(Arc::clone(&config), config_path);
 
     let addr: std::net::SocketAddr = format!("{}:{}", options.bind, options.port)
         .parse()
@@ -211,7 +213,7 @@ pub async fn start_with(
         host,
         events,
         config,
-        config_path,
+        saving: Arc::new(saving),
         revocations: tokio::sync::broadcast::channel(REVOCATION_CHANNEL_CAPACITY).0,
         shutdown: shutdown_rx.clone(),
         liveness,
@@ -259,6 +261,9 @@ pub async fn start_with(
         }
         drop(listener);
         while connections.join_next().await.is_some() {}
+        // The last one that can ask for it.
+        drop(ctx);
+        let _ = saved.await;
         passing.iter().for_each(tokio::task::JoinHandle::abort);
         if let Some(daemon) = mdns {
             let _ = daemon.shutdown();
@@ -360,6 +365,7 @@ const CLOSE_WAIT: Duration = Duration::from_secs(5);
 /// Prints the connection string to stdout once the listener is bound.
 pub async fn run(options: ServerOptions) -> Result<(), Box<dyn std::error::Error>> {
     let no_mdns = options.no_mdns;
+    let _kept_open = claudette::db::Database::keep_open(&db_path());
     let host = standalone_host();
     let mut handle = start(options, host.clone()).await?;
 

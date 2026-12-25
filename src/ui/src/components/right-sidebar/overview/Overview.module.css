@@ -142,14 +142,6 @@ button.row[aria-disabled="true"] {
   font-variant-numeric: tabular-nums;
 }
 
-.added {
-  color: var(--diff-added-text);
-}
-
-.removed {
-  color: var(--diff-removed-text);
-}
-
 .failed {
   color: var(--status-stopped);
 }
@@ -242,4 +234,19 @@ button.row[aria-disabled="true"] {
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.dot,
+.where {
+  color: var(--text-muted);
+}
+
+.where {
+  display: flex;
+  min-width: 0;
+}
+
+.where > .path {
+  font-family: inherit;
+  font-size: inherit;
 }

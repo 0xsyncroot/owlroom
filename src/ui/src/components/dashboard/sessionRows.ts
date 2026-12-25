@@ -79,7 +79,7 @@ export interface SessionRow {
 
 type RowWorkspace = Pick<
   Workspace,
-  "id" | "name" | "branch_name" | "status" | "repository_id" | "agent_status" | "remote_connection_id"
+  "id" | "name" | "branch_name" | "in_project" | "status" | "repository_id" | "agent_status" | "remote_connection_id"
 >;
 type RowSession = Pick<
   ChatSession,

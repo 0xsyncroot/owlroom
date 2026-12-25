@@ -289,6 +289,7 @@ impl Chats {
         let fork = host.and_then(|host| Fork::of(&*host, id, command));
         let lead = lead::pass_for(sessions.clone(), id, pty_id, &command.args);
         let (mut env, mut pass) = (Vec::new(), None);
+        let no_list = place::no_plugin_list(command);
         let port = http::port().filter(|_| lead.is_some() || http::is_in(&command.args));
         if let Some(port) = port {
             // Neither token is for a proxy.
@@ -310,6 +311,7 @@ impl Chats {
                 (lead.pass, lead.seen)
             })
             .unzip();
+        env.extend(no_list);
         lock(&chat.state).run = Some(Run {
             pty_id,
             since_ms: Moment::now().ms as i64,

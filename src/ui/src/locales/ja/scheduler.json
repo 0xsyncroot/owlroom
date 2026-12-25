@@ -28,7 +28,7 @@
   "no_repos": "プロジェクトはありません",
   "no_workspaces": "このプロジェクトにセッションはありません",
   "new_workspace_option": "✦ 実行ごとに新しいセッション",
-  "new_workspace_hint": "実行のたびに、コードの専用コピーを持つ新しいセッションを作成します。",
+  "new_workspace_hint": "実行のたびに、プロジェクトのフォルダーで新しいセッションを作成します。",
   "new_session_option": "✦ 実行ごとに新しいセッション",
   "new_session_hint": "実行のたびに、同じファイルで新しいセッションを開始します。",
   "reuse_session_hint": "実行のたびに、このセッションにプロンプトを送ります。",

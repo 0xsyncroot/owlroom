@@ -2,7 +2,6 @@ import { withoutClaudeChats } from "./claudeChatSlice";
 import type { StateCreator } from "zustand";
 import { notifyWorkspaceSelected, wakeWorkspace } from "../../services/tauri";
 import type { Workspace } from "../../types";
-import { prewarmWorkspaceFiles } from "../../utils/workspaceFileCache";
 import type { AppState } from "../useAppStore";
 import { isOnGlobalDashboard } from "../navigation";
 
@@ -102,20 +101,6 @@ function wakeBackendWorkspace(workspaceId: string) {
   wakeWorkspace(workspaceId).catch((err) => {
     console.warn(`[sleep] failed to wake workspace ${workspaceId}:`, err);
   });
-}
-
-function prewarmWorkspaceSelection(
-  workspaceId: string | null,
-  refreshNonceByWorkspace: Record<string, number>,
-  pendingCreates: Record<string, string>,
-  pendingForks: Record<string, string>,
-) {
-  if (!workspaceId) return;
-  if (workspaceId in pendingCreates || workspaceId in pendingForks) return;
-  prewarmWorkspaceFiles(
-    workspaceId,
-    refreshNonceByWorkspace[workspaceId] ?? 0,
-  );
 }
 
 export type WorkspaceEnvironmentStatus = "idle" | "preparing" | "ready" | "error";
@@ -645,12 +630,6 @@ export const createWorkspacesSlice: StateCreator<
       )
         return s;
       notifyBackendSelection(id);
-      prewarmWorkspaceSelection(
-        id,
-        s.fileTreeRefreshNonceByWorkspace,
-        s.pendingCreates,
-        s.pendingForks,
-      );
 
       // Save the outgoing workspace's active diff selection, or clear it if
       // the user left that workspace in chat view (e.g. they clicked a chat

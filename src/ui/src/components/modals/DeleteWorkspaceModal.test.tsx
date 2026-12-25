@@ -89,6 +89,17 @@ describe("DeleteWorkspaceModal", () => {
     expect(useAppStore.getState().selectedWorkspaceId).toBeNull();
   });
 
+  it("doesn't speak of losing files for a session in the project's folder", async () => {
+    useAppStore.setState({
+      modalData: { wsId: "ws-1", wsName: "sidekick-xml", checkLoss: false, inProject: true },
+    });
+    await act(async () => {
+      root.render(<DeleteWorkspaceModal />);
+    });
+    expect(document.body.textContent).toContain("delete_workspace_warning_in_project");
+    expect(mocks.loadDiffFiles).not.toHaveBeenCalled();
+  });
+
   it("shows a toast and keeps the workspace intact when the backend refuses deletion", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.deleteWorkspace.mockRejectedValue(

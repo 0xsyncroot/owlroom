@@ -20,6 +20,7 @@ mod missing_cli;
 mod notification_macos;
 #[cfg(windows)]
 mod notification_windows;
+mod one_at_a_time;
 mod ops_hooks;
 #[cfg(feature = "voice")]
 mod platform_speech;
@@ -508,6 +509,11 @@ fn main() {
     // `${TMPDIR}/claudette-dev/<pid>.json` we can scan here.
     let peer_instances = live_peer_instances(&db_path);
     warn_if_concurrent_dev_instance(&peer_instances, &db_path);
+
+    // As long as the app runs. Without it every command opens the files anew.
+    let _kept_open = Database::keep_open(&db_path);
+    let ahead = db_path.clone();
+    std::thread::spawn(move || Database::open_ahead(&ahead));
 
     // Ensure DB exists and migrations are applied. Stamp the install date on
     // first-ever startup so lifetime stats ("days using Claudette") have an

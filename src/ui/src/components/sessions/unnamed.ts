@@ -38,7 +38,7 @@ function writeOpenedAt(createdAt: string | null | undefined, now: Date): string 
   return `${name} ${time}`;
 }
 
-type Folder = Pick<Workspace, "id" | "repository_id" | "name" | "branch_name" | "status">;
+type Folder = Pick<Workspace, "id" | "repository_id" | "name" | "branch_name" | "status" | "in_project">;
 type Session = Pick<ChatSession, "id" | "name" | "status" | "name_edited" | "parent_session_id" | "is_lead" | "claude_name"> &
   Partial<Pick<ChatSession, "created_at">>;
 interface Sessions {
