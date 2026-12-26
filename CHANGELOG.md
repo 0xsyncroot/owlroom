@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The chat takes messages again after a restart.** After you closed Owlroom and opened it again, the chat of a session could refuse every message until you opened its terminal once. Now it sees that Claude is ready also when old messages look like a question, and joins a session again that it lost. A message that you send while Claude starts waits in the chat and goes in by itself, and **Starting Claude** also shows while the folder is still being prepared.
+
 ## 0.2.0 - 2026-12-26
 
 - **Sign in to Claude in the session.** When Claude Code is not signed in, a session now shows two ways: your Claude subscription, or an API key.

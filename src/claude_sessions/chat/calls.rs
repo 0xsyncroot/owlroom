@@ -612,13 +612,19 @@ impl Chat {
         }
     }
 
-    /// Whether its input box is there, and nothing else is open.
+    /// Whether its input box is there, and nothing else is open. What was
+    /// printed last says less than the screen: an old message that is drawn
+    /// after the box can read like a question.
     pub(super) fn takes_input(&self, sessions: &ClaudeSessions) -> bool {
         let (hub, id) = (&sessions.hub, self.id.as_str());
         let waits = hub.waiting(id).and_then(|(_, reason)| reason);
+        // Notes when it is there, as for a message.
+        let has_box = hub.input_box(id).is_some();
+        let says_so =
+            || shown_text(hub, id, ready::SCREEN_BYTES).is_some_and(|t| ready::shows_input_box(&t));
         hub.takes_prompt(id, Moment::now())
             && !waits.is_some_and(|reason| reason.needs_answer())
-            && shown_text(hub, id, ready::SCREEN_BYTES).is_some_and(|t| ready::shows_input_box(&t))
+            && (has_box || says_so())
     }
 
     /// Add the senders, and remember who is missing.

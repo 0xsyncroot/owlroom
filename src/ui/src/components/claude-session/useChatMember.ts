@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState } from "react";
 import { joinClaudeSession, sessionOutputChannel } from "../../services/tauri/claudeSession";
 import { useAppStore } from "../../stores/useAppStore";
 import { waitForWorkspaceEnvironment } from "../terminal/terminalTabActions";
@@ -22,6 +22,18 @@ interface ChatMemberArgs {
 /** Take part in a session while its chat shows, starting Claude when it
  *  isn't running. What it prints stays where it runs. */
 export function useChatMember({ sessionId, workspaceId, isRemote, wanted, run }: ChatMemberArgs) {
+  // A session can go from the list without a word that Claude ended. The chat
+  // would wait for it for ever, so it is joined anew. Not on another machine,
+  // or when it was put to sleep: that would start what somebody stopped.
+  const isThere = useAppStore((s) => sessionId in s.claudeSessions);
+  const comesBack = useAppStore(
+    (s) => !isRemote && !s.workspaces.some((w) => w.id === workspaceId && w.sleeping === true),
+  );
+  const [seen, setSeen] = useState({ isThere, lost: 0 });
+  if (seen.isThere !== isThere) {
+    setSeen({ isThere, lost: seen.lost + (wanted && !isThere && comesBack ? 1 : 0) });
+  }
+  const { lost } = seen;
   // Before the terminal that goes in the same change has left.
   useLayoutEffect(() => {
     if (!wanted) return;
@@ -50,5 +62,5 @@ export function useChatMember({ sessionId, workspaceId, isRemote, wanted, run }:
       gone = true;
       membership.release();
     };
-  }, [sessionId, workspaceId, isRemote, wanted, run]);
+  }, [sessionId, workspaceId, isRemote, wanted, run, lost]);
 }

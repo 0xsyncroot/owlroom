@@ -154,7 +154,7 @@ export function ClaudeSessionPane({
     return connection ? s.remoteConnections.find((c) => c.id === connection)?.name : undefined;
   });
   const refused = useAppStore((s) => s.claudeTrustRefused[sessionId] === true);
-  // Before that, a message would answer what Claude asks at its start.
+  // What the app sends by itself comes after what Claude asks at its start.
   const takesMessages =
     !question && (talks || (runs && (chat.status === "missing" || chat.status === "failed")));
   const working = !!session && claudeStatusState(session) === "running";
@@ -175,7 +175,10 @@ export function ClaudeSessionPane({
   const updateView = (change: (view: SessionViewState) => SessionViewState) =>
     useAppStore.getState().updateClaudeView(sessionId, change);
 
-  const starting = runs && chat.status === "ready" && !chat.started && !question;
+  // Either view starts Claude when none runs: not for someone who clicks past.
+  const stays = useStays(PASSING_MS);
+  // Also before it is in the list: its folder may take a while to prepare.
+  const starting = (runs || (!end && stays)) && chat.status === "ready" && !chat.started && !question;
   const startTakes = useSettled(starting, STARTING_MS);
   const startTakesLong = useSettled(starting, LONG_START_MS);
   // Claude may ask things at its start that only its own screen can show. That
@@ -257,11 +260,9 @@ export function ClaudeSessionPane({
     terminalRef.current?.focus();
   }, [drawn, end, view, prefill, append]);
 
-  // Either starts Claude when none runs: not for someone who clicks past.
   // Behind the chat there is no terminal, because drawing what Claude prints
   // is most of the work of a session, seen or not. The last screen of a Claude
   // that ended draws nothing any more, and can't be had again.
-  const stays = useStays(PASSING_MS);
   const showTerminal = end ? lastScreen : view === "terminal" && (runs || stays);
   if (drawn && !showTerminal) setDrawnRun(null);
   // Until then the terminal is an empty page between two full ones.
@@ -424,7 +425,8 @@ export function ClaudeSessionPane({
               chat={chat}
               onScreen={uncovered && !historyOpen && view === "chat" && !questionOpen}
               leaving={chatStaysOver}
-              ready={takesMessages}
+              // One that is sent while Claude starts waits in the line.
+              ready={takesMessages || (runs && starting)}
               working={working}
               onReload={reload}
               onSend={send}

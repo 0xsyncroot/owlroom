@@ -184,6 +184,8 @@ describe("ClaudeSessionPane", () => {
       claudeNotSent: {},
       claudeCommands: {},
       claudeDefaultView: "chat",
+      chatDrafts: {},
+      chatInputPrefill: null,
       queuedMessages: {},
       chatMessages: {},
       lastMissingCli: null,
@@ -222,6 +224,44 @@ describe("ClaudeSessionPane", () => {
     // An older machine sends it anyway.
     await act(async () => output.onmessage(frame(0, 2, "hi")));
     expect(host.screen).toEqual([]);
+  });
+
+  it("takes part again when the session is gone without an end", async () => {
+    useAppStore.setState({ chatDrafts: { s1: "go on" } });
+    await show();
+    // Such as a list from before Claude started, which came late.
+    await act(async () => useAppStore.getState().replaceClaudeSessions(null, []));
+    expect(calls("open_claude_session")).toHaveLength(2);
+    await click("Send message");
+    expect(calls("send_chat_message")).toMatchObject([{ content: "go on" }]);
+  });
+
+  it("says that Claude starts also before the session is there", async () => {
+    vi.useFakeTimers();
+    chatPage = page({ started: false });
+    const answer = host.invoke.getMockImplementation();
+    let join = () => {};
+    host.invoke.mockImplementation(async (command, args) => {
+      if (command === "open_claude_session") await new Promise<void>((done) => (join = done));
+      return answer?.(command, args);
+    });
+    try {
+      await show();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+      expect(useAppStore.getState().claudeSessions.s1).toBeUndefined();
+      expect(box.textContent).toContain("Starting Claude");
+    } finally {
+      // The next one waits for its turn.
+      await act(async () => join());
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts nothing again in a workspace that was put to sleep", async () => {
+    await show();
+    useAppStore.setState({ workspaces: [{ ...makeWorkspace("w1"), sleeping: true }] });
+    await act(async () => output.onmessage(frame(3, 0)));
+    expect(calls("open_claude_session")).toHaveLength(1);
   });
 
   it("builds the terminal for the person who switches to it, and drops it again", async () => {
@@ -550,6 +590,19 @@ describe("ClaudeSessionPane", () => {
         expect(box.textContent).toContain("Claude is taking long to start");
         await click("Open terminal");
         expect(useAppStore.getState().claudeViews.s1.chosen).toBe("terminal");
+      });
+
+      it("takes a message, which waits in the line until Claude is there", async () => {
+        await act(async () => useAppStore.getState().setChatInputPrefill("go on"));
+        await click("Send message");
+        expect(calls("send_chat_message")).toMatchObject([{ content: "go on" }]);
+      });
+
+      it("takes none while Claude asks something in the terminal", async () => {
+        const waiting = { reason: "question" as const, detail: "Select login method:", since_ms: 1 };
+        await act(async () => useAppStore.getState().setChatInputPrefill("go on"));
+        await change({ waiting: { ...waiting, at_start: true } });
+        expect(button("Send message")?.disabled).toBe(true);
       });
 
       it("goes to the terminal for what only the terminal can show", async () => {

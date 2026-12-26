@@ -996,6 +996,20 @@ async fn a_session_has_started_when_its_input_box_is_there() {
     rig.sessions.stop_all().await;
 }
 
+/// A conversation that goes on may be drawn after the box, above it, and say
+/// anything. The box is on the screen all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_has_started_whatever_its_old_messages_say() {
+    let script = r"stty raw -echo; printf '%s\n%s' x y > hook; printf z > chat; : > env;
+        printf '\033[?2004h\r\n\r\n────────\r\n❯ \r\n────────\r\n ? for shortcuts';
+        printf '\033[1;1H● Press Esc to cancel, Enter to confirm\033[4;3H'; exec cat";
+    let rig = Rig::new(script);
+    let (_, mut terminal) = rig.open(LOCAL_VIEWER).await;
+    see(&mut terminal, "confirm").await;
+    assert!(rig.sessions.chats.started(&rig.sessions, ID));
+    rig.sessions.stop_all().await;
+}
+
 /// What comes after every tool arrives here, without a process of its own.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_that_ran_was_allowed() {
