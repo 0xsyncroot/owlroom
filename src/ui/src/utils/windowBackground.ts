@@ -3,7 +3,7 @@ import { setWindowBackground } from "../services/tauri/windowBackground";
 /** Read by index.html, before there are any styles. */
 const KEY = "owlroom.background";
 
-/** `rgb(28, 24, 21)`, as styles are read, as `#1c1815`. Null when it lets
+/** A colour as styles are read, with three numbers, in hex. Null when it lets
  *  something shine through. */
 export function hexOf(color: string): string | null {
   const parts = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color)?.slice(1);

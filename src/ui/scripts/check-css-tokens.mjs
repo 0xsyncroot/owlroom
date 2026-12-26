@@ -31,6 +31,8 @@
 //   * `src/utils/theme.test.ts` — vitest cases that assert Base16 → Owlroom
 //     token conversion produces specific hex values. The hex literals are
 //     fixtures and expected outputs, not styling.
+//   * `src/utils/windowBackground.test.ts` — the same for the conversion of
+//     a computed `rgb()` style to hex, so it needs both kinds of literals.
 //
 // Runs from src/ui. Exits non-zero with a report when violations are found.
 //
@@ -95,16 +97,21 @@ const HEX_EXCLUDED_FILES = new Set([
   "src/utils/bootIdentityGuard.ts",
   // Base16 conversion tests need hex fixtures and expected output values.
   "src/utils/theme.test.ts",
+  // Its counterpart for computed styles; see RGBA_EXCLUDED_FILES.
+  "src/utils/windowBackground.test.ts",
 ]);
 
 // Rgba file-level exclusions (entire file is exempt from Rule 2).
-// Currently empty — every prior file-level exemption (theme.ts, theme.test.ts)
-// became unnecessary after PR #799's color-mix refactor and converter
+// Every prior file-level exemption (theme.ts, theme.test.ts) became unnecessary after PR #799's color-mix refactor and converter
 // simplification removed all rgba() emission and abstract-pattern references.
 // New entries should only be added with a concrete justification and a clear
 // "do not extend" comment, the way bootIdentityGuard's HEX exemption is
 // documented above.
-const RGBA_EXCLUDED_FILES = new Set([]);
+const RGBA_EXCLUDED_FILES = new Set([
+  // Tests the conversion of a computed `rgb()` style to hex: the literals are
+  // its input, not styling. Do not extend this to code that ships.
+  "src/utils/windowBackground.test.ts",
+]);
 
 // --- Walker ---
 
