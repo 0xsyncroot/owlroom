@@ -46,6 +46,7 @@ impl ClaudeHost for Host {
             env_remove: Vec::new(),
             paste_prompt: None,
             permission_mode: PermissionMode::Cli,
+            signs_in: false,
         };
         Ok(("w1".into(), command))
     }
@@ -477,6 +478,10 @@ async fn a_fork_of_a_private_session_is_private() {
     let private = rig.sessions.fork(&rig.id).await.unwrap();
     assert!(rig.sessions.is_shared(&open.id));
     assert!(!rig.sessions.is_shared(&private.id));
+    // Also after the next start of the app.
+    let later = ClaudeSessions::new(true);
+    later.set_host(rig.host.clone());
+    assert!(later.is_shared(&open.id) && !later.is_shared(&private.id));
     // From now on each is on its own.
     rig.sessions.hub.set_shared(&rig.id, true, Moment::now());
     assert!(!rig.sessions.is_shared(&private.id));
@@ -512,7 +517,9 @@ async fn a_fork_shows_the_past_and_then_its_own() {
     let chat = async || {
         let (out, _changes) = out_channel();
         let me = me();
-        let page = rig.sessions.open_chat(&fork.id, &me, None, None, out);
+        let page = rig
+            .sessions
+            .open_chat(&fork.id, &me, Default::default(), out);
         let page = json!(page.await.unwrap());
         let entries = page["entries"].as_array().unwrap().iter();
         let text = |entry: &Value| entry["text"].as_str().unwrap_or("?").to_string();

@@ -104,6 +104,8 @@ export interface ClaudeQueued {
   text: string;
   /** The Claude session that sent it, null for a person's. */
   from: string | null;
+  /** From a subagent of this session. */
+  agent?: boolean;
   /** The viewer who sent it. Missing when it was typed in the terminal, and
    *  on an older machine. */
   by?: string;
@@ -134,6 +136,13 @@ export type ClaudeHeld = "turn" | "question" | "typing" | "starting" | "busy";
 export interface ClaudeLiveText {
   message_id: string;
   text: string;
+}
+
+/** The same in an event. */
+export interface ClaudeLiveChange extends ClaudeLiveText {
+  /** `text` is only what comes after this much of the text that was there.
+   *  Missing when `text` is all of it, as always from an older machine. */
+  after?: number;
 }
 
 export interface ClaudeAskOption {
@@ -261,6 +270,7 @@ export interface ClaudeOlderEntries {
 
 /** Payload of the `claude-session-chat` event. */
 export interface ClaudeChatChanged extends ClaudeChatNow {
+  live: ClaudeLiveChange | null;
   chat_session_id: string;
   epoch: number;
   seq: number;

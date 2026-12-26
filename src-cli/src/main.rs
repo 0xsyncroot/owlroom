@@ -151,6 +151,10 @@ enum Command {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    // On Windows a Claude session gets the saved API key from this program.
+    if let Some(code) = owlroom::claude_sign_in::helper::run_if_requested() {
+        std::process::exit(code);
+    }
     let cli = Cli::parse();
     let result = match cli.command {
         Command::Version => version::run().await,

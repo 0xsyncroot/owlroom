@@ -97,6 +97,7 @@ mod team_tags;
 mod usage;
 #[cfg(feature = "native-pty")]
 mod waiter;
+mod windows;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -114,7 +115,7 @@ pub use manager::ClaudeSessions;
 pub use outbox::until_in_line;
 #[cfg(feature = "native-pty")]
 pub use prompt::{NOT_CONFIRMED, NOT_TAKEN, SOMEONE_IS_TYPING, STILL_STARTING, WAITING_FOR_ANSWER};
-pub use reader::spawn_reader;
+pub use reader::{Typing, spawn_reader};
 
 /// Viewer id of this machine's own window. Every other id is a paired
 /// machine, which only gets in while the session is shared.
@@ -421,6 +422,19 @@ pub struct Waiting {
     /// Claude asks this before it takes prompts, so no turn is waiting.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub at_start: bool,
+    /// The turn failed because of the API key that Owlroom keeps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<KeyTrouble>,
+}
+
+/// What is wrong with the saved API key of a session that runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyTrouble {
+    /// The address does not accept it.
+    Refused,
+    /// It was removed, or saved for another address, since the start.
+    Gone,
 }
 
 /// The permission flag a session was started with.
@@ -569,6 +583,9 @@ pub struct NativeCommand {
     pub paste_prompt: Option<String>,
     /// What `args` say about permissions, for the UI.
     pub permission_mode: PermissionMode,
+    /// Somebody is to sign in on Claude's own screen, which stands where the
+    /// input box belongs until they are through with it.
+    pub signs_in: bool,
 }
 
 /// Names only: the environment holds the user's secrets.
@@ -740,6 +757,7 @@ mod identity_tests {
                 detail: None,
                 since_ms: 1,
                 at_start: false,
+                key: None,
             }),
             state_since_ms: 1,
             started_at_ms: 1,

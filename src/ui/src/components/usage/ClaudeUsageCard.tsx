@@ -9,7 +9,7 @@ import type {
   UsageLimit,
 } from "../../types/usage";
 import { formatResetIn } from "../../utils/usageReset";
-import { cleanClaudeAuthError, isClaudeAuthError } from "../auth/claudeAuth";
+import { cleanClaudeAuthError, isClaudeAuthError, isSignedOutError } from "../auth/claudeAuth";
 import { ClaudeCodeAuthPanel } from "../auth/ClaudeCodeAuthPanel";
 import { UsageBucketList } from "./UsageBucketList";
 import { formatUsageTime } from "./formatUsageTime";
@@ -151,6 +151,7 @@ export function ClaudeUsageCard({ refreshToken = 0 }: { refreshToken?: number })
   const { t } = useTranslation("settings");
   const { t: tCommon } = useTranslation("common");
   const usage = useAppStore((s) => s.claudeCodeUsage);
+  const usesKey = useAppStore((s) => s.claudeSignIn?.in_use === true);
   const { fetch: fetchState, refetch: fetchUsage } = useClaudeUsage(refreshToken);
 
   const buckets = usage
@@ -194,7 +195,9 @@ export function ClaudeUsageCard({ refreshToken = 0 }: { refreshToken?: number })
 
       {fetchState.status === "error" &&
         !usage &&
-        (isClaudeAuthError(fetchState.error) ? (
+        (usesKey && isSignedOutError(fetchState.error) ? (
+          <div className={styles.status}>{t("usage_api_key")}</div>
+        ) : isClaudeAuthError(fetchState.error) ? (
           <ClaudeCodeAuthPanel
             error={fetchState.error}
             onAuthenticated={fetchUsage}

@@ -27,6 +27,7 @@ mod metric_detail;
 mod metrics;
 mod person;
 mod pinned_prompt;
+mod remote_choices;
 mod remote_connection;
 mod repository;
 mod repository_input;
@@ -89,6 +90,7 @@ pub use metrics::{
 };
 pub use person::Person;
 pub use pinned_prompt::{PinnedPrompt, PinnedPromptLaunch};
+pub use remote_choices::RemoteChoices;
 pub use remote_connection::RemoteConnection;
 pub use repository::Repository;
 pub use repository_input::{

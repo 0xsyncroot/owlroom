@@ -311,7 +311,7 @@ const HELD = {
 
 /** A message on its way: Claude has not taken it up yet. */
 export function WaitingMessage({
-  message: { from, text, files, images = 0, names, by, own, held = "turn", sender = null },
+  message: { from, agent, text, files, images = 0, names, by, own, held = "turn", sender = null },
   together = false,
   onSendNow = null,
   onTakeBack = null,
@@ -332,7 +332,12 @@ export function WaitingMessage({
   if (from !== null) {
     return (
       <div className={styles.fromPeer}>
-        <Peer from={from} text={text} />
+        {agent ? (
+          // As it will stand in the conversation.
+          <Work entries={[{ id: `waiting:${text}`, at_ms: 0, kind: "peer", from, text, agent }]} />
+        ) : (
+          <Peer from={from} text={text} />
+        )}
         <div className={styles.queued}>{t("claude_chat_queued")}</div>
       </div>
     );

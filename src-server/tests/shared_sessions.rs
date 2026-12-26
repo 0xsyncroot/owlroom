@@ -306,8 +306,10 @@ async fn the_fields_of_older_versions_stay_as_they_were() {
         let tls = acceptor.accept(stream).await.unwrap();
         let mut ws = tokio_tungstenite::accept_async(tls).await.unwrap();
         let mut seen = Vec::new();
-        while seen.len() < 4 {
-            let text = ws.next().await.unwrap().unwrap().into_text().unwrap();
+        while seen.len() < 5 {
+            let message = ws.next().await.unwrap().unwrap();
+            assert!(message.is_text(), "it knows no parts");
+            let text = message.into_text().unwrap();
             let request: Value = serde_json::from_str(&text).unwrap();
             let params = request["params"].clone();
             let result = match params.get("session_token") {
@@ -333,13 +335,18 @@ async fn the_fields_of_older_versions_stay_as_they_were() {
     t.authenticate_session_as("t", &Person::new("n", "r"))
         .await
         .unwrap();
+    // However large.
+    let file = json!({"content": "A".repeat(1 << 20)});
+    let request = json!({"method": "send_chat_message", "params": file});
+    t.send(request).await.unwrap();
     assert_eq!(
         old_server.await.unwrap(),
         [
-            json!({"pairing_token": "p", "client_name": "n"}),
-            json!({"session_token": "t"}),
-            json!({"pairing_token": "p", "client_name": "n", "client_role": "r"}),
-            json!({"session_token": "t", "client_name": "n", "client_role": "r"}),
+            json!({"pairing_token": "p", "client_name": "n", "parts": true}),
+            json!({"session_token": "t", "parts": true}),
+            json!({"pairing_token": "p", "client_name": "n", "client_role": "r", "parts": true}),
+            json!({"session_token": "t", "client_name": "n", "client_role": "r", "parts": true}),
+            file,
         ]
     );
 }

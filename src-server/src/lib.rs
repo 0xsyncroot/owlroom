@@ -388,13 +388,14 @@ pub fn standalone_host() -> Arc<StandaloneHost> {
         hydrate_plugin_registry_from_db(&plugins, &db);
     }
 
-    Arc::new(StandaloneHost {
-        state: Arc::new(ws::ServerState::new_with_plugins(
-            db_path,
-            worktree_base_dir,
-            plugins,
-        )),
-    })
+    let state = Arc::new(ws::ServerState::new_with_plugins(
+        db_path,
+        worktree_base_dir,
+        plugins,
+    ));
+    // Now, so that what was made private is so before anybody connects.
+    claude_host::sessions(&state);
+    Arc::new(StandaloneHost { state })
 }
 
 /// How long stopping waits for connections to close.

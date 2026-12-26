@@ -56,7 +56,7 @@ impl ClaudeSessions {
                 }
             }
             if Instant::now() >= deadline {
-                let why = if asks {
+                let why = if asks || self.hides_box(id) {
                     WAITING_FOR_ANSWER
                 } else {
                     STILL_STARTING

@@ -7,6 +7,7 @@ import type {
   CoworkIdentity,
   LiveClaudeSession,
 } from "../../types/claudeSession";
+import type { ClaudeSignInStatus, SavedClaudeKey } from "../../services/tauri/claudeSignIn";
 import { ownViewerId } from "../../components/claude-session/people";
 import type { AppState } from "../useAppStore";
 
@@ -40,6 +41,22 @@ export interface ClaudeSessionsSlice {
   claudeViewerIds: Record<string, string>;
   /** Sessions whose opening notice was dismissed. */
   claudeNoticesSeen: Record<string, boolean>;
+  /** How new sessions of this machine sign in. Null until it is read. */
+  claudeSignIn: ClaudeSignInStatus | null;
+  /** When a person last changed it, in ms. */
+  claudeSignInChangedAt: number;
+  /** When a key was last saved or removed, in ms. Choosing another way to sign
+   *  in leaves the key of the sessions that run. */
+  claudeKeyChangedAt: number;
+  /** The sign-in of Claude Code that goes on in the browser. It outlives what
+   *  started it. */
+  claudeLogin: { manualUrl: string | null } | null;
+  /** How many of them could not even start. Nothing tells of their end. */
+  claudeLoginsRefused: number;
+  /** Sessions whose person chose to sign in on Claude's own screen. */
+  claudeTerminalSignIns: Record<string, true>;
+  /** By session, the address that could not check the key saved there. */
+  claudeKeyUnchecked: Record<string, string>;
 
   /** What was sent before this window opened. */
   setClaudeLastPrompts: (prompts: readonly ClaudeLastPrompt[]) => void;
@@ -56,6 +73,18 @@ export interface ClaudeSessionsSlice {
   setCoworkIdentity: (identity: CoworkIdentity) => void;
   setClaudeViewerId: (connectionId: string, viewerId: string) => void;
   markClaudeNoticeSeen: (sessionId: string) => void;
+  /** Read, not changed: before the first change only. */
+  loadClaudeSignIn: (status: ClaudeSignInStatus) => void;
+  /** A person changed it. A key that comes into use lets sessions start.
+   *  `saved` for a key that was just typed, which may look like the old one. */
+  setClaudeSignIn: (status: ClaudeSignInStatus, saved?: boolean) => void;
+  setClaudeLogin: (login: { manualUrl: string | null } | null) => void;
+  setClaudeTerminalSignIn: (sessionId: string, on: boolean) => void;
+  /** The one in `claudeLogin` could not start. */
+  refuseClaudeLogin: () => void;
+  /** Sessions of this machine that nobody was signed in for open again. */
+  retrySignedOut: () => void;
+  setClaudeKeyUnchecked: (sessionId: string, host: string | null) => void;
 }
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -63,6 +92,23 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   const next = { ...record };
   delete next[key];
   return next;
+}
+
+/** One that rests has no process: news of it is no sign that it could start. */
+const staysSignedOut = (
+  s: Pick<ClaudeSessionsSlice, "claudeSessionEnds">,
+  { chat_session_id, resting }: LiveClaudeSession,
+) => resting === true && s.claudeSessionEnds[chat_session_id]?.kind === "signed-out";
+
+/** The ends of the sessions that go on once somebody is signed in here. */
+function withoutSignedOut(ends: Record<string, ClaudeSessionEnd>): Record<string, ClaudeSessionEnd> {
+  const kept = Object.entries(ends).filter(([, end]) => end.kind !== "signed-out" || end.isRemote);
+  return kept.length === Object.keys(ends).length ? ends : Object.fromEntries(kept);
+}
+
+/** As far as anybody here can see: the key itself never comes here. */
+export function isSameKey(a: SavedClaudeKey | null = null, b: SavedClaudeKey | null = null): boolean {
+  return a?.last4 === b?.last4 && a?.base_url === b?.base_url && a?.check === b?.check;
 }
 
 /** A command or a list of files says nothing about the work. The host names no
@@ -128,6 +174,13 @@ export const createClaudeSessionsSlice: StateCreator<AppState, [], [], ClaudeSes
   coworkIdentity: null,
   claudeViewerIds: {},
   claudeNoticesSeen: {},
+  claudeSignIn: null,
+  claudeSignInChangedAt: 0,
+  claudeKeyChangedAt: 0,
+  claudeLogin: null,
+  claudeLoginsRefused: 0,
+  claudeTerminalSignIns: {},
+  claudeKeyUnchecked: {},
 
   setClaudeLastPrompts: (prompts) =>
     set((s) => ({ claudeLastPrompts: withLastPrompts(s.claudeLastPrompts, prompts) })),
@@ -186,7 +239,9 @@ export const createClaudeSessionsSlice: StateCreator<AppState, [], [], ClaudeSes
         claudeSessions: { ...s.claudeSessions, [id]: { ...payload, connectionId } },
         claudeFirstPrompts: withFirstPrompts(s.claudeFirstPrompts, [payload]),
         claudeLastPrompts: withLastPrompts(s.claudeLastPrompts, lastPromptsOf([payload])),
-        claudeSessionEnds: without(s.claudeSessionEnds, id),
+        claudeSessionEnds: staysSignedOut(s, payload)
+          ? s.claudeSessionEnds
+          : without(s.claudeSessionEnds, id),
         // It runs again, so the stop is history.
         claudeStopsAsked:
           id in s.claudeSessionEnds ? without(s.claudeStopsAsked, id) : s.claudeStopsAsked,
@@ -200,7 +255,9 @@ export const createClaudeSessionsSlice: StateCreator<AppState, [], [], ClaudeSes
       );
       const running = sessions.filter((session) => session.state !== "exited");
       const ends = { ...s.claudeSessionEnds };
-      for (const session of running) delete ends[session.chat_session_id];
+      for (const session of running) {
+        if (!staysSignedOut(s, session)) delete ends[session.chat_session_id];
+      }
       return {
         claudeSessions: Object.fromEntries([
           ...kept,
@@ -273,6 +330,44 @@ export const createClaudeSessionsSlice: StateCreator<AppState, [], [], ClaudeSes
 
   markClaudeNoticeSeen: (sessionId) =>
     set((s) => ({ claudeNoticesSeen: { ...s.claudeNoticesSeen, [sessionId]: true } })),
+
+  loadClaudeSignIn: (claudeSignIn) =>
+    set((s) => (s.claudeSignInChangedAt ? s : { claudeSignIn })),
+
+  setClaudeSignIn: (claudeSignIn, saved = false) =>
+    set((s) => {
+      // The same comes twice, as an answer and as an event.
+      const isSame = isSameKey(s.claudeSignIn?.saved, claudeSignIn.saved);
+      return {
+        claudeSignIn,
+        claudeSignInChangedAt: Date.now(),
+        claudeKeyChangedAt: saved || !isSame ? Date.now() : s.claudeKeyChangedAt,
+        claudeKeyUnchecked: isSame ? s.claudeKeyUnchecked : {},
+        claudeSessionEnds: claudeSignIn.in_use
+          ? withoutSignedOut(s.claudeSessionEnds)
+          : s.claudeSessionEnds,
+      };
+    }),
+
+  setClaudeLogin: (claudeLogin) => set({ claudeLogin }),
+
+  setClaudeTerminalSignIn: (sessionId, on) =>
+    set((s) => {
+      const { [sessionId]: _, ...others } = s.claudeTerminalSignIns;
+      return { claudeTerminalSignIns: on ? { ...others, [sessionId]: true } : others };
+    }),
+
+  refuseClaudeLogin: () =>
+    set((s) => ({ claudeLogin: null, claudeLoginsRefused: s.claudeLoginsRefused + 1 })),
+
+  retrySignedOut: () => set((s) => ({ claudeSessionEnds: withoutSignedOut(s.claudeSessionEnds) })),
+
+  setClaudeKeyUnchecked: (sessionId, host) =>
+    set((s) => ({
+      claudeKeyUnchecked: host
+        ? { ...s.claudeKeyUnchecked, [sessionId]: host }
+        : without(s.claudeKeyUnchecked, sessionId),
+    })),
 
   setClaudeViewerId: (connectionId, viewerId) =>
     set((s) =>

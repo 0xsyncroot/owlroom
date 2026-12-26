@@ -61,11 +61,11 @@ See [Remote machines](/owlroom/features/remote-workspaces/) for connections, ser
 | Stop the work, or stop and restart Claude | Yes | Yes |
 | Look through the project's folder and open its files | Yes | While Remote is on |
 | Change files in the file editor | Yes | No, ask Claude |
-| Start new sessions in the host's projects | Yes | Yes |
+| Start new sessions in the host's projects | Yes | No |
 | Answer **Trust this folder?** when a session starts | Yes | No |
 | Turn Remote on or off | Yes | No |
 
-A session that somebody starts from another machine is open to others from the beginning.
+Others write in the sessions that you have opened and turned Remote on for. Their app shows no **+** and no **New session** for your projects, so nobody opens one on your computer by mistake. If they need another session, open it yourself and turn Remote on. This is about the buttons only: commands in a terminal, scheduled tasks and Claude itself can still open one. This holds for every device that is paired with your computer, also for your own phone. A [server without a screen](/owlroom/features/remote-workspaces/) has nobody who sits at it, so everybody who is paired can start sessions there.
 
 Everybody has their own view: one person can use the chat while another uses the terminal. A terminal has one size, so people who use the terminal view at the same time all get the size of the smallest window.
 
@@ -98,7 +98,7 @@ Before one of these turns on, Owlroom names the sessions that others will see. C
 
 Turn the switch off and the others leave at once. You can turn off a single session while its project stays on.
 
-After Owlroom restarts on the host, Remote is off for everything. Turn it on again when you need it.
+What you turned on or off stays so when Owlroom restarts on the host, also after an update: for a session, for all sessions here and for a whole project. If the computer was shared, it is shared again by itself, and the others connect again.
 
 ## Human Team
 
@@ -182,6 +182,6 @@ Good to know:
 ## Limits
 
 - **Remote is not a security boundary.** It hides sessions from paired machines, but a paired machine can still open a terminal on the host. Pair only with people you trust.
-- **Accounts.** Everybody in a session uses the Claude account of the host. Read [who may use your account](/owlroom/features/remote-workspaces/) first. For a team, sign the host in with an API key or your company's gateway.
+- **Accounts.** Everybody in a session uses the Claude account of the host. Read [who may use your account](/owlroom/features/remote-workspaces/) first. For a team, sign the host in with an [API key](/owlroom/features/authentication/#use-an-api-key) or your company's gateway. Anybody who can type in a session or a terminal there can also read that key.
 - **Versions.** Both computers need a version with this feature. Otherwise you see "That machine needs an update".
 - **Standalone server.** A [`owlroom-server`](/owlroom/features/remote-workspaces/#headless-server-standalone) has no Remote switch. Every paired machine sees every Claude session on it.

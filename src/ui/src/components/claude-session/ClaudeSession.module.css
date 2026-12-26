@@ -128,6 +128,11 @@
   user-select: text;
 }
 
+/* A command stays in one piece. */
+.endHint code {
+  white-space: nowrap;
+}
+
 .endActions {
   display: flex;
   flex-wrap: wrap;

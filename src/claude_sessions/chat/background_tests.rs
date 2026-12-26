@@ -43,7 +43,7 @@ fn background(talk: &Talk) -> Background {
 
 fn overview(talk: &Talk, since_ms: i64) -> Overview {
     let mut background = background(talk);
-    background.look(since_ms).unwrap();
+    background.look(since_ms, None).unwrap();
     background.overview()
 }
 
@@ -59,7 +59,7 @@ fn a_task_is_there_from_its_start_to_its_end() {
     let mut talk = Talk::new();
     talk.asks("Go");
     let mut looks = background(&talk);
-    assert_eq!(looks.look(0), Ok(false));
+    assert_eq!(looks.look(0, None), Ok(false));
     starts(&mut talk, "t1", "b1");
     let input = json!({"description": "Read the docs", "prompt": "Secret"});
     let said = json!({"isAsync": true, "status": "async_launched", "agentId": "a1"});
@@ -67,8 +67,8 @@ fn a_task_is_there_from_its_start_to_its_end() {
     // One that Claude waited for is no background task.
     let said = json!({"status": "completed", "agentId": "a2"});
     calls(&mut talk, "t3", "Agent", json!({"description": "x"}), said);
-    assert_eq!(looks.look(0), Ok(true));
-    assert_eq!(looks.look(0), Ok(false), "only once");
+    assert_eq!(looks.look(0, None), Ok(true));
+    assert_eq!(looks.look(0, None), Ok(false), "only once");
     let now = looks.overview();
     assert_eq!(short(&now), [("b1", Running), ("a1", Running)]);
     let agent = &now.tasks[1];
@@ -88,7 +88,7 @@ fn a_task_is_there_from_its_start_to_its_end() {
     // The same once more, for Claude.
     talk.add(user(json!(note("a1", "t2", "completed"))));
     queued(&talk, 21, &note("b1", "t1", "failed"));
-    assert_eq!(looks.look(0), Ok(true));
+    assert_eq!(looks.look(0, None), Ok(true));
     let now = looks.overview();
     assert_eq!(short(&now), [("a1", Completed), ("b1", Failed)]);
     assert_eq!((now.finished, now.failed), (2, 1));
@@ -140,13 +140,13 @@ fn what_an_earlier_process_left_does_not_run() {
     talk.asks("Go");
     starts(&mut talk, "t1", "b1");
     let mut looks = background(&talk);
-    looks.look(0).unwrap();
+    looks.look(0, None).unwrap();
     let since = at(3) + 200;
-    assert_eq!(looks.look(since), Ok(true));
-    assert_eq!(looks.look(since), Ok(false));
+    assert_eq!(looks.look(since, None), Ok(true));
+    assert_eq!(looks.look(since, None), Ok(false));
     talk.asks("Again");
     starts(&mut talk, "t2", "b2");
-    looks.look(since).unwrap();
+    looks.look(since, None).unwrap();
     let now = looks.overview();
     assert_eq!(short(&now), [("b1", Stopped), ("b2", Running)]);
     assert_eq!(now.tasks[0].ended_ms, Some(at(3)));
@@ -250,13 +250,13 @@ fn what_was_rewound_did_not_happen() {
     );
     starts(&mut talk, "t2", "b1");
     let mut looks = background(&talk);
-    looks.look(0).unwrap();
+    looks.look(0, None).unwrap();
     assert_eq!(
         (looks.overview().tasks.len(), looks.overview().files.len()),
         (1, 1)
     );
     talk.after(Some(kept), user(json!("Something else")));
-    assert_eq!(looks.look(0), Ok(true));
+    assert_eq!(looks.look(0, None), Ok(true));
     assert_eq!(looks.overview(), Overview::default());
 }
 
@@ -282,9 +282,9 @@ fn another_file_is_read_from_its_start() {
     let mut talk = Talk::new();
     talk.asks("Go");
     let mut looks = background(&talk);
-    looks.look(0).unwrap();
+    looks.look(0, None).unwrap();
     std::fs::write(&talk.path, "{}\n".repeat(200)).unwrap();
-    assert!(looks.look(0).is_err());
+    assert!(looks.look(0, None).is_err());
 }
 
 fn helper(talk: &mut Talk, call: &str, name: &str) {
@@ -396,4 +396,121 @@ fn what_a_person_pastes_ends_no_helper() {
     line["origin"] = json!({"kind": "human"});
     talk.add(line);
     assert_eq!(overview(&talk, 0).tasks[0].status, Running);
+}
+
+/// What Claude Code writes each time a watch (`Monitor`) has something to
+/// say. That has no status, also not when it is the end.
+fn heard(id: &str, event: &str) -> String {
+    format!(
+        "<task-notification>\n<task-id>{id}</task-id>\n\
+         <summary>Monitor event: \"the build\"</summary>\n<event>{event}</event>\n\
+         </task-notification>"
+    )
+}
+
+#[test]
+fn a_watch_that_ran_out_of_time_is_over() {
+    let mut talk = Talk::new();
+    talk.asks("Go");
+    for (call, id) in [("t1", "m1"), ("t2", "m2"), ("t3", "m3"), ("t4", "m4")] {
+        let input = json!({"description": "the build", "command": "tail -f x"});
+        let said = json!({"taskId": id, "timeoutMs": 1_800_000, "persistent": false});
+        calls(&mut talk, call, "Monitor", input, said);
+    }
+    queued(&talk, 20, &heard("m1", "step 1\n[Monitored] step 2"));
+    let all = [
+        ("m1", Running),
+        ("m2", Running),
+        ("m3", Running),
+        ("m4", Running),
+    ];
+    assert_eq!(short(&overview(&talk, 0)), all);
+
+    let expired = "[Monitor expired after 30m with 2 events delivered. Re-arm it if you \
+                   still need the watch.]";
+    queued(&talk, 30, &heard("m1", expired));
+    talk.add(user(json!(heard("m1", expired))));
+    let last = "the last line\n[Monitor timed out \u{2014} re-arm if needed.]";
+    queued(&talk, 31, &heard("m2", last));
+    let much = "[Monitor stopped \u{2014} too much output (9 lines)]";
+    queued(&talk, 32, &heard("m3", much));
+    let now = overview(&talk, 0);
+    let left = [
+        ("m1", Stopped),
+        ("m2", Stopped),
+        ("m3", Stopped),
+        ("m4", Running),
+    ];
+    assert_eq!(short(&now), left);
+    assert_eq!(now.tasks[0].ended_ms, Some(at(30)));
+    assert_eq!((now.finished, now.failed), (3, 0));
+}
+
+/// As after a restart: "3 background tasks didn't finish".
+#[test]
+fn one_note_ends_several_tasks() {
+    let mut talk = Talk::new();
+    talk.asks("Go");
+    for (call, id) in [("t1", "b1"), ("t2", "b2"), ("t3", "b3")] {
+        starts(&mut talk, call, id);
+    }
+    let note = "<task-notification>\n<task-id>b1</task-id>\n<task-id>b3</task-id>\n\
+                <task-id>__orphan_summary__:shell</task-id>\n<status>stopped</status>\n\
+                <summary>2 tasks: <task-id>b2</task-id></summary>\n</task-notification>";
+    queued(&talk, 30, note);
+    let left = [("b1", Stopped), ("b3", Stopped), ("b2", Running)];
+    assert_eq!(short(&overview(&talk, 0)), left);
+}
+
+/// What Claude says that it has running, at the end of a turn.
+fn told(at_ms: i64, ids: &[&str]) -> Option<Told> {
+    let ids = ids.iter().map(ToString::to_string).collect();
+    Some(Told { at_ms, ids })
+}
+
+#[test]
+fn what_claude_does_not_list_any_more_is_over() {
+    let mut talk = Talk::new();
+    talk.asks("Go");
+    starts(&mut talk, "t1", "b1");
+    starts(&mut talk, "t2", "b2");
+    helper(&mut talk, "t3", "s1");
+    let mut looks = background(&talk);
+    looks.look(0, None).unwrap();
+    let mut now = |told: Option<Told>| {
+        looks.look(0, told).unwrap();
+        let now = looks.overview();
+        now.tasks.iter().map(|task| task.status).collect::<Vec<_>>()
+    };
+    // What ended is above what runs. A helper with a name rests between two
+    // turns, and has a note of its own.
+    assert_eq!(now(told(at(20), &["b1", "b2"])), [Running; 3]);
+    assert_eq!(now(told(at(20), &["b2"])), [Stopped, Running, Running]);
+    assert_eq!(now(told(at(20), &[])), [Stopped, Stopped, Running]);
+    // Ids of another kind say nothing about these.
+    assert_eq!(now(told(at(20), &["x9"])), [Running; 3]);
+    // This list is from before they began.
+    assert_eq!(now(told(at(1), &[])), [Running; 3]);
+    assert_eq!(now(None), [Running; 3]);
+}
+
+#[test]
+fn a_list_is_news_once_and_the_note_still_counts() {
+    let mut talk = Talk::new();
+    talk.asks("Go");
+    starts(&mut talk, "t1", "b1");
+    let mut looks = background(&talk);
+    looks.look(0, None).unwrap();
+    assert_eq!(looks.look(0, told(at(20), &[])), Ok(true));
+    assert_eq!(looks.look(0, told(at(20), &[])), Ok(false));
+    let over = looks.overview();
+    assert_eq!((short(&over), over.finished), (vec![("b1", Stopped)], 1));
+    assert_eq!(over.tasks[0].ended_ms, Some(at(20)));
+
+    queued(&talk, 25, &note("b1", "t1", "failed"));
+    starts(&mut talk, "t2", "b2");
+    looks.look(0, told(at(5), &[])).unwrap();
+    let now = looks.overview();
+    assert_eq!(short(&now), [("b1", Failed), ("b2", Running)]);
+    assert_eq!(now.tasks[0].ended_ms, Some(at(25)));
 }

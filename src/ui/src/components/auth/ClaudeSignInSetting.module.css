@@ -1,0 +1,28 @@
+/* In a narrow window the buttons go under the words. */
+.row {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.info {
+  flex: 1 1 240px;
+}
+
+/* The form needs the whole width under its label. */
+.formRow {
+  flex-direction: column;
+  gap: 0;
+}
+
+/* An address can be one long word. */
+.where {
+  overflow-wrap: anywhere;
+}
+
+/* What new sessions will do: as easy to read as when all is well. */
+.status {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: 1.5;
+}

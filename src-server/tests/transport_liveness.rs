@@ -73,6 +73,26 @@ async fn a_silent_server_is_detected_as_dead() {
     assert!(!t.is_connected());
 }
 
+/// Every server that ever was returns what a ping carries.
+#[tokio::test]
+async fn pings_tell_how_long_the_way_takes() {
+    let port = serve(Peer::Unresponsive).await;
+    let t = WebSocketTransport::connect_with("127.0.0.1", port, None, FAST)
+        .await
+        .unwrap()
+        .transport;
+    let mut latency = t.latency();
+    assert_eq!(*latency.borrow(), None);
+    for _ in 0..2 {
+        tokio::time::timeout(Duration::from_secs(5), latency.changed())
+            .await
+            .expect("no ping came back")
+            .unwrap();
+        let way = latency.borrow_and_update().unwrap();
+        assert!(way < Duration::from_secs(1), "{way:?}");
+    }
+}
+
 #[tokio::test]
 async fn an_unanswered_request_times_out_while_the_link_stays_up() {
     let port = serve(Peer::Unresponsive).await;

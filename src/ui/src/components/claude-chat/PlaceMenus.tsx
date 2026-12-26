@@ -10,6 +10,7 @@ import { sendClaudePrompt } from "../claude-session/sendClaudePrompt";
 import { useMachine } from "../machines/machine";
 import { wslSystem } from "../right-sidebar/overview/overviewModel";
 import { useClaudeCommand } from "../right-sidebar/overview/useClaudeCommand";
+import { mayOpenSessions } from "../sessions/mayOpenSessions";
 import { createNestedSession } from "../sessions/sessionActions";
 import { menuOf } from "../sessions/menuGroups";
 import type { ContextMenuItem } from "../shared/ContextMenu";
@@ -123,16 +124,24 @@ function MachinePlace({ workspace }: { workspace: Workspace }) {
   const connectionId = workspace.remote_connection_id;
   const { label } = useMachine(connectionId ?? "");
   const repositories = useAppStore((s) => s.repositories);
+  const closed = useAppStore((s) => s.closedToNewSessions);
+  const mayOpen = (id: string | null) => mayOpenSessions({ closedToNewSessions: closed }, id);
   const wsl = connectionId ? null : wslSystem(workspace.worktree_path);
   const name = connectionId ? label : wsl;
   if (!name) return null;
-  const others = repositories.filter(({ id }) => id !== workspace.repository_id);
+  const others = repositories.filter(
+    (repo) => repo.id !== workspace.repository_id && mayOpen(repo.remote_connection_id),
+  );
   const items: ContextMenuItem[] = [
-    {
-      label: t("session_new"),
-      icon: <Icon name="add" />,
-      onSelect: () => createNestedSession(workspace.id),
-    },
+    ...(mayOpen(connectionId)
+      ? [
+          {
+            label: t("session_new"),
+            icon: <Icon name="add" />,
+            onSelect: () => createNestedSession(workspace.id),
+          },
+        ]
+      : []),
     {
       type: "submenu",
       label: t("place_new_in"),

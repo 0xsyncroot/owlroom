@@ -93,14 +93,14 @@ fn skip_pinning(values_of: impl Fn(&str) -> Vec<OsString>) -> bool {
             .any(|v| !v.to_string_lossy().trim().is_empty())
 }
 
-/// The settings files whose `env` block Claude Code applies: managed, the
+/// The settings files whose `env` block Claude Code applies: managed ones, the
 /// project's local and shared files, and the user's. Server-managed settings
 /// and MDM profiles aren't files here, so they aren't seen.
 pub(crate) fn settings_files(
     config_dir: Option<&Path>,
     working_dir: Option<&Path>,
 ) -> Vec<PathBuf> {
-    let mut files = vec![managed_settings_path()];
+    let mut files = managed_settings_files(&managed_settings_path());
     if let Some(dir) = working_dir {
         files.push(dir.join(".claude").join("settings.local.json"));
         files.push(dir.join(".claude").join("settings.json"));
@@ -108,6 +108,20 @@ pub(crate) fn settings_files(
     if let Some(dir) = config_dir {
         files.push(dir.join("settings.json"));
     }
+    files
+}
+
+/// The one file, and what an organization dropped into the folder beside it.
+fn managed_settings_files(path: &Path) -> Vec<PathBuf> {
+    let mut files = vec![path.to_path_buf()];
+    let folder = std::fs::read_dir(path.with_file_name("managed-settings.d"));
+    let dropped = folder
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path());
+    files.extend(dropped.filter(|file| file.extension().is_some_and(|e| e == "json")));
+    files[1..].sort();
     files
 }
 
@@ -287,6 +301,21 @@ mod tests {
         cmd.env("CLAUDE_CONFIG_DIR", dir.path());
         apply_pinned_model_aliases(&mut cmd, false);
         assert_eq!(env_of(&cmd, "ANTHROPIC_DEFAULT_OPUS_MODEL"), None);
+    }
+
+    #[test]
+    fn an_organization_can_have_more_than_one_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("managed-settings.json");
+        assert_eq!(managed_settings_files(&file), std::slice::from_ref(&file));
+        let folder = dir.path().join("managed-settings.d");
+        std::fs::create_dir(&folder).unwrap();
+        for name in ["20-gateway.json", "10-base.json", "notes.txt"] {
+            std::fs::write(folder.join(name), "{}").unwrap();
+        }
+        let dropped = ["10-base.json", "20-gateway.json"].map(|name| folder.join(name));
+        let all = [file.clone(), dropped[0].clone(), dropped[1].clone()];
+        assert_eq!(managed_settings_files(&file), all);
     }
 
     #[test]

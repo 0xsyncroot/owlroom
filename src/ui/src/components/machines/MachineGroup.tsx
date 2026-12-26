@@ -49,6 +49,7 @@ export function MachineGroup({
   const sessions = usePacedStore((s) => machineSummary(s, connectionId).sessions);
   const needYou = usePacedStore((s) => machineSummary(s, connectionId).needYou);
   const needSign = usePacedStore((s) => machineSummary(s, connectionId).needSign);
+  const latency = useAppStore((s) => (connectionId ? s.remoteLatency[connectionId] : undefined));
   const signal = useCallback((s: AppState) => machineSummary(s, connectionId).signal, [connectionId]);
 
   return (
@@ -89,6 +90,11 @@ export function MachineGroup({
           )}
         </span>
         {away && <span className={styles.away}>{away}</span>}
+        {!away && latency !== undefined && (
+          <span className={styles.latency} title={t("machine_latency_hint", { name })}>
+            {t("machine_latency", { ms: latency < 1 ? "<1" : latency })}
+          </span>
+        )}
         {!away && needYou > 0 && (
           <span className={styles.needYou} title={t("machine_need_you", { count: needYou })}>
             <SignDot sign={needSign} />

@@ -28,6 +28,7 @@ import {
 import i18n from "../i18n";
 import { useAppStore } from "../stores/useAppStore";
 import type { ChatSession } from "../types/chat";
+import { mayOpenSessionsIn, sayOnlyHostOpens } from "../components/sessions/mayOpenSessions";
 import { projectForNew } from "../components/sessions/projectForNew";
 import { sessionNameIn } from "../components/sessions/sessionName";
 // Static import (was previously a `await import(...)` inside
@@ -186,6 +187,11 @@ export function executeNewTab(overrides?: Partial<ContextActionDeps>): void {
   const project = projectForNew(wsId);
   if (project) {
     executeNewWorkspace(project);
+    return;
+  }
+
+  if (!mayOpenSessionsIn(store, wsId)) {
+    sayOnlyHostOpens();
     return;
   }
 

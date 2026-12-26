@@ -7,7 +7,7 @@ use owlroom::agent::{
 use owlroom::chat::{
     CheckpointArgs, PersistAssistantArgs, create_turn_checkpoint, persist_main_chat_assistant,
 };
-use owlroom::claude_sessions::{Viewer, spawn_reader};
+use owlroom::claude_sessions::{Typing, Viewer, spawn_reader};
 use owlroom::db::Database;
 use owlroom::model::{ChatMessage, ChatRole};
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
@@ -2103,6 +2103,7 @@ async fn handle_spawn_pty(
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     let pty_reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
     let pty_writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+    let (pty_writer, typing) = Typing::of(pty_writer);
 
     let pty_id = state.next_pty_id();
 
@@ -2124,6 +2125,7 @@ async fn handle_spawn_pty(
     let ended = Arc::clone(state);
     spawn_reader(
         pty_reader,
+        typing,
         move |data| {
             output.emit(json!({
                 "event": "pty-output",

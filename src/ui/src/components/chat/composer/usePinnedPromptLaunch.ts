@@ -4,6 +4,7 @@ import { useAppStore } from "../../../stores/useAppStore";
 import type { PinnedPrompt } from "../../../services/tauri";
 import type { AttachmentInput, PendingAttachment } from "../../../types/chat";
 import { extractMentionPaths } from "../queuedMessageEditing";
+import { mayOpenSessionsIn, sayOnlyHostOpens } from "../../sessions/mayOpenSessions";
 import {
   handOffPinnedPromptToNewSession,
   preparePinnedPromptTarget,
@@ -45,6 +46,10 @@ export function usePinnedPromptLaunch({
 }) {
   return useCallback(
     (pin: PinnedPrompt) => {
+      if (pin.new_session && !mayOpenSessionsIn(useAppStore.getState(), selectedWorkspaceId)) {
+        sayOnlyHostOpens();
+        return;
+      }
       // Auto-send cancels any in-flight recording, mirroring handleSend —
       // otherwise a one-click launch leaves the recorder running in the
       // background. A new-tab launch cancels regardless, since the recording

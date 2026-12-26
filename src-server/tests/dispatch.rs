@@ -351,6 +351,11 @@ async fn a_workspace_with_a_private_session_is_not_archived() {
     assert_eq!(archive().await, refused);
     let all = dispatch(&f.state, "list_workspaces", json!({})).await;
     assert_eq!(all.unwrap()[0]["status"], "Active");
+    // Also after the server started again.
+    let base = f.state.worktree_base_dir.read().await.clone();
+    let again = Arc::new(ServerState::new(f.state.db_path.clone(), base));
+    let asked = json!({"workspace_id": id});
+    assert_eq!(dispatch(&again, "archive_workspace", asked).await, refused);
 
     f.state.claude.sessions().set_shared(session, true);
     assert_eq!(archive().await, Ok(json!(null)));

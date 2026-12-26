@@ -84,7 +84,34 @@ struct Seen {
     last_ms: i64,
     before_ms: i64,
     since_ms: i64,
+    /// What Claude said last about what runs.
+    told: Option<Told>,
     changed: bool,
+}
+
+/// All that Claude had running at the end of a turn. Its transcript does not
+/// tell every end: this is what its terminal shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Told {
+    pub at_ms: i64,
+    pub ids: Vec<String>,
+}
+
+impl Told {
+    /// Whether these are ids of the same kind as in the transcript, and the
+    /// list says something about `tasks`.
+    fn is_about(&self, tasks: &[Known]) -> bool {
+        let known = |id: &String| tasks.iter().any(|known| known.task.id == *id);
+        self.ids.is_empty() || self.ids.iter().any(known)
+    }
+
+    /// Whether `known` was over by then.
+    fn ended(&self, known: &Known) -> bool {
+        // A helper with a name rests between two turns, and is told of apart.
+        known.name.is_none()
+            && known.task.started_ms < self.at_ms
+            && !self.ids.contains(&known.task.id)
+    }
 }
 
 struct Call {
@@ -145,9 +172,15 @@ impl Background {
 
     /// Read on. True when something is different now. `Err` when it is
     /// another file, or can't be read: start again.
-    pub(super) fn look(&mut self, since_ms: i64) -> Result<bool, std::io::ErrorKind> {
+    pub(super) fn look(
+        &mut self,
+        since_ms: i64,
+        told: Option<Told>,
+    ) -> Result<bool, std::io::ErrorKind> {
         let Self { tail, folder, seen } = self;
         seen.runs_since(since_ms);
+        seen.changed |= seen.told != told;
+        seen.told = told;
         match tail.read(|file, line| seen.add(folder, file, line)) {
             Ok(true) => Ok(std::mem::take(&mut seen.changed)),
             Ok(false) => Err(std::io::ErrorKind::NotFound),
@@ -180,6 +213,7 @@ impl Chats {
         for _ in 0..2 {
             // Asked first: what it wrote before it ended is there now.
             let since_ms = chat.alive_since_ms(Some(&of.path)).max(ended_ms);
+            let told = chat.told_running();
             let same = known.take().filter(|known| *known.of() == of);
             let is_new = same.is_none();
             let look = match same {
@@ -187,7 +221,7 @@ impl Chats {
                 None => Background::new(of.clone(), folder_of(host, id)?.as_deref()),
             };
             let look = known.insert(look);
-            match look.look(since_ms) {
+            match look.look(since_ms, told) {
                 Ok(changed) => return Ok((changed || is_new).then(|| look.overview())),
                 Err(e) => failed = Some(e),
             }
@@ -223,8 +257,15 @@ fn text_of(value: &Value) -> Option<&str> {
     content.as_str().or_else(first)
 }
 
-/// A note that a task ended: the task, the call it is about, and how.
-pub(super) fn note_of(text: &str) -> Option<(String, Option<String>, TaskStatus)> {
+/// A note that tasks ended.
+pub(super) struct Note {
+    /// After a restart one note is about all that were left.
+    tasks: Vec<String>,
+    call: Option<String>,
+    pub status: TaskStatus,
+}
+
+pub(super) fn note_of(text: &str) -> Option<Note> {
     let note = text.trim_start().strip_prefix("<task-notification>")?;
     // What the task itself said comes after these.
     let head = &note[..note.find("<summary>").unwrap_or(note.len())];
@@ -238,7 +279,33 @@ pub(super) fn note_of(text: &str) -> Option<(String, Option<String>, TaskStatus)
         "running" | "pending" => return None,
         _ => TaskStatus::Stopped,
     };
-    Some((field("task-id")?, field("tool-use-id"), status))
+    let tasks = head.split("</task-id>").filter_map(|part| {
+        let (_, id) = part.rsplit_once("<task-id>")?;
+        Some(id.trim().to_string()).filter(|id| !id.is_empty())
+    });
+    Some(Note {
+        tasks: tasks.collect(),
+        call: field("tool-use-id"),
+        status,
+    })
+}
+
+/// The watch (`Monitor`) that is over. Claude Code says so as if the watched
+/// command had written it, and gives no status.
+fn watch_over(text: &str) -> Option<Note> {
+    const HOW: [&str; 3] = ["expired", "stopped", "timed out"];
+    let note = text.trim_start().strip_prefix("<task-notification>")?;
+    let (head, said) = note.split_once("<summary>Monitor event:")?;
+    let is_end = |line: &str| {
+        let how = line.trim_start().strip_prefix("[Monitor ");
+        how.is_some_and(|how| HOW.iter().any(|one| how.starts_with(one)))
+    };
+    inside(said, "event")?.lines().any(is_end).then_some(())?;
+    Some(Note {
+        tasks: vec![inside(head, "task-id")?.trim().to_string()],
+        call: None,
+        status: TaskStatus::Stopped,
+    })
 }
 
 impl Seen {
@@ -262,16 +329,24 @@ impl Seen {
         if at_ms < self.since_ms {
             self.before_ms = self.before_ms.max(at_ms);
         }
-        if let Some((id, call, status)) = text_of(&value).and_then(note_of)
-            && self.ended.insert((id.clone(), call.clone()))
+        let note = text_of(&value).and_then(|text| note_of(text).or_else(|| watch_over(text)));
+        if let Some(Note {
+            tasks,
+            call,
+            status,
+        }) = note
         {
-            let ended = Event::Ended {
-                id,
-                call,
-                status,
-                at_ms,
-            };
-            self.tell(None, ended);
+            for id in tasks {
+                if self.ended.insert((id.clone(), call.clone())) {
+                    let ended = Event::Ended {
+                        id,
+                        call: call.clone(),
+                        status,
+                        at_ms,
+                    };
+                    self.tell(None, ended);
+                }
+            }
         }
         for (id, status, ended_ms) in teammates::ended(&value) {
             let at_ms = if ended_ms > 0 { ended_ms } else { at_ms };
@@ -350,10 +425,20 @@ impl Seen {
         }
         let mut overview = Overview::default();
         let (mut over, mut running) = (Vec::new(), Vec::new());
-        for mut task in tasks.0.into_iter().map(|known| known.task) {
-            if task.status == TaskStatus::Running && task.started_ms < self.since_ms {
-                task.status = TaskStatus::Stopped;
-                task.ended_ms = Some(self.before_ms.max(task.started_ms));
+        let told = self.told.as_ref().filter(|told| told.is_about(&tasks.0));
+        for known in tasks.0 {
+            // A note that comes later still says how it ended.
+            let gone = told.filter(|told| told.ended(&known));
+            let mut task = known.task;
+            if task.status == TaskStatus::Running {
+                let ended_ms = match gone {
+                    _ if task.started_ms < self.since_ms => Some(self.before_ms),
+                    gone => gone.map(|told| told.at_ms),
+                };
+                if let Some(ended_ms) = ended_ms {
+                    task.status = TaskStatus::Stopped;
+                    task.ended_ms = Some(ended_ms.max(task.started_ms));
+                }
             }
             overview.failed += u32::from(task.status == TaskStatus::Failed);
             match task.ended_ms {

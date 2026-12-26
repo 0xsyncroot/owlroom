@@ -505,7 +505,7 @@ fn results_leave_private_sessions_out() {
         ),
         json!({"workspaces": [1], "last_messages": [
             {"chat_session_id": w.shared, "content": "ok"},
-        ]})
+        ], "may_open_sessions": false})
     );
     let routines = filtered(
         MethodRule::ListRoutines,

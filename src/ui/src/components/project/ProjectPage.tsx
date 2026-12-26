@@ -6,6 +6,7 @@ import { useScmProvider } from "../../hooks/useScmProvider";
 import type { Repository } from "../../types/repository";
 import type { DashboardEntry, NeedsYouItem } from "../dashboard/dashboardModel";
 import { WelcomeEmptyState } from "../layout/WelcomeEmptyState";
+import { mayOpenSessions } from "../sessions/mayOpenSessions";
 import { ActiveWorkspaceStrip } from "./ActiveWorkspaceStrip";
 import { ArchivedWorkspacesTab } from "./ArchivedWorkspacesTab";
 import { ProjectHeader } from "./ProjectHeader";
@@ -38,7 +39,9 @@ export function ProjectPage({
   onOpenWorkspace,
 }: ProjectPageProps) {
   const { t } = useTranslation();
+  const { t: tSidebar } = useTranslation("sidebar");
   const remote = !!repo.remote_connection_id;
+  const mayOpen = useAppStore((s) => mayOpenSessions(s, repo.remote_connection_id));
   // SCM lookups run against the local database, which has no remote repos.
   const provider = useScmProvider(remote ? null : repo.id);
   const issuesEnabled = useAppStore((s) => s.projectViewIssuesPrsEnabled);
@@ -70,11 +73,13 @@ export function ProjectPage({
       <ProjectHeader
         repo={repo}
         provider={provider}
-        onNewWorkspace={() => onCreateWorkspace(repo.id)}
+        onNewWorkspace={mayOpen ? () => onCreateWorkspace(repo.id) : null}
         creating={creating}
         primary={!empty}
       />
-      {empty ? (
+      {empty && !mayOpen ? (
+        <p className={styles.hint}>{tSidebar("session_only_host_opens")}</p>
+      ) : empty ? (
         <WelcomeEmptyState
           repositories={[repo]}
           recentRepoIds={[repo.id]}

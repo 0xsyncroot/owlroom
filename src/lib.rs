@@ -11,6 +11,7 @@ pub mod claude_accounts;
 pub mod claude_flags_store;
 pub mod claude_help;
 pub mod claude_sessions;
+pub mod claude_sign_in;
 pub mod code_excerpt;
 pub mod code_trust;
 pub mod community;

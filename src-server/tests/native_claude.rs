@@ -18,7 +18,8 @@ use owlroom::transport::ws::WebSocketTransport;
 use serde_json::{Value, json};
 
 /// An interactive program that reports its start like `claude` does, and
-/// answers each line. Its arguments go to `starts`, one start per line.
+/// answers each line. Its arguments go to `starts`, one start per line, and
+/// its settings to `settings`.
 const FAKE_CLAUDE: &str = r#"#!/bin/sh
 case "$1" in --version) echo "2.1.354 (Claude Code)"; exit;; --help) echo "  --model <model>  x"; exit;; esac
 [ -t 0 ] || { echo "no terminal" >> "$FAKE_DIR/starts"; exit 3; }
@@ -29,6 +30,7 @@ for arg; do
   last=$arg
 done
 printf '%s\n' "$all" | tr '\n' ' ' >> "$FAKE_DIR/starts"; echo >> "$FAKE_DIR/starts"
+printf %s "$settings" > "$FAKE_DIR/settings"
 echo $$ > "$FAKE_DIR/pid"
 folder=$CLAUDE_CONFIG_DIR/projects/$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')
 mkdir -p "$folder"; echo '{}' >> "$folder/$id.jsonl"
@@ -324,6 +326,51 @@ async fn two_people_share_the_real_cli() {
     assert!(gone.is_err());
 }
 
+/// The way of the key from its file through this program to `claude`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_fetches_the_saved_key() {
+    const KEY: &str = "sk-test-saved-key-0001";
+    let machine = Machine::start().await;
+    let mai = machine.join("Mai").await;
+    let save = |key: &str, base_url: &str| {
+        let kept = json!({"in_use": true, "key": key, "base_url": base_url});
+        let file = machine.dir.path().join("home/claude-sign-in.json");
+        std::fs::write(file, kept.to_string()).unwrap();
+    };
+    save(KEY, "https://gw.example.com");
+    let (_, id) = workspace(&mai, "key").await;
+    let mut sees = mai.event_stream();
+    let opened = call(&mai, "open_claude_session", of(&id)).await;
+    let pty_id = opened["session"]["pty_id"].as_u64().unwrap();
+    see(&mut sees, pty_id, "READY").await;
+
+    let settings = std::fs::read_to_string(machine.dir.path().join("settings")).unwrap();
+    assert!(!settings.contains(KEY));
+    let settings: Value = serde_json::from_str(&settings).unwrap();
+    assert_eq!(
+        settings["env"]["ANTHROPIC_BASE_URL"],
+        "https://gw.example.com"
+    );
+    // As `claude` runs it: in a shell, with an environment of its own.
+    let fetch = || {
+        let mut shell = owlroom::process::std_command("/bin/sh");
+        shell
+            .arg("-c")
+            .arg(settings["apiKeyHelper"].as_str().unwrap());
+        let done = shell.env_clear().current_dir("/").output().unwrap();
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_string();
+        (done.status.code(), text(&done.stdout), text(&done.stderr))
+    };
+    assert_eq!(fetch(), (Some(0), KEY.to_string(), String::new()));
+    save("sk-test-another-0002", "https://gw.example.com");
+    assert_eq!(fetch().1, "sk-test-another-0002");
+    // This session goes on talking to the first address.
+    save("sk-test-another-0003", "https://other.example.com");
+    let (code, key, why) = fetch();
+    assert_eq!((code, key.as_str()), (Some(1), ""));
+    assert!(why.contains("Restart the session"), "{why}");
+}
+
 /// The session as a chat: a page, then changes, for as long as one watches.
 /// Claude takes the messages one after the other. The people don't wait for
 /// that to see what the others wrote.
@@ -469,7 +516,17 @@ async fn whoever_was_away_learns_who_tagged_them() {
     let back = WebSocketTransport::connect("127.0.0.1", machine.port, None).await;
     let back = back.unwrap().transport;
     back.authenticate_session(&token).await.unwrap();
-    let tags = call(&back, "list_claude_tags", json!({})).await;
+    // Sending is over once Claude has the message, a moment before those it
+    // names are told.
+    let asked = Instant::now();
+    let tags = loop {
+        let tags = call(&back, "list_claude_tags", json!({})).await;
+        if tags != json!([]) {
+            break tags;
+        }
+        assert!(asked.elapsed() < Duration::from_secs(10), "no tag");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
     assert_eq!(tags.as_array().unwrap().len(), 1, "{tags}");
     assert_eq!(tags[0]["chat_session_id"], json!(session));
     assert_eq!(tags[0]["by"]["name"], "Mai");
@@ -633,6 +690,43 @@ async fn messages_of_one_person_wait_and_go_in_by_themselves() {
     }
     let asked = std::fs::read_to_string(machine.dir.path().join("prompts")).unwrap();
     assert_eq!(asked, "begin\nhalf\none\nthree\n");
+}
+
+/// The log says where the time of a message went, and not what it says.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_leaves_its_times_in_the_log() {
+    let machine = Machine::start().await;
+    let mai = machine.join("Mai").await;
+    let way = mai.latency().borrow().expect("known as soon as connected");
+    let (_, id) = workspace(&mai, "timed").await;
+    for text in ["secret one", "secret two"] {
+        call(&mai, "send_chat_message", prompt(&id, text)).await;
+    }
+
+    let logs = machine.dir.path().join("home/logs");
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let times = loop {
+        let files = std::fs::read_dir(&logs).into_iter().flatten();
+        let all: String = files
+            .filter_map(|file| std::fs::read_to_string(file.ok()?.path()).ok())
+            .collect();
+        let times = all.lines().filter(|line| line.contains("owlroom::latency"));
+        let times: Vec<_> = times.map(str::to_string).collect();
+        let count = |what: &str| times.iter().filter(|line| line.contains(what)).count();
+        if count("message from another machine") == 2 && count("message to Claude") == 2 {
+            break times;
+        }
+        assert!(Instant::now() < deadline, "{times:?}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    println!("network {way:?}\n{}", times.join("\n"));
+    for line in &times {
+        assert!(line.contains(&id), "{line}");
+        assert!(!line.contains("secret"), "{line}");
+    }
+    for part in ["lane_ms", "answered_ms", "waited_ms", "typed_ms", "tries"] {
+        assert!(times.iter().any(|line| line.contains(part)), "{part}");
+    }
 }
 
 fn now() -> String {

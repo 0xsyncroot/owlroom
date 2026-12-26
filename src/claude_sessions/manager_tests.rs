@@ -2,11 +2,13 @@
 
 use super::*;
 use crate::claude_sessions::attachments::Prompt;
+use crate::claude_sessions::chat::Held;
 use crate::claude_sessions::message::Message;
 use crate::claude_sessions::prompt::{
     NOT_CONFIRMED, NOT_TAKEN, SOMEONE_IS_TYPING, STILL_STARTING, WAITING_FOR_ANSWER,
 };
 use crate::claude_sessions::{LOCAL_VIEWER, PermissionMode, WaitReason, out_channel};
+use crate::claude_sign_in::{SIGNED_OUT, SignIn};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use tokio::sync::mpsc::Receiver;
@@ -31,6 +33,9 @@ mod answer_tests;
 #[path = "lead_tests.rs"]
 mod lead_tests;
 
+#[path = "sharing_tests.rs"]
+mod sharing_tests;
+
 #[path = "usage_run_tests.rs"]
 mod usage_run_tests;
 
@@ -54,6 +59,9 @@ struct FakeHost {
     /// More of both for the command.
     args: Vec<OsString>,
     env: Vec<(OsString, OsString)>,
+    signs_in: bool,
+    /// Nobody is signed in.
+    signed_out: AtomicBool,
     db: Option<PathBuf>,
     names: Mutex<Vec<String>>,
     activity: Mutex<Vec<crate::claude_sessions::activity::Activity>>,
@@ -74,6 +82,9 @@ impl ClaudeHost for FakeHost {
         tokio::time::sleep(self.prepare_delay).await;
         if self.broken.load(Ordering::SeqCst) {
             return Err("Claude is not installed".to_string());
+        }
+        if self.signed_out.load(Ordering::SeqCst) {
+            return Err(SIGNED_OUT.to_string());
         }
         if id == "codex" {
             return Err(crate::claude_sessions::NOT_CLAUDE.to_string());
@@ -96,6 +107,7 @@ impl ClaudeHost for FakeHost {
             env_remove: vec!["CLAUDECODE".into()],
             paste_prompt: prompt.filter(|_| self.paste),
             permission_mode: PermissionMode::Bypass,
+            signs_in: self.signs_in,
         };
         Ok(("w1".into(), command))
     }
@@ -168,6 +180,8 @@ impl Rig {
             broken: AtomicBool::new(false),
             hooks: false,
             args: Vec::new(),
+            signs_in: false,
+            signed_out: AtomicBool::new(false),
             env: Vec::new(),
             db: None,
             names: Mutex::default(),
@@ -346,6 +360,7 @@ async fn claude_is_opened_as_a_person_would_open_it() {
                 name: None,
                 opens_sessions: false,
                 initial_prompt: initial_prompt.map(str::to_string),
+                sign_in: Default::default(),
             };
             let command = build_for_test(params, self.0.join("claude").into()).await?;
             Ok(("w1".into(), command))
@@ -841,13 +856,16 @@ async fn a_missing_box_gets_neither_paste_nor_enter() {
     let rig = Rig::new(&with_a_box(&script));
     let (_, mut seen) = rig.open(LOCAL_VIEWER).await;
     until("the box", || rig.sessions.hub.input_box(ID).is_some()).await;
+    assert!(!rig.sessions.hides_box(ID));
     std::fs::write(rig.file("go"), "").unwrap();
     see(&mut seen, "type to search").await;
     let sender = Viewer::new(LOCAL_VIEWER, "", "");
+    assert!(rig.sessions.hides_box(ID));
     let sent = rig.sessions.send_prompt(ID, "do it now", sender).await;
     assert_eq!(sent.unwrap_err(), WAITING_FOR_ANSWER);
     assert!(read(&rig.file("input")).is_empty());
     rig.sessions.stop_all().await;
+    assert!(!rig.sessions.hides_box(ID));
 
     // It opens after the paste, and our text went into it.
     let echo = draw("do it now");
@@ -855,6 +873,84 @@ async fn a_missing_box_gets_neither_paste_nor_enter() {
     let (sent, input) = send_into(&script, "do it now").await;
     assert_eq!(sent.unwrap_err(), WAITING_FOR_ANSWER);
     assert_eq!(input, "\x1b[200~do it now\x1b[201~");
+}
+
+/// A code goes in there, and Enter sends it to Anthropic.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_message_gets_into_the_sign_in_of_claude() {
+    let field = r"printf '\033[?2004h\033[H\033[J  Paste code here if prompted\r\n  >'; ";
+    let there = r"printf '\033[H\033[J────────\r\n❯ \r\n────────'; ";
+    let script = format!(
+        "stty raw -echo; {field}until [ -e go ]; do sleep 0.02; done; {there}exec cat >> input"
+    );
+    let rig = Rig::with(&script, |host| host.signs_in = true);
+    let key = SignIn {
+        key: Err("can't read".into()),
+        ask: true,
+        in_terminal: false,
+    };
+    let asks = || rig.sessions.signs_in_with(ID, key.clone());
+    assert!(
+        asks().is_some_and(|sign_in| sign_in.key.is_err()),
+        "nothing runs"
+    );
+    let (_, mut seen) = rig.open(LOCAL_VIEWER).await;
+    see(&mut seen, "Paste code here").await;
+    assert!(asks().is_none(), "somebody signs in");
+    let sender = Viewer::new(LOCAL_VIEWER, "", "");
+    let sent = rig.sessions.send_prompt(ID, "do it now", sender).await;
+    assert_eq!(sent.unwrap_err(), WAITING_FOR_ANSWER);
+    // One of a person waits in the chat until that is over.
+    let (sessions, sender) = (rig.sessions.clone(), Viewer::new(LOCAL_VIEWER, "", ""));
+    let sent = tokio::spawn(async move { sessions.deliver(ID, "do it now".into(), sender).await });
+    let held = || {
+        rig.sessions
+            .chats
+            .coming(ID)
+            .first()
+            .and_then(|one| one.held)
+    };
+    until("the reason", || held() == Some(Held::Question)).await;
+    assert!(read(&rig.file("input")).is_empty());
+    // Somebody is through with it.
+    std::fs::write(rig.file("go"), "").unwrap();
+    until("the box", || asks().is_some()).await;
+    assert_eq!(asks().unwrap().key, Ok(None), "this run has no key");
+    until("the message", || !read(&rig.file("input")).is_empty()).await;
+    sent.abort();
+    assert!(read(&rig.file("input")).starts_with(b"\x1b[200~do it now"));
+    rig.sessions.stop_all().await;
+}
+
+/// It comes back at once, and nothing waits for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_comes_back_when_nobody_is_signed_in() {
+    let rig = Rig::with(ECHOING, |host| host.signed_out = true.into());
+    let sender = Viewer::new(LOCAL_VIEWER, "", "");
+    let sent = rig.sessions.deliver(ID, "do it now".into(), sender);
+    let sent = tokio::time::timeout(Duration::from_secs(5), sent).await;
+    assert_eq!(sent.expect("it waits").unwrap_err(), SIGNED_OUT);
+    assert!(rig.sessions.chats.coming(ID).is_empty());
+    assert!(rig.sessions.get(ID).is_none());
+}
+
+/// Its first rows are gone then, and what is left could be something else.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_box_higher_than_the_screen_counts_with_our_text_in_it() {
+    let high = r"printf '\033[H\033[Jdo it now\033[20;1H────────'; ";
+    let script = format!("until [ -e go ]; do sleep 0.02; done; {high}exec cat");
+    let rig = Rig::new(&with_a_box(&script));
+    let (_, mut seen) = rig.open(LOCAL_VIEWER).await;
+    until("the box", || rig.sessions.hub.input_box(ID).is_some()).await;
+    std::fs::write(rig.file("go"), "").unwrap();
+    see(&mut seen, "do it now").await;
+    until("the line", || rig.sessions.hub.high_box(ID).is_some()).await;
+    assert!(rig.sessions.hides_box(ID), "somebody else's");
+    let ours = Arc::new(Message::new("do it now"));
+    let running = rig.sessions.running(ID).unwrap();
+    lock(&running.left_behind).add(&ours);
+    assert!(!rig.sessions.hides_box(ID));
+    rig.sessions.stop_all().await;
 }
 
 /// Enter was not taken, and the next message must not stand behind this one.

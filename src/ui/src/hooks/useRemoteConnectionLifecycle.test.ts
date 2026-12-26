@@ -12,8 +12,28 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("../components/sidebar/remoteConnectionActions", () => actions);
 
+const heard = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>());
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: async (name: string, hear: (event: { payload: unknown }) => void) => {
+    heard.set(name, hear);
+    return () => heard.delete(name);
+  },
+}));
+vi.mock("../services/tauri", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/tauri")>()),
+  listRemoteConnections: async () => [],
+  listActiveRemoteConnections: async () => [],
+}));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: String }) }));
+
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { useAppStore } from "../stores/useAppStore";
-import { RECONNECT_DELAYS_MS, scheduleReconnect } from "./useRemoteConnectionLifecycle";
+import {
+  RECONNECT_DELAYS_MS,
+  scheduleReconnect,
+  useRemoteConnectionLifecycle,
+} from "./useRemoteConnectionLifecycle";
 import type { TFunction } from "i18next";
 
 const t = ((key: string) => key) as unknown as TFunction<"sidebar">;
@@ -27,6 +47,23 @@ const conn = {
   auto_connect: true,
   created_at: "",
 };
+
+describe("useRemoteConnectionLifecycle", () => {
+  it("keeps how long the way to each machine takes", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    useAppStore.setState({ remoteLatency: {} });
+    const Host = () => {
+      useRemoteConnectionLifecycle();
+      return null;
+    };
+    const root = createRoot(document.createElement("div"));
+    await act(async () => root.render(createElement(Host)));
+    heard.get("remote-latency")?.({ payload: { connection_id: "c1", ms: 24 } });
+    expect(useAppStore.getState().remoteLatency).toEqual({ c1: 24 });
+    await act(async () => root.unmount());
+    expect(heard.size).toBe(0);
+  });
+});
 
 describe("scheduleReconnect", () => {
   beforeEach(() => {

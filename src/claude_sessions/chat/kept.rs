@@ -125,7 +125,7 @@ fn read(of: Shown, since_ms: i64) -> std::io::Result<Kept> {
         ..Kept::default()
     };
     let mut background = Background::new(of.clone(), None);
-    background.look(since_ms)?;
+    background.look(since_ms, None)?;
     let tasks = background.overview().tasks;
     if let Some(task) = tasks.iter().find(|t| t.status == TaskStatus::Running) {
         kept.loses(&format!("a background task: {}", task.title));

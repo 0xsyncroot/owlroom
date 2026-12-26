@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use owlroom::claude_sessions::PtyOut;
-use owlroom::rpc::chat_session_id;
+use owlroom::transport::lane::{Lane, lane_of};
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
@@ -65,37 +65,10 @@ pub(crate) fn too_much_attached(params: &Value) -> Option<String> {
     })
 }
 
-/// Calls that run one after the other, in the order they arrived.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-enum Lane {
-    /// Opening, keys and sizes of a Claude session.
-    Session(String),
-    /// Prompts of a session. Not with its keys: a prompt may wait until
-    /// someone has answered Claude's question with them.
-    Prompt(String),
-    /// Watching and reading the chat of a session, which may have to read a
-    /// large file. Not with its terminal, which may take
-    /// a while to start.
-    Chat(String),
-    Pty(u64),
-}
-
-fn lane_of(method: &str, params: &Value) -> Option<Lane> {
-    let session = || chat_session_id(params).map(str::to_string);
-    match method {
-        "open_claude_session"
-        | "leave_claude_session"
-        | "write_claude_session"
-        | "resize_claude_session" => session().map(Lane::Session),
-        "open_claude_chat" | "load_claude_chat" | "load_claude_chat_file" | "leave_claude_chat" => {
-            session().map(Lane::Chat)
-        }
-        "send_chat_message" | "steer_queued_chat_message" | "set_claude_permission_mode" => {
-            session().map(Lane::Prompt)
-        }
-        "write_pty" | "resize_pty" | "close_pty" => params["pty_id"].as_u64().map(Lane::Pty),
-        _ => None,
-    }
+/// Whether the answer is a file, or a list of them. Nothing that happens
+/// meanwhile is about it, so it may arrive after what is sent later.
+pub(crate) fn gives_a_file(method: &str) -> bool {
+    method == "load_claude_chat_file" || owlroom::workspace_files::METHODS.contains(&method)
 }
 
 /// Hands out turns, so that calls about the same thing keep their order

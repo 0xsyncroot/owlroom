@@ -10,6 +10,7 @@ import {
 import { openOwlroomTerminal, toggleTerminalView } from "../terminal/terminalTabActions";
 import { useTranslation } from "react-i18next";
 import { createWorkspaceOrchestrated } from "../../hooks/useCreateWorkspace";
+import { mayOpenSessionsIn } from "../sessions/mayOpenSessions";
 import { useAppStore } from "../../stores/useAppStore";
 import { applyTheme, applyUserFonts, findTheme, loadAllThemes, cacheThemePreference, getThemeDataAttr } from "../../utils/theme";
 import {
@@ -118,6 +119,7 @@ export function CommandPalette() {
     const ws = workspaces.find((w) => w.id === selectedWorkspaceId);
     return ws?.repository_id ?? null;
   }, [selectedWorkspaceId, workspaces]);
+  const noNewSessions = useAppStore((s) => !!selectedWorkspaceId && !mayOpenSessionsIn(s, selectedWorkspaceId));
 
   const thinkingEnabled = useAppStore(
     (s) => (selectedSessionId ? s.thinkingEnabled[selectedSessionId] ?? false : false),
@@ -352,6 +354,7 @@ export function CommandPalette() {
         selectedWorkspaceId,
         selectedSessionId,
         currentRepoId,
+        noNewSessions,
         createWorkspace: handleCreateWorkspace,
         thinkingEnabled,
         setThinkingEnabled,
@@ -379,7 +382,7 @@ export function CommandPalette() {
         updateWorkspace: (id: string, updates: Record<string, unknown>) => updateWorkspace(id, updates),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [themes, selectedWorkspaceId, owlroomTerminalEnabled, selectedSessionId, currentRepoId, thinkingEnabled, planMode, fastMode, effortLevel, selectedModel, selectedModelProvider, keybindings, enterThemeMode, enterFileMode, applyThemeById, handleCreateWorkspace, clearAgentApproval, t],
+    [themes, selectedWorkspaceId, owlroomTerminalEnabled, selectedSessionId, currentRepoId, noNewSessions, thinkingEnabled, planMode, fastMode, effortLevel, selectedModel, selectedModelProvider, keybindings, enterThemeMode, enterFileMode, applyThemeById, handleCreateWorkspace, clearAgentApproval, t],
   );
 
   // Build sub-menu command lists

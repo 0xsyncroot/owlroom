@@ -16,7 +16,7 @@ use super::state::{Chat, ChatOut, State, Sub, View, lock};
 use super::transcript::{Page, give_up_before};
 use super::{
     ASK_OVER, AskAnswer, CHAT_CHANGED, ChatEntry, ChatEvent, ChatPage, ContextUse, Current,
-    OlderEntries, Picture, files, follow, place, ready, who,
+    OlderEntries, Opening, Picture, files, follow, place, ready, who,
 };
 
 /// Events of one session are at least this far apart.
@@ -59,24 +59,24 @@ fn unreadable(e: std::io::Error) -> String {
 
 impl ClaudeSessions {
     /// The end of the conversation. From now on every change goes to `out`;
-    /// opening again replaces an earlier `out` of the same viewer. `opening`
-    /// is a name for this one that [`Self::leave_chat`] can use.
+    /// opening again replaces an earlier `out` of the same viewer.
+    /// [`Self::leave_chat`] can use the name of the opening.
     pub async fn open_chat(
         self: &Arc<Self>,
         id: &str,
         viewer: &Viewer,
-        limit: Option<u64>,
-        opening: Option<&str>,
+        opening: Opening,
         out: OutSink,
     ) -> Result<ChatPage, String> {
-        let opening = opening.map(check_opening).transpose()?;
+        let name = opening.name.as_deref().map(check_opening).transpose()?;
         self.know_home(id);
         let chat = self.chats.of(id);
-        let (sessions, limit) = (self.clone(), page_size(limit));
+        let (sessions, limit) = (self.clone(), page_size(opening.limit));
         let sub = Sub {
             viewer_id: viewer.id.clone(),
             is_local: viewer.is_local(),
-            opening,
+            opening: name,
+            only_added: opening.only_added,
             out,
             open: Arc::new(AtomicBool::new(true)),
             behind: false,
@@ -398,10 +398,13 @@ impl Chat {
             }
             state.coming.written(&entries);
         }
-        let current = self.current(sessions, &mut state, view);
+        let mut current = self.current(sessions, &mut state, view);
         if is_new {
             view.sent = Some(current.clone());
             view.sent_at = Instant::now();
+        } else if let Some(sent) = &view.sent {
+            // The next event may say only what was added to that.
+            current.live.clone_from(&sent.live);
         }
         let mut pump = false;
         if !left {
@@ -513,18 +516,22 @@ impl Chat {
             return more;
         }
         // The next look sends it, with what came in between.
-        if upserts.is_empty() && !missed && may_wait(view, &current) {
+        let to_older = state.subs.iter().any(|sub| !sub.only_added);
+        if upserts.is_empty() && !missed && to_older && may_wait(view, &current) {
             return more;
         }
         let sent = view.sent.replace(current.clone());
         let context = current
             .context
-            .since(sent.map(|sent| sent.context).as_ref());
+            .since(sent.as_ref().map(|sent| &sent.context));
         let current = Current { context, ..current };
+        let before = sent.and_then(|sent| sent.live);
+        let added = current.live.as_ref().zip(before.as_ref());
+        let added = added.and_then(|(live, before)| live.added_to(before));
         view.sent_at = Instant::now();
         view.seq += 1;
         let hides = sessions.names_hidden(&upserts, &current);
-        let event = ChatEvent {
+        let whole = ChatEvent {
             chat_session_id: self.id.clone(),
             epoch: view.epoch,
             seq: view.seq,
@@ -532,12 +539,22 @@ impl Chat {
             current,
             message: Default::default(),
         };
-        if hides {
-            event.pack_without_names(sessions);
-        }
-        let event = Arc::new(event);
+        let packed = |event: ChatEvent| {
+            if hides {
+                event.pack_without_names(sessions);
+            }
+            Arc::new(event)
+        };
+        let short = added.filter(|_| state.subs.iter().any(|sub| sub.only_added));
+        let short = short.map(|live| {
+            let mut event = whole.clone();
+            event.current.live = Some(live);
+            packed(event)
+        });
+        let whole = packed(whole);
         state.subs.retain_mut(|sub| {
-            let (event, open) = (event.clone(), sub.open.clone());
+            let event = short.as_ref().filter(|_| sub.only_added);
+            let (event, open) = (event.unwrap_or(&whole).clone(), sub.open.clone());
             let sent = sub.out.try_send(PtyOut::Chat(ChatOut { event, open }));
             // Whoever is behind sees a gap in `seq` with the next one.
             sub.behind = matches!(sent, Err(tokio::sync::mpsc::error::TrySendError::Full(_)));

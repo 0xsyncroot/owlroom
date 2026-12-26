@@ -22,7 +22,7 @@ use super::super::manager::ClaudeSessions;
 use super::super::mode;
 use super::super::{ClaudeHost, Moment, NOT_FOUND, NativeCommand, OutSink};
 use super::ask::Asks;
-use super::background::workspace_of;
+use super::background::{Told, workspace_of};
 use super::coming::AllComing;
 use super::context::{ContextUse, Limits};
 use super::follow::Follower;
@@ -108,6 +108,12 @@ impl Chat {
         lock(&self.state).run.as_ref().map(|run| run.since_ms)
     }
 
+    /// What Claude said last about its background tasks. `None` without a
+    /// process here, and when it is too old to say it.
+    pub(super) fn told_running(&self) -> Option<Told> {
+        lock(&self.state).run.as_ref()?.told.clone()
+    }
+
     /// No tool that began before can still run. Without a process here, the
     /// conversation in `path` may still run in another terminal. May block.
     pub(super) fn alive_since_ms(&self, path: Option<&Transcript>) -> i64 {
@@ -145,6 +151,8 @@ pub(super) struct Run {
     pub effort: Option<String>,
     /// The last one that Claude named.
     pub mode: Option<&'static str>,
+    /// What it had running in the background at the end of its last turn.
+    told: Option<Told>,
     /// What a lead has.
     pub tool: Option<Arc<lead::ToolSeen>>,
     _passes: [Option<Pass>; 2],
@@ -177,6 +185,8 @@ pub(super) struct Sub {
     pub viewer_id: String,
     pub is_local: bool,
     pub opening: Option<String>,
+    /// See [`super::Opening`].
+    pub only_added: bool,
     pub out: OutSink,
     pub open: Arc<AtomicBool>,
     /// It missed something and has not been told.
@@ -380,6 +390,7 @@ impl Chats {
             model: None,
             effort: None,
             mode: None,
+            told: None,
             tool,
             _passes: [pass, lead],
         });
@@ -552,6 +563,12 @@ impl Run {
         self.effort = newer(&event.effort, &mut self.effort);
         let named = event.permission_mode.as_deref();
         self.mode = named.and_then(mode::known).or(self.mode);
+        if let Some(ids) = &event.running {
+            self.told = Some(Told {
+                at_ms: Moment::now().ms as i64,
+                ids: ids.clone(),
+            });
+        }
         match event.event.as_str() {
             "Stop" | "StopFailure" => {
                 self.asks.end_all(|ask| !ask.subagent);
@@ -638,7 +655,14 @@ impl Receiver for Hooks {
         let subagent = note["agent_id"].as_str().is_some_and(|id| !id.is_empty());
         let reply = match note["hook_event_name"].as_str() {
             Some("MessageDisplay") if !subagent => {
-                run.live.add(&note, now_ms);
+                if let Some(took) = run.live.add(&note, now_ms) {
+                    tracing::info!(
+                        target: "owlroom::latency",
+                        chat_session_id = %chat.id,
+                        first_words_ms = took.as_millis() as u64,
+                        "Claude answers"
+                    );
+                }
                 Reply::Now
             }
             Some("PermissionRequest") => match run.asks.add(&note, now_ms) {

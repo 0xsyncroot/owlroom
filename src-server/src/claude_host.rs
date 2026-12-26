@@ -14,6 +14,7 @@ use owlroom::claude_sessions::{
     self as native, ActivityState, ClaudeHost, ClaudeSessions, LiveSession, NOT_CLAUDE, NOT_FOUND,
     NativeClaudeParams, NativeCommand, OPEN_MODE_SETTING, OpenMode, Viewer,
 };
+use owlroom::claude_sign_in::SignIn;
 use owlroom::db::Database;
 use owlroom::env::WorkspaceEnv;
 use owlroom::factory::orchestration::session_info;
@@ -501,11 +502,10 @@ async fn command(
         Some(&resolved_env),
     )?;
     let ws_env = workspace_env(&plan.workspace, plan.repo.as_ref()).await;
-    let claude_id = start.saved_id().to_string();
     let opens_sessions = native::may_open_sessions(&plan.session, plan.level.as_deref());
     let command = native::build_native_claude(NativeClaudeParams {
         working_dir,
-        session: start,
+        session: start.clone(),
         permission: plan
             .level
             .as_deref()
@@ -520,14 +520,11 @@ async fn command(
         name: plan.session.claude_name,
         opens_sessions,
         initial_prompt: prompt.map(str::to_string),
+        // Whoever is connected can sign in in the session's terminal.
+        sign_in: SignIn::here(false),
     })
     .await?;
-    // Before the process starts: a crash must not lose the conversation.
-    let db = open_db(state)?;
-    db.save_chat_session_state(id, &claude_id, plan.session.turn_count)
-        .map_err(text)?;
-    db.set_chat_session_cli_invocation(id, "claude")
-        .map_err(text)?;
+    native::fork::save(&open_db(state)?, id, &start, plan.session.turn_count)?;
     Ok((plan.workspace.id, command))
 }
 

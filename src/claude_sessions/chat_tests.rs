@@ -2,7 +2,9 @@
 //! sockets.
 
 use super::*;
-use crate::claude_sessions::chat::{ASK_OVER, AskAnswer, Body, CHAT_CHANGED, ChatEvent, ChatPage};
+use crate::claude_sessions::chat::{
+    ASK_OVER, AskAnswer, Body, CHAT_CHANGED, ChatEvent, ChatPage, Opening,
+};
 use crate::claude_sessions::history::MAX_PROMPT_CHARS;
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -34,7 +36,13 @@ fn rig(change: impl FnOnce(&mut FakeHost)) -> (Rig, String) {
 
 /// One whose terminal does what `script` says.
 pub(super) fn rig_of(script: &str) -> (Rig, String) {
+    rig_with_args(script, &[])
+}
+
+/// The same with more arguments.
+pub(super) fn rig_with_args(script: &str, args: &[&str]) -> (Rig, String) {
     rig(|host| {
+        host.args.extend(args.iter().map(OsString::from));
         let echoing = host.script.find(ECHOING).expect("the script");
         host.script.replace_range(echoing.., script);
         host.paste = false;
@@ -149,7 +157,12 @@ async fn watch_as(
 ) -> Result<Watcher, String> {
     let (out, seen) = out_channel();
     let viewer = Viewer::new(name, name, "BA");
-    let page = rig.sessions.open_chat(id, &viewer, None, opening, out);
+    let opening = Opening {
+        name: opening.map(str::to_string),
+        only_added: true,
+        ..Opening::default()
+    };
+    let page = rig.sessions.open_chat(id, &viewer, opening, out);
     let page = page.await?;
     let value = serde_json::to_value(&page).unwrap();
     Ok(Watcher {
@@ -167,7 +180,14 @@ impl Watcher {
         assert_eq!(event.epoch, self.page.epoch, "another conversation");
         assert_eq!(event.seq, self.seq + 1, "a gap");
         self.seq = event.seq;
+        let had = self.now["live"]["text"].take();
         self.now = serde_json::to_value(event).unwrap();
+        if let Some(after) = self.now["live"]["after"].as_u64() {
+            let had = had.as_str().expect("there was a text");
+            assert_eq!(had.encode_utf16().count() as u64, after);
+            let added = self.now["live"]["text"].as_str().unwrap();
+            self.now["live"]["text"] = json!(format!("{had}{added}"));
+        }
         for entry in self.now["upserts"].as_array().unwrap() {
             let known = self.entries.iter_mut().find(|e| e["id"] == entry["id"]);
             match known {
@@ -200,6 +220,78 @@ impl Watcher {
             .filter_map(|e| e["text"].as_str())
             .collect()
     }
+}
+
+/// Older apps don't keep the text, so they get all of it each time.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_answer_is_not_sent_again_from_its_start() {
+    let (rig, id) = rig(|_| {});
+    let _terminal = super::history_tests::enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    claude.starts(&claude.transcript("c1.jsonl")).await;
+    let mut binh = watch(&rig, &id, "Binh").await.unwrap();
+    let (out, mut older) = out_channel();
+    let an = Viewer::new("An", "An", "BA");
+    let older_app = json!({"chat_session_id": id});
+    let open = (rig.sessions).rpc("open_claude_chat", &older_app, &an, &out, false);
+    assert_eq!(open.await.unwrap().unwrap()["live"], Value::Null);
+    let (out, mut newer) = out_channel();
+    let dung = Viewer::new("Dung", "Dung", "BA");
+    let newer_app = json!({"chat_session_id": id, "only_added": true});
+    let open = (rig.sessions).rpc("open_claude_chat", &newer_app, &dung, &out, false);
+    open.await.unwrap().unwrap();
+
+    let (mut all, mut to_binh, mut to_an) = (String::new(), 0, 0);
+    let mut chi = None;
+    for n in 0..60 {
+        let line = format!("{n}. {}\n", "Xin chào 👋 ".repeat(20));
+        claude.shows("a", &line);
+        all += &line;
+        while binh.now["live"]["text"] != all {
+            let PtyOut::Chat(out) = binh.seen.recv().await.unwrap() else {
+                panic!("not the chat")
+            };
+            to_binh += out.message().unwrap().len();
+            binh.take(&out.event().unwrap().clone());
+        }
+        // Whoever comes in the middle has the beginning, too.
+        if n == 30 {
+            chi = Some(watch(&rig, &id, "Chi").await.unwrap());
+        }
+    }
+    let mut chi = chi.unwrap();
+    chi.until("all of it", |w| w.now["live"]["text"] == all)
+        .await;
+    let last = async {
+        loop {
+            let PtyOut::Chat(out) = older.recv().await.unwrap() else {
+                panic!("not the chat")
+            };
+            to_an += out.message().unwrap().len();
+            let live = out.event().unwrap().current.live.clone().unwrap();
+            assert_eq!(live.after, None);
+            assert!(all.starts_with(&live.text));
+            if live.text == all {
+                break;
+            }
+        }
+    };
+    let last = tokio::time::timeout(Duration::from_secs(5), last);
+    last.await.expect("the whole text");
+    let mut two = Vec::new();
+    while two.len() < 2 {
+        let PtyOut::Chat(out) = newer.recv().await.unwrap() else {
+            panic!("not the chat")
+        };
+        two.push(out.event().unwrap().current.live.clone().unwrap());
+    }
+    assert!(two[0].after.is_none() && two[1].after.is_some());
+    println!(
+        "{} bytes of text: {to_binh} sent, before {to_an}",
+        all.len()
+    );
+    assert!(to_binh < 3 * all.len(), "{to_binh}");
+    assert!(to_an > 5 * to_binh, "{to_an}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -834,7 +926,7 @@ async fn whoever_falls_behind_is_told() {
     let viewer = Viewer::new("Slow", "Slow", "");
     let page = rig
         .sessions
-        .open_chat(&id, &viewer, None, None, out)
+        .open_chat(&id, &viewer, Default::default(), out)
         .await
         .unwrap();
     let mut mai = watch(&rig, &id, "Mai").await.unwrap();

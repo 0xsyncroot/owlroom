@@ -9,11 +9,13 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
+use super::windows::Windows;
 use super::{NativeCommand, PermissionMode, command_line, hook, shim};
 use crate::agent::environment::{apply_hook_bridge_env, build_agent_command};
 use crate::agent::{AgentSettings, args, model_aliases, naming, resolve_claude_path};
 use crate::agent_backend::AgentBackendRuntime;
 use crate::child_run::AgentIdentity;
+use crate::claude_sign_in::{SignIn, session as sign_in};
 use crate::env::WorkspaceEnv;
 use crate::env_provider::ResolvedEnv;
 use crate::model::ChatSession;
@@ -101,6 +103,8 @@ pub struct NativeClaudeParams {
     /// First message. Travels as an argument when that is safe, else in
     /// [`NativeCommand::paste_prompt`].
     pub initial_prompt: Option<String>,
+    /// What is chosen on this machine. The project may have its own way.
+    pub sign_in: SignIn,
 }
 
 /// Whether Claude can open other sessions from this one: from any that nobody
@@ -150,7 +154,7 @@ pub fn claude_transcript_exists(working_dir: &Path, session_id: &str, config_dir
 }
 
 /// The config folder the session will use: its account's, else the user's.
-pub(super) fn claude_config_dir(
+pub(crate) fn claude_config_dir(
     runtime: &AgentBackendRuntime,
     resolved_env: Option<&ResolvedEnv>,
 ) -> Option<PathBuf> {
@@ -173,17 +177,22 @@ pub async fn build_native_claude(p: NativeClaudeParams) -> Result<NativeCommand,
     let machine = Machine {
         root: is_root(),
         command_line: cfg!(windows).then_some(command_line::WINDOWS_LIMIT),
+        is_set_up: None,
+        windows: cfg!(windows).then(Windows::here),
     };
     build_with(p, shim::resolve(&claude)?, machine).await
 }
 
 /// What the operating system allows.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct Machine {
     /// This process belongs to root.
     root: bool,
     /// Longest command line, in UTF-16 units.
     command_line: Option<usize>,
+    /// Whether Claude Code was used here before, for tests.
+    is_set_up: Option<bool>,
+    windows: Option<Windows>,
 }
 
 fn session_args(session: SessionStart) -> Vec<String> {
@@ -257,10 +266,38 @@ async fn build_with(
     let args = crate::code_trust::agent::claude_args(args, trust, || {
         crate::code_trust::agent::claude_plugins(runtime, Some(resolved_env))
     })?;
+    let dir = &p.working_dir;
+    let config_dir = claude_config_dir(runtime, Some(resolved_env));
+    let SignIn {
+        key,
+        ask,
+        in_terminal,
+    } = match sign_in::project_chooses(runtime, resolved_env, dir, trust) {
+        true => SignIn::default(),
+        false => p.sign_in.clone(),
+    };
+    let key = key?;
+    let may_be_out = key.is_none() && sign_in::can_tell(config_dir.as_deref(), resolved_env);
+    let ask = ask && may_be_out;
+    let is_set_up = || {
+        let known = machine.is_set_up;
+        known.unwrap_or_else(|| sign_in::is_set_up(config_dir.as_deref()))
+    };
+    let in_terminal = in_terminal && may_be_out;
+    let login = in_terminal && is_set_up();
+    // One that was never used asks for a sign-in by itself.
+    let asks_itself = in_terminal && !login;
+    let status_args = ask.then(|| sign_in::status_args(&claude.leading_args));
+    let args = match &key {
+        Some(key) => {
+            let project = sign_in::project_files(dir, trust);
+            sign_in::add_key(args, key, config_dir.as_deref(), &project, resolved_env)?
+        }
+        None => args,
+    };
     #[cfg(feature = "native-pty")]
     let reaches_us = {
-        let config_dir = claude_config_dir(runtime, Some(resolved_env));
-        let (config_dir, dir) = (config_dir.as_deref(), &p.working_dir);
+        let config_dir = config_dir.as_deref();
         super::chat::avoids_proxies(config_dir, dir, &claude, &args, resolved_env).await
     };
     #[cfg(feature = "native-pty")]
@@ -291,8 +328,10 @@ async fn build_with(
     };
     // Claude would begin before it is connected to its tool.
     let room = if has_tool { 0 } else { room };
+    let login = login && p.initial_prompt.is_none();
     let (prompt, paste_prompt) = place_prompt(p.initial_prompt, room);
     args.extend(prompt);
+    args.extend(login.then(|| sign_in::LOGIN.to_string()));
 
     crate::missing_cli::precheck_cwd(&p.working_dir)?;
     let mut cmd = build_agent_command(&claude.program, &args, &p.working_dir, Some(resolved_env))
@@ -301,8 +340,11 @@ async fn build_with(
 
     // An account or backend chosen for this session wins over what the user
     // exported for the default one.
-    if runtime.claude_config_dir.is_some() || !runtime.env.is_empty() {
+    if runtime.claude_config_dir.is_some() || !runtime.env.is_empty() || key.is_some() {
         crate::process::remove_claude_credentials(&mut cmd);
+    }
+    if let Some(key) = &key {
+        sign_in::only_this_key(&mut cmd, key, resolved_env);
     }
     runtime.apply_to_command(&mut cmd);
     if settings.disable_1m_context {
@@ -310,7 +352,8 @@ async fn build_with(
     }
     if settings.model.is_some() {
         // "opus" means the version the picker shows.
-        model_aliases::apply_pinned_model_aliases(&mut cmd, !runtime.env.is_empty());
+        let elsewhere = !runtime.env.is_empty() || key.is_some_and(|key| !key.is_anthropic());
+        model_aliases::apply_pinned_model_aliases(&mut cmd, elsewhere);
     }
     apply_hook_bridge_env(&mut cmd, settings.hook_bridge.as_ref());
     if let Some(env) = &p.ws_env {
@@ -318,10 +361,25 @@ async fn build_with(
     }
     crate::child_run::apply_agent_identity(&mut cmd, p.agent_identity.as_ref());
     crate::process::remove_claude_session_stamps(&mut cmd);
+    if let Some(windows) = &machine.windows {
+        windows.prepare(&mut cmd, config_dir.as_deref());
+    }
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
 
     let (env, env_remove) = changed_env(cmd.as_std());
+    if let Some(args) = status_args {
+        // Code that is not trusted has no part in the question either.
+        let home = dirs::home_dir().filter(|_| !trust.is_trusted());
+        let dir = home.as_ref().unwrap_or(&p.working_dir);
+        let status = build_agent_command(&claude.program, &args, dir, Some(resolved_env)).await;
+        let mut status = status.command;
+        status.envs(env.iter().map(|(key, value)| (key, value)));
+        for key in &env_remove {
+            status.env_remove(key);
+        }
+        sign_in::check(status).await?;
+    }
     Ok(NativeCommand {
         program: cmd.as_std().get_program().to_os_string(),
         args: cmd.as_std().get_args().map(OsStr::to_os_string).collect(),
@@ -330,6 +388,7 @@ async fn build_with(
         env_remove,
         paste_prompt,
         permission_mode,
+        signs_in: login || asks_itself,
     })
 }
 

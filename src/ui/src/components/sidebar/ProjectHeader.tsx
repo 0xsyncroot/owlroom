@@ -6,6 +6,7 @@ import type { Repository } from "../../types/repository";
 import { ProjectMarks } from "../human-team/SessionMarks";
 import { LevelsAbove } from "../machines/levels";
 import { wslSystem } from "../right-sidebar/overview/overviewModel";
+import { mayOpenSessions } from "../sessions/mayOpenSessions";
 import { projectSignal } from "../sessions/sessionRowState";
 import { SignalDot } from "../sessions/SessionDot";
 import { RepoIcon } from "../shared/RepoIcon";
@@ -41,6 +42,7 @@ export const ProjectHeader = memo(function ProjectHeader({
   const menuOpen = useAppStore((s) => s.rowMenu?.kind === "project" && s.rowMenu.repoId === repo.id);
   const remote = !!repo.remote_connection_id;
   const usable = remote || repo.path_valid;
+  const mayAdd = useAppStore((s) => mayOpenSessions(s, repo.remote_connection_id));
   const signal = useCallback((s: AppState) => projectSignal(s, repo.id), [repo.id]);
   const target = { repoId: repo.id, repoName: repo.name };
   const wsl = wslSystem(repo.path);
@@ -127,7 +129,7 @@ export const ProjectHeader = memo(function ProjectHeader({
         name={repo.name}
         menu={{ kind: "project", repoId: repo.id }}
         addLabel={t(remote ? "new_workspace_remote" : "new_workspace")}
-        onAdd={usable ? () => void createProjectSession(repo.id) : undefined}
+        onAdd={usable && mayAdd ? () => void createProjectSession(repo.id) : undefined}
       />
       {jumpNumber && <JumpShortcutBadge number={jumpNumber} />}
     </div>

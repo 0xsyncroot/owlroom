@@ -392,6 +392,9 @@ if (( clone_session )); then
   export OWLROOM_HOME="$sandbox_root/home"
   export OWLROOM_DATA_DIR="$sandbox_root/data"
   export CLAUDE_CONFIG_DIR="$sandbox_root/claude-config"
+  # The copied settings may say that this machine is shared, and people are
+  # paired with it, not with a sandbox (src-tauri/src/share_again.rs).
+  export OWLROOM_DEV_NO_SHARE=1
   mkdir -p "$sandbox_root"
 
   if ! command -v rsync >/dev/null 2>&1; then
@@ -416,6 +419,8 @@ if (( clone_session )); then
     --exclude=.cache
     --exclude=logs
     --exclude=updates
+    # The API key a person saved, see src/claude_sign_in
+    --exclude=claude-sign-in.json
 
     # Rust / Cargo (per-workspace target/ dir)
     --exclude=target

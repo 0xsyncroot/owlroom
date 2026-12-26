@@ -218,4 +218,17 @@ describe("ProjectPage", () => {
     await press(tabs(container)[0], "ArrowRight");
     expect(container.textContent).not.toContain("Clean up");
   });
+
+  it("has no button for a new session where only the person there opens them", async () => {
+    const buttons = (el: HTMLElement) => [...el.querySelectorAll("button")].map((b) => b.textContent);
+    const remote = makeRepo({ remote_connection_id: "srv" });
+    const allowed = await renderUi(page(remote));
+    expect(buttons(allowed.container).filter((name) => /new (session|workspace)/i.test(name ?? ""))).not.toEqual([]);
+    await cleanupUi();
+    useAppStore.setState({ closedToNewSessions: ["srv"] });
+    const { container } = await renderUi(page(remote));
+    expect(buttons(container).filter((name) => /new (session|workspace)|start/i.test(name ?? ""))).toEqual([]);
+    expect(container.textContent).toContain("Only the person at that computer can open a new session there.");
+    useAppStore.setState({ closedToNewSessions: [] });
+  });
 });

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   AUTH_SETTINGS_FOCUS,
   cleanClaudeAuthError,
+  loginErrorText,
   useClaudeAuthLogin,
   useClaudeAuthRecovery,
 } from "./claudeAuth";
@@ -119,7 +120,7 @@ export function ClaudeCodeAuthSetting() {
     if (authState.status === "error") {
       return (
         <div className={styles.authInlineError}>
-          {cleanClaudeAuthError(authState.error)}
+          {loginErrorText(authState.error)}
         </div>
       );
     }

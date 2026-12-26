@@ -38,7 +38,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     legacyLabelKeys: ["nav_general_updates"],
     keywords: ["tray", "language", "version", "worktree directory"],
   },
-  { id: "claude", labelKey: "nav_claude", keywords: ["sign in", "login", "claude auth", "accounts", "claude code"] },
+  { id: "claude", labelKey: "nav_claude", keywords: ["sign in", "login", "claude auth", "accounts", "claude code", "subscription", "api key", "base url", "gateway"] },
   {
     id: "claude-code-plugins",
     labelKey: "nav_claude_code_plugins_sentence",

@@ -16,7 +16,8 @@ use crate::env_provider::ResolvedEnv;
 pub const NOTHING_TO_FORK: &str = "NOTHING_TO_FORK";
 
 /// The conversation for the next start of `id`, see [`launch::session_start`].
-/// `saved` is the one on its row.
+/// `saved` is the one on its row. Changes nothing: a start can still fail, see
+/// [`save`].
 pub fn start_for(
     db: &Database,
     id: &str,
@@ -36,8 +37,22 @@ pub fn start_for(
         original.fork_of = Some(std::mem::replace(&mut original.session_id, own));
         return Ok(original);
     }
-    db.claude_fork_began(id).map_err(|e| e.to_string())?;
     Ok(if mine.resume { mine } else { original })
+}
+
+/// Save what `start` opens, and that the session is Claude's once and for all.
+/// Before the process starts: a crash must not lose the conversation.
+pub fn save(db: &Database, id: &str, start: &SessionStart, turns: u32) -> Result<(), String> {
+    let saved = || {
+        db.save_chat_session_state(id, start.saved_id(), turns)?;
+        if start.fork_of.is_none() {
+            db.claude_fork_began(id)?;
+        }
+        db.set_chat_session_cli_invocation(id, "claude")
+    };
+    saved()
+        .map(drop)
+        .map_err(|e: rusqlite::Error| e.to_string())
 }
 
 #[cfg(feature = "native-pty")]
@@ -91,6 +106,7 @@ mod sessions {
             let like_original = |new: &str| self.hub.sharing(|all| all.stay_private(new, id));
             let new = db.create_claude_fork(&original, &name, like_original);
             let new = new.map_err(text)?;
+            self.keep_choices();
             if let Some(title) = title {
                 db.save_claude_fork_title(&new.id, title).map_err(text)?;
             }

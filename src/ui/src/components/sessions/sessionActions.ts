@@ -20,6 +20,7 @@ import { openSessionTerminal } from "../claude-session/openSessionTerminal";
 import { otherViewers, ownViewerId } from "../claude-session/people";
 import { restartClaudeSession } from "../claude-session/restartClaudeSession";
 import { createProjectSession } from "../sidebar/workspaceActions";
+import { mayOpenSessionsIn, sayOnlyHostOpens } from "./mayOpenSessions";
 import { projectForNew } from "./projectForNew";
 import { groupSessions } from "./sessionGroup";
 import { sessionNameIn } from "./sessionName";
@@ -85,6 +86,7 @@ export async function createNestedSession(
 ): Promise<void> {
   const project = projectForNew(workspaceId);
   if (project) return createProjectSession(project, model);
+  if (!mayOpenSessionsIn(useAppStore.getState(), workspaceId)) return sayOnlyHostOpens();
   let gate = gates.get(workspaceId);
   if (!gate) gates.set(workspaceId, (gate = createSerialGate()));
   try {

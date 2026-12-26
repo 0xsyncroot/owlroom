@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import i18n from "../../i18n";
 import { listChatSessions } from "../../services/tauri/chatSessions";
 import { getCoworkIdentity, listClaudeSessions } from "../../services/tauri/claudeSession";
+import { getClaudeSignIn, type ClaudeSignInStatus } from "../../services/tauri/claudeSignIn";
 import { useAppStore, type AppState } from "../../stores/useAppStore";
 import { listenToDraggedFiles, sharedListen } from "../../services/tauri/sharedListen";
 import type { ClaudeSessionChanged, ClaudeSessionEntry } from "../../types/claudeSession";
@@ -11,6 +12,7 @@ import {
   clearPromptStartTimeIfWorkspaceIdle,
   syncWorkspaceTurnStatus,
 } from "../chat/chatTurnLifecycle";
+import { authUrlIn } from "../auth/claudeAuth";
 import { claudeNeedsYou } from "./claudeStatus";
 
 /** Whether the person has this session's terminal in front of them. */
@@ -203,6 +205,22 @@ export function useClaudeSessionSync(): void {
       listen<ClaudeSessionChanged>("claude-session-changed", (event) =>
         applyChange(event.payload),
       ),
+      listen<ClaudeSignInStatus>("claude-sign-in-changed", (event) =>
+        useAppStore.getState().setClaudeSignIn(event.payload),
+      ),
+      // Here and not where it was started: the person may have left that place.
+      listen<{ line: string }>("auth://login-progress", (event) => {
+        const { claudeLogin, setClaudeLogin } = useAppStore.getState();
+        const manualUrl = authUrlIn(event.payload.line);
+        if (claudeLogin && !claudeLogin.manualUrl && manualUrl) setClaudeLogin({ manualUrl });
+      }),
+      listen<{ success: boolean }>("auth://login-complete", (event) => {
+        const { claudeLogin, setClaudeLogin, retrySignedOut } = useAppStore.getState();
+        // An extra account signed in: that changes nothing for the others.
+        if (!claudeLogin) return;
+        setClaudeLogin(null);
+        if (event.payload.success) retrySignedOut();
+      }),
       // This window missed some of a machine's events.
       sharedListen<{ connection_id: string }>("remote-events-lost", (event) =>
         void loadSessions(event.payload.connection_id),
@@ -212,6 +230,10 @@ export function useClaudeSessionSync(): void {
       // There are none in a plain web page.
       listenToDraggedFiles(() => {}).catch(() => () => {}),
     ];
+
+    getClaudeSignIn()
+      .then((status) => useAppStore.getState().loadClaudeSignIn(status))
+      .catch((error) => console.error("Failed to load how Claude signs in:", error));
 
     void loadSessions(null);
     for (const id of useAppStore.getState().activeRemoteIds) void loadSessions(id);

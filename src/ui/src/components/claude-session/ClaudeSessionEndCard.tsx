@@ -1,4 +1,5 @@
-import { useTranslation } from "react-i18next";
+import type { ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { useAppStore } from "../../stores/useAppStore";
 import type { ClaudeSessionEnd } from "../../types/claudeSession";
 import { Button, Mascot, type MascotPose } from "../ui";
@@ -19,7 +20,7 @@ export function ClaudeSessionEndCard({ end, isRemote, refused = false, onRetry }
   const openMissingCliModal = useAppStore((s) => s.openMissingCliModal);
   const canInstall = useAppStore((s) => s.lastMissingCli !== null) && !isRemote;
 
-  const text = ((): { pose: MascotPose; title: string; hint: string; retry: string } => {
+  const text = ((): { pose: MascotPose; title: string; hint: ReactNode; retry: string } => {
     const retry = t("claude_try_again");
     switch (end.kind) {
       case "exited":
@@ -44,6 +45,13 @@ export function ClaudeSessionEndCard({ end, isRemote, refused = false, onRetry }
           pose: "offline",
           title: t("claude_old_peer_title"),
           hint: t("claude_old_peer_hint"),
+          retry,
+        };
+      case "signed-out":
+        return {
+          pose: "offline",
+          title: t("sign_in_remote_title"),
+          hint: <Trans t={t} i18nKey="sign_in_remote_hint" components={{ code: <code /> }} />,
           retry,
         };
       case "missing-cli":

@@ -496,6 +496,7 @@ mod tests {
         Queued {
             text: text.into(),
             from: None,
+            agent: false,
             by: None,
             sender: None,
         }

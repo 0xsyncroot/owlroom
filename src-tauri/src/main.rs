@@ -42,6 +42,7 @@ mod remote_host;
 mod remote_pty;
 #[cfg(feature = "server")]
 mod remote_share;
+mod share_again;
 mod single_instance;
 #[cfg(windows)]
 mod start_menu_windows;
@@ -348,6 +349,10 @@ fn main() {
     // and end, before anything opens a window or takes the instance lock.
     if owlroom::claude_sessions::hook::run_if_requested() {
         return;
+    }
+    // The same for a session that asks for the saved API key.
+    if let Some(code) = owlroom::claude_sign_in::helper::run_if_requested() {
+        std::process::exit(code);
     }
     // Snapshot the launchd-provided env BEFORE any other code can
     // mutate it. Used by owlroom::env::shell_env's diff logic to
@@ -843,6 +848,9 @@ fn main() {
                     }
                 }
             });
+            // After the flags: a paired machine may send at once.
+            #[cfg(feature = "server")]
+            share_again::resume(app.handle());
 
             // macOS native menu — built and applied here (rather than via
             // tauri::Builder::menu) so AppKit doesn't auto-promote the
@@ -1552,6 +1560,12 @@ fn main() {
             commands::usage::open_release_notes,
             // Auth
             commands::auth::get_claude_auth_status,
+            commands::claude_sign_in::get_claude_sign_in,
+            commands::claude_sign_in::save_claude_api_key,
+            commands::claude_sign_in::use_claude_api_key,
+            commands::claude_sign_in::remove_claude_api_key,
+            commands::claude_sign_in::use_claude_terminal,
+            commands::claude_sign_in::is_claude_signed_in,
             commands::claude_accounts::list_claude_accounts,
             commands::claude_accounts::create_claude_account,
             commands::claude_accounts::rename_claude_account,

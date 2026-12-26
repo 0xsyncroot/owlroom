@@ -217,6 +217,22 @@ impl ChatEntry {
 pub struct LiveText {
     pub message_id: String,
     pub text: String,
+    /// `text` is only what comes after this much of the text in the event
+    /// before, counted as JavaScript does. See [`Opening::only_added`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<usize>,
+}
+
+/// How a client wants a chat.
+#[derive(Debug, Clone, Default)]
+pub struct Opening {
+    /// How many entries, from the end.
+    pub limit: Option<u64>,
+    /// So that the client can leave this one, and not a later one.
+    pub name: Option<String>,
+    /// It keeps the text Claude is writing, so events say only what was added
+    /// to it. Older clients get all of it with every event.
+    pub only_added: bool,
 }
 
 /// A message that waits until Claude takes it.
@@ -225,6 +241,9 @@ pub struct Queued {
     pub text: String,
     /// The Claude session that sent it. `None` for a person's.
     pub from: Option<String>,
+    /// As in a [`Body::Peer`]. One without a name is called by its id.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub agent: bool,
     /// The viewer who sent it. `None` when it was typed in the terminal.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,

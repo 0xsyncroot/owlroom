@@ -187,6 +187,12 @@ describe("ClaudeSessionPane", () => {
       queuedMessages: {},
       chatMessages: {},
       lastMissingCli: null,
+      claudeSignIn: null,
+      claudeSignInChangedAt: 0,
+      claudeKeyChangedAt: 0,
+      claudeKeyUnchecked: {},
+      claudeTerminalSignIns: {},
+      pendingChatPrompts: [],
     });
     box = document.createElement("div");
     document.body.append(box);
@@ -681,6 +687,156 @@ describe("ClaudeSessionPane", () => {
     await click("Retry");
     expect(useAppStore.getState().queuedMessages.s1[0].failed).toBeUndefined();
     expect(box.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  const NOT_SIGNED_IN = "Claude is not signed in on this machine. Open Owlroom there to sign in.";
+
+  it("shows how to sign in, and Claude's own way in the terminal", async () => {
+    openFails = NOT_SIGNED_IN;
+    await show();
+    expect(box.querySelector('[role="group"]')?.getAttribute("aria-label")).toBe("Sign in to Claude");
+    expect(box.querySelector('[data-sign="failed"]')).not.toBeNull();
+    // The terminal was put away once: it comes all the same.
+    useAppStore.setState({ claudeViews: { s1: { chosen: null, called: null, declined: "start" } } });
+    openFails = null;
+    await click("Use the terminal instead");
+    await act(async () => {});
+    expect(calls("use_claude_terminal")).toEqual([{ chatSessionId: "s1" }]);
+    expect(box.querySelector('[aria-label="Sign in to Claude"]')).toBeNull();
+    expect(terminals()).toHaveLength(1);
+  });
+
+  it("stays at Claude's own sign-in, and keeps a message until that is done", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let signedIn = false;
+    const answer = host.invoke.getMockImplementation()!;
+    host.invoke.mockImplementation(async (command, args) =>
+      command === "is_claude_signed_in" ? signedIn : answer(command, args),
+    );
+    openFails = NOT_SIGNED_IN;
+    useAppStore.setState({ pendingChatPrompts: [] });
+    useAppStore.getState().enqueueChatPrompt("s1", "Fix the rounding");
+    await show();
+    openFails = null;
+    await click("Use the terminal instead");
+    // Claude has started, which ends every other reason for the terminal.
+    await act(async () => {});
+    expect(useAppStore.getState().claudeSessions.s1).toBeDefined();
+    expect(terminals()).toHaveLength(1);
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(calls("send_chat_message")).toEqual([]);
+    const waits = "Your message is sent when you are signed in.";
+    expect(box.textContent).toContain(waits);
+
+    // Nobody is asked while nobody looks.
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const before = calls("is_claude_signed_in").length;
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(calls("is_claude_signed_in")).toHaveLength(before);
+    hidden.mockRestore();
+
+    // A key saved now is not in the Claude that runs already.
+    await act(async () => useAppStore.setState({ claudeSignIn: { in_use: true, saved: null } }));
+    expect(box.textContent).toContain("The API key is used after a restart. Your message is sent then.");
+    expect(button("Restart")).toBeDefined();
+
+    signedIn = true;
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(calls("send_chat_message")).toHaveLength(1);
+    expect(box.textContent).not.toContain(waits);
+    expect(terminals()).toHaveLength(1);
+    const asked = calls("is_claude_signed_in").length;
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(calls("is_claude_signed_in")).toHaveLength(asked);
+    vi.useRealTimers();
+  });
+
+  it("starts once somebody signed in, wherever that was", async () => {
+    openFails = NOT_SIGNED_IN;
+    await show();
+    openFails = null;
+    await act(async () => useAppStore.getState().retrySignedOut());
+    expect(box.querySelector('[aria-label="Sign in to Claude"]')).toBeNull();
+    expect(calls("open_claude_session")).toHaveLength(2);
+  });
+
+  it("keeps a message until somebody signed in, and sends it once", async () => {
+    openFails = NOT_SIGNED_IN;
+    useAppStore.setState({ pendingChatPrompts: [] });
+    useAppStore.getState().enqueueChatPrompt("s1", "Fix the rounding");
+    await show();
+    expect(calls("send_chat_message")).toEqual([]);
+    expect(useAppStore.getState().pendingChatPrompts).toHaveLength(1);
+    openFails = null;
+    await act(async () => useAppStore.getState().retrySignedOut());
+    await act(async () => {});
+    expect(calls("send_chat_message")).toHaveLength(1);
+    expect(JSON.stringify(calls("send_chat_message")[0])).toContain("Fix the rounding");
+    expect(useAppStore.getState().pendingChatPrompts).toEqual([]);
+  });
+
+  it("tells a guest who can sign in, without a form", async () => {
+    openFails = NOT_SIGNED_IN;
+    await show(true);
+    const end = box.querySelector('[role="alert"]');
+    expect(end?.textContent).toContain("Claude is not signed in on that machine");
+    expect(end?.querySelector("code")?.textContent).toBe("claude auth login");
+    expect(box.querySelector('[role="radiogroup"][aria-label="How to sign in"]')).toBeNull();
+    expect(calls("is_claude_signed_in")).toEqual([]);
+    openFails = null;
+    await click("Try again");
+    expect(box.textContent).not.toContain("Claude is not signed in");
+  });
+
+  const saved = { last4: "9Kd2", base_url: "https://gw.example.com", host: "gw.example.com", check: "accepted" as const };
+  const turnFailed = (key: "refused" | "gone") =>
+    change({ waiting: { reason: "failed", detail: null, since_ms: 5, key } });
+
+  it("leads to the key that was refused, until it is changed", async () => {
+    useAppStore.setState({ claudeSignIn: { in_use: true, saved } });
+    await show();
+    await turnFailed("refused");
+    expect(box.querySelector('[role="alert"]')?.textContent).toContain("gw.example.com refused the saved API key.");
+    await click("Change key");
+    const { settingsSection, settingsFocus } = useAppStore.getState();
+    expect([settingsSection, settingsFocus]).toEqual(["claude", "claude-api-key"]);
+    // This session keeps its key when new ones sign in another way.
+    await act(async () => useAppStore.getState().setClaudeSignIn({ in_use: false, saved }));
+    expect(box.textContent).toContain("refused the saved API key");
+    await act(async () => useAppStore.getState().setClaudeSignIn({ in_use: false, saved }, true));
+    expect(box.textContent).not.toContain("refused the saved API key");
+  });
+
+  it("offers a restart when the key is gone", async () => {
+    await show();
+    await turnFailed("gone");
+    const strip = [...box.querySelectorAll('[role="alert"]')].find((s) => s.textContent?.includes("removed or changed"));
+    // The key may still be there.
+    expect(strip?.textContent).toContain("or other settings send Claude to another address");
+    expect(strip?.querySelector("button")?.textContent).toBe("Restart");
+    // One that rests starts by itself.
+    await change({ resting: true });
+    expect(box.textContent).not.toContain("removed or changed");
+    await change({ resting: undefined });
+    await click("Restart");
+    expect(calls("stop_claude_session")).toHaveLength(1);
+  });
+
+  it("says once that a key could not be checked", async () => {
+    useAppStore.setState({ claudeSignIn: { in_use: true, saved }, claudeKeyUnchecked: { s1: "gw.example.com" } });
+    await show();
+    const strip = () =>
+      [...box.querySelectorAll('[role="status"]')].find((s) => s.textContent?.includes("couldn't check it with gw.example.com"));
+    expect(strip()).toBeDefined();
+    await act(async () => strip()?.querySelector<HTMLButtonElement>('[aria-label="Dismiss"]')?.click());
+    expect(strip()).toBeUndefined();
+  });
+
+  it("tells guests nothing about the key", async () => {
+    useAppStore.setState({ claudeSignIn: { in_use: true, saved } });
+    await show(true);
+    await turnFailed("refused");
+    expect(box.textContent).not.toContain("gw.example.com");
   });
 
   it("leaves the session without ending Claude", async () => {

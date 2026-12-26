@@ -148,6 +148,7 @@ beforeEach(() => {
     collapsedToolGroupsBySession: {},
     checkpoints: {},
     claudeAuthFailure: null,
+    claudeLogin: null,
     resolvedClaudeAuthFailureMessageId: null,
     diffFiles: [],
     diffMergeBase: "base-sha",

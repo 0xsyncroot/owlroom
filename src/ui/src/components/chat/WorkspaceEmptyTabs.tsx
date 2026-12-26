@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from "react";
+import { mayOpenSessions } from "../sessions/mayOpenSessions";
 import { sessionName } from "../sessions/sessionName";
 import { Trans, useTranslation } from "react-i18next";
 import { SafeTrans } from "../shared/SafeTrans";
@@ -49,7 +50,9 @@ export const WorkspaceEmptyTabs = memo(function WorkspaceEmptyTabs({
   repository,
 }: WorkspaceEmptyTabsProps) {
   const { t } = useTranslation("chat");
+  const { t: tSidebar } = useTranslation("sidebar");
   const keybindings = useAppStore((s) => s.keybindings);
+  const mayOpen = useAppStore((s) => mayOpenSessions(s, workspace.remote_connection_id));
   const isMac = isMacHotkeyPlatform();
   const newTabLabel = getHotkeyLabel("global.new-tab", keybindings, isMac) ?? "⌘T";
   const closeTabLabel = getHotkeyLabel("global.close-tab", keybindings, isMac) ?? "⌘W";
@@ -172,11 +175,15 @@ export const WorkspaceEmptyTabs = memo(function WorkspaceEmptyTabs({
           </div>
         )}
 
-        <div className={styles.actions}>
-          <Button variant="primary" icon={<Icon name="add" size={14} />} onClick={() => executeNewTab()}>
-            {t("empty_tabs_new_session")}
-          </Button>
-        </div>
+        {mayOpen ? (
+          <div className={styles.actions}>
+            <Button variant="primary" icon={<Icon name="add" size={14} />} onClick={() => executeNewTab()}>
+              {t("empty_tabs_new_session")}
+            </Button>
+          </div>
+        ) : (
+          <p className={styles.subtitle}>{tSidebar("session_only_host_opens")}</p>
+        )}
 
         {archivedSessions.length > 0 && (
           <section className={styles.section}>

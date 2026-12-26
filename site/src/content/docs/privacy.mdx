@@ -29,7 +29,7 @@ Owlroom does not operate any remote servers. Nothing you do in Owlroom is transm
 
 ## Data flow
 
-With Claude, all AI communication flows directly between **your machine** and **Anthropic**. Owlroom runs Claude Code as a local subprocess — your prompts and code go straight to Anthropic's API, governed by [Anthropic's privacy policy](https://www.anthropic.com/privacy) and your own API agreement.
+With Claude, all AI communication flows directly between **your machine** and **Anthropic**. Owlroom runs Claude Code as a local subprocess — your prompts and code go straight to Anthropic's API, governed by [Anthropic's privacy policy](https://www.anthropic.com/privacy) and your own API agreement. With a base URL saved for an [API key](/owlroom/features/authentication/) they go there instead, under the terms of that gateway.
 
 ```
 Your Machine ←→ Anthropic API
@@ -41,7 +41,7 @@ If you use another provider, the traffic goes to that provider instead. Owlroom 
 
 ## Network activity
 
-Beyond the Claude API traffic that flows through your locally-installed `claude` CLI, Owlroom itself reaches a small number of external endpoints. None of these handle your prompts, code, or Claude credentials.
+Beyond the Claude API traffic that flows through your locally-installed `claude` CLI, Owlroom itself reaches a small number of external endpoints. None of these handle your prompts or code. Only the last two handle a Claude credential, and only to use it where it belongs.
 
 | Destination | What it's for | When |
 |---|---|---|
@@ -52,6 +52,7 @@ Beyond the Claude API traffic that flows through your locally-installed `claude`
 | `huggingface.co/distil-whisper/distil-large-v3/...` | Local speech-to-text model | Only the first time you use voice input |
 | `openrouter.ai/api/v1/credits` | OpenRouter credit balance for the usage meter | While an OpenRouter-backed session is active |
 | `api.anthropic.com/api/oauth/usage` | Claude subscription limits for the Usage panel and composer meter, using your Claude Code login | When you open the Usage panel or the dashboard, or a usage meter in the app refreshes; cached 5 min |
+| `api.anthropic.com/v1/messages`, or your gateway | Checks an [API key](/owlroom/features/authentication/) with one empty request | When you save a key |
 
 Owlroom's fonts (Inter, JetBrains Mono and Silkscreen) ship inside the app, so the interface loads no fonts over the network.
 
@@ -81,7 +82,7 @@ The optional [connection to other machines](/owlroom/features/remote-workspaces/
 
 - **End-to-end encrypted** with TLS
 - **Authenticated** with trust-on-first-use certificate pinning
-- **Your machines only** — a desktop app with **Share this machine** on, or `owlroom-server` that you run yourself
+- **Your machines only** — a desktop app with **Share this machine** on, or `owlroom-server` that you run yourself. **Share this machine** stays on when you restart the app, until you click **Stop sharing**
 
 When you turn on [Remote](/owlroom/features/working-together/) for a session, paired machines can read its whole conversation, and see the name and role that each person typed. Names and roles go only to connected machines. Owlroom does not tell Claude who wrote a message. A name that somebody types, such as `+Mai` in a tag, is part of the message and does go to Claude.
 

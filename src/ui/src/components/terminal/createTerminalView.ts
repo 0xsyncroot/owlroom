@@ -5,6 +5,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { openUrl } from "../../services/tauri";
 import { getTerminalMinContrast, getTerminalTheme } from "../../utils/theme";
+import { keepSameRows, paceDrawing } from "./terminalDrawing";
 import { loadTerminalFont } from "./terminalFont";
 import { trimSelectionTrailingWhitespace } from "./terminalSelection";
 import "@xterm/xterm/css/xterm.css";
@@ -94,6 +95,8 @@ export function createTerminalView(
   term.unicode.activeVersion = "11";
   term.attachCustomKeyEventHandler(options.keyHandler);
   term.open(container);
+  const drawing = [keepSameRows(term), paceDrawing(term)];
+  term.loadAddon({ activate: () => {}, dispose: () => drawing.forEach((stop) => stop()) });
   const fontReady = loadTerminalFont(term, options.onFontMeasured);
 
   const handleCopy = (ev: ClipboardEvent) => {

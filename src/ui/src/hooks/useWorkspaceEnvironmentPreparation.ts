@@ -230,6 +230,10 @@ export function useWorkspaceEnvironmentPreparation() {
       const { workspace_id, resolve_id, plugin, phase, ok } = event.payload;
       if (phase === "started") {
         if (resolve_id && plugin !== "provisioning") {
+          // Two resolves can run at once. The older one stays stale at its
+          // next plugin too: else each would make the other stale, and no
+          // "complete" would end the wait.
+          if (closedResolveIds.has(resolveKey(workspace_id, resolve_id))) return;
           const previous = activeResolveIds.get(workspace_id);
           if (previous && previous !== resolve_id) {
             rememberClosedResolve(workspace_id, previous);

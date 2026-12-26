@@ -37,4 +37,8 @@ export interface RemoteInitialData {
   worktree_base_dir: string;
   default_branches: Record<string, string>;
   last_messages: import("./chat").ChatMessage[];
+  /** False on a computer where only the person who sits at it opens new
+   *  sessions. Missing on a server and on an older machine: there everybody
+   *  may. */
+  may_open_sessions?: boolean;
 }

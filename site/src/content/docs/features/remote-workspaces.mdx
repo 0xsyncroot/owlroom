@@ -22,7 +22,7 @@ Click **Share** at the bottom of the sidebar. The app then accepts connections o
 - They see your projects.
 - They see a Claude session only after you turn on [Remote](/owlroom/features/working-together/#let-somebody-in) for it.
 - They see chats with other agents, such as Codex, as soon as they are connected.
-- Sessions they start run on your machine, with your models, MCP servers and environment, and appear in your window too.
+- They get no button for a new session, so nobody opens one on your machine by mistake. They write in the sessions that are there. What Claude does for them runs on your machine, with your models, MCP servers and environment, and you see it in your window too.
 
 The **Share this machine** window shows the connection string. It also shows it as a QR code, for the [mobile app](/owlroom/features/mobile-app/):
 
@@ -30,7 +30,7 @@ The **Share this machine** window shows the connection string. It also shows it 
 owlroom://work-laptop.local:7683/aBcDeFgH1234...
 ```
 
-- **Stop sharing** disconnects every paired device.
+- **Stop sharing** disconnects every paired device. Until you click it, your machine is shared again whenever Owlroom starts, also after an update. If that fails, for example because another program uses the port, Owlroom says so.
 - **Reset pairing** makes a new connection string and disconnects every paired device. Each one has to pair again. Use it when a device is lost or somebody else got the string.
 
 ## Headless server (standalone)
@@ -76,6 +76,8 @@ Each machine is a group with its own header, and each group scrolls by itself. S
 ### Stay connected
 
 - **Auto-connect.** Paired machines connect again each time Owlroom starts. **Disconnect** turns this off for that machine, and **Connect** turns it on again. Disconnect also takes you out of the [Human Team](/owlroom/features/working-together/#human-team) there; closing Owlroom does not. Both are on the machine's row and in its right-click menu.
+- **Network delay.** A connected machine shows a time such as **24 ms** next to its name. It is how long the network takes to that machine and back, without the time Claude needs. Owlroom measures it when it connects and then every 15 seconds. To see where the time of a message goes, read [How long a message takes](/owlroom/features/diagnostics/#how-long-a-message-takes).
+- **Large files.** A large file goes over the connection in parts, and messages, terminals and questions go in between. A message in the same session waits for the file that you sent before it, so they arrive in order. Both machines need a version of Owlroom that does this. With an older one on either side, everything else waits until the file is through.
 - **Reconnect.** If a connection drops (server restart, sleep, network change), Owlroom shows a toast and keeps retrying in the background. A connection that goes silent without closing is treated as dropped after about 45 seconds. If the connection drops, or a server stops answering a request for 10 minutes, the request fails with an error saying the server may still have completed it; Owlroom never resends it on its own. Retries start after 1 second and back off to every 30 seconds. The machine's header says "Reconnecting…" while a retry is pending; click **Stop reconnecting** on it to end that.
 - **Pair again.** Owlroom stops retrying and asks you to pair again when the server no longer accepts this device (its pairing was reset or this device's session was revoked) or when its certificate changes. A certificate can change because the server was reinstalled or its config was reset, but a mismatch can also mean someone is impersonating the server. Pairing again with the server's token updates the saved entry instead of adding a duplicate.
 - **Missed updates.** Plan approvals and agent questions raised while you were disconnected appear when you reconnect or open that chat. When you reconnect, or a busy connection falls behind and drops events, Owlroom reloads that server's sessions and each loaded chat, so a turn that finished in the meantime no longer shows as running.
@@ -89,7 +91,7 @@ Each machine is a group with its own header, and each group scrolls by itself. S
 | [Files of a project](/owlroom/features/working-together/#look-at-the-files), to read | SCM / pull-request panel |
 | Chat with other agents: send, stop, queue, and history | |
 | [Dashboard](/owlroom/features/dashboard/): sessions of connected machines | Turning Remote on or off, [lead sessions](/owlroom/features/lead-sessions/) and Sleep |
-| Sessions: start, rename, stop, archive | Attachments for other agents |
+| Sessions: rename, stop, archive, and start on a server without a screen | Attachments for other agents |
 | Plan approvals, `AskUserQuestion`, and tool approvals (other agents) | Mid-turn steering (falls back to the queue) |
 | Terminals (the shell runs on the remote machine) | Checkpoints, rollback, and forking |
 | Diff file list, per-file diffs, and commit diffs | `!` shell commands and repository settings |
@@ -124,6 +126,6 @@ All traffic is encrypted with **TLS**. The local app pins the server's certifica
 - Later connections authenticate with the saved session token, and only if the server presents the pinned certificate.
 - If the server's certificate changes, the connection is refused until you pair again.
 
-A paired device has full control of the projects on that machine. It can open terminals, read changes, start and archive sessions, and run agents. Treat the connection string like a password. A Claude session without Remote is hidden from paired devices, but a paired device can still open a terminal on your machine. So Remote is not a security boundary.
+A paired device has full control of the projects on that machine. It can open terminals, read changes, write in sessions and archive them, and run agents. Treat the connection string like a password. A Claude session without Remote is hidden from paired devices, but a paired device can still open a terminal on your machine. So Remote is not a security boundary.
 
 Only the person at the computer that runs a workspace can delete it. The same goes for archiving a workspace that has a Claude session without Remote, even a closed one. A paired device can't archive a factory together with such workspaces either.

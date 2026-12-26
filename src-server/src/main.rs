@@ -49,6 +49,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if owlroom::claude_sessions::hook::run_if_requested() {
         return Ok(());
     }
+    // Or to get the API key that is saved on this machine.
+    if let Some(code) = owlroom::claude_sign_in::helper::run_if_requested() {
+        std::process::exit(code);
+    }
     serve()
 }
 

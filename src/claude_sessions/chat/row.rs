@@ -6,8 +6,10 @@
 use serde_json::Value;
 
 use super::super::clean_identity;
-use super::super::history::{clean_prompt, clean_text, is_from_a_person, peer_message};
-use super::background::note_of;
+use super::super::history::{
+    agent_message, clean_prompt, clean_text, is_from_a_person, peer_message,
+};
+use super::background::{Note, note_of};
 use super::context::{self, Told};
 use super::teammates::{self, Report};
 use super::text::{
@@ -122,10 +124,25 @@ struct Waiting {
     shown: Option<Queued>,
 }
 
-/// The words of another session or a helper, and who that is.
-fn one_message(raw: &str) -> Option<(String, String)> {
+/// The words of another session or of helpers.
+struct Message {
+    from: String,
+    text: String,
+    /// Of helpers of this session.
+    agent: bool,
+}
+
+fn one_message(raw: &str) -> Option<Message> {
     let Some(reports) = teammates::reports(raw) else {
-        return peer_message(raw).map(|(from, text)| (from, text.to_string()));
+        let (agent, (from, text)) = match agent_message(raw) {
+            Some(message) => (true, message),
+            None => (false, peer_message(raw)?),
+        };
+        return Some(Message {
+            from,
+            text: text.to_string(),
+            agent,
+        });
     };
     let (mut names, mut texts) = (Vec::new(), Vec::new());
     for report in reports {
@@ -134,7 +151,11 @@ fn one_message(raw: &str) -> Option<(String, String)> {
         }
         texts.extend(report.text);
     }
-    Some((names.join(", "), texts.join("\n\n")))
+    Some(Message {
+        from: names.join(", "),
+        text: texts.join("\n\n"),
+        agent: true,
+    })
 }
 
 /// What is the same wherever a message is written. Around what another session
@@ -142,7 +163,7 @@ fn one_message(raw: &str) -> Option<(String, String)> {
 /// that an answer came, or how to read it.
 fn words(raw: &str) -> String {
     match one_message(raw) {
-        Some((from, text)) => format!("{from}\n{text}"),
+        Some(Message { from, text, .. }) => format!("{from}\n{text}"),
         None => raw.trim().to_string(),
     }
 }
@@ -170,15 +191,17 @@ impl Queue {
             QueueChange::Add { raw, at_ms } => {
                 if self.waiting.len() < MAX_QUEUED {
                     let shown = match one_message(&raw) {
-                        Some((from, text)) => Some(Queued {
-                            text: clean_prompt(&text),
-                            from: Some(clean_identity(&from)),
+                        Some(message) => Some(Queued {
+                            text: clean_prompt(&message.text),
+                            from: Some(clean_identity(&message.from)),
+                            agent: message.agent,
                             by: None,
                             sender: None,
                         }),
                         None => is_from_a_person(&raw).then(|| Queued {
                             text: clean_prompt(&raw),
                             from: None,
+                            agent: false,
                             by: None,
                             sender: None,
                         }),
@@ -440,7 +463,7 @@ impl Made<'_> {
 
     /// Claude Code tells Claude that something in the background has ended.
     fn task(&mut self, note: &str) {
-        let Some((_, _, status)) = note_of(note) else {
+        let Some(Note { status, .. }) = note_of(note) else {
             return;
         };
         let summary = clean_text(inside(note, "summary").unwrap_or_default());

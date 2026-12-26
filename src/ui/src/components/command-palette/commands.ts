@@ -121,6 +121,8 @@ export interface CommandContext {
   // any agent-scoped entry is rendered.
   selectedSessionId: string | null;
   currentRepoId: string | null;
+  /** It is on a machine where only the person there opens sessions. */
+  noNewSessions?: boolean;
   createWorkspace: (repoId: string) => Promise<void>;
 
   // Agent (session-scoped toolbar state and lifecycle)
@@ -484,7 +486,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
   });
 
   // -- Workspace (only when a repo is available) --
-  if (ctx.currentRepoId) {
+  if (ctx.currentRepoId && !ctx.noNewSessions) {
     const repoId = ctx.currentRepoId;
     cmds.push({
       id: "create-workspace",

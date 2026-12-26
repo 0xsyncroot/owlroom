@@ -190,6 +190,45 @@ fn readonly() -> LaunchChoice {
     }
 }
 
+/// The card comes back when Claude's own sign-in was not finished.
+#[test]
+fn the_terminal_is_chosen_for_one_start_of_one_session() {
+    let launches = Launches::default();
+    launches.use_terminal("a");
+    assert!(!launches.takes_terminal("b"));
+    assert!(launches.takes_terminal("a"));
+    assert!(!launches.takes_terminal("a"));
+}
+
+/// The card asks whether somebody is signed in while a send may wait.
+#[test]
+fn a_question_takes_nothing_from_the_next_launch() {
+    let (db, id) = world();
+    let launches = Launches::default();
+    let wanted = Limits::of(&nobody(), &readonly());
+    launches.choose(&id, readonly(), &wanted, false).unwrap();
+    launches.use_terminal(&id);
+    let row = || format!("{:?}", db.get_chat_session(&id).unwrap());
+    let before = row();
+
+    assert_eq!(plan_of(&db, &id, None).unwrap().level, None);
+    assert_eq!(row(), before);
+
+    let launch = plan_of(&db, &id, Some(&launches)).unwrap();
+    assert_eq!(launch.level.as_deref(), Some("readonly"));
+    assert!(launches.takes_terminal(&id));
+}
+
+#[test]
+fn a_session_that_waits_for_a_sign_in_stays_claudes() {
+    let (db, id) = world();
+    let marked = || db.get_chat_session(&id).unwrap().unwrap().cli_invocation;
+    keep_as_claude(&db, &id, "Another trouble").unwrap();
+    assert_eq!(marked(), None);
+    keep_as_claude(&db, &id, SIGNED_OUT).unwrap();
+    assert_eq!(marked().as_deref(), Some("claude"));
+}
+
 /// A prompt that asked for less must not reach a Claude that may do more.
 #[test]
 fn a_restricted_prompt_does_not_reach_an_open_process() {

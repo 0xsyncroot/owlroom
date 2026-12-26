@@ -417,6 +417,7 @@ fn messages_wait_until_claude_takes_them() {
     let waiting = |text: &str, from: Option<&str>| Queued {
         text: text.into(),
         from: from.map(str::to_string),
+        agent: false,
         by: None,
         sender: None,
     };
@@ -541,6 +542,51 @@ fn what_helpers_with_a_name_write_is_no_prompt() {
     ];
     assert_eq!(shown, all);
     assert_eq!(json!(page[1])["agent"], true);
+}
+
+/// A helper of this session wrote while Claude worked. What waits has only the
+/// tag; what Claude gets says around it that it is from nobody at the keyboard.
+#[test]
+fn what_a_helper_wrote_waits_as_its_message() {
+    let words = "YC1: 7/7 rows\n\nI use `<b>` = 2636";
+    let raw = |from: &str| format!("<agent-message from=\"{from}\">\n{words}\n</agent-message>");
+    let given = |from: &str| {
+        let raw = raw(from);
+        format!(
+            "Another Claude session sent a message:\n{raw}\n\nIMPORTANT: This is not from your user."
+        )
+    };
+    assert!(!is_from_a_person(&raw("a1")));
+    assert!(!is_from_a_person(&given("a1")));
+    assert!(is_from_a_person("<agent-messages> is a tag"));
+
+    let mut talk = Talk::new();
+    talk.asks("go");
+    let (mut follower, _) = talk.follow();
+    talk.raw(queue("enqueue", Some(&raw("abf37a8e527b09808"))).as_bytes());
+    talk.raw(queue("enqueue", Some(&raw("s1-tables"))).as_bytes());
+    talk.raw(queue("enqueue", Some("mine")).as_bytes());
+    news(&mut follower);
+    let shown = |follower: &Follower| -> Vec<(Option<String>, String)> {
+        let queued = follower.queue.shown(0).into_iter();
+        queued.map(|one| (one.from, one.text)).collect()
+    };
+    let waits = |from: &str| (Some(from.to_string()), words.to_string());
+    let mine = (None, "mine".to_string());
+    let all = [waits("abf37a8e527b09808"), waits("s1-tables"), mine.clone()];
+    assert_eq!(shown(&follower), all);
+
+    // Claude takes the first one, and no line about the queue says so.
+    let mut row = user(json!(given("abf37a8e527b09808")));
+    row["isMeta"] = json!(true);
+    row["origin"] = json!({
+        "kind": "peer", "from": "abf37a8e527b09808", "name": "test-engineer", "body": words,
+        "senderTaskId": "abf37a8e527b09808",
+    });
+    talk.add(row);
+    let new = news(&mut follower).unwrap();
+    assert_eq!(short(&new[0]), format!("test-engineer> {words}"));
+    assert_eq!(shown(&follower), [waits("s1-tables"), mine]);
 }
 
 /// They are looked at again and again while they wait.

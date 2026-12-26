@@ -9,6 +9,7 @@ Owlroom is made to run many sessions at once, also on a small or virtual machine
 
 - **Lists draw only what you see.** Hundreds of sessions in the sidebar or on the Dashboard cost about as much as the rows on your screen.
 - **No hidden terminals.** In the chat view Owlroom does not draw a terminal in the background. It draws one only for the session whose terminal you look at.
+- **A terminal draws only what changed.** Lines that look the same stay as they are. Output that runs by is drawn at most 30 times a second, and less often when your computer needs long for one drawing. The answer to a key you press never waits.
 - **Moving signs change once a second**, all together, and stop when the window is hidden. Without a graphics card, the processor paints every frame, so fewer frames matter.
 - **No blur or other effects** that need a graphics card.
 - **Less memory when hidden.** On Windows the app asks WebView2 to give memory back while its window is hidden or minimized. Your sessions go on.

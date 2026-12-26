@@ -367,6 +367,7 @@ mod tests {
             env_remove: env_remove.iter().map(OsString::from).collect(),
             paste_prompt: None,
             permission_mode: PermissionMode::Cli,
+            signs_in: false,
         }
     }
 

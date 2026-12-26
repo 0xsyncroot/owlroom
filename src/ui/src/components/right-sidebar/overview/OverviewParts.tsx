@@ -8,22 +8,28 @@ import styles from "./Overview.module.css";
 export function OverviewSection({
   title,
   count,
+  aside,
   tools,
   children,
 }: {
   title: string;
   /** Beside the title. */
   count?: number;
+  /** At the right of the title. */
+  aside?: ReactNode;
   /** Between the title and the rows. */
   tools?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className={styles.section} aria-label={title}>
-      <h3 className={styles.title}>
-        {title}
-        {count !== undefined && <span className={styles.count}>{count}</span>}
-      </h3>
+      <div className={styles.head}>
+        <h3 className={styles.title}>
+          {title}
+          {count !== undefined && <span className={styles.count}>{count}</span>}
+        </h3>
+        {aside}
+      </div>
       {tools}
       <ul className={styles.rows}>{children}</ul>
     </section>

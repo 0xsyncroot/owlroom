@@ -21,6 +21,7 @@ use super::chat::Kept;
 use super::manager::{ClaudeSessions, Running, lock};
 use super::own_name::{address, has_bridge};
 use super::{ActivityState, LiveSession, Moment, NOT_FOUND, NativeCommand, PermissionMode};
+use crate::claude_sign_in::SIGNED_OUT;
 use crate::process_tree;
 
 /// Minutes. `0`: never.
@@ -403,7 +404,15 @@ impl ClaudeSessions {
                 return None;
             }
         }
-        let now = self.wake(id).await?;
+        let now = match self.wake(id).await {
+            Ok(now) => now?,
+            // Nobody would read it, and Claude can tell its person why.
+            Err(why) => {
+                return Some(json!({"hookSpecificOutput": {
+                    "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                    "permissionDecisionReason": format!("The other session can't start. {why}")}}));
+            }
+        };
         let to = match known {
             Known::Same => return None,
             Known::Address(known) if known == now || !Path::new(&known).is_absolute() => {
@@ -421,20 +430,28 @@ impl ClaudeSessions {
     }
 
     /// Start a session that rests. Returns where it takes messages, once it
-    /// does.
-    async fn wake(self: &Arc<Self>, id: &str) -> Option<String> {
+    /// does. Fails when nobody is signed in there.
+    async fn wake(self: &Arc<Self>, id: &str) -> Result<Option<String>, String> {
         self.needs(id).await;
         let mut began = false;
         if self.running(id).is_none() {
             let turn = self.start_turn(id).await;
             if self.running(id).is_none() {
                 // One that was stopped stays so.
-                let rests = self.get(id).is_some_and(|live| live.resting);
-                rests.then_some(())?;
-                self.start(turn, id, None, None).await.ok()?;
-                began = true;
+                if !self.get(id).is_some_and(|live| live.resting) {
+                    return Ok(None);
+                }
+                match self.start(turn, id, None, None).await {
+                    Ok(_) => began = true,
+                    Err(why) if why == SIGNED_OUT => return Err(why),
+                    Err(_) => return Ok(None),
+                }
             }
         }
+        Ok(self.takes_messages_at(id, began).await)
+    }
+
+    async fn takes_messages_at(&self, id: &str, began: bool) -> Option<String> {
         let deadline = Instant::now() + WAKE_WAIT;
         loop {
             let running = self.running(id)?;

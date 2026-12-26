@@ -1,7 +1,7 @@
 //! Sessions that nobody uses give their process back, and go on later. With a
 //! stand-in for Claude that draws an empty input box.
 
-use super::chat_tests::{Claude, line, reply, rig_of, write_line};
+use super::chat_tests::{Claude, line, reply, rig_with_args, write_line};
 use super::*;
 use serde_json::{Value, json};
 
@@ -27,7 +27,11 @@ fn is_there(rig: &Rig, id: &str, name: &str, address: &str) {
 impl Room {
     /// One that did a turn and has nothing to do.
     async fn new(script: &str) -> Self {
-        let (rig, id) = rig_of(&format!("{BOX}{script} exec cat"));
+        Self::with_args(script, &[]).await
+    }
+
+    async fn with_args(script: &str, args: &[&str]) -> Self {
+        let (rig, id) = rig_with_args(&format!("{BOX}{script} exec cat"), args);
         let (mai, _) = super::history_tests::enter(&rig, &id, "Mai").await;
         let claude = Claude::of(&rig).await;
         let transcript = claude.transcript("room.jsonl");
@@ -120,6 +124,30 @@ async fn one_that_nobody_uses_rests_and_goes_on_later() {
     assert_eq!(room.starts(), 2);
 }
 
+/// While it rests nothing runs, so the way to sign in that is chosen now counts.
+/// The next process says by itself how it signs in.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_on_the_saved_key_is_on_it_again_after_a_rest() {
+    use crate::claude_sign_in::{SignIn, helper};
+    let key = format!(
+        r#"{{"apiKeyHelper":"owlroom {} 0a1b k.json"}}"#,
+        helper::FLAG
+    );
+    for (args, is_on_key) in [(vec!["--settings", &key], true), (vec![], false)] {
+        let room = Room::with_args("", &args).await;
+        let sessions = &room.rig.sessions;
+        assert_eq!(sessions.hub.runs_without_key(&room.id), !is_on_key);
+        assert!(room.rests().await);
+        assert!(!sessions.hub.runs_without_key(&room.id));
+        let asks = || sessions.signs_in_with(&room.id, SignIn::default());
+        assert!(asks().is_some());
+
+        let (_mai, _seen) = super::history_tests::enter(&room.rig, &room.id, "Mai").await;
+        assert_eq!((room.runs(), room.starts()), (true, 2));
+        assert_eq!(sessions.hub.runs_without_key(&room.id), !is_on_key);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_message_starts_it_again() {
     let room = Room::new("").await;
@@ -152,7 +180,7 @@ async fn whoever_is_needed_or_used_runs_on() {
     assert!(!room.rests().await);
     let (out, _chat) = out_channel();
     sessions
-        .open_chat(&room.id, &mai, None, None, out)
+        .open_chat(&room.id, &mai, Default::default(), out)
         .await
         .unwrap();
     sessions.hub.leave(&room.id, &mai.id, Moment::now());
@@ -241,6 +269,16 @@ async fn another_session_finds_and_wakes_it() {
     assert_eq!(reply(writes("beta")), json!({}));
     is_there(rig, &other, "delta", "/run/other.sock");
     assert!(!room.runs());
+
+    // Nobody is signed in any more: Claude hears why, and the message stays.
+    let signed_out = &rig.host.signed_out;
+    signed_out.store(true, Ordering::SeqCst);
+    let refused = &reply(writes("uds:/run/old.sock"))["hookSpecificOutput"];
+    assert_eq!(refused["permissionDecision"], "deny");
+    let why = refused["permissionDecisionReason"].as_str().unwrap();
+    assert!(why.ends_with(SIGNED_OUT), "{why}");
+    assert!(!room.runs() && room.live().resting);
+    signed_out.store(false, Ordering::SeqCst);
 
     // It answers once the other can take the message, by its old address too.
     room.forgets();

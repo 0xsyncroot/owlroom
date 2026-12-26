@@ -103,7 +103,10 @@ pub(super) fn without_paste_marks(text: &str) -> String {
 pub(super) fn is_from_a_person(prompt: &str) -> bool {
     let nothing = prompt.trim().is_empty();
     let own = prompt.trim_start().starts_with("<task-notification>");
-    !nothing && !own && peer_message(prompt).is_none() && teammate_messages(prompt).is_none()
+    let of_claude = peer_message(prompt).is_some()
+        || agent_message(prompt).is_some()
+        || teammate_messages(prompt).is_some();
+    !nothing && !own && !of_claude
 }
 
 const FROM_SESSION: &str = "Another Claude session sent a message:";
@@ -112,19 +115,28 @@ const FROM_SESSION: &str = "Another Claude session sent a message:";
 /// message from one:
 /// `<cross-session-message from="…" from-name="Lead" from-mode="…">`.
 pub(super) fn peer_message(prompt: &str) -> Option<(String, &str)> {
-    const TAG: &str = "<cross-session-message";
+    message_in(prompt, "cross-session-message", "from-name")
+}
+
+/// The same for a helper that this session has started (`Agent`):
+/// `<agent-message from="…">`, with its name, or its id when it has none.
+pub(super) fn agent_message(prompt: &str) -> Option<(String, &str)> {
+    message_in(prompt, "agent-message", "from")
+}
+
+fn message_in<'a>(prompt: &'a str, tag: &str, named: &str) -> Option<(String, &'a str)> {
     let text = prompt.trim();
     let text = text
         .strip_prefix(FROM_SESSION)
         .map_or(text, str::trim_start);
-    let after = text.strip_prefix(TAG)?;
+    let after = text.strip_prefix('<')?.strip_prefix(tag)?;
     if !after.starts_with([' ', '>', '\n']) {
         return None;
     }
     let (attributes, body) = after.split_once('>').unwrap_or((after, ""));
-    let name = attributes.split_once("from-name=\"");
+    let name = attributes.split_once(&format!(" {named}=\""));
     let name = name.and_then(|(_, rest)| rest.split_once('"'));
-    let end = body.rfind("</cross-session-message>");
+    let end = body.rfind(&format!("</{tag}>"));
     let body = body[..end.unwrap_or(body.len())].trim_matches(['\r', '\n']);
     Some((
         name.map_or(String::new(), |(name, _)| name.to_string()),

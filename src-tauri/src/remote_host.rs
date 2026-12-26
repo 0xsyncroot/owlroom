@@ -24,7 +24,7 @@ use owlroom::rpc::RpcError;
 use owlroom_server::RpcHost;
 
 use crate::commands::chat::native::sent_by;
-use crate::remote_share::{Share, created_envelope, for_paired_machine, rpc_error};
+use crate::remote_share::{Share, for_paired_machine, rpc_error};
 use crate::state::AppState;
 
 /// Local Tauri events re-broadcast to paired clients. Each carries the
@@ -349,7 +349,7 @@ impl RpcHost for TauriRpcHost {
                 .unwrap_or_else(|| Err(format!("Unknown method: {method}")))
                 .map_err(|message| rpc_error(for_paired_machine(message)))
         };
-        let (result, _) = self.share.serve(method, params, work).await?;
+        let result = self.share.serve(method, params, work).await?;
         Ok(result)
     }
 
@@ -409,13 +409,7 @@ impl TauriRpcHost {
         // On the heap: each layer around it held a copy on the stack, and a
         // dev build ran out of stack at the first request.
         let work = |params| sent_by(sender, Box::pin(self.run(method, params)));
-        let (result, created) = self.share.serve(method, params, work).await?;
-        if let Some(row) = created {
-            // The event of the creation itself came before the session was
-            // shared, so nobody got it.
-            let _ = self.events.send(created_envelope(row));
-        }
-        Ok(result)
+        self.share.serve(method, params, work).await
     }
 
     /// Factory methods keep their `{code, message}` error, as over the

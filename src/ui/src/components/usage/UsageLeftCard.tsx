@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../../stores/useAppStore";
 import type { AccountUsageProvider, UsageBucket } from "../../types/usage";
-import { cleanClaudeAuthError, isClaudeAuthError } from "../auth/claudeAuth";
+import { cleanClaudeAuthError, isClaudeAuthError, isSignedOutError } from "../auth/claudeAuth";
 import { claudeUsageBuckets } from "./ClaudeUsageCard";
 import { visibleUsageProviders } from "./usageProviders";
 import {
@@ -102,13 +102,21 @@ function ClaudeSegment({ refreshToken }: { refreshToken: number }) {
   const { t } = useTranslation("settings");
   const openModal = useAppStore((s) => s.openModal);
   const usage = useAppStore((s) => s.claudeCodeUsage);
+  const usesKey = useAppStore((s) => s.claudeSignIn?.in_use === true);
+  const openSettings = useAppStore((s) => s.openSettings);
   const { fetch } = useClaudeUsage(refreshToken);
   const name = t("usage_provider_claude");
 
   let view: SegmentView;
   if (!usage) {
     if (fetch.status === "loading") view = { kind: "reading" };
-    else if (fetch.status === "error") {
+    else if (fetch.status === "error" && usesKey && isSignedOutError(fetch.error)) {
+      view = {
+        kind: "message",
+        message: t("usage_left_api_key"),
+        action: { label: t("usage_left_settings"), onClick: () => openSettings("claude") },
+      };
+    } else if (fetch.status === "error") {
       const signedOut = isClaudeAuthError(fetch.error);
       view = signedOut
         ? {

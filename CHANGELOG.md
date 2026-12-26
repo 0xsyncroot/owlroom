@@ -2,7 +2,22 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-26
+
+- **Sign in to Claude in the session.** When Claude Code is not signed in, a session now shows two ways: your Claude subscription, or an API key.
+- **API key with your own base URL.** Use a key from the Claude Console or from a gateway. **Settings → Claude → Sign in with** switches between the key and your Claude Code sign-in.
+- **A session no longer stays at Starting** when two parts of the app prepare its folder at the same time.
+- **Nobody opens a session on your computer by mistake.** People on other machines write in the sessions that are there. Their app has no **+** and no **New session** for your projects any more, and your computer refuses a click in an older app or on a paired phone. Commands, scheduled tasks and factories work as before. A server without a screen still lets everybody start sessions.
+- **A background task that is over no longer looks like it runs.** Claude Code gives no result for a watch that ran out of time, and one note for several tasks after a restart. Owlroom now understands both, and takes over Claude's own list at the end of every turn.
+- **A message from one of Claude's agents looks like one while it waits.** It stood in the chat as raw `<agent-message …>` text with "Waiting for Claude", and stayed there after Claude had read it.
+- **Sharing stays on after a restart or an update.** Every start turned off **Share this machine** and Remote for each session and project, so you had to set them all again. Now they are as you left them, and paired machines connect again by themselves. Only **Stop sharing** ends it. The first start of this version still begins with everything off, because older versions did not keep it.
+- **Overview is one row shorter.** The computer of a session stands beside the title **Environment**, not in a row of its own.
 - **The buttons at the bottom of the sidebar say what they do.** Connect, Share, Usage and Help have a word under a clearer icon. While your computer is shared, the button says **Sharing** and has a green dot.
+- **See how fast the way to another machine is.** A connected machine shows its network delay next to its name, such as **24 ms**. The log also says how long each part of a message takes: the network, the line in front of Claude, typing, and Claude's first words.
+- **A large file no longer holds up messages.** While you sent or opened a large file on another machine, messages and terminals there waited until it was through. Now the file goes in parts, and they go in between. Both machines need this version.
+- **A long answer is not sent again from its start.** While Claude wrote, everybody who read along got the whole text with every new line, so a long answer became slower and slower. Now only the new words go out: 40 KB in place of 580 KB for an answer of 18 KB.
+- **A terminal takes about half the processor time.** While Claude worked, every line between the first and the last change was built again, many times a second. Now only the lines that changed are, and output that runs by is drawn at most 30 times a second, less often on a slow computer. What you type still shows at once.
+- **Claude's commands fail less on Windows.** Claude Code prefers PowerShell there, where commands failed six times as often as in Git Bash in the sessions we looked at. A session now uses Git Bash when Git for Windows is installed, Python writes UTF-8, and tools such as `cargo` and `dotnet` are found. So Claude spends fewer turns on trying again. Your own settings still win.
 - **Owlroom has its own notification sound.** An owl calls three times, so you no longer take it for Windows or another program. It replaces **Default** on every system; sounds that you chose yourself stay. When several sessions call at once, you hear it once, and the volume setting now works for it on Windows too.
 
 ## 0.1.0 - 2026-12-26

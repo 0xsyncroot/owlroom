@@ -19,6 +19,7 @@ use super::prompt::{
 };
 use super::screen::{dense, dense_text};
 use super::{Moment, NOT_FOUND, Viewer};
+use crate::claude_sign_in::SignIn;
 
 /// How long somebody gets to send or remove what they typed.
 const DRAFT_WAIT: Duration = Duration::from_secs(4);
@@ -138,6 +139,41 @@ pub(super) struct EmptyLine<'a> {
 }
 
 impl ClaudeSessions {
+    /// How to ask whether somebody is signed in for this session. `None` while
+    /// Claude covers its input box: its own sign-in waits for Enter at its end,
+    /// and would take a message for that. A run that began without the saved
+    /// key goes on without it, so that one does not count there.
+    pub fn signs_in_with(&self, id: &str, mut sign_in: SignIn) -> Option<SignIn> {
+        if self.hides_box(id) {
+            return None;
+        }
+        if self.hub.runs_without_key(id) {
+            sign_in.key = Ok(None);
+        }
+        Some(sign_in)
+    }
+
+    /// Whether Claude runs and shows something in the place of its input box,
+    /// such as its sign-in or what it says at the end of that.
+    pub(super) fn hides_box(&self, id: &str) -> bool {
+        let shown = match self.running(id) {
+            Some(running) => self.box_or_ours(id, &running),
+            None => self.hub.input_box(id),
+        };
+        shown.is_none() && self.hub.has_box(id)
+    }
+
+    /// The input box. One that is higher than the screen looks like other
+    /// things that Claude shows, so it counts only with our own text in it.
+    fn box_or_ours(&self, id: &str, running: &Running) -> Option<InputBox> {
+        self.hub.input_box(id).or_else(|| {
+            let high = self.hub.high_box(id)?;
+            let has_draft = self.hub.has_draft(id);
+            let is_ours = lock(&running.left_behind).is_all_of(&high, has_draft);
+            is_ours.then_some(high)
+        })
+    }
+
     /// The keyboard, once nothing waits for Enter in the box: ours would send
     /// it too.
     pub(super) async fn empty_line<'a>(
@@ -155,13 +191,9 @@ impl ClaudeSessions {
         loop {
             let input = running.input.lock().await;
             let has_draft = self.hub.has_draft(id);
-            let input_box = self.hub.input_box(id).or_else(|| {
-                let high = self.hub.high_box(id)?;
-                let is_ours = lock(&running.left_behind).is_all_of(&high, has_draft);
-                is_ours.then_some(high)
-            });
+            let input_box = self.box_or_ours(id, running);
             let is_empty = input_box.as_ref().is_none_or(|shown| shown.is_empty());
-            let is_hidden = input_box.is_none() && self.hub.had_box(id);
+            let is_hidden = input_box.is_none() && self.hub.has_box(id);
             let drawn = self.drawn(id)?;
             let (is_settled, is_ours, is_entered) = {
                 let mut left = lock(&running.left_behind);
@@ -275,7 +307,7 @@ impl ClaudeSessions {
         let named = || Arc::new(Message::new(&prompt.all_named()));
         // Without a box nobody can see whether Claude took the pictures.
         // One that is gone for a moment is only drawn again.
-        let mut message = match self.hub.had_box(id) {
+        let mut message = match self.hub.has_box(id) {
             true => Arc::new(Message::with_pictures(prompt)),
             false => named(),
         };
@@ -321,7 +353,7 @@ impl ClaudeSessions {
                 Fit::No if is_ours(&shown) => Seen::Part,
                 Fit::No => Seen::Other,
             },
-            None if self.hub.had_box(id) => {
+            None if self.hub.has_box(id) => {
                 let high = self.hub.high_box(id);
                 match high.map_or(Fit::No, |shown| shown.fit(message)) {
                     Fit::All | Fit::Seems => Seen::Pieces,

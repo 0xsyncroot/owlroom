@@ -128,6 +128,7 @@ beforeEach(() => {
     alternativeBackendsEnabled: false,
     antigravityEnabled: false,
     activeModal: null,
+    claudeSignIn: null,
   });
 });
 
@@ -200,6 +201,25 @@ describe("UsageLeftCard", () => {
     serviceMocks.getAccountUsage.mockResolvedValue(null);
     const el = await render();
     expect(el.textContent).toContain("usage_codex_unavailable");
+  });
+
+  it("asks nobody to sign in while an API key is in use", async () => {
+    useAppStore.setState({ claudeSignIn: { in_use: true, saved: null } });
+    // As Linux and Windows say it.
+    serviceMocks.getClaudeCodeUsage.mockRejectedValue(
+      "No plan usage: Claude Code is not signed in with a Claude subscription.",
+    );
+    const el = await render();
+    expect(el.textContent).toContain("usage_left_api_key");
+    expect(el.textContent).not.toContain("usage_left_sign_in");
+    const settings = [...el.querySelectorAll("button")].find((b) => b.textContent === "usage_left_settings");
+    await act(async () => settings?.click());
+    expect(useAppStore.getState().settingsSection).toBe("claude");
+  });
+
+  it("keeps the limits of a plan that is there as well", async () => {
+    useAppStore.setState({ claudeSignIn: { in_use: true, saved: null } });
+    expect((await render()).textContent).not.toContain("usage_left_api_key");
   });
 
   it("shows a short line and a sign-in link when Claude is signed out", async () => {

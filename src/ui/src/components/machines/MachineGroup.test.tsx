@@ -81,6 +81,22 @@ afterEach(() => {
 });
 
 describe("the session list by machine", () => {
+  it("says how long the way to a connected machine takes", async () => {
+    useAppStore.setState({ remoteLatency: {} });
+    await show();
+    expect(header("DESKTOP-7F3K2").textContent).not.toContain("ms");
+    act(() => useAppStore.getState().setRemoteLatency("m1", 24));
+    expect(header("DESKTOP-7F3K2").textContent).toContain("24 ms");
+    act(() => useAppStore.getState().setRemoteLatency("m1", 0));
+    expect(header("DESKTOP-7F3K2").textContent).toContain("<1 ms");
+
+    // What was measured before says nothing about the next connection.
+    act(() => useAppStore.getState().removeActiveRemoteId("m1"));
+    expect(header("DESKTOP-7F3K2").textContent).not.toContain("ms");
+    act(() => useAppStore.getState().addActiveRemoteId("m1"));
+    expect(header("DESKTOP-7F3K2").textContent).not.toContain("ms");
+  });
+
   it("has no groups while no machine is paired", async () => {
     useAppStore.setState({ remoteConnections: [] });
     await show();

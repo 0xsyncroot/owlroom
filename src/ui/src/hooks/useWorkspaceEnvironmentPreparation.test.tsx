@@ -618,6 +618,47 @@ describe("useWorkspaceEnvironmentPreparation", () => {
     });
   });
 
+  it("is ready again after two resolves that ran at the same time", async () => {
+    useAppStore.setState({
+      selectedWorkspaceId: null,
+      workspaces: [makeWorkspace()],
+      workspaceEnvironment: { "ws-1": { status: "ready" } },
+    });
+    const { fire } = await withCapturedProgressListener();
+    await renderHarness();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // As recorded in the app when a second session opened.
+    const steps = [
+      ["a", "started", "env-dotenv"],
+      ["b", "started", "env-dotenv"],
+      ["a", "finished", "env-dotenv"],
+      ["a", "started", "env-direnv"],
+      ["b", "finished", "env-dotenv"],
+      ["b", "started", "env-direnv"],
+      ["a", "finished", "env-direnv"],
+      ["a", "complete", ""],
+      ["b", "finished", "env-direnv"],
+      ["b", "complete", ""],
+    ] as const;
+    for (const [resolve_id, phase, plugin] of steps) {
+      fire({
+        workspace_id: "ws-1",
+        resolve_id,
+        plugin,
+        phase,
+        elapsed_ms: 0,
+        ...(phase === "finished" && { ok: true }),
+      });
+    }
+
+    expect(useAppStore.getState().workspaceEnvironment["ws-1"]).toEqual({
+      status: "ready",
+    });
+  });
+
   it("keeps superseded resolve ids stale after the retry completes", async () => {
     useAppStore.setState({
       selectedWorkspaceId: null,

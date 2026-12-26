@@ -17,6 +17,7 @@ import { useArchiveDeletesBranch } from "../sidebar/useArchiveDeletesBranch";
 import { useWorkspaceSleep } from "../sidebar/useWorkspaceSleep";
 import { archiveWorkspaceRow, restoreWorkspaceRow } from "../sidebar/workspaceActions";
 import { openNewTerminalTab } from "../terminal/terminalTabActions";
+import { mayOpenSessionsIn } from "./mayOpenSessions";
 import {
   closeSessions,
   copyClaudeSessionId,
@@ -67,6 +68,7 @@ export function useSessionMenu(
   );
   const allOpen = useAppStore((s) => isScopeOn(s, { kind: "workspaces", id: workspaceId }));
   const keybindings = useAppStore((s) => s.keybindings);
+  const mayAdd = useAppStore((s) => mayOpenSessionsIn(s, workspaceId));
   const isClaude = useSessionSurface(sessionId) === "terminal";
   const archiveDeletesBranch = useArchiveDeletesBranch(true);
   const { sleep, wake } = useWorkspaceSleep();
@@ -102,7 +104,7 @@ export function useSessionMenu(
       inProject: here && ws.in_project === true,
     },
     {
-      newNested: awake ? () => createNestedSession(workspaceId) : undefined,
+      newNested: awake && mayAdd ? () => createNestedSession(workspaceId) : undefined,
       newWith: awake && here ? newWith : undefined,
       newLead: awake && here && scopesKnown ? () => askForLead({ workspaceId }) : undefined,
       remoteForAll:

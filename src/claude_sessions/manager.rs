@@ -31,6 +31,7 @@ use super::{
 };
 use crate::agent_mcp::bridge::{McpBridgeSession, Sink};
 use crate::agent_mcp::protocol::{BridgePayload, BridgeResponse};
+use crate::claude_sign_in;
 
 /// Terminal size of a session nobody is looking at yet.
 const UNSEEN_SIZE: (u16, u16) = (120, 40);
@@ -122,6 +123,8 @@ pub struct ClaudeSessions {
     pub(super) looks: Arc<Looks>,
     /// Held while a session gets a name that no other has.
     naming: Mutex<()>,
+    /// Held while the choices about sharing are written.
+    keeping_choices: Mutex<()>,
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -151,11 +154,13 @@ impl ClaudeSessions {
             me: me.clone(),
             looks: Arc::default(),
             naming: Mutex::default(),
+            keeping_choices: Mutex::default(),
         })
     }
 
     pub fn set_host(&self, host: Arc<dyn ClaudeHost>) {
         *self.host.write().unwrap_or_else(PoisonError::into_inner) = Some(host);
+        self.restore_choices();
         self.usage_app_began();
     }
 
@@ -168,6 +173,10 @@ impl ClaudeSessions {
 
     pub(super) fn naming(&self) -> MutexGuard<'_, ()> {
         lock(&self.naming)
+    }
+
+    pub(super) fn keeping_choices(&self) -> MutexGuard<'_, ()> {
+        lock(&self.keeping_choices)
     }
 
     pub(super) fn weak(&self) -> Weak<Self> {
@@ -414,6 +423,7 @@ impl ClaudeSessions {
     pub async fn stop_all(&self) {
         let mark = |_: &str, starting: &mut Starting| starting.stopped = true;
         self.stop_where(None, mark, |_, _| true).await;
+        self.keep_choices();
         self.keep_activity().await;
         self.keep_usage().await;
     }
@@ -698,6 +708,8 @@ impl StartTicket {
                 size,
                 asked: begin.asked,
                 expects_hooks: begin.hooks.is_some() && hook::is_in(&begin.command.args),
+                signs_in: begin.command.signs_in,
+                on_saved_key: claude_sign_in::helper::is_in(&begin.command.args),
                 permission_mode: begin.command.permission_mode,
                 last_prompt: begin.last_prompt,
                 first_prompt: begin.first_prompt,

@@ -17,7 +17,7 @@ import {
 } from "../components/sidebar/remoteConnectionActions";
 
 /** Payload of the Rust-side `remote-connection-lost` and
- *  `remote-events-lost` events. */
+ *  `remote-events-lost` events, and part of `remote-latency`. */
 interface RemoteConnectionLostPayload {
   connection_id: string;
 }
@@ -97,7 +97,8 @@ export function scheduleReconnect(
  *   still holds and auto-connect saved servers marked `auto_connect`;
  * - when a connection drops unexpectedly, clear its live state and keep
  *   reconnecting in the background;
- * - when a live connection loses events, resync it.
+ * - when a live connection loses events, resync it;
+ * - keep how long the way to each machine takes.
  */
 export function useRemoteConnectionLifecycle() {
   const { t } = useTranslation("sidebar");
@@ -150,10 +151,15 @@ export function useRemoteConnectionLifecycle() {
         );
       },
     );
+    const unlistenLatency = listen<RemoteConnectionLostPayload & { ms: number }>(
+      "remote-latency",
+      ({ payload }) => useAppStore.getState().setRemoteLatency(payload.connection_id, payload.ms),
+    );
     return () => {
       cancelled = true;
       void unlisten.then((fn) => fn());
       void unlistenLost.then((fn) => fn());
+      void unlistenLatency.then((fn) => fn());
       for (const id of [...pending.keys()]) stopReconnecting(id);
     };
   }, [t]);

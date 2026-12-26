@@ -26,6 +26,10 @@ export interface ClaudeWaiting {
   since_ms: number;
   /** Claude asks this before it takes messages. */
   at_start?: boolean;
+  /** What was wrong with the API key saved in Owlroom, when that is why the
+   *  turn failed: its address refuses it, or it is not there any more for
+   *  the address this session talks to. */
+  key?: "refused" | "gone";
 }
 
 export interface ClaudeLastSend {
@@ -166,6 +170,8 @@ export type ClaudeSessionEnd =
   /** The machine that runs the session has a version without it. */
   | { kind: "old-peer" }
   | { kind: "missing-cli" }
+  /** Nobody is signed in to Claude where the session runs. */
+  | { kind: "signed-out"; isRemote: boolean }
   /** The session belongs to another agent, so it shows the chat. */
   | { kind: "other-agent" }
   | { kind: "error"; message: string };

@@ -5,6 +5,7 @@ import type { ChatSession } from "../../types/chat";
 import { NotSentSign } from "../claude-session/NotSentSign";
 import { SessionShareSign } from "../claude-session/SessionShareSign";
 import { LevelsAbove } from "../machines/levels";
+import { mayOpenSessionsIn } from "../sessions/mayOpenSessions";
 import { closeSessions, createNestedSession, openSession, renameSession } from "../sessions/sessionActions";
 import { sessionTitle } from "../sessions/sessionGroup";
 import { useSessionName } from "../sessions/sessionName";
@@ -42,7 +43,8 @@ export const SessionRow = memo(function SessionRow({
     (s) => s.rowMenu?.kind === "session" && s.rowMenu.place === "sidebar" && s.rowMenu.sessionId === id,
   );
   const canAdd = useAppStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.sleeping !== true,
+    (s) =>
+      s.workspaces.find((w) => w.id === workspaceId)?.sleeping !== true && mayOpenSessionsIn(s, workspaceId),
   );
   const { setRenamingSession } = useAppStore.getState();
   const own = sessionTitle(session);

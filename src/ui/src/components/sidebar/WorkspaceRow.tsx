@@ -7,6 +7,7 @@ import { isMacHotkeyPlatform } from "../../hotkeys/platform";
 import { useAppStore, type AppState } from "../../stores/useAppStore";
 import { NotSentSign } from "../claude-session/NotSentSign";
 import { SessionShareSign } from "../claude-session/SessionShareSign";
+import { mayOpenSessions } from "../sessions/mayOpenSessions";
 import { closeSessions, createNestedSession, openSession, renameSession } from "../sessions/sessionActions";
 import { folderName, groupSessions, sessionNameOrNull } from "../sessions/sessionGroup";
 import { useSessionName } from "../sessions/sessionName";
@@ -86,6 +87,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   const { t } = useTranslation("sidebar");
   const below = useContext(LevelsAbove);
   const ws = useAppStore((s) => s.workspaces.find((w) => w.id === workspaceId));
+  const mayAdd = useAppStore((s) => mayOpenSessions(s, ws?.remote_connection_id));
   const sessions = useAppStore((s) => s.sessionsByWorkspace[workspaceId]);
   const { main, nested } = useMemo(() => groupSessions(sessions), [sessions]);
   const selectedSession = useAppStore((s) => s.selectedSessionIdByWorkspaceId[workspaceId]);
@@ -310,7 +312,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             menu={menu}
             addLabel={t("session_new_nested")}
             onAdd={
-              archived || ws.sleeping ? undefined : () => void createNestedSession(workspaceId)
+              archived || ws.sleeping || !mayAdd ? undefined : () => void createNestedSession(workspaceId)
             }
           />
         </div>

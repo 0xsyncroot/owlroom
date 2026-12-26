@@ -63,6 +63,57 @@ describe("useClaudeSessionSync", () => {
     vi.unstubAllGlobals();
   });
 
+  it("starts what waited once the sign-in here is done, and only then", async () => {
+    const ends = {
+      s1: { kind: "signed-out", isRemote: false },
+      s2: { kind: "signed-out", isRemote: true },
+    } as const;
+    const done = (success: boolean) =>
+      act(async () => host.emit["auth://login-complete"]({ payload: { success } }));
+    const waiting = () => Object.keys(useAppStore.getState().claudeSessionEnds);
+    useAppStore.setState({ claudeSessionEnds: ends, claudeLogin: null });
+    await mount();
+
+    // Of an extra account.
+    await done(true);
+    expect(waiting()).toEqual(["s1", "s2"]);
+
+    useAppStore.setState({ claudeLogin: { manualUrl: null } });
+    await done(false);
+    expect(waiting()).toEqual(["s1", "s2"]);
+    expect(useAppStore.getState().claudeLogin).toBeNull();
+
+    useAppStore.setState({ claudeLogin: { manualUrl: null } });
+    await done(true);
+    expect(waiting()).toEqual(["s2"]);
+    expect(useAppStore.getState().claudeLogin).toBeNull();
+  });
+
+  it("starts what waited once a saved key is in use", async () => {
+    const saved = { last4: "9Kd2", base_url: null, host: "api.anthropic.com", check: "accepted" };
+    useAppStore.setState({ claudeSessionEnds: { s1: { kind: "signed-out", isRemote: false } } });
+    await mount();
+    const changed = (in_use: boolean) =>
+      act(async () => host.emit["claude-sign-in-changed"]({ payload: { in_use, saved } }));
+    await changed(false);
+    expect(useAppStore.getState().claudeSessionEnds.s1).toBeDefined();
+    await changed(true);
+    expect(useAppStore.getState().claudeSessionEnds.s1).toBeUndefined();
+  });
+
+  it("keeps the address of the sign-in page for whoever comes back to it", async () => {
+    const says = (line: string) =>
+      act(async () => host.emit["auth://login-progress"]({ payload: { stream: "stdout", line } }));
+    useAppStore.setState({ claudeLogin: null });
+    await mount();
+    await says("visit: https://claude.ai/oauth/of-an-extra-account");
+    expect(useAppStore.getState().claudeLogin).toBeNull();
+    useAppStore.setState({ claudeLogin: { manualUrl: null } });
+    await says("Opening the browser");
+    await says("visit: https://claude.ai/oauth/x");
+    expect(useAppStore.getState().claudeLogin).toEqual({ manualUrl: "https://claude.ai/oauth/x" });
+  });
+
   it("shows on the tab what Claude does and that it needs someone", async () => {
     await mount();
     await change({ state: "running" });

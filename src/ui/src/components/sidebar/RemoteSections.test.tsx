@@ -16,6 +16,7 @@ interface RemoteSectionsStore {
   removeActiveRemoteId: ReturnType<typeof vi.fn>;
   removeRemoteConnection: ReturnType<typeof vi.fn>;
   reconnectingRemoteIds: string[];
+  remoteLatency: Record<string, number>;
   openModal: ReturnType<typeof vi.fn>;
   addToast: ReturnType<typeof vi.fn>;
   repositories: unknown[];
@@ -65,6 +66,7 @@ const store = vi.hoisted(
     removeActiveRemoteId: vi.fn(),
     removeRemoteConnection: vi.fn(),
     reconnectingRemoteIds: [],
+    remoteLatency: {},
     openModal: vi.fn(),
     addToast: vi.fn(),
     repositories: [],

@@ -405,6 +405,7 @@ pub(crate) mod tests {
             typing: Vec::new(),
             last_send: None,
             waiting: waiting.map(|reason| Waiting {
+                key: None,
                 reason,
                 detail: None,
                 since_ms: 7,

@@ -308,6 +308,15 @@ pub fn fingerprint_matches_any(prefix: &str, saved: &[String]) -> bool {
 /// unexpectedly (not on an explicit disconnect).
 pub const REMOTE_CONNECTION_LOST_EVENT: &str = "remote-connection-lost";
 
+/// Event emitted on the local bus each time the way to a machine and back is
+/// measured.
+pub const REMOTE_LATENCY_EVENT: &str = "remote-latency";
+
+fn latency_payload(connection_id: &str, way: std::time::Duration) -> serde_json::Value {
+    let ms = (way.as_secs_f64() * 1000.0).round() as u64;
+    json!({ "connection_id": connection_id, "ms": ms })
+}
+
 /// Re-emit a remote server's events on the local Tauri bus until the
 /// connection closes, then tell the frontend and drop the dead entry.
 ///
@@ -324,8 +333,17 @@ async fn forward_remote_events(
     mut event_rx: broadcast::Receiver<owlroom::transport::ServerEvent>,
     mut closed_rx: tokio::sync::watch::Receiver<bool>,
 ) {
+    let mut latency = transport.latency();
+    // It was measured before there was somebody to tell.
+    latency.mark_changed();
     loop {
         tokio::select! {
+            Ok(()) = latency.changed() => {
+                let last = *latency.borrow_and_update();
+                if let Some(way) = last {
+                    let _ = app.emit(REMOTE_LATENCY_EVENT, latency_payload(&connection_id, way));
+                }
+            }
             received = event_rx.recv() => match received {
                 Ok(event) if event.event == owlroom::transport::EVENTS_DROPPED_EVENT => {
                     notify_events_lost(&app, &connection_id);
@@ -457,6 +475,13 @@ mod tests {
 
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_window_gets_whole_milliseconds() {
+        let way = std::time::Duration::from_micros(23_600);
+        let told = json!({ "connection_id": "m1", "ms": 24 });
+        assert_eq!(latency_payload("m1", way), told);
+    }
 
     #[test]
     fn empty_advertised_fingerprint_never_counts_as_paired() {

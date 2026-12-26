@@ -12,6 +12,7 @@ pub mod chat;
 pub mod claude_accounts;
 pub mod claude_flags;
 pub mod claude_session;
+pub mod claude_sign_in;
 pub mod claude_team;
 pub mod cli;
 pub mod community;

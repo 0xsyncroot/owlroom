@@ -16,9 +16,12 @@ use owlroom::env_provider::types::EnvMap;
 use owlroom::model::Person;
 use owlroom::plugin_runtime::PluginRegistry;
 use owlroom::transport::MAX_REQUEST_BYTES;
+use owlroom::transport::flow::Flow;
 use owlroom::transport::heard::{Heard, Listening};
+use owlroom::transport::parts;
 use tokio::net::TcpStream;
 use tokio::sync::{RwLock, broadcast, mpsc, oneshot};
+use tokio::time::Instant;
 use tokio_rustls::server::TlsStream;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
@@ -27,7 +30,8 @@ use tokio_tungstenite::tungstenite::{Message, Utf8Bytes};
 use crate::auth::ServerConfig;
 use crate::auth::{pairing_of, viewer};
 use crate::connection::{
-    Lanes, Opened, PtyGate, forward_claude_output, is_claude_method, too_much_attached,
+    Lanes, Opened, PtyGate, forward_claude_output, gives_a_file, is_claude_method,
+    too_much_attached,
 };
 use crate::handler;
 use crate::host::RpcHost;
@@ -208,9 +212,25 @@ pub(crate) async fn send_message(writer: &Writer, value: &serde_json::Value) {
     send_text(writer, text.into()).await;
 }
 
+/// A send that takes this long holds up all others to the same client.
+const SLOW_SEND: std::time::Duration = std::time::Duration::from_millis(500);
+
 pub(crate) async fn send_text(writer: &Writer, text: Utf8Bytes) {
+    let (asked, bytes) = (Instant::now(), text.len());
     let mut w = writer.lock().await;
+    let waited = asked.elapsed();
     let _ = w.send(Message::Text(text)).await;
+    drop(w);
+    let all = asked.elapsed();
+    if all >= SLOW_SEND {
+        tracing::info!(
+            target: "owlroom::latency",
+            bytes,
+            waited_ms = waited.as_millis() as u64,
+            sent_ms = (all - waited).as_millis() as u64,
+            "slow send"
+        );
+    }
 }
 
 async fn close_socket(writer: &Writer) {
@@ -292,6 +312,7 @@ pub async fn handle_connection(
 struct Established {
     read: Reader,
     writer: Arc<Writer>,
+    flow: Arc<Flow>,
     heard: Heard,
     /// The session token this connection authenticated as (or was issued),
     /// so `revoke_session` knows what to forget.
@@ -321,7 +342,7 @@ async fn establish(
     };
     let known = Known::default();
     let tls_stream = Guarded::new(tls_stream, known.clone());
-    // A client sends each request as one frame.
+    // A client sends each request as one frame, or in parts that are smaller.
     let limits = WebSocketConfig::default()
         .max_message_size(Some(MAX_REQUEST_BYTES))
         .max_frame_size(Some(MAX_REQUEST_BYTES));
@@ -339,6 +360,7 @@ async fn establish(
 
     let (write, mut read) = ws_stream.split();
     let writer = Arc::new(tokio::sync::Mutex::new(write));
+    let flow = Arc::new(Flow::default());
 
     let mut auth_attempts = 0;
     while auth_attempts < MAX_AUTH_ATTEMPTS {
@@ -388,6 +410,9 @@ async fn establish(
         let given = |key: &str| params.get(key).and_then(|value| value.as_str());
         let (given_name, given_role) = (given("client_name"), given("client_role"));
         let given_emoji = given("client_emoji");
+        if params[parts::KEY] == true {
+            flow.set_takes_parts();
+        }
 
         // Try session token first, then pairing token.
         if let Some(session_token) = params.get("session_token").and_then(|t| t.as_str()) {
@@ -401,13 +426,14 @@ async fn establish(
 
                 let resp = serde_json::json!({
                     "id": id,
-                    "result": {"server_name": server_name}
+                    "result": {"server_name": server_name, (parts::KEY): true}
                 });
                 known.set();
                 send_message(&writer, &resp).await;
                 return Some(Established {
                     read,
                     writer,
+                    flow,
                     heard,
                     session_token: session_token.to_string(),
                     viewer: viewer(session_token, &who),
@@ -432,7 +458,8 @@ async fn establish(
                     "id": id,
                     "result": {
                         "session_token": session_token,
-                        "server_name": server_name
+                        "server_name": server_name,
+                        (parts::KEY): true
                     }
                 });
                 known.set();
@@ -440,6 +467,7 @@ async fn establish(
                 return Some(Established {
                     read,
                     writer,
+                    flow,
                     heard,
                     viewer: viewer(&session_token, &who),
                     session_token,
@@ -485,6 +513,7 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
     let Established {
         read,
         writer,
+        flow,
         heard,
         session_token,
         viewer,
@@ -517,12 +546,12 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
     // What this person sent must not be typed once the connection is over.
     let viewer = host.viewer_joined(viewer.while_connected(Arc::clone(&ended)));
     let rooms = Rooms::default();
-    let mut requests = liveness::listen(read);
+    let mut requests = liveness::listen(read, Arc::clone(&flow));
     // The client itself ends its pairing and still gets the answer.
     let leaving = AtomicBool::new(false);
     let serving = async {
         loop {
-            let text = tokio::select! {
+            let (text, came) = tokio::select! {
                 Some((id, result)) = spawns.recv() => {
                     let held = ptys.spawned(pty_id_of(&result));
                     send_message(&writer, &handler::rpc_envelope_with_data(id, result)).await;
@@ -532,7 +561,7 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                     continue;
                 }
                 text = requests.recv() => match text {
-                    Some(text) => text,
+                    Some(request) => request,
                     None => break,
                 },
                 event = events.recv() => {
@@ -681,9 +710,14 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                 continue;
             }
             let mut turn = lanes.enter(&method, &params);
+            let message = (method == "send_chat_message").then(|| {
+                let session = owlroom::rpc::chat_session_id(&params).map(str::to_string);
+                (id.as_u64(), session)
+            });
             let call = Call {
                 host,
                 writer: Arc::clone(&writer),
+                flow: Arc::clone(&flow),
                 viewer: viewer.clone(),
                 claude_out: claude_out.clone(),
                 opened: opened.clone(),
@@ -691,10 +725,30 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
             };
             tokio::spawn(async move {
                 turn.wait().await;
+                let lane = came.elapsed();
                 // Nobody waits for it any more, or may ask for it.
                 if !call.ended.load(Ordering::SeqCst) {
+                    let place = Arc::new(place);
+                    let kept = gives_a_file(&method).then(|| Arc::clone(&place));
+                    let (writer, flow) = (Arc::clone(&call.writer), Arc::clone(&call.flow));
                     // A message may have to wait for long, in a line of its own.
-                    until_in_line((place, turn), call.run(id, &method, params)).await;
+                    let run = until_in_line((place, turn), call.run(id, &method, params));
+                    if let Some(file) = run.await {
+                        // The next in its lane doesn't wait for this.
+                        let _ = flow.send(&writer, file).await;
+                    }
+                    drop(kept);
+                }
+                if let Some((request, session)) = message {
+                    tracing::info!(
+                        target: "owlroom::latency",
+                        peer = %addr,
+                        request,
+                        chat_session_id = session.as_deref(),
+                        lane_ms = lane.as_millis() as u64,
+                        answered_ms = came.elapsed().as_millis() as u64,
+                        "message from another machine"
+                    );
                 }
             });
         }
@@ -722,7 +776,7 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
             tracing::info!(target: "owlroom::ws", peer = %addr, "session revoked; closing connection");
             true
         }
-        () = liveness::gone(&heard, liveness, &writer) => {
+        () = liveness::gone(&heard, liveness, &writer, &flow) => {
             tracing::info!(target: "owlroom::ws", peer = %addr, "client is silent; closing connection");
             false
         }
@@ -732,6 +786,7 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
     // First of all: calls that wait for their turn no longer run, and an open
     // that finishes later sees it and leaves.
     ended.store(true, Ordering::SeqCst);
+    flow.end();
     drop(requests);
     forwarding.abort();
     host.viewer_left(&viewer.id).await;
@@ -775,6 +830,7 @@ async fn close_pty(host: &dyn RpcHost, pty_id: Option<u64>) {
 struct Call {
     host: Arc<dyn RpcHost>,
     writer: Arc<Writer>,
+    flow: Arc<Flow>,
     viewer: Viewer,
     claude_out: OutSink,
     opened: mpsc::UnboundedSender<Opened>,
@@ -782,7 +838,13 @@ struct Call {
 }
 
 impl Call {
-    async fn run(self, id: serde_json::Value, method: &str, params: serde_json::Value) {
+    /// Returns an answer that has to go in parts, and sends any other.
+    async fn run(
+        self,
+        id: serde_json::Value,
+        method: &str,
+        params: serde_json::Value,
+    ) -> Option<Utf8Bytes> {
         let host = &self.host;
         let mut opened = None;
         let result = if matches!(method, "open_claude_session" | "open_claude_chat") {
@@ -791,7 +853,7 @@ impl Call {
             let result = host.claude_call(method, params, viewer, out).await;
             if self.ended.load(Ordering::SeqCst) {
                 host.viewer_left(&self.viewer.id).await;
-                return;
+                return None;
             }
             opened = result
                 .as_ref()
@@ -804,10 +866,15 @@ impl Call {
         } else {
             host.dispatch_as(method, params, self.viewer.clone()).await
         };
-        send_message(&self.writer, &handler::rpc_envelope_with_data(id, result)).await;
+        let answer = handler::rpc_envelope_with_data(id, result).to_string();
+        if gives_a_file(method) && self.flow.is_for(&answer) {
+            return Some(answer.into());
+        }
+        send_text(&self.writer, answer.into()).await;
         // After the answer, which names the terminal.
         if let Some(opened) = opened {
             let _ = self.opened.send(opened);
         }
+        None
     }
 }

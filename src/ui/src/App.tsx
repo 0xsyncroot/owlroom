@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { useAppStore } from "./stores/useAppStore";
 import { findPendingPlaceholderForCreatedWorkspace } from "./stores/slices/workspacesSlice";
-import { loadInitialData, getAppSetting, setAppSetting, getHostEnvFlags, listDiscoveredServers, getLocalServerStatus, detectInstalledApps, listSystemFonts, listAppSettingsWithPrefix, listAgentBackends, autoDetectAgentBackends, bootOk, reportBootStage, getClaudeAuthStatus, SCHEDULED_TASKS_CHANGED_EVENT } from "./services/tauri";
+import { loadInitialData, getAppSetting, setAppSetting, getHostEnvFlags, listDiscoveredServers, detectInstalledApps, listSystemFonts, listAppSettingsWithPrefix, listAgentBackends, autoDetectAgentBackends, bootOk, reportBootStage, getClaudeAuthStatus, SCHEDULED_TASKS_CHANGED_EVENT } from "./services/tauri";
 import { applyTheme, applyUserFonts, loadAllThemes, findTheme, cacheThemePreference, getThemeDataAttr } from "./utils/theme";
 import { DEFAULT_THEME_ID, DEFAULT_LIGHT_THEME_ID } from "./styles/themes";
 import type { ThemeDefinition } from "./types/theme";
@@ -35,6 +35,7 @@ import { findLeafByPtyId } from "./stores/terminalPaneTree";
 import { handlePtyExit } from "./components/terminal/ptyExit";
 import { useClaudeSessionSync } from "./components/claude-session/useClaudeSessionSync";
 import { useCoworkSync } from "./components/human-team/useCoworkSync";
+import { useLocalServerSync } from "./components/sidebar/useLocalServerSync";
 import { useNoticeClicks } from "./components/sessions/useNoticeClicks";
 import type { CommandEvent } from "./types";
 import { claudeViewSetting } from "./components/claude-chat/sessionView";
@@ -64,8 +65,6 @@ function App() {
     (s) => s.hydrateWorkspaceScmLinks,
   );
   const setDiscoveredServers = useAppStore((s) => s.setDiscoveredServers);
-  const setLocalServerRunning = useAppStore((s) => s.setLocalServerRunning);
-  const setLocalServerConnectionString = useAppStore((s) => s.setLocalServerConnectionString);
   const setCurrentThemeId = useAppStore((s) => s.setCurrentThemeId);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const setThemeDark = useAppStore((s) => s.setThemeDark);
@@ -138,6 +137,7 @@ function App() {
   useRemoteConnectionLifecycle();
   useClaudeSessionSync();
   useCoworkSync();
+  useLocalServerSync();
   useNoticeClicks();
   useCiAutoFixSession();
 
@@ -361,13 +361,6 @@ function App() {
     };
     refreshDiscoveredServers();
     const discoveredServersPollId = window.setInterval(refreshDiscoveredServers, 5000);
-
-    getLocalServerStatus()
-      .then((info) => {
-        setLocalServerRunning(info.running);
-        setLocalServerConnectionString(info.connection_string);
-      })
-      .catch((err) => console.error("Failed to load local server status:", err));
 
     detectInstalledApps()
       .then(setDetectedApps)
@@ -990,7 +983,7 @@ function App() {
       unlistenMissingWorktree.then((fn) => fn());
       unlistenScheduledTasks.then((fn) => fn());
     };
-  }, [setWorktreeBaseDir, setDefaultTerminalAppId, setWorkspaceAppsMenuShown, setTerminalFontSize, setLastMessages, setDiscoveredServers, setLocalServerRunning, setLocalServerConnectionString, setCurrentThemeId, setThemeMode, setThemeDark, setThemeLight, setUiFontSize, setFontFamilySans, setFontFamilyMono, setSystemFonts, setDetectedApps, setOwlroomMcpEnabled, setProjectViewIssuesPrsEnabled, setClaudeDefaultView, setOwlroomTerminalEnabled, setShowSidebarRunningCommands, setToolDisplayMode, setExtendedToolCallOutput, setRichBlocksEnabled, setFactorySubagentNotifications, setAlternativeBackendsAvailable, setAlternativeBackendsEnabled, setCodexEnabled, setAntigravityEnabled, setAgentBackends, setDefaultAgentBackendId, setClaudeAuthMethod, setEditorGitGutterBase, setEditorMinimapEnabled, setRevealActiveFileInTree, setEditorWordWrap, setEditorLineNumbersEnabled, setEditorFontZoom, setDisable1mContext, setAppVersion, setVoiceToggleHotkey, setVoiceHoldHotkey, setKeybindings, setManualWorkspaceOrderByRepo, hydrateWorkspaceScmLinks]);
+  }, [setWorktreeBaseDir, setDefaultTerminalAppId, setWorkspaceAppsMenuShown, setTerminalFontSize, setLastMessages, setDiscoveredServers, setCurrentThemeId, setThemeMode, setThemeDark, setThemeLight, setUiFontSize, setFontFamilySans, setFontFamilyMono, setSystemFonts, setDetectedApps, setOwlroomMcpEnabled, setProjectViewIssuesPrsEnabled, setClaudeDefaultView, setOwlroomTerminalEnabled, setShowSidebarRunningCommands, setToolDisplayMode, setExtendedToolCallOutput, setRichBlocksEnabled, setFactorySubagentNotifications, setAlternativeBackendsAvailable, setAlternativeBackendsEnabled, setCodexEnabled, setAntigravityEnabled, setAgentBackends, setDefaultAgentBackendId, setClaudeAuthMethod, setEditorGitGutterBase, setEditorMinimapEnabled, setRevealActiveFileInTree, setEditorWordWrap, setEditorLineNumbersEnabled, setEditorFontZoom, setDisable1mContext, setAppVersion, setVoiceToggleHotkey, setVoiceHoldHotkey, setKeybindings, setManualWorkspaceOrderByRepo, hydrateWorkspaceScmLinks]);
 
   // Listen for OS light/dark changes and switch theme when mode is "system".
   useEffect(() => {

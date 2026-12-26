@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use owlroom::transport::ws::WebSocketTransport;
@@ -10,6 +11,8 @@ use owlroom::transport::{ServerEvent, Transport};
 use owlroom_server::host::RpcHost;
 use owlroom_server::{Liveness, ServerHandle, ServerOptions};
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::broadcast;
 
 pub struct Server {
@@ -142,4 +145,59 @@ pub async fn until(what: &str, ready: impl Fn() -> bool) {
     };
     let waited = tokio::time::timeout(Duration::from_secs(10), wait).await;
     waited.unwrap_or_else(|_| panic!("never: {what}"));
+}
+
+/// A way to the server on `port` that loses everything while `lost`, and takes
+/// `pause` milliseconds for each 16 KB.
+pub async fn network_with(port: u16, lost: Arc<AtomicBool>, pause: Arc<AtomicU64>) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let own = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((near, _)) = listener.accept().await {
+            let far = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+            let ((near_in, near_out), (far_in, far_out)) = (near.into_split(), far.into_split());
+            tokio::spawn(pass(near_in, far_out, lost.clone(), pause.clone()));
+            tokio::spawn(pass(far_in, near_out, lost.clone(), pause.clone()));
+        }
+    });
+    own
+}
+
+async fn pass(
+    mut from: tokio::net::tcp::OwnedReadHalf,
+    mut to: tokio::net::tcp::OwnedWriteHalf,
+    lost: Arc<AtomicBool>,
+    pause: Arc<AtomicU64>,
+) {
+    let mut bytes = vec![0; 16 * 1024];
+    while let Ok(n @ 1..) = from.read(&mut bytes).await {
+        while lost.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(pause.load(Ordering::SeqCst))).await;
+        if to.write_all(&bytes[..n]).await.is_err() {
+            return;
+        }
+    }
+}
+
+/// A connection without what this version of the client does on its own.
+pub async fn plain_socket(
+    server: &Server,
+) -> tokio_tungstenite::WebSocketStream<tokio_rustls::client::TlsStream<TcpStream>> {
+    let cert = server.config_path.with_file_name("cert.pem");
+    let cert = std::fs::read(cert).unwrap();
+    let mut known = rustls::RootCertStore::empty();
+    for cert in rustls_pemfile::certs(&mut &cert[..]) {
+        known.add(cert.unwrap()).unwrap();
+    }
+    let config = rustls::ClientConfig::builder()
+        .with_root_certificates(known)
+        .with_no_client_auth();
+    let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
+    let stream = TcpStream::connect(("127.0.0.1", server.handle.port)).await;
+    let name = "localhost".try_into().unwrap();
+    let stream = connector.connect(name, stream.unwrap()).await.unwrap();
+    let socket = tokio_tungstenite::client_async("wss://localhost", stream).await;
+    socket.unwrap().0
 }

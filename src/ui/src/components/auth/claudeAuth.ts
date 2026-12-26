@@ -30,7 +30,15 @@ type AuthLoginComplete = { success: boolean; error: string | null };
 
 const AUTH_URL_PATTERN = /https?:\/\/[^\s]+/;
 
+/** The sign-in page, in a line that `claude auth login` prints. */
+export const authUrlIn = (line: string): string | null => line.match(AUTH_URL_PATTERN)?.[0] ?? null;
+
+/** What the backend says when a person stopped a sign-in. */
+export const LOGIN_CANCELLED = "Sign-in cancelled.";
+
 export const AUTH_SETTINGS_FOCUS = "claude-auth";
+/** Opens the form for the API key on the Claude page. */
+export const API_KEY_SETTINGS_FOCUS = "claude-api-key";
 
 const AUTH_ERROR_PATTERNS = [
   "api error: 401",
@@ -125,6 +133,25 @@ export function cleanClaudeAuthError(error: string): string {
   return cleaned;
 }
 
+/** Part of `NO_PLAN_LOGIN` in `src/usage/anthropic_oauth.rs`. */
+const NO_PLAN_LOGIN = "Claude Code is not signed in with a Claude subscription";
+
+/** Whether Claude Code has no plan to show, for want of a sign-in to one.
+ *  `error` is from reading the plan. */
+export function isSignedOutError(error: string): boolean {
+  return (
+    error.includes("ENV_AUTH:") || error.includes(NO_PLAN_LOGIN) || isClaudeAuthError(error)
+  );
+}
+
+/** Why a sign-in did not finish. All that is known of one that Claude Code
+ *  itself gave up is its exit code, which helps nobody. */
+export function loginErrorText(error: string): string {
+  return error.startsWith("`claude auth login` exited")
+    ? i18n.t("settings:auth_login_failed")
+    : cleanClaudeAuthError(error);
+}
+
 export function useClaudeAuthRecovery() {
   const claudeAuthFailureMessageId = useAppStore(
     (s) => s.claudeAuthFailure?.messageId ?? null,
@@ -196,7 +223,9 @@ export function useClaudeAuthRecovery() {
  * Drive `claude auth login`. `accountId` signs in one of Owlroom's extra
  * Claude accounts instead of the system login. The login events are global,
  * so a controller only reacts to them while its own sign-in is in flight;
- * otherwise every mounted controller would report another's result.
+ * otherwise every mounted controller would report another's result. The
+ * system login is the same one everywhere: every controller takes part in it
+ * while `claudeLogin` says that it goes on, whoever started it.
  */
 export function useClaudeAuthLogin({
   onSuccess,
@@ -206,10 +235,32 @@ export function useClaudeAuthLogin({
   accountId?: string | null;
 } = {}) {
   const onSuccessRef = useRef(onSuccess);
-  const loginInFlightRef = useRef(false);
-  const [authState, setAuthState] = useState<ClaudeAuthLoginState>({
-    status: "idle",
+  const [authState, setAuthState] = useState<ClaudeAuthLoginState>(() => {
+    const login = accountId === null ? useAppStore.getState().claudeLogin : null;
+    return login ? { status: "running", manualUrl: login.manualUrl } : { status: "idle" };
   });
+  const loginInFlightRef = useRef(authState.status === "running");
+  const login = useAppStore((s) => (accountId === null ? s.claudeLogin : null));
+
+  useEffect(() => {
+    if (!login) return;
+    loginInFlightRef.current = true;
+    setAuthState((current) =>
+      current.status === "running" && current.manualUrl !== null
+        ? current
+        : { status: "running", manualUrl: login.manualUrl },
+    );
+  }, [login]);
+
+  // One begun in another place never started: nothing will tell of its end.
+  const refused = useAppStore((s) => (accountId === null ? s.claudeLoginsRefused : 0));
+  const refusedBefore = useRef(refused);
+  useEffect(() => {
+    if (refused === refusedBefore.current) return;
+    refusedBefore.current = refused;
+    loginInFlightRef.current = false;
+    setAuthState((current) => (current.status === "running" ? { status: "idle" } : current));
+  }, [refused]);
 
   useEffect(() => {
     onSuccessRef.current = onSuccess;
@@ -221,14 +272,13 @@ export function useClaudeAuthLogin({
 
     listen<AuthLoginProgress>("auth://login-progress", (event) => {
       if (!loginInFlightRef.current) return;
-      const { line } = event.payload;
-      const match = line.match(AUTH_URL_PATTERN);
-      if (!match) return;
+      const manualUrl = authUrlIn(event.payload.line);
+      if (!manualUrl) return;
       setAuthState((current) => {
         if (current.status !== "running" || current.manualUrl !== null) {
           return current;
         }
-        return { status: "running", manualUrl: match[0] };
+        return { status: "running", manualUrl };
       });
     })
       .then((fn) => {
@@ -282,11 +332,16 @@ export function useClaudeAuthLogin({
   const startAuthLogin = useCallback(async () => {
     loginInFlightRef.current = true;
     setAuthState({ status: "running", manualUrl: null });
+    // One that goes on already keeps its place: this one is refused then.
+    const { claudeLogin, setClaudeLogin, refuseClaudeLogin } = useAppStore.getState();
+    const isFirst = accountId === null && !claudeLogin;
+    if (isFirst) setClaudeLogin({ manualUrl: null });
     try {
       await claudeAuthLogin(accountId);
     } catch (e) {
       loginInFlightRef.current = false;
       setAuthState({ status: "error", error: String(e) });
+      if (isFirst) refuseClaudeLogin();
     }
   }, [accountId]);
 

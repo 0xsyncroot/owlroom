@@ -16,7 +16,7 @@ use super::input::InputTracker;
 use super::input_box::InputBox;
 use super::mode;
 use super::question;
-use super::reader::FLUSH_INTERVAL;
+use super::reader::{ECHO_WINDOW, FLUSH_INTERVAL, STREAM_INTERVAL};
 use super::retry::Retry;
 use super::screen::{Modes, Piece, Scanner, title_of, title_says_working};
 use super::scrollback::{SCROLLBACK_BYTES, Scrollback};
@@ -35,12 +35,9 @@ const ANSWER_TAKEN: Duration = Duration::from_millis(1500);
 /// Output this recent means the session is working, when its title does not
 /// say.
 const RUNNING_WINDOW: Duration = Duration::from_millis(1500);
-/// Output this soon after a key is its echo.
-const ECHO_WINDOW: Duration = Duration::from_millis(300);
 /// Output this soon after a resize is the redraw it caused.
 const REDRAW_WINDOW: Duration = Duration::from_millis(1000);
-/// Batches of output that is no echo, shown and not shown.
-const STREAM_INTERVAL: Duration = Duration::from_millis(16);
+/// Batches of output that nobody sees.
 const UNSEEN_INTERVAL: Duration = Duration::from_millis(50);
 const TYPING_WINDOW: Duration = Duration::from_secs(3);
 /// How often to look at viewers that fell behind.
@@ -104,6 +101,8 @@ struct Session {
     /// Claude's hooks reach us, so `waiting` can be relied on.
     hooked: bool,
     expects_hooks: bool,
+    signs_in: bool,
+    on_saved_key: bool,
     since_ms: u64,
     started: Moment,
     permission_mode: PermissionMode,
@@ -159,6 +158,10 @@ pub struct Started {
     pub asked: Option<(String, Viewer)>,
     /// It has our hooks, so its first note is to be expected.
     pub expects_hooks: bool,
+    /// See [`super::NativeCommand::signs_in`].
+    pub signs_in: bool,
+    /// It signs in with the API key that Owlroom keeps.
+    pub on_saved_key: bool,
     pub permission_mode: PermissionMode,
     pub last_prompt: Option<LastPrompt>,
     pub first_prompt: Option<LastPrompt>,
@@ -362,6 +365,7 @@ impl Session {
             detail,
             since_ms: now.ms,
             at_start: false,
+            key: None,
         });
         self.since_ms = now.ms;
         self.settle(now);
@@ -388,6 +392,7 @@ impl Session {
             detail: Some(title),
             since_ms: now.ms,
             at_start: true,
+            key: None,
         });
         self.since_ms = now.ms;
         self.settle(now);
@@ -414,7 +419,15 @@ impl Session {
                 self.gist = event.gist.clone();
                 self.wait_for(Some(WaitReason::Done), None, now)
             }
-            "StopFailure" => self.wait_for(Some(WaitReason::Failed), None, now),
+            "StopFailure" => {
+                let before = self.waiting.as_ref().and_then(|w| w.key);
+                let key = event.key.filter(|_| self.on_saved_key);
+                let changed = self.wait_for(Some(WaitReason::Failed), None, now);
+                if let Some(waiting) = &mut self.waiting {
+                    waiting.key = key;
+                }
+                changed || key != before
+            }
             "Interrupt" | "SessionEnd" => self.wait_for(None, None, now),
             // A prompt queued behind an open question does not answer it.
             "UserPromptSubmit" => {
@@ -516,6 +529,8 @@ impl Hub {
                 start: Start::default(),
                 hooked: false,
                 expects_hooks: started.expects_hooks,
+                signs_in: started.signs_in,
+                on_saved_key: started.on_saved_key,
                 since_ms: now.ms,
                 started: now,
                 permission_mode: started.permission_mode,
@@ -1088,7 +1103,8 @@ impl Hub {
         let state = self.lock();
         let session = state.sessions.get(id);
         session.is_some_and(|s| {
-            let is_drawn = s.start.had_box || now.at >= s.started.at + BOX_WAIT;
+            let is_late = now.at >= s.started.at + BOX_WAIT;
+            let is_drawn = s.start.had_box || is_late && !s.signs_in;
             is_drawn
                 && s.modes.is_on(BRACKETED_PASTE)
                 && (s.hooked || !s.expects_hooks || s.hooks_overdue(now))
@@ -1159,10 +1175,19 @@ impl Hub {
         self.lock().sessions.get_mut(id).unwrap().start_is_over();
     }
 
-    /// Whether this run has shown its input box before.
-    pub(super) fn had_box(&self, id: &str) -> bool {
+    /// Whether this run has an input box that we recognise, on the screen or
+    /// behind something else.
+    pub(super) fn has_box(&self, id: &str) -> bool {
         let state = self.lock();
-        state.sessions.get(id).is_some_and(|s| s.start.had_box)
+        let session = state.sessions.get(id);
+        session.is_some_and(|s| s.start.had_box || s.signs_in)
+    }
+
+    /// Whether it runs, and signs in in another way than with the key that
+    /// Owlroom keeps. A key that comes into use now is not for this run.
+    pub fn runs_without_key(&self, id: &str) -> bool {
+        let state = self.lock();
+        state.sessions.get(id).is_some_and(|s| !s.on_saved_key)
     }
 
     /// Let time pass: catch slow viewers up, expire typing, settle activity.

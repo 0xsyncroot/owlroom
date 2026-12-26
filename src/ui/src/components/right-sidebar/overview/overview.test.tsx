@@ -152,13 +152,32 @@ describe("environment", () => {
     expect(byText(container, "Memory")).toBeUndefined();
   });
 
-  it("has only place, folder and branch for another agent's session", async () => {
+  it("has only folder and branch for another agent's session", async () => {
     useAppStore.setState({ claudeSessions: {} });
     const { container } = await renderUi(
       <EnvironmentSection workspace={workspace} sessionId="x" />,
     );
-    expect(container.querySelectorAll("li")).toHaveLength(3);
+    expect(container.querySelectorAll("li")).toHaveLength(2);
     expect(container.querySelector('[role="switch"]')).toBeNull();
+  });
+
+  it("names the computer beside the title, not in a row", async () => {
+    const show = async (over: Partial<Workspace>) => {
+      const { container } = await renderUi(
+        <EnvironmentSection workspace={{ ...workspace, ...over }} sessionId="x" />,
+      );
+      const section = container.querySelector("section")!;
+      expect(section.querySelector("h3")?.textContent).toBe("Environment");
+      const rows = [...section.querySelectorAll("li")].map((row) => row.textContent);
+      const place = section.querySelector("h3")!.nextElementSibling as HTMLElement;
+      expect(rows).not.toContain(place.textContent);
+      // A long name is cut, so all of it is in the tooltip.
+      expect(place.title).toBe(place.textContent);
+      return place.textContent;
+    };
+    expect(await show({})).toBe("This computer");
+    expect(await show({ worktree_path: "\\\\wsl.localhost\\Ubuntu\\home\\me\\shop" })).toContain("Ubuntu");
+    expect(await show({ remote_connection_id: "c1" })).not.toBe("This computer");
   });
 
   it("shows the project with the folder above it, and no branch where there is none", async () => {
@@ -166,7 +185,7 @@ describe("environment", () => {
     const plain = { ...workspace, branch_name: "", in_project: true };
     const { container } = await renderUi(<EnvironmentSection workspace={plain} sessionId="x" />);
     const rows = [...container.querySelectorAll("li")].map((row) => row.textContent);
-    expect(rows).toEqual(["This computer", "shop·~"]);
+    expect(rows).toEqual(["shop·~"]);
   });
 });
 

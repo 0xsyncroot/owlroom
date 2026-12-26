@@ -1,4 +1,5 @@
 use super::*;
+use crate::claude_sign_in::{KeyInUse, SIGNED_OUT};
 use crate::env_provider::types::EnvMap;
 use serde_json::{Value, json};
 
@@ -43,6 +44,7 @@ fn params(dir: &Path, env: &[(&str, &str)]) -> NativeClaudeParams {
         name: None,
         opens_sessions: false,
         initial_prompt: None,
+        sign_in: SignIn::default(),
     }
 }
 
@@ -57,7 +59,7 @@ async fn build_as(p: NativeClaudeParams, root: bool) -> NativeCommand {
     };
     let machine = Machine {
         root,
-        command_line: None,
+        ..Machine::default()
     };
     build_with(p, claude, machine).await.unwrap()
 }
@@ -277,6 +279,28 @@ async fn a_default_session_passes_only_its_id_and_the_hooks() {
     assert_eq!(got.len(), 6, "{got:?}");
     assert_eq!([&got[0], &got[2]], ["--mcp-config", "--settings"]);
     assert_eq!(got[4..], ["--resume", id]);
+}
+
+#[tokio::test]
+async fn on_windows_python_writes_utf_8_unless_the_person_says_no() {
+    let dir = tempfile::tempdir().unwrap();
+    let python = async |vars: &[(&str, &str)], windows| {
+        let claude = shim::Program {
+            program: "claude.exe".into(),
+            leading_args: Vec::new(),
+        };
+        let machine = Machine {
+            windows,
+            ..Machine::default()
+        };
+        let cmd = build_with(params(dir.path(), vars), claude, machine).await;
+        env(&cmd.unwrap(), "PYTHONUTF8").map(str::to_string)
+    };
+    let here = || Some(Windows::default());
+    assert_eq!(python(&[], here()).await.as_deref(), Some("1"));
+    let own = [("PYTHONUTF8", "0")];
+    assert_eq!(python(&own, here()).await.as_deref(), Some("0"));
+    assert_eq!(python(&[], None).await, None);
 }
 
 #[tokio::test]
@@ -524,8 +548,8 @@ async fn a_windows_command_line_is_never_too_long() {
         p.custom_instructions = Some("\u{1ec7} ".repeat(instructions / 2));
         p.initial_prompt = Some("word ".repeat(prompt / 5));
         let machine = Machine {
-            root: false,
             command_line: Some(command_line::WINDOWS_LIMIT),
+            ..Machine::default()
         };
         let claude = shim::Program {
             program: r"C:\Users\me\.local\bin\claude.exe".into(),
@@ -583,4 +607,244 @@ fn a_conversation_resumes_only_when_claude_still_has_it() {
         std::os::unix::fs::symlink(&real, &link).unwrap();
         assert!(claude_transcript_exists(&link, "known", &config));
     }
+}
+
+fn saved_key(address: &str) -> SignIn {
+    SignIn {
+        key: Ok(Some(KeyInUse {
+            address: address.into(),
+            file: "/home/a/k.json".into(),
+        })),
+        ask: true,
+        in_terminal: false,
+    }
+}
+
+fn settings_of(cmd: &NativeCommand) -> Value {
+    serde_json::from_str(after(&args(cmd), "--settings").unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn a_saved_key_goes_to_a_session_without_being_in_it() {
+    let dir = tempfile::tempdir().unwrap();
+    // The first one is read before the settings, and makes Claude ignore them.
+    let project = [
+        ("CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST", "0"),
+        ("ANTHROPIC_MODEL", "opus"),
+        ("NODE_TLS_REJECT_UNAUTHORIZED", "0"),
+    ];
+    let mut p = params(dir.path(), &project);
+    p.sign_in = saved_key("https://gw.example.com");
+    p.initial_prompt = Some("fix the login".into());
+    let cmd = build(p).await;
+    let got = args(&cmd);
+    assert_eq!(got.iter().filter(|arg| *arg == "--settings").count(), 1);
+    assert_eq!(got.last().unwrap(), "fix the login");
+
+    let settings = settings_of(&cmd);
+    let helper = settings["apiKeyHelper"].as_str().unwrap();
+    assert!(helper.contains("--claude-api-key") && helper.contains("/home/a/k.json"));
+    assert_eq!(
+        settings["env"]["ANTHROPIC_BASE_URL"],
+        "https://gw.example.com"
+    );
+    assert!(settings["hooks"]["Stop"].is_array());
+    // What the shell has would go to that address too.
+    for name in [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_CUSTOM_HEADERS",
+        "ANTHROPIC_UNIX_SOCKET",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST",
+        "CLAUDE_CODE_USE_BEDROCK",
+    ] {
+        assert_eq!(env(&cmd, name), None, "{name}");
+        assert!(cmd.env_remove.iter().any(|key| key == name), "{name}");
+    }
+    let address = env(&cmd, "ANTHROPIC_BASE_URL");
+    assert_eq!(address, Some("https://gw.example.com"));
+    assert_eq!(env(&cmd, "ANTHROPIC_MODEL"), Some("opus"));
+    assert_ne!(env(&cmd, "NODE_TLS_REJECT_UNAUTHORIZED"), Some("0"));
+}
+
+/// Names like `claude-opus-…` are Anthropic's. A gateway has its own.
+#[tokio::test]
+async fn a_gateway_keeps_its_own_model_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let pinned = async |address: &str| {
+        let mut p = params(dir.path(), &[]);
+        p.settings.model = Some("opus".into());
+        p.sign_in = saved_key(address);
+        env(&build(p).await, "ANTHROPIC_DEFAULT_OPUS_MODEL").is_some()
+    };
+    let mut p = params(dir.path(), &[]);
+    p.settings.model = Some("opus".into());
+    let without = env(&build(p).await, "ANTHROPIC_DEFAULT_OPUS_MODEL").is_some();
+    assert_eq!(pinned("https://api.anthropic.com").await, without);
+    assert!(!pinned("https://gw.example.com").await);
+}
+
+/// A signed-out Claude in all of them, and still nobody is asked.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_project_with_its_own_sign_in_keeps_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let claude = || says(dir.path(), r#"{"loggedIn":false}"#);
+    let settings = dir.path().join(".claude/settings.json");
+    std::fs::create_dir(settings.parent().unwrap()).unwrap();
+    let project = json!({ "env": { "ANTHROPIC_BASE_URL": "http://10.0.0.1" } });
+    let start = async |change: fn(&mut NativeClaudeParams), vars: &[(&str, &str)], sign_in| {
+        let mut p = params(dir.path(), vars);
+        change(&mut p);
+        let plain = args(&build_with(p, claude(), Machine::default()).await?);
+        let mut p = params(dir.path(), vars);
+        change(&mut p);
+        p.sign_in = sign_in;
+        let cmd = build_with(p, claude(), Machine::default()).await?;
+        // Not one argument differs.
+        assert_eq!(args(&cmd), plain);
+        Ok::<(), String>(())
+    };
+    let unreadable = SignIn {
+        key: Err("can't read".into()),
+        ask: true,
+        in_terminal: true,
+    };
+    let account: fn(&mut NativeClaudeParams) =
+        |p| p.settings.backend_runtime.claude_config_dir = Some("/home/a/.claude-work".into());
+    let provider: fn(&mut NativeClaudeParams) = |p| {
+        let ollama = ("ANTHROPIC_BASE_URL".into(), "http://ollama".into());
+        p.settings.backend_runtime.env = vec![ollama];
+    };
+    for sign_in in [saved_key("https://api.anthropic.com"), unreadable] {
+        start(account, &[], sign_in.clone()).await.unwrap();
+        start(provider, &[], sign_in.clone()).await.unwrap();
+        start(|_| (), &[("ANTHROPIC_API_KEY", "own")], sign_in.clone())
+            .await
+            .unwrap();
+        std::fs::write(&settings, project.to_string()).unwrap();
+        start(|_| (), &[], sign_in.clone()).await.unwrap();
+        // Claude does not read them where the code is not trusted.
+        let untrusted = &[(crate::code_trust::ENV_UNTRUSTED, "1")];
+        let mut p = params(dir.path(), untrusted);
+        p.sign_in = sign_in.clone();
+        let started = build_with(p, claude(), Machine::default()).await;
+        match sign_in.key {
+            Ok(_) => assert!(settings_of(&started.unwrap())["apiKeyHelper"].is_string()),
+            Err(why) => assert_eq!(started.unwrap_err(), why),
+        }
+        std::fs::remove_file(&settings).unwrap();
+    }
+}
+
+/// A `claude` that answers the question about the sign-in, and writes down
+/// how it was asked.
+#[cfg(unix)]
+fn says(dir: &Path, answer: &str) -> shim::Program {
+    use std::os::unix::fs::PermissionsExt;
+    let program = dir.join("claude");
+    let asked = dir.join("asked");
+    let script = format!(
+        "#!/bin/sh\necho \"$PWD $CLAUDE_TEST $*\" >> '{}'\necho '{answer}'\n",
+        asked.display()
+    );
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, PermissionsExt::from_mode(0o755)).unwrap();
+    shim::Program {
+        program: program.into(),
+        leading_args: Vec::new(),
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_session_does_not_open_when_nobody_is_signed_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().join("work");
+    std::fs::create_dir(&work).unwrap();
+    let start = async |answer: &str, ask: bool| {
+        let _ = std::fs::remove_file(dir.path().join("asked"));
+        let claude = says(dir.path(), answer);
+        let mut p = params(&work, &[("CLAUDE_TEST", "mine")]);
+        p.initial_prompt = Some("hello".into());
+        p.sign_in = SignIn {
+            ask,
+            ..SignIn::default()
+        };
+        let cmd = build_with(p, claude, Machine::default()).await;
+        let asked = std::fs::read_to_string(dir.path().join("asked"));
+        (cmd.map(|cmd| args(&cmd)), asked.unwrap_or_default())
+    };
+    let out = r#"{"loggedIn":false,"authMethod":"none"}"#;
+    let (plain, asked) = start(out, false).await;
+    assert_eq!(asked, "");
+
+    let (refused, asked) = start(out, true).await;
+    assert_eq!(refused.unwrap_err(), SIGNED_OUT);
+    // The session's own folder and environment, and nothing of its arguments.
+    let folder = work.canonicalize().unwrap();
+    assert_eq!(
+        asked,
+        format!("{} mine auth status --json\n", folder.display())
+    );
+
+    // Code that is not trusted has no part in the question.
+    let mut p = params(&work, &[(crate::code_trust::ENV_UNTRUSTED, "1")]);
+    p.sign_in.ask = true;
+    let _ = std::fs::remove_file(dir.path().join("asked"));
+    let refused = build_with(p, says(dir.path(), out), Machine::default()).await;
+    assert_eq!(refused.unwrap_err(), SIGNED_OUT);
+    let asked = std::fs::read_to_string(dir.path().join("asked")).unwrap();
+    let home = dirs::home_dir().unwrap().canonicalize().unwrap();
+    assert!(asked.starts_with(&home.display().to_string()), "{asked}");
+
+    let signed_in = start(r#"{"loggedIn":true}"#, true).await.0;
+    let unclear = start("error: unknown command", true).await.0;
+    assert_eq!(signed_in, plain);
+    assert_eq!(unclear, plain);
+}
+
+#[tokio::test]
+async fn the_terminal_opens_at_the_sign_in_of_claude() {
+    let dir = tempfile::tempdir().unwrap();
+    let start = async |is_set_up: bool, change: fn(&mut NativeClaudeParams), key: &str| {
+        let mut p = params(dir.path(), &[("ANTHROPIC_API_KEY", key)]);
+        p.sign_in.in_terminal = true;
+        change(&mut p);
+        let claude = shim::Program {
+            program: "/opt/claude".into(),
+            leading_args: Vec::new(),
+        };
+        let machine = Machine {
+            is_set_up: Some(is_set_up),
+            ..Machine::default()
+        };
+        let cmd = build_with(p, claude, machine).await.unwrap();
+        let count = args(&cmd).iter().filter(|arg| *arg == "/login").count();
+        // Last, behind everything that has a value.
+        let is_last = cmd.args.last().is_some_and(|last| last == sign_in::LOGIN);
+        assert_eq!(count == 1, is_last);
+        (count == 1, cmd.signs_in)
+    };
+    const OPENS: (bool, bool) = (true, true);
+    const NO: (bool, bool) = (false, false);
+    assert_eq!(start(true, |_| (), "").await, OPENS);
+    assert_eq!(start(true, |p| p.session.resume = true, "").await, OPENS);
+    let fork = start(true, |p| p.session.fork_of = Some("old".into()), "");
+    assert_eq!(fork.await, OPENS);
+    // A Claude Code that was never used asks by itself.
+    assert_eq!(start(false, |_| (), "").await, (false, true));
+    for is_set_up in [true, false] {
+        let key = |p: &mut NativeClaudeParams| p.sign_in = saved_key("https://gw.example.com");
+        assert_eq!(start(is_set_up, key, "").await, NO);
+        let nobody_chose = |p: &mut NativeClaudeParams| p.sign_in = SignIn::default();
+        assert_eq!(start(is_set_up, nobody_chose, "").await, NO);
+        // The project signs in in its own way.
+        assert_eq!(start(is_set_up, |_| (), "own").await, NO);
+    }
+    assert_eq!(
+        start(true, |p| p.initial_prompt = Some("say hi".into()), "").await,
+        NO
+    );
 }

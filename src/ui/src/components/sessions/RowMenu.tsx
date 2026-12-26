@@ -11,6 +11,7 @@ import { askForLead } from "../lead/startLead";
 import { ContextMenu, type ContextMenuItem } from "../shared/ContextMenu";
 import { buildListMenu, buildProjectMenu, buildRemoteProjectMenu } from "../sidebar/projectContextMenu";
 import { createProjectSession } from "../sidebar/workspaceActions";
+import { mayOpenSessions } from "./mayOpenSessions";
 import { sessionNameIn } from "./sessionName";
 import { countIdle, sleepIdle } from "./sleepIdle";
 import { useNewSessionItems } from "./useNewSessionItems";
@@ -85,6 +86,7 @@ function ProjectRowMenu({ menu }: { menu: MenuOf<"project"> }) {
   const open = useAppStore((s) => isScopeOn(s, { kind: "projects", id: repoId }));
   const machineShared = useAppStore((s) => s.localServerRunning);
   const idle = useAppStore((s) => countIdle(s, repoId));
+  const mayAdd = useAppStore((s) => mayOpenSessions(s, repo?.remote_connection_id));
   const newWith = useNewSessionItems(
     repoId,
     (model) => void createProjectSession(repoId, model),
@@ -98,7 +100,7 @@ function ProjectRowMenu({ menu }: { menu: MenuOf<"project"> }) {
     store.addToast(t("context_copied_working_directory"));
   };
   const items = repo.remote_connection_id
-    ? buildRemoteProjectMenu(t, { newSession, copyPath })
+    ? buildRemoteProjectMenu(t, { newSession: mayAdd ? newSession : undefined, copyPath })
     : buildProjectMenu(
         t,
         { pathValid: repo.path_valid, manualOrder, factoriesAvailable },

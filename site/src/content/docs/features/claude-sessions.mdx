@@ -62,7 +62,7 @@ When somebody has a half-written text in the terminal of the same session, your 
 
 You can send more messages while Claude works. They wait in Claude Code's own queue and appear at the end of the chat. Claude reads them after the current work.
 
-Everybody who has the chat open sees a message as soon as somebody sends it, with the name of the sender and "Waiting for Claude" under it. When several people send at the same time, the messages go to Claude one after another, in the order in which they came.
+Everybody who has the chat open sees a message as soon as somebody sends it, with the name of the sender and "Waiting for Claude" under it. When several people send at the same time, the messages go to Claude one after another, in the order in which they came. A message that one of Claude's own agents wrote waits there too, as one line that opens.
 
 You never have to send a message twice because Claude could not take it right then. It waits on the computer where Claude runs and goes in by itself. Everybody sees why it waits:
 
@@ -174,10 +174,10 @@ The right panel has three tabs: **Overview**, **Files** and **Changes**. It is o
 
 **Overview** shows, for the session in front of you:
 
-- **Environment**: the computer, the project's folder and the branch with the number of changed lines. Click the folder to open it, or the branch to see **Changes**. **Instructions** and **Memory** show [what Claude reads and remembers](#instructions-and-memory). **Connectors** opens Claude's own `/mcp`; it waits while Claude works. **Remote** lets [other people](/owlroom/features/working-together/) into the session.
+- **Environment**: the computer at the right of the title, then the project's folder and the branch with the number of changed lines. Click the folder to open it, or the branch to see **Changes**. **Instructions** and **Memory** show [what Claude reads and remembers](#instructions-and-memory). **Connectors** opens Claude's own `/mcp`; it waits while Claude works. **Remote** lets [other people](/owlroom/features/working-together/) into the session.
 - **Human Team**: the people connected to this computer. It appears when the computer is shared or the session is on another machine. See [Human Team](/owlroom/features/working-together/#human-team).
 - **Tasks**: Claude's task list, four lines around the task in progress.
-- **Background tasks**: agents and commands that Claude started and doesn't wait for, with their running time. Click one to see its place in the chat. **Manage in Claude Code** on a running one opens Claude Code's `/tasks`. The finished ones are folded, with the number that failed.
+- **Background tasks**: agents and commands that Claude started and doesn't wait for, with their running time. Click one to see its place in the chat. **Manage in Claude Code** on a running one opens Claude Code's `/tasks`. The finished ones are folded, with the number that failed. The list follows Claude's own at the end of every turn, so a task that ended without a word is not left running here.
 - **Files**: the project's files that Claude wrote or changed in this session, the newest first. Click one to open it. Right-click it to open it in your editor or to copy its path.
 
 **Background tasks** and **Files** appear when there is something to show.
@@ -237,9 +237,23 @@ Scheduled messages, the [`owlroom` CLI](/owlroom/features/cli-client/), the mobi
 
 ## Sign-in and gateways
 
-The CLI gets your environment unchanged, including `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_CUSTOM_HEADERS`, `CLAUDE_CODE_OAUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK` and `ANTHROPIC_FOUNDRY_API_KEY`. An internal gateway works the same way it does in your own terminal. See [Shell environment](/owlroom/features/shell-environment/) for how Owlroom reads your shell profile. On Windows there is no profile capture, so set these as user environment variables, not in `$PROFILE`.
+When Claude Code is not signed in, the session shows **Sign in to Claude**: use your Claude subscription, or an API key with an optional base URL. See [Authentication](/owlroom/features/authentication/).
+
+Unless you use an [API key saved in Owlroom](/owlroom/features/authentication/#use-an-api-key), the CLI gets your sign-in and gateway variables unchanged: `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_CUSTOM_HEADERS`, `CLAUDE_CODE_OAUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK` and `ANTHROPIC_FOUNDRY_API_KEY`. An internal gateway works the same way it does in your own terminal. See [Shell environment](/owlroom/features/shell-environment/) for how Owlroom reads your shell profile. On Windows there is no profile capture, so set these as user environment variables, not in `$PROFILE`.
 
 Owlroom adds one variable of its own: `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1`. Without it, Claude Code clones its official plugin list from GitHub when a session starts, and on a machine that can't reach GitHub every session keeps trying. Plugins and marketplaces you already have keep working. To let Claude Code fetch the list by itself, set the variable to `0` in your environment, or add it once with `/plugin marketplace add anthropics/claude-plugins-official`.
+
+## Commands on Windows
+
+Claude Code can run its commands in Git Bash or in PowerShell. For most accounts it takes PowerShell first, also when Git Bash is there. Many commands that Claude writes don't work in Windows PowerShell, and then it needs another turn to try again. So Owlroom starts a session on Windows with a few things settled:
+
+- **Git Bash.** When [Git for Windows](https://git-scm.com/downloads/win) is installed, Claude runs its commands there (`CLAUDE_CODE_USE_POWERSHELL_TOOL=0`, and `CLAUDE_CODE_GIT_BASH_PATH` when you have not set it). It can still start `powershell.exe` from there. Without Git for Windows, everything runs in PowerShell, so installing it is worth it.
+- **Python writes UTF-8** (`PYTHONUTF8=1`), so it doesn't stop at letters such as "ệ" or "→". `python -I` ignores this; it needs `-X utf8` as well.
+- **Tools are found.** The folders of `cargo`, `dotnet`, `npm`, `bun` and WinGet come at the end of the `PATH` when they are not on it.
+
+What you have set yourself stays. To use PowerShell, set `CLAUDE_CODE_USE_POWERSHELL_TOOL` to `1` in your user environment variables or under `env` in Claude Code's `settings.json`. Owlroom also leaves PowerShell on when `defaultShell` in that file is `powershell`. Do this when you use skills that are written for PowerShell. A change applies to sessions that start after it.
+
+To see whether such commands work on your computer, run `scripts/check-windows-commands.sh --owlroom` from the source code in Git Bash. It prints one line for each check and changes nothing. Without `--owlroom` it shows what Windows gives by itself. PowerShell inside Git Bash may still lose Vietnamese and other letters, because it writes in the code page of Windows.
 
 ## What Claude sessions do not use
 

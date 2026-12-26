@@ -11,6 +11,7 @@ use std::cell::Cell;
 use std::future::{Future, poll_fn};
 use std::pin::pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
@@ -58,6 +59,9 @@ struct Letter {
     taken: u64,
     /// Enter was pressed, and Claude may still read it.
     is_unsure: bool,
+    /// How long it took to type it, until Claude had it. Zero when Claude
+    /// was started with it.
+    typed_ms: AtomicU64,
 }
 
 /// Why it has to wait. `None`: waiting doesn't help.
@@ -119,6 +123,7 @@ impl ClaudeSessions {
         if !self.chats.has_room(id) {
             return Err(MANY_MESSAGES.to_string());
         }
+        let came = Instant::now();
         // It goes to the Claude that runs now, or starts one.
         let runs = self.running(id).is_some();
         let mut letter = self.letter(id, prompt, sender)?;
@@ -140,7 +145,9 @@ impl ClaudeSessions {
         };
         letter.taken = self.hub.taken(id);
         let mut is_first = true;
+        let (mut tries, mut held_last) = (0u32, None);
         loop {
+            tries += 1;
             let sent = {
                 let trying = self.try_to_send(id, &letter, is_first && !runs);
                 tokio::pin!(trying);
@@ -154,6 +161,20 @@ impl ClaudeSessions {
             };
             let why = match sent {
                 Ok(is_in) => {
+                    if is_in {
+                        let all_ms = came.elapsed().as_millis() as u64;
+                        let typed_ms = letter.typed_ms.load(Ordering::Relaxed);
+                        tracing::info!(
+                            target: "owlroom::latency",
+                            chat_session_id = id,
+                            from_here = letter.sender.is_local(),
+                            waited_ms = all_ms.saturating_sub(typed_ms),
+                            typed_ms,
+                            tries,
+                            held = ?held_last,
+                            "message to Claude"
+                        );
+                    }
                     self.arrived(id, letter, is_in);
                     return Ok(());
                 }
@@ -163,6 +184,7 @@ impl ClaudeSessions {
             is_first = false;
             letter.is_unsure |= why == NOT_CONFIRMED;
             letter.held(held);
+            held_last = Some(held);
             tokio::time::sleep(AGAIN_AFTER).await;
         }
     }
@@ -203,6 +225,7 @@ impl ClaudeSessions {
             announced,
             taken: self.hub.taken(id),
             is_unsure: false,
+            typed_ms: AtomicU64::new(0),
         })
     }
 
@@ -265,8 +288,11 @@ impl ClaudeSessions {
                 self.put_back(&running, line).await;
                 return Ok(is_in);
             }
+            let typing = Instant::now();
             self.paste_and_enter(id, &running, line, &prompt, sender)
                 .await?;
+            let typed_ms = typing.elapsed().as_millis() as u64;
+            letter.typed_ms.store(typed_ms, Ordering::Relaxed);
         }
         Ok(true)
     }

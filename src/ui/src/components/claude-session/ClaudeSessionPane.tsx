@@ -26,13 +26,17 @@ import { claudeStatusState } from "./claudeStatus";
 import { interruptClaude } from "./membership";
 import { useChatMember } from "./useChatMember";
 import { ClaudeSessionHeader } from "./ClaudeSessionHeader";
+import { ClaudeSignInCard } from "./ClaudeSignInCard";
 import { ClaudeTerminal, type ClaudeTerminalHandle, type TerminalSize } from "./ClaudeTerminal";
 import { anyPersonLabel, otherViewers, ownViewerId } from "./people";
+import { KeyStrips } from "./KeyStrips";
 import { notSentText, waitsInTerminal } from "./openError";
+import { MessageWaitsStrip } from "./MessageWaitsStrip";
 import { SentPromptsPanel } from "./SentPromptsPanel";
 import { Strip } from "./Strip";
 import { useStays } from "./useStays";
 import { STARTING_MS, useSettled } from "./useSettled";
+import { useTerminalSignIn } from "./useTerminalSignIn";
 import styles from "./ClaudeSession.module.css";
 
 // Only for sessions from before they were terminals: loaded when it is opened.
@@ -229,7 +233,8 @@ export function ClaudeSessionPane({
   };
 
   // Prompts the app was asked to start this session with.
-  usePendingChatPrompt(takesMessages ? sessionId : null, async (content) => {
+  const { signsIn, messageWaits } = useTerminalSignIn(sessionId, runs);
+  usePendingChatPrompt(takesMessages && !signsIn ? sessionId : null, async (content) => {
     try {
       await send(content);
     } catch (error) {
@@ -378,6 +383,17 @@ export function ClaudeSessionPane({
         </Strip>
       )}
 
+      {runs && !isRemote && (
+        // One that rests is about to start, with the key of now.
+        <KeyStrips
+          sessionId={sessionId}
+          workspaceId={workspaceId}
+          waiting={session.resting ? null : session.waiting}
+        />
+      )}
+
+      {messageWaits && <MessageWaitsStrip sessionId={sessionId} workspaceId={workspaceId} />}
+
       {runs && calledBy && (
         <Strip role="note">
           {calledBy === "start" ? t("start_in_terminal") : t("command_in_terminal")}
@@ -496,9 +512,22 @@ export function ClaudeSessionPane({
             onTerminal={() => updateView((v) => callTerminal(v, "start"))}
           />
         )}
-        {end && !lastScreen && !historyOpen && view === "terminal" && (
-          <ClaudeSessionEndCard end={end} isRemote={isRemote} refused={refused} onRetry={retry} />
-        )}
+        {end && !lastScreen && !historyOpen && view === "terminal" &&
+          (end.kind === "signed-out" && !isRemote ? (
+            <ClaudeSignInCard
+              sessionId={sessionId}
+              workspaceId={workspaceId}
+              onTerminal={() => {
+                // By hand, so that it stays: Claude starts like any other time,
+                // with its sign-in open.
+                updateView((v) => chooseView(v, "terminal"));
+                useAppStore.getState().setClaudeTerminalSignIn(sessionId, true);
+                retry();
+              }}
+            />
+          ) : (
+            <ClaudeSessionEndCard end={end} isRemote={isRemote} refused={refused} onRetry={retry} />
+          ))}
         {historyOpen && (
           <LazyFactoryView
             views={HISTORY}

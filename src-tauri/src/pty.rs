@@ -2,6 +2,7 @@ use std::io::Write;
 use std::sync::Mutex;
 use std::sync::atomic::Ordering;
 
+use owlroom::claude_sessions::Typing;
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -277,6 +278,7 @@ pub async fn spawn_pty(
         .master
         .take_writer()
         .map_err(|e| format!("Failed to take PTY writer: {e}"))?;
+    let (writer, typing) = Typing::of(writer);
 
     // Spawn the foreground-process-group polling task. This drives the
     // sidebar command indicator without requiring shell-side cooperation.
@@ -318,6 +320,7 @@ pub async fn spawn_pty(
     let started = start_reader(
         pty_id,
         reader,
+        typing,
         on_output.0,
         move |event| {
             let _ = match event {
@@ -352,6 +355,7 @@ enum PtyEvent {
 fn start_reader(
     pty_id: u64,
     reader: Box<dyn std::io::Read + Send>,
+    typing: Typing,
     on_output: Option<OutputChannel>,
     emit: impl Fn(PtyEvent) + Clone + Send + 'static,
     take_handle: impl FnOnce() -> Option<PtyHandle> + Send + 'static,
@@ -361,6 +365,7 @@ fn start_reader(
     let mut offset = 0u64;
     owlroom::claude_sessions::spawn_reader(
         reader,
+        typing,
         move |data| match &on_output {
             Some(channel) => {
                 offset += data.len() as u64;
@@ -607,6 +612,7 @@ async fn close_handle(handle: PtyHandle) {
 #[cfg(unix)]
 mod tests {
     use super::{PtyEvent, PtyHandle, start_reader};
+    use owlroom::claude_sessions::Typing;
     use portable_pty::{CommandBuilder, PtySize, native_pty_system};
     use std::io::Read;
     use std::sync::Mutex;
@@ -658,9 +664,10 @@ mod tests {
     fn a_shell_that_exits_is_removed_reaped_and_reported() {
         let (master, child, reader) = open_sh("printf bye; exit 3");
         let pid = child.process_id().unwrap();
+        let (writer, typing) = Typing::of(master.take_writer().unwrap());
         let handle = PtyHandle {
             workspace_id: "w1".into(),
-            writer: Mutex::new(master.take_writer().unwrap()),
+            writer: Mutex::new(writer),
             master: Mutex::new(master),
             child: Mutex::new(child),
             tracker_cancel: None,
@@ -672,6 +679,7 @@ mod tests {
         start_reader(
             5,
             reader,
+            typing,
             Some(channel),
             move |event| {
                 if let PtyEvent::Exit(payload) = event {
@@ -700,10 +708,12 @@ mod tests {
     #[test]
     fn output_without_a_channel_is_an_event() {
         let (_master, _child, reader) = open_sh("printf hello");
+        let (_, typing) = Typing::of(Box::new(std::io::sink()));
         let (tx, rx) = std::sync::mpsc::channel();
         start_reader(
             6,
             reader,
+            typing,
             None,
             move |event| {
                 let _ = tx.send(match event {

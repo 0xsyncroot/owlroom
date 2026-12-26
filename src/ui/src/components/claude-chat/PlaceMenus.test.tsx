@@ -152,6 +152,26 @@ it("starts a session in another project", async () => {
   expect(calls.newIn).toHaveBeenCalledWith("r3");
 });
 
+it("opens no session on a computer where only the person there does", async () => {
+  useAppStore.setState({ remoteConnections: [{ id: "far", name: "Hung" } as never] });
+  const menu = async (closedToNewSessions: string[]) => {
+    await show({ remote_connection_id: "far", worktree_path: "/home/a/shop" });
+    useAppStore.setState((s) => ({
+      closedToNewSessions,
+      repositories: s.repositories.map((r) => (r.id === "r3" ? { ...r, remote_connection_id: "far" } : r)),
+    }));
+    await press("Hung");
+    const top = items();
+    await press("New session in");
+    const all = items();
+    await cleanupUi();
+    return { top, projects: all.filter((name) => name === "site" || name === "tools") };
+  };
+  expect(await menu([])).toEqual({ top: ["New session", "New session in"], projects: ["site", "tools"] });
+  expect(await menu(["far"])).toEqual({ top: ["New session in"], projects: ["site"] });
+  useAppStore.setState({ closedToNewSessions: [], remoteConnections: [] });
+});
+
 it("offers on somebody else's computer only what works from here", async () => {
   await show({ remote_connection_id: "far", worktree_path: "/home/a/shop" });
   await press("shop");

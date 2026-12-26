@@ -56,6 +56,49 @@ describe("claude sessions", () => {
     });
   });
 
+  it("opens the sessions of this machine once somebody is signed in", () => {
+    const ends = {
+      s1: { kind: "signed-out", isRemote: false },
+      s2: { kind: "signed-out", isRemote: true },
+      s3: { kind: "unshared" },
+    } as const;
+    const kinds = () => Object.keys(useAppStore.getState().claudeSessionEnds);
+    const key = { last4: null, base_url: null, host: "api.anthropic.com", check: "accepted" } as const;
+    const { setClaudeSignIn, retrySignedOut } = useAppStore.getState();
+    useAppStore.setState({ claudeSessionEnds: ends });
+    // Saved in Settings, and the other way stays in use.
+    setClaudeSignIn({ in_use: false, saved: key });
+    expect(kinds()).toEqual(["s1", "s2", "s3"]);
+    setClaudeSignIn({ in_use: true, saved: key });
+    expect(kinds()).toEqual(["s2", "s3"]);
+    useAppStore.setState({ claudeSessionEnds: ends });
+    retrySignedOut();
+    expect(kinds()).toEqual(["s2", "s3"]);
+  });
+
+  it("keeps the sign-in of a session that rests until it really starts", () => {
+    const signedOut = { kind: "signed-out", isRemote: false } as const;
+    useAppStore.setState({ claudeSessionEnds: { s1: signedOut } });
+    // Such as sharing it.
+    const resting = makeLive({ state: "idle", resting: true, shared: true });
+    apply({ ...resting, remote_connection_id: null });
+    expect([live()?.shared, end()]).toEqual([true, signedOut]);
+    useAppStore.getState().replaceClaudeSessions(null, [resting]);
+    expect(end()).toEqual(signedOut);
+    apply({ ...makeLive({ pty_id: 8 }), remote_connection_id: null });
+    expect(end()).toBeUndefined();
+  });
+
+  it("does not take an old answer for what was changed since", () => {
+    const { loadClaudeSignIn, setClaudeSignIn } = useAppStore.getState();
+    useAppStore.setState({ claudeSignIn: null, claudeSignInChangedAt: 0 });
+    loadClaudeSignIn({ in_use: false, saved: null });
+    expect(useAppStore.getState().claudeSignIn).toEqual({ in_use: false, saved: null });
+    setClaudeSignIn({ in_use: true, saved: null });
+    loadClaudeSignIn({ in_use: false, saved: null });
+    expect(useAppStore.getState().claudeSignIn?.in_use).toBe(true);
+  });
+
   it("keeps no end of a session that was put to sleep, so that opening it goes on", () => {
     apply(makeLive());
     useAppStore.setState({

@@ -1,4 +1,4 @@
-import { memo, useId, useState } from "react";
+import { memo, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { openWorkspaceInApp } from "../../../services/tauri";
 import { selectClaudeSession } from "../../../stores/slices/claudeSessionsSlice";
@@ -26,14 +26,18 @@ export const EnvironmentSection = memo(function EnvironmentSection({
   const claude = useAppStore(selectClaudeSession(sessionId));
   const wsl = wslSystem(workspace.worktree_path);
   return (
-    <OverviewSection title={t("environment")}>
-      {workspace.remote_connection_id ? (
-        <OtherMachineRow connectionId={workspace.remote_connection_id} />
-      ) : (
-        <OverviewRow icon={<Icon name={wsl ? "terminal" : "system"} size={16} />}>
-          <span className={styles.main}>{wsl ?? t("this_machine")}</span>
-        </OverviewRow>
-      )}
+    <OverviewSection
+      title={t("environment")}
+      aside={
+        workspace.remote_connection_id ? (
+          <OtherMachine connectionId={workspace.remote_connection_id} />
+        ) : (
+          <Place icon={<Icon name={wsl ? "terminal" : "system"} size={14} />}>
+            {wsl ?? t("this_machine")}
+          </Place>
+        )
+      }
+    >
       <FolderRow workspace={workspace} />
       <BranchRow workspace={workspace} />
       {claude && (
@@ -47,21 +51,29 @@ export const EnvironmentSection = memo(function EnvironmentSection({
   );
 });
 
-function OtherMachineRow({ connectionId }: { connectionId: string }) {
+/** Which computer it is, beside the title: it needs no row of its own. */
+function Place({ icon, children }: { icon: ReactNode; children: string }) {
+  return (
+    <span className={styles.place} title={children}>
+      {icon}
+      <span className={styles.main}>{children}</span>
+    </span>
+  );
+}
+
+function OtherMachine({ connectionId }: { connectionId: string }) {
   const { t } = useTranslation("panel");
   const { label, style } = useMachine(connectionId);
-  const name = label || t("other_machine");
   return (
-    <OverviewRow
+    <Place
       icon={
         <span className={styles.machine} style={style}>
-          <Icon name="system" size={16} />
+          <Icon name="system" size={14} />
         </span>
       }
-      title={name}
     >
-      <span className={styles.main}>{name}</span>
-    </OverviewRow>
+      {label || t("other_machine")}
+    </Place>
   );
 }
 

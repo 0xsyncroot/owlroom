@@ -177,6 +177,7 @@ function headerStatus(
     case "old-peer":
       return { sign: null, label: t("claude_status_not_connected") };
     case "missing-cli":
+    case "signed-out":
     case "error":
     case "other-agent":
       return { sign: "failed", label: t("claude_status_not_started") };

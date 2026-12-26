@@ -66,7 +66,8 @@ impl ClaudeSessions {
         let is_peer_hidden =
             |from: &str| !from.is_empty() && !matches!(self.session_called(from), Some((_, true)));
         let by_agent = |body: &Body| matches!(body, Body::Peer { agent: true, .. });
-        let mut queued = current.queued.iter().filter_map(|one| one.from.as_deref());
+        let queued = current.queued.iter().filter(|one| !one.agent);
+        let mut queued = queued.filter_map(|one| one.from.as_deref());
         queued.any(is_peer_hidden)
             || entries.iter().any(|entry| match &entry.body {
                 Body::Peer { from, .. } => !by_agent(&entry.body) && is_peer_hidden(from),

@@ -39,6 +39,7 @@ fn a_fork_starts_from_its_original_until_it_has_words_of_its_own() {
     // Also when it was started before, and nobody wrote anything.
     for _ in 0..2 {
         let first = start(&fork, Some(OLD), &[OLD]);
+        save(&db, &fork, &first, 2).unwrap();
         assert_eq!(first.fork_of.as_deref(), Some(OLD));
         assert_eq!((first.session_id.as_str(), first.saved_id()), (&*own, OLD));
     }
@@ -50,7 +51,13 @@ fn a_fork_starts_from_its_original_until_it_has_words_of_its_own() {
     let later = start(&fork, Some(OLD), &[OLD, &own]);
     assert_eq!((later.saved_id(), later.resume), (&*own, true));
     assert_eq!(later.fork_of, None);
+    // That start did not happen: nobody was signed in. It is still the fork.
+    let again = start(&fork, Some(OLD), &[OLD, &own]);
+    assert_eq!(again, later);
+    save(&db, &fork, &later, 2).unwrap();
     assert_eq!(db.claude_fork_id(&fork).unwrap(), None);
+    let row = db.get_chat_session(&fork).unwrap().unwrap();
+    assert_eq!(row.session_id.as_deref(), Some(&*own));
     // And goes on with whatever is saved.
     assert_eq!(start(&fork, Some(&own), &[OLD, &own]).session_id, own);
 }
@@ -68,6 +75,7 @@ fn a_fork_whose_original_is_gone_begins_anew() {
     let runtime = runtime(dir.path(), &[]);
     let start = start_for(&db, &fork, Path::new("/w"), Some(OLD), &runtime, None).unwrap();
     assert!(!start.resume && start.fork_of.is_none());
+    save(&db, &fork, &start, 0).unwrap();
     assert_eq!(db.claude_fork_id(&fork).unwrap(), None);
 }
 

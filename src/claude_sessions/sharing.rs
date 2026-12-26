@@ -1,6 +1,6 @@
 //! Which sessions paired machines may see. The choice for one session counts
 //! more than the one for its workspace, and that more than the one for the
-//! whole project. All of it is over when the app ends.
+//! whole project. All of it is kept for the next start of the app.
 
 use std::collections::HashMap;
 
@@ -9,7 +9,7 @@ use serde_json::json;
 
 use super::manager::ClaudeSessions;
 use super::{ClaudeHost, Moment, Viewer};
-use crate::model::ClaudeSessionHome;
+use crate::model::{ClaudeSessionHome, RemoteChoices};
 
 /// More than one session at once, those that come later too.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,9 +22,9 @@ pub enum Scope {
 pub(super) struct Sharing {
     /// For a session nobody made a choice about.
     default: bool,
-    sessions: HashMap<String, bool>,
-    workspaces: HashMap<String, bool>,
-    projects: HashMap<String, bool>,
+    choices: RemoteChoices,
+    /// The choices as they are in the database.
+    saved: RemoteChoices,
     /// Where a session belongs, as far as it was needed.
     homes: HashMap<String, ClaudeSessionHome>,
     /// Sessions with a name for each other, also archived ones, by that name
@@ -55,25 +55,48 @@ impl Sharing {
     }
 
     fn is_shared_at(&self, id: &str, home: Option<&ClaudeSessionHome>) -> bool {
-        if let Some(shared) = self.sessions.get(id) {
+        if let Some(shared) = self.choices.sessions.get(id) {
             return *shared;
         }
         let Some(home) = home else {
             return self.default;
         };
         let lead = home.parent_session_id.as_ref();
-        if lead.is_some_and(|lead| self.sessions.get(lead) == Some(&false)) {
+        if lead.is_some_and(|lead| self.choices.sessions.get(lead) == Some(&false)) {
             return false;
         }
-        let workspace = self.workspaces.get(&home.workspace_id);
-        let project = || self.projects.get(&home.repository_id);
+        let workspace = self.choices.workspaces.get(&home.workspace_id);
+        let project = || self.choices.projects.get(&home.repository_id);
         *workspace.or_else(project).unwrap_or(&self.default)
     }
 
     /// Whether nobody can tell without knowing where the session belongs.
     pub(super) fn needs_home(&self, id: &str) -> bool {
-        let is_wide = !self.workspaces.is_empty() || !self.projects.is_empty();
-        is_wide && !self.sessions.contains_key(id) && !self.homes.contains_key(id)
+        let choices = &self.choices;
+        let is_wide = !choices.workspaces.is_empty() || !choices.projects.is_empty();
+        // Its lead may be private, which counts where all others are not.
+        let may_follow = self.default && choices.sessions.values().any(|shared| !shared);
+        (is_wide || may_follow)
+            && !choices.sessions.contains_key(id)
+            && !self.homes.contains_key(id)
+    }
+
+    /// Go on with what was chosen before the app ended. A choice that was made
+    /// since then counts more.
+    fn restore(&mut self, saved: RemoteChoices, homes: Vec<(String, ClaudeSessionHome)>) {
+        for (id, home) in homes {
+            self.learn(&id, home);
+        }
+        let new = std::mem::replace(&mut self.choices, saved.clone());
+        self.choices.sessions.extend(new.sessions);
+        self.choices.workspaces.extend(new.workspaces);
+        self.choices.projects.extend(new.projects);
+        self.saved = saved;
+    }
+
+    /// The choices in the database, and as they are now when that is different.
+    fn unsaved(&self) -> Option<(RemoteChoices, RemoteChoices)> {
+        (self.choices != self.saved).then(|| (self.saved.clone(), self.choices.clone()))
     }
 
     /// The session that others call `name`, and whether it is shared.
@@ -105,10 +128,10 @@ impl Sharing {
             .homes
             .get(id)
             .and_then(|h| h.parent_session_id.as_ref());
-        let choice = |id: &String| self.sessions.get(id).copied();
-        let own = self.sessions.get(id).copied();
+        let choice = |id: &String| self.choices.sessions.get(id).copied();
+        let own = self.choices.sessions.get(id).copied();
         if own.or(lead.and_then(choice)) == Some(false) {
-            self.sessions.insert(new.to_string(), false);
+            self.choices.sessions.insert(new.to_string(), false);
         }
     }
 
@@ -116,10 +139,10 @@ impl Sharing {
     /// because of it stays private. `id` keeps its own choice, since it may be
     /// restored.
     pub(super) fn release(&mut self, id: &str) {
-        let is_private = self.sessions.get(id) == Some(&false);
+        let is_private = self.choices.sessions.get(id) == Some(&false);
         for child in self.opened_by(id) {
             if is_private {
-                self.sessions.entry(child).or_insert(false);
+                self.choices.sessions.entry(child).or_insert(false);
             }
         }
         let named = self.names.values_mut().map(|(_, home)| home);
@@ -131,7 +154,8 @@ impl Sharing {
     /// These workspaces are let in with their project, also where they were
     /// switched off before.
     fn let_in(&mut self, workspaces: &[String]) {
-        self.workspaces
+        self.choices
+            .workspaces
             .retain(|id, on| *on || !workspaces.contains(id));
     }
 
@@ -147,7 +171,7 @@ impl Sharing {
         let mut ids = self.opened_by(id);
         ids.insert(0, id.to_string());
         self.change(ids, |all| {
-            all.sessions.insert(id.to_string(), shared);
+            all.choices.sessions.insert(id.to_string(), shared);
         })
     }
 
@@ -162,14 +186,14 @@ impl Sharing {
             .unzip();
         self.change(ids, |all| match scope {
             Scope::Workspace(id) => {
-                all.workspaces.insert(id.clone(), shared);
+                all.choices.workspaces.insert(id.clone(), shared);
             }
             Scope::Project(id) => {
-                all.projects.insert(id.clone(), shared);
+                all.choices.projects.insert(id.clone(), shared);
                 if shared {
                     // It was switched off before all of them were let in.
                     let is_off = |id: &String, on: &mut bool| !*on && workspaces.contains(id);
-                    all.workspaces.extract_if(is_off).for_each(drop);
+                    all.choices.workspaces.extract_if(is_off).for_each(drop);
                 }
             }
         })
@@ -195,8 +219,8 @@ impl Sharing {
 
     pub(super) fn scopes(&self, of: fn(String) -> Scope) -> Vec<String> {
         let choices = match of(String::new()) {
-            Scope::Workspace(_) => &self.workspaces,
-            Scope::Project(_) => &self.projects,
+            Scope::Workspace(_) => &self.choices.workspaces,
+            Scope::Project(_) => &self.choices.projects,
         };
         let on = choices.iter().filter(|(_, shared)| **shared);
         let mut ids: Vec<_> = on.map(|(id, _)| id.clone()).collect();
@@ -206,6 +230,47 @@ impl Sharing {
 }
 
 impl ClaudeSessions {
+    /// What was open to paired machines when the app ended is so again. For
+    /// the start. May block.
+    pub(super) fn restore_choices(&self) {
+        let Some(host) = self.host() else { return };
+        // A host without a database has nothing to go on with.
+        let Ok(db) = host.open_db() else { return };
+        let read = db.remote_choices().and_then(|choices| {
+            let homes = match choices.is_empty() {
+                true => Vec::new(),
+                // At once, not one by one when somebody connects.
+                false => db.claude_session_homes(None, None)?,
+            };
+            Ok((choices, homes))
+        });
+        match read {
+            Ok((choices, homes)) => self.hub.sharing(|sharing| sharing.restore(choices, homes)),
+            Err(e) => {
+                tracing::warn!(target: "owlroom::pty", "what is shared could not be read: {e}");
+            }
+        }
+        self.keep_choices();
+    }
+
+    /// Write down what was chosen, for the next start. What can't be written
+    /// is tried again with the next choice, and when the app ends. May block.
+    pub(super) fn keep_choices(&self) {
+        // One at a time, or an older choice could be written last.
+        let _writing = self.keeping_choices();
+        let Some((before, now)) = self.hub.sharing(|sharing| sharing.unsaved()) else {
+            return;
+        };
+        let Some(host) = self.host() else { return };
+        let Ok(db) = host.open_db() else { return };
+        match db.save_remote_choices(&before, &now) {
+            Ok(()) => self.hub.sharing(|sharing| sharing.saved = now),
+            Err(e) => {
+                tracing::warn!(target: "owlroom::pty", "what is shared could not be kept: {e}");
+            }
+        }
+    }
+
     pub fn is_shared(&self, id: &str) -> bool {
         self.know_home(id);
         self.hub.is_shared(id)
@@ -247,6 +312,7 @@ impl ClaudeSessions {
         let changed = self
             .hub
             .share(|sharing| sharing.set(id, shared), Moment::now());
+        self.keep_choices();
         for session in changed {
             // The caller tells about this one when it doesn't run.
             let is_told = session.chat_session_id == id;
@@ -326,6 +392,7 @@ impl ClaudeSessions {
             },
             now,
         );
+        self.keep_choices();
         for session in &changed {
             self.sharing_changed(session, Some(who), false);
         }
@@ -373,6 +440,7 @@ impl ClaudeSessions {
             }
             sharing.release(id);
         });
+        self.keep_choices();
         for (child, _) in children {
             self.touched(&child);
         }

@@ -14,6 +14,7 @@ import type { Workspace } from "../../types/workspace";
 import { isCodeUntrusted } from "../../utils/codeTrust";
 import { applySelectedModel } from "../chat/applySelectedModel";
 import type { NewChatModelChoice } from "../chat/newChatMenuModel";
+import { mayOpenSessions, sayOnlyHostOpens } from "../sessions/mayOpenSessions";
 import { extractRemoteWorkspace } from "./remoteWorkspaceResponse";
 
 const archiving = new Set<string>();
@@ -140,6 +141,7 @@ export async function createProjectSession(
 }
 
 async function createRemoteSession(connectionId: string, repoId: string): Promise<void> {
+  if (!mayOpenSessions(useAppStore.getState(), connectionId)) return sayOnlyHostOpens();
   const key = `${connectionId}:${repoId}`;
   if (creatingRemote.has(key)) return;
   creatingRemote.add(key);

@@ -44,6 +44,7 @@ export function classifyOpenError(error: unknown, isRemote: boolean): ClaudeSess
   const message = errorText(error);
   if (/is not a Claude session/i.test(message)) return { kind: "other-agent" };
   if (/ is not installed\./.test(message)) return { kind: "missing-cli" };
+  if (/^Claude is not signed in on this machine/.test(message)) return { kind: "signed-out", isRemote };
   if (isRemote && /unknown method|^update \S+ on .+ to open this session/i.test(message)) return { kind: "old-peer" };
   if (isRemote && /session not found/i.test(message)) return { kind: "unshared" };
   return { kind: "error", message };

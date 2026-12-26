@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use owlroom::claude_sessions::ClaudeSessions;
 use owlroom::db::Database;
 use owlroom::rpc::RpcError;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
 use crate::commands::agent_backends::session_runs_other_harness;
@@ -80,14 +80,13 @@ impl Share {
     }
 
     /// Answer one request of a paired machine with `work`, which only runs
-    /// when the gate lets the request in. Also returns the row of a session
-    /// the request created, for the event about it.
+    /// when the gate lets the request in.
     pub(crate) async fn serve<W: Future<Output = Result<Value, RpcError>>>(
         &self,
         method: &str,
         params: Value,
         work: impl FnOnce(Value) -> W,
-    ) -> Result<(Value, Option<Value>), RpcError> {
+    ) -> Result<Value, RpcError> {
         let rule = self.admit(method, &params)?;
         let before = self.sessions_before(rule).map_err(rpc_error)?;
         let named = names_in(rule, &params);
@@ -96,8 +95,8 @@ impl Share {
         if let Some(named) = named.filter(|_| !result.is_null()) {
             self.admit(method, &named)?;
         }
-        let created = self.settle(rule, &before, &mut result)?;
-        Ok((result, created))
+        self.settle(rule, &before, &mut result)?;
+        Ok(result)
     }
 
     /// Whether `method` may run, before it does.
@@ -107,45 +106,34 @@ impl Share {
             .map_err(rpc_error)
     }
 
-    /// The sessions there are before a call that may create one.
+    /// The sessions there are before a call that may replace one.
     fn sessions_before(&self, rule: MethodRule) -> Result<HashSet<String>, String> {
-        if !matches!(rule, MethodRule::Creates(_) | MethodRule::Replaces) {
+        if rule != MethodRule::Replaces {
             return Ok(HashSet::new());
         }
         let db = Database::open(&self.db_path).map_err(|e| e.to_string())?;
         db.chat_session_ids().map_err(|e| e.to_string())
     }
 
-    /// Take out of an answer what stays private. Returns the row of a
-    /// session the call created, for the event about it.
+    /// Take out of an answer what stays private.
     fn settle(
         &self,
         rule: MethodRule,
         before: &HashSet<String>,
         result: &mut Value,
-    ) -> Result<Option<Value>, RpcError> {
-        let created = match rule {
-            MethodRule::Creates(pointer) => result.pointer(pointer),
-            MethodRule::Replaces => result.get("id"),
-            _ => None,
-        };
-        let created = created.and_then(Value::as_str).map(str::to_string);
-        let (existing, created) = match created {
-            Some(id) if before.contains(&id) => (Some(id), None),
-            created => (None, created),
-        };
-        if existing.is_some_and(|id| !self.is_visible(&id)) {
-            return Err(rpc_error(NOT_FOUND.into()));
-        }
-        // Whoever creates a session from another machine is let in.
-        if let Some(id) = &created {
-            lock(&self.told).insert(id.clone());
-            self.sessions.set_shared(id, true);
+    ) -> Result<(), RpcError> {
+        let next = (rule == MethodRule::Replaces).then(|| &result["id"]);
+        if let Some(id) = next.and_then(Value::as_str) {
+            if !before.contains(id) {
+                // Whoever ended the last one goes on in its replacement.
+                lock(&self.told).insert(id.to_string());
+                self.sessions.set_shared(id, true);
+            } else if !self.is_visible(id) {
+                return Err(rpc_error(NOT_FOUND.into()));
+            }
         }
         self.with_gate(|gate| gate.filter_result(rule, result))
-            .map_err(rpc_error)?;
-        let is_row = matches!(rule, MethodRule::Creates("/id"));
-        Ok(created.filter(|_| is_row).map(|_| result.clone()))
+            .map_err(rpc_error)
     }
 
     /// The payload of a local event as paired machines may see it.
@@ -243,14 +231,11 @@ pub(crate) fn for_paired_machine(message: String) -> String {
     message
 }
 
-/// A `chat-session-created` envelope for the row of a new session.
-pub(crate) fn created_envelope(row: Value) -> Value {
-    json!({ "event": "chat-session-created", "payload": row })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::remote_gate::NO_NEW_SESSIONS;
+    use serde_json::json;
 
     use crate::ipc::tests::{make_repo, make_workspace};
 
@@ -300,7 +285,7 @@ mod tests {
                 ran = true;
                 async { Ok(answer) }
             });
-            let served = served.await.map(|(value, _)| value).map_err(|e| e.message);
+            let served = served.await.map_err(|e| e.message);
             (served, ran)
         }
     }
@@ -380,7 +365,7 @@ mod tests {
                     w.share.sessions.set_shared(&w.shared, false);
                     Ok(answer)
                 });
-                served.await.map(|(value, _)| value).map_err(|e| e.message)
+                served.await.map_err(|e| e.message)
             }
         };
         let answer = read("load_chat_history", json!(["secret"])).await;
@@ -406,9 +391,41 @@ mod tests {
         assert!(!answer.unwrap().to_string().contains("secret"));
     }
 
-    /// The machine that creates a session can use it, and hears about it.
+    /// They write in the sessions that are there, and open none by mistake.
+    /// What somebody sets up on purpose, with a command, still may.
     #[tokio::test]
-    async fn a_session_created_from_another_machine_is_shared() {
+    async fn nobody_opens_a_session_by_hand_from_another_machine() {
+        let w = world();
+        let refused = (Err(NO_NEW_SESSIONS.to_string()), false);
+        for method in [
+            "create_chat_session",
+            "create_workspace",
+            "create_review_workspace",
+        ] {
+            let params = json!({"workspace_id": "w1", "chat_session_id": w.shared});
+            let asked = w.ask(method, params, json!({"id": "new"})).await;
+            assert_eq!(asked, refused, "{method}");
+        }
+        for method in [
+            "schedule_wakeup",
+            "routine.create",
+            "factory_create",
+            "factory_run_spawn",
+            "factory_review_spawn",
+        ] {
+            let params = json!({"workspace_id": "w1", "create_new_session": true});
+            let asked = w.ask(method, params, json!({})).await;
+            assert_eq!(asked, (Ok(json!({})), true), "{method}");
+        }
+        // Their app knows it before somebody tries.
+        let (data, _) = w.ask("load_initial_data", json!({}), json!({})).await;
+        assert_eq!(data.unwrap()["may_open_sessions"], false);
+    }
+
+    /// Ending the last session of a place leaves a new one there. Whoever
+    /// ended it can use that, and hears about it.
+    #[tokio::test]
+    async fn the_replacement_of_a_session_is_shared() {
         let w = world();
         let event = |w: &World, row: &Value| w.share.outbound("chat-session-created", row.clone());
         let work = |_| async {
@@ -418,35 +435,30 @@ mod tests {
             assert_eq!(told, None, "not before it is known who made it");
             Ok(row)
         };
-        let params = json!({"workspace_id": "w1"});
-        let served = w.share.serve("create_chat_session", params, work).await;
-        let (row, created) = served.map_err(|e| e.message).unwrap();
-        assert_eq!(created, Some(row.clone()));
+        let params = json!({"chat_session_id": w.shared});
+        let served = w.share.serve("archive_chat_session", params, work).await;
+        let row = served.map_err(|e| e.message).unwrap();
         assert_eq!(event(&w, &row), Some(row.clone()));
     }
 
-    /// Asking for a review, a workspace or an end can answer with a session
-    /// that was there before. That lets nobody in.
+    /// Ending a session can answer with one that was there before. That lets
+    /// nobody in.
     #[tokio::test]
     async fn an_answer_does_not_share_a_session_that_was_there() {
         let w = world();
-        for (method, key) in [
-            ("create_review_workspace", "default_session_id"),
-            ("create_workspace", "default_session_id"),
-            ("create_chat_session", "id"),
-            ("archive_chat_session", "id"),
-        ] {
+        let end = |answer: Value| {
             let params = json!({"chat_session_id": w.shared});
-            let (answer, _) = w.ask(method, params.clone(), json!({key: w.private})).await;
-            assert_eq!(answer, Err(NOT_FOUND.into()), "{method}");
-            assert!(!w.share.sessions.is_shared(&w.private), "{method}");
-            let known = json!({key: w.shared, "outcome": "refreshed"});
-            let (answer, _) = w.ask(method, params, known.clone()).await;
-            assert_eq!(answer, Ok(known), "{method}");
+            w.ask("archive_chat_session", params, answer)
+        };
+        let (answer, _) = end(json!({"id": w.private})).await;
+        assert_eq!(answer, Err(NOT_FOUND.into()));
+        assert!(!w.share.sessions.is_shared(&w.private));
+        for known in [&w.shared, &w.codex] {
+            let known = json!({"id": known, "name": "x"});
+            assert_eq!(end(known.clone()).await.0, Ok(known));
         }
-        let codex = json!({"default_session_id": w.codex});
-        let (answer, _) = w.ask("create_review_workspace", json!({}), codex).await;
-        assert!(answer.is_ok() && !w.share.sessions.is_shared(&w.codex));
+        assert!(!w.share.sessions.is_shared(&w.codex));
+        assert_eq!(end(Value::Null).await.0, Ok(Value::Null));
     }
 
     #[test]

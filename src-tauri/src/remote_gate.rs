@@ -33,6 +33,11 @@ pub(crate) const SESSION_KEYS: &[&str] = &[
 /// The same for an attachment.
 pub(crate) const ATTACHMENT_KEYS: [&str; 2] = ["attachment_id", "attachmentId"];
 
+/// What a "+" of a paired machine is answered. It keeps people from opening one
+/// by mistake: commands, routines and factories still may.
+pub(crate) const NO_NEW_SESSIONS: &str =
+    "Only the person at the host machine can open a new session there";
+
 /// How a method names the chat sessions it is about. [`SESSION_KEYS`] are
 /// checked for every rule; the rule says what else there is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,9 +64,8 @@ pub(crate) enum MethodRule {
     ListRoutines,
     /// The start-up snapshot: messages of private sessions are left out.
     InitialData,
-    /// Creates a chat session, which counts as shared. The JSON pointer to
-    /// its id in the result.
-    Creates(&'static str),
+    /// Opens a new chat session by hand: only for the person at this machine.
+    Opens,
     /// Ends the named session; its replacement counts as shared.
     Replaces,
     /// Archives a workspace, and may delete what was said in it. All its
@@ -112,8 +116,7 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
 
         "load_initial_data" => InitialData,
         "list_chat_sessions" => ListSessions,
-        "create_chat_session" => Creates("/id"),
-        "create_workspace" | "create_review_workspace" => Creates("/default_session_id"),
+        "create_chat_session" | "create_workspace" | "create_review_workspace" => Opens,
         "archive_chat_session" => Replaces,
         "archive_workspace" => ArchivesWorkspace,
         "list_workspace_files" | "read_workspace_file" | "read_workspace_file_bytes" => {
@@ -346,6 +349,7 @@ impl Gate<'_> {
             }
         }
         match rule {
+            MethodRule::Opens => return Err(NO_NEW_SESSIONS.into()),
             MethodRule::Session | MethodRule::Replaces if !named => {
                 return Err("missing chat_session_id".into());
             }
@@ -424,9 +428,11 @@ impl Gate<'_> {
             MethodRule::Routine | MethodRule::Board => self.hide_ids(result),
             MethodRule::InitialData => {
                 self.keep(result.get_mut("last_messages"), "chat_session_id");
-                // They don't say which session they are from.
                 if let Value::Object(data) = result {
+                    // They don't say which session they are from.
                     data.remove("last_prompts");
+                    // So their app shows no button for it.
+                    data.insert("may_open_sessions".into(), json!(false));
                 }
                 let links = result.get_mut("workspace_scm_links");
                 for link in links.and_then(Value::as_array_mut).into_iter().flatten() {

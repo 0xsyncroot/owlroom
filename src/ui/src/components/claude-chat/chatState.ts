@@ -5,6 +5,7 @@ import type {
   ClaudeChatPage,
   ClaudeComing,
   ClaudeContextUse,
+  ClaudeLiveChange,
   ClaudeLiveText,
   ClaudeOlderEntries,
   ClaudeQueued,
@@ -99,11 +100,25 @@ function takeContext(
   return same(old, { ...now, report: old.report ?? now.report });
 }
 
+/** The whole text after an event that may say only what was added to it.
+ *  Undefined when this window doesn't have what it was added to. */
+function takeLive(
+  old: ClaudeLiveText | null,
+  now: ClaudeLiveChange | null,
+): ClaudeLiveText | null | undefined {
+  if (now?.after === undefined) return now;
+  const { message_id, after, text } = now;
+  if (old?.message_id !== message_id || old.text.length !== after) return undefined;
+  return text ? { message_id, text: old.text + text } : old;
+}
+
 export function takeEvent(chat: ClaudeChatState, event: ClaudeChatChanged): Taken {
   if (event.epoch !== chat.epoch) return { chat, again: true };
   if (event.seq <= chat.seq) return { chat, again: false };
   if (event.seq !== chat.seq + 1) return { chat, again: true };
-  const { seq, live, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to } = event;
+  const live = takeLive(chat.live, event.live);
+  if (live === undefined) return { chat, again: true };
+  const { seq, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to } = event;
   return {
     chat: {
       ...chat,

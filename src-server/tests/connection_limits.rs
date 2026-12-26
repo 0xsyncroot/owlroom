@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{Server, call, request, until};
+use common::{Server, call, network_with, request, until};
 use owlroom::claude_sessions::{OutSink, Viewer};
 use owlroom::rpc::RpcError;
 use owlroom::transport::Transport;
@@ -15,8 +15,8 @@ use owlroom::transport::ws::{Timeouts, WebSocketTransport};
 use owlroom_server::Liveness;
 use owlroom_server::host::RpcHost;
 use serde_json::{Value, json};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::io::AsyncReadExt;
+use tokio::net::TcpStream;
 use tokio::sync::{Semaphore, broadcast};
 
 /// Holds every call until it is let through.
@@ -316,39 +316,6 @@ async fn network(port: u16, lost: Arc<AtomicBool>) -> u16 {
     network_with(port, lost, Arc::default()).await
 }
 
-/// `pause` milliseconds after each 16 KB.
-async fn network_with(port: u16, lost: Arc<AtomicBool>, pause: Arc<AtomicU64>) -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let own = listener.local_addr().unwrap().port();
-    tokio::spawn(async move {
-        while let Ok((near, _)) = listener.accept().await {
-            let far = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-            let ((near_in, near_out), (far_in, far_out)) = (near.into_split(), far.into_split());
-            tokio::spawn(pass(near_in, far_out, lost.clone(), pause.clone()));
-            tokio::spawn(pass(far_in, near_out, lost.clone(), pause.clone()));
-        }
-    });
-    own
-}
-
-async fn pass(
-    mut from: tokio::net::tcp::OwnedReadHalf,
-    mut to: tokio::net::tcp::OwnedWriteHalf,
-    lost: Arc<AtomicBool>,
-    pause: Arc<AtomicU64>,
-) {
-    let mut bytes = vec![0; 16 * 1024];
-    while let Ok(n @ 1..) = from.read(&mut bytes).await {
-        while lost.load(Ordering::SeqCst) {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-        tokio::time::sleep(Duration::from_millis(pause.load(Ordering::SeqCst))).await;
-        if to.write_all(&bytes[..n]).await.is_err() {
-            return;
-        }
-    }
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn a_client_that_vanished_does_not_stay_a_viewer() {
     let limits = Liveness {
@@ -384,6 +351,31 @@ async fn a_client_that_vanished_does_not_stay_a_viewer() {
 }
 
 /// One request that takes much longer than either end may be silent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_knows_how_slow_its_link_is() {
+    let server = Server::start(SlowHost::new(1000)).await;
+    let pause = Arc::new(AtomicU64::new(0));
+    let port = network_with(server.handle.port, Arc::default(), pause.clone()).await;
+    let timeouts = Timeouts {
+        heartbeat: Duration::from_millis(100),
+        ..Timeouts::default()
+    };
+    let client = WebSocketTransport::connect_with("127.0.0.1", port, None, timeouts).await;
+    let client = client.unwrap().transport;
+    pause.store(40, Ordering::SeqCst);
+    let auth = client.authenticate_pairing(&server.pairing_token, "laptop");
+    auth.await.unwrap();
+    let mut latency = client.latency();
+    // Once each way, right after connecting and with every ping.
+    for _ in 0..3 {
+        let way = latency.borrow_and_update().unwrap();
+        println!("{way:?}");
+        assert!(way >= Duration::from_millis(80), "{way:?}");
+        assert!(way < Duration::from_millis(500), "{way:?}");
+        latency.changed().await.unwrap();
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_large_request_over_a_slow_link_arrives() {
     let silent = Duration::from_millis(2500);

@@ -484,6 +484,7 @@ pub async fn start_local_server(
             handle,
             host,
         });
+        crate::share_again::remember(&state, true);
 
         Ok(LocalServerInfo {
             running: true,
@@ -494,6 +495,7 @@ pub async fn start_local_server(
 
 #[tauri::command]
 pub async fn stop_local_server(state: State<'_, AppState>) -> Result<(), String> {
+    crate::share_again::remember(&state, false);
     let previous = state.local_server.write().await.take();
     #[cfg(feature = "server")]
     if let Some(mut srv) = previous {

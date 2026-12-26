@@ -37,6 +37,7 @@ export function ClaudeAuthCodeForm({
         value={code}
         onChange={(event) => setCode(event.target.value)}
         placeholder={t("auth_code_placeholder")}
+        aria-label={t("auth_code_placeholder")}
         autoComplete="one-time-code"
       />
       <button

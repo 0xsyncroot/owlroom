@@ -26,6 +26,27 @@ describe("takeEvent", () => {
     expect(chat).toMatchObject({ live: null, model: "sonnet", effort: "high", seq: 11 });
   });
 
+  it("adds what is new to the live text", () => {
+    const before = open({ live: { message_id: "m", text: "Hi 👋 " } });
+    const grown = changed({ live: { message_id: "m", after: 6, text: "Mai" } });
+    const { chat } = takeEvent(before, grown);
+    expect(chat.live).toEqual({ message_id: "m", text: "Hi 👋 Mai" });
+    const nothing = { message_id: "m", after: 9, text: "" };
+    const later = takeEvent(chat, changed({ seq: 12, model: "opus", live: nothing })).chat;
+    expect(later.live).toBe(chat.live);
+    // All of it, as from an older machine or after its beginning was written.
+    const rest = { message_id: "m", text: "Mai" };
+    expect(takeEvent(later, changed({ seq: 13, live: rest })).chat.live).toEqual(rest);
+  });
+
+  it("asks again when something was added to a text it doesn't have", () => {
+    const added = { message_id: "m", after: 3, text: "lo" };
+    for (const live of [null, { message_id: "m", text: "He" }, { message_id: "m1", text: "Hel" }]) {
+      const before = open({ live });
+      expect(takeEvent(before, changed({ live: added }))).toEqual({ chat: before, again: true });
+    }
+  });
+
   it("ignores an event the page already contained", () => {
     const before = open();
     expect(takeEvent(before, changed({ seq: 10, upserts: [text("x")] }))).toEqual({

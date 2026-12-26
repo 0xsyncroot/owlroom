@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 
-use super::WaitReason;
 use super::history::{clean_prompt, clean_text, is_from_a_person};
+use super::{KeyTrouble, WaitReason};
 use crate::agent_mcp::protocol::{BridgePayload, BridgeRequest};
 
 /// First argument of the hook process.
@@ -87,9 +87,15 @@ pub(super) struct HookEvent {
     /// How that began, see [`super::gist`].
     #[serde(default)]
     pub gist: Option<String>,
+    /// For a `Stop`: the ids of all that runs in the background now.
+    #[serde(default)]
+    pub running: Option<Vec<String>>,
     /// Why an `Interrupt` came: `stop` or `permission_denied`.
     #[serde(default)]
     pub stopped_for: Option<String>,
+    /// For a `StopFailure`: what it says about the key, if it was ours.
+    #[serde(default)]
+    pub key: Option<KeyTrouble>,
 }
 
 impl HookEvent {
@@ -193,7 +199,18 @@ fn read_event(input: &Value) -> Option<HookEvent> {
         _ => None,
     };
     let gist = text("last_assistant_message").filter(|_| event == "Stop");
+    let last = text("last_assistant_message").unwrap_or_default();
+    let key = match (event.as_str(), text("error")) {
+        ("StopFailure", Some("authentication_failed")) => Some(KeyTrouble::Refused),
+        // Our helper did not give the key, see `claude_sign_in::helper`.
+        ("StopFailure", Some("invalid_request")) if last.contains("apiKeyHelper") => {
+            Some(KeyTrouble::Gone)
+        }
+        _ => None,
+    };
+    let running = (event == "Stop").then(|| &input["background_tasks"]);
     Some(HookEvent {
+        running: running.and_then(ids_of),
         gist: gist.and_then(super::gist::of),
         said: said.map(|said| clean_text(&said)),
         call: call.map(|tool| call_of(tool, &input["tool_input"])),
@@ -210,7 +227,17 @@ fn read_event(input: &Value) -> Option<HookEvent> {
         reason,
         detail: detail.as_deref().and_then(clean_detail),
         prompt,
+        key,
     })
+}
+
+const MAX_TASKS: usize = 1_000;
+
+/// `None` when the list is not whole: what is missing in it counts as over.
+fn ids_of(tasks: &Value) -> Option<Vec<String>> {
+    let tasks = tasks.as_array().filter(|all| all.len() <= MAX_TASKS)?;
+    let ids = tasks.iter().map(|task| task["id"].as_str().map(short));
+    ids.collect()
 }
 
 /// More than Claude can ask at once.
@@ -302,7 +329,7 @@ pub(super) fn clean_detail(raw: &str) -> Option<String> {
 
 /// This executable, when it can still be started. After an update on Linux
 /// the running file may be gone; a hook that fails shows an error in Claude.
-pub(super) fn own_program() -> Option<PathBuf> {
+pub(crate) fn own_program() -> Option<PathBuf> {
     std::env::current_exe().ok().filter(|exe| exe.is_file())
 }
 
@@ -402,6 +429,31 @@ mod tests {
         read_event(&input).unwrap()
     }
 
+    /// As Claude Code 2.1.354 sends them for a key that does not work.
+    #[test]
+    fn a_failed_turn_says_when_the_key_is_why() {
+        let failed = |error: &str, last: &str| {
+            let input = json!({
+                "hook_event_name": "StopFailure",
+                "error": error,
+                "last_assistant_message": last,
+            });
+            event(input).key
+        };
+        let refused = "Invalid API key · Fix external API key";
+        assert_eq!(
+            failed("authentication_failed", refused),
+            Some(KeyTrouble::Refused)
+        );
+        let gone = "Your apiKeyHelper script is failing. Restart the session in Owlroom.";
+        assert_eq!(failed("invalid_request", gone), Some(KeyTrouble::Gone));
+        assert_eq!(failed("invalid_request", "prompt is too long"), None);
+        assert_eq!(failed("rate_limit", "Your apiKeyHelper script"), None);
+        // An earlier version of this program wrote the note.
+        let old = r#"{"event":"StopFailure"}"#;
+        assert_eq!(serde_json::from_str::<HookEvent>(old).unwrap().key, None);
+    }
+
     #[test]
     fn half_a_block_of_code_is_left_out_of_a_long_answer() {
         let code = "x".repeat(3_990);
@@ -459,6 +511,28 @@ mod tests {
         assert_eq!(e.reason, Some(WaitReason::Question));
         assert!(!e.subagent);
         assert!(event(json!({"hook_event_name": "Stop", "agent_id": "a"})).subagent);
+    }
+
+    #[test]
+    fn the_end_of_a_turn_tells_what_still_runs() {
+        let tasks = json!([
+            {"id": "b1", "type": "shell", "status": "running", "command": "x"},
+            {"id": "m1", "type": "monitor", "status": "running"},
+        ]);
+        let running = |event_name: &str, tasks: Value| {
+            let input = json!({"hook_event_name": event_name, "background_tasks": tasks});
+            event(input).running
+        };
+        let both = Some(vec!["b1".to_string(), "m1".to_string()]);
+        assert_eq!(running("Stop", tasks.clone()), both);
+        assert_eq!(running("Stop", json!([])), Some(vec![]));
+        assert_eq!(running("UserPromptSubmit", tasks), None);
+        // An older Claude Code does not say, and half a list is none.
+        assert_eq!(event(json!({"hook_event_name": "Stop"})).running, None);
+        assert_eq!(running("Stop", json!([{"id": "b1"}, {}])), None);
+        // Nor does an older hook of this app.
+        let old: HookEvent = serde_json::from_value(json!({"event": "Stop"})).unwrap();
+        assert_eq!(old.running, None);
     }
 
     #[test]

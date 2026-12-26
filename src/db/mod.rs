@@ -141,6 +141,7 @@ mod claude_session_fork;
 mod claude_session_lead;
 mod claude_session_prompt;
 mod claude_usage;
+mod remote_choices;
 
 #[cfg(test)]
 pub(crate) mod test_support;

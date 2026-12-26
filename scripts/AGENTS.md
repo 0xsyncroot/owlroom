@@ -25,6 +25,7 @@ Always launch the app this way: `make dev` (pass flags as `ARGS=--new`), or the 
 
 ## Windows
 
+- **Commands that Claude runs on Windows:** `check-windows-commands.sh` checks them in Git Bash, also with Vietnamese. The tests of `src/claude_sessions/windows.rs` run it, on Windows with the real Git Bash.
 - **Cross-compile** (Nix devshell):
   - `build-win-arm64` / `build-win-x64` use `cargo xwin` and need `XWIN_ACCEPT_LICENSE=1`.
 - **Release builds:** there are no published ones yet. `cargo xwin build --release --features tauri/custom-protocol` gives a bare Windows `.exe`.

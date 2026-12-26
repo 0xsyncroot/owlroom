@@ -80,6 +80,16 @@ describe("buildCommands — new factory", () => {
   });
 });
 
+describe("buildCommands — new workspace", () => {
+  it("is left out where only the person at the machine opens sessions", () => {
+    const ids = (noNewSessions?: boolean) =>
+      buildCommands(makeContext({ currentRepoId: "repo-1", noNewSessions })).map((c) => c.id);
+    const left = ids().filter((id) => !ids(true).includes(id));
+    expect(left).toEqual(["create-workspace"]);
+    expect(ids(false)).toEqual(ids());
+  });
+});
+
 describe("buildCommands — zoom commands", () => {
   const ctx = makeContext();
   const cmds = buildCommands(ctx);

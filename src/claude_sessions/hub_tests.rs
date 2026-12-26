@@ -1,5 +1,5 @@
 use super::*;
-use crate::claude_sessions::{LOCAL_VIEWER, out_channel};
+use crate::claude_sessions::{KeyTrouble, LOCAL_VIEWER, out_channel};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::mpsc::Receiver;
 
@@ -7,12 +7,18 @@ const ID: &str = "s1";
 const PTY: u64 = 7;
 
 fn start(hub: &Hub, now: Moment) {
+    start_with(hub, true, now);
+}
+
+fn start_with(hub: &Hub, on_saved_key: bool, now: Moment) {
     let started = Started {
         workspace_id: "w1".into(),
         pty_id: PTY,
         size: (120, 40),
         asked: None,
         expects_hooks: true,
+        signs_in: false,
+        on_saved_key,
         permission_mode: PermissionMode::Bypass,
         last_prompt: None,
         first_prompt: None,
@@ -405,6 +411,38 @@ fn hooks_say_what_claude_waits_for() {
     assert_eq!(waiting().unwrap().0, WaitReason::Failed);
     // Notes of an earlier process do not count.
     assert!(!hub.hook(ID, PTY + 1, &ask, now));
+}
+
+/// The key of a project or an account is not ours to talk about.
+#[test]
+fn trouble_with_the_saved_key_is_told_only_where_it_is_used() {
+    let now = Moment::now();
+    for on_saved_key in [true, false] {
+        let hub = Hub::new(false);
+        assert!(!hub.runs_without_key(ID));
+        start_with(&hub, on_saved_key, now);
+        assert_eq!(hub.runs_without_key(ID), !on_saved_key);
+        let send = |event: &str, key: Option<KeyTrouble>, at: u64| {
+            let mut event = note(event, None, "");
+            event.key = key;
+            hub.hook(ID, PTY, &event, later(now, at))
+        };
+        let trouble = || hub.get(ID).unwrap().waiting.and_then(|w| w.key);
+        send("UserPromptSubmit", None, 1);
+        assert!(send("StopFailure", Some(KeyTrouble::Refused), 2));
+        let expected = on_saved_key.then_some(KeyTrouble::Refused);
+        assert_eq!(trouble(), expected);
+        let waiting = serde_json::to_value(hub.get(ID).unwrap().waiting).unwrap();
+        assert_eq!(waiting.get("key").is_some(), on_saved_key);
+        assert!(waiting["detail"].is_null());
+        // The next failure can have another reason, or none of the key.
+        assert_eq!(send("StopFailure", Some(KeyTrouble::Gone), 3), on_saved_key);
+        assert_eq!(send("StopFailure", None, 4), on_saved_key);
+        assert_eq!(trouble(), None);
+        send("StopFailure", Some(KeyTrouble::Gone), 5);
+        send("UserPromptSubmit", None, 6);
+        assert_eq!(hub.get(ID).unwrap().waiting, None);
+    }
 }
 
 #[test]

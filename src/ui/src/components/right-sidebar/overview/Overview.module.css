@@ -4,7 +4,14 @@
   padding: 8px 0;
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .title {
+  flex: none;
   margin: 0;
   padding: 4px 12px;
   color: var(--text-muted);
@@ -19,6 +26,23 @@
   font-size: var(--type-meta-size);
   font-weight: var(--fw-regular);
   font-variant-numeric: tabular-nums;
+}
+
+/* Ends where the switches and counts of the rows end. */
+.place {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 12px;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  white-space: nowrap;
+}
+
+.place > :first-child {
+  flex: none;
 }
 
 .rows {

@@ -151,10 +151,15 @@ export function buildProjectMenu(
 /** A project on another machine: its folder and settings are there. */
 export function buildRemoteProjectMenu(
   t: MenuT,
-  actions: Pick<ProjectMenuActions, "newSession" | "copyPath">,
+  { newSession, ...actions }: Pick<ProjectMenuActions, "copyPath"> & {
+    /** Missing where only the person at that machine opens sessions. */
+    newSession?: ProjectMenuActions["newSession"];
+  },
 ): ContextMenuItem[] {
   return menuOf(
-    [{ label: t("new_workspace_remote"), icon: <Icon name="chat-new" />, onSelect: actions.newSession }],
+    newSession
+      ? [{ label: t("new_workspace_remote"), icon: <Icon name="chat-new" />, onSelect: newSession }]
+      : [],
     [{ label: t("context_copy_working_directory"), icon: <Icon name="copy" />, onSelect: actions.copyPath }],
   );
 }

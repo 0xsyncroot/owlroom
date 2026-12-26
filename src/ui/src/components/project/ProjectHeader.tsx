@@ -13,7 +13,8 @@ interface ProjectHeaderProps {
   repo: Repository;
   /** Resolved SCM provider plugin; the "open on provider" button needs one. */
   provider: string | null | undefined;
-  onNewWorkspace: () => void;
+  /** Null where only the person at that machine opens sessions. */
+  onNewWorkspace: (() => void) | null;
   creating: boolean;
   /** False when the start card below already holds the primary button. */
   primary: boolean;
@@ -65,14 +66,16 @@ export function ProjectHeader({ repo, provider, onNewWorkspace, creating, primar
           icon={<Icon name="settings" size={14} />}
           onClick={() => openSettings(`repo:${repo.id}`)}
         />
-        <Button
-          variant={primary ? "primary" : "secondary"}
-          icon={<Icon name="add" size={14} />}
-          onClick={onNewWorkspace}
-          disabled={creating || !repo.path_valid}
-        >
-          {t("project_new_workspace")}
-        </Button>
+        {onNewWorkspace && (
+          <Button
+            variant={primary ? "primary" : "secondary"}
+            icon={<Icon name="add" size={14} />}
+            onClick={onNewWorkspace}
+            disabled={creating || !repo.path_valid}
+          >
+            {t("project_new_workspace")}
+          </Button>
+        )}
       </div>
     </header>
   );

@@ -119,7 +119,7 @@ impl Room {
         write_line(&transcript, line("user", 1, json!("Go")));
         claude.starts(&transcript).await;
         let (out, chat) = out_channel();
-        let opened = rig.sessions.open_chat(&id, &mai, None, None, out);
+        let opened = rig.sessions.open_chat(&id, &mai, Default::default(), out);
         opened.await.unwrap();
         let busy = Arc::new(Mutex::new(Busy::new(&rig, &transcript)));
         let working = Arc::downgrade(&busy);
@@ -153,6 +153,18 @@ impl Room {
         queue().into_iter().map(|one| (one.text, one.by)).collect()
     }
 
+    /// Whom the chat shows a waiting message of, and what it says. Only of
+    /// other sessions and helpers.
+    async fn of_claude(&self) -> Vec<(String, String)> {
+        let (out, _chat) = out_channel();
+        // Mai has it open all the time.
+        let page = (self.rig.sessions).open_chat(&self.id, &self.binh, Default::default(), out);
+        let queued = page.await.unwrap().current.queued.into_iter();
+        queued
+            .filter_map(|one| Some((one.from?, one.text)))
+            .collect()
+    }
+
     async fn take_back(&self, text: &str, by: &Viewer) -> Result<TakenBack, String> {
         self.rig.sessions.take_back(&self.id, text, by).await
     }
@@ -173,11 +185,12 @@ async fn one_message_is_taken_back_and_the_others_keep_their_order() {
     let peer = "<agent-message from=\"lead\">\nHello\n</agent-message>";
     lock(&room.busy).notes("enqueue", Some(peer));
     let wrong = "Wrong\nin two lines";
-    let before = room.queue(4).await;
     assert_eq!(
-        before[..3],
+        room.queue(3).await,
         [by(binh, "First"), by(mai, wrong), by(binh, "Last")]
     );
+    let of_claude = [("lead".to_string(), "Hello".to_string())];
+    assert_eq!(room.of_claude().await, of_claude);
 
     assert_eq!(room.take_back(wrong, binh).await.unwrap_err(), NOT_YOURS);
     assert_eq!(
@@ -190,9 +203,9 @@ async fn one_message_is_taken_back_and_the_others_keep_their_order() {
     assert_eq!(taken.text, wrong);
     assert!(taken.not_sent.is_empty());
     assert_eq!(lock(&room.busy).queue, ["First", "Last"]);
-    let left = room.queue(3).await;
-    assert!(left.contains(&by(binh, "First")) && left.contains(&by(binh, "Last")));
-    assert!(left.iter().any(|(text, _)| text.contains("Hello")));
+    let left = room.queue(2).await;
+    assert_eq!(left, [by(binh, "First"), by(binh, "Last")]);
+    assert_eq!(room.of_claude().await, of_claude);
     // It is written down in the background.
     let told = || {
         let all = lock(&room.rig.host.activity);

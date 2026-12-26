@@ -13,6 +13,11 @@ const appStore = vi.hoisted(() => ({
   setClaudeAuthFailure: vi.fn(),
   setResolvedClaudeAuthFailureMessageId: vi.fn(),
   claudeAuthMethod: null as string | null,
+  claudeSignIn: null,
+  claudeLogin: null as { manualUrl: string | null } | null,
+  setClaudeLogin: vi.fn((login: { manualUrl: string | null } | null) => {
+    appStore.claudeLogin = login;
+  }),
   setClaudeAuthMethod: vi.fn((method: string | null) => {
     appStore.claudeAuthMethod = method;
   }),
@@ -47,6 +52,10 @@ vi.mock("../../../stores/useAppStore", () => {
 });
 
 vi.mock("../../../services/tauri", () => serviceMocks);
+vi.mock("../../../services/tauri/claudeSignIn", () => ({
+  isClaudeSignedIn: () => Promise.resolve(null),
+  getClaudeSignIn: () => Promise.resolve({ in_use: false, saved: null }),
+}));
 vi.mock("../../auth/ClaudeAccountsSetting", () => ({ ClaudeAccountsSetting: () => null }));
 vi.mock("../sections/ClaudeFlagsSettings", () => ({ ClaudeFlagsSettings: () => null }));
 
@@ -82,6 +91,7 @@ describe("ClaudePage", () => {
   beforeEach(() => {
     appStore.settingsFocus = null;
     appStore.claudeAuthFailure = null;
+    appStore.claudeLogin = null;
     vi.clearAllMocks();
     eventMocks.reset();
     serviceMocks.getClaudeAuthStatus.mockReset();

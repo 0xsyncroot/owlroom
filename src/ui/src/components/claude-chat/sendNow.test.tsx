@@ -95,6 +95,23 @@ afterEach(() => {
   useAppStore.setState({ claudeChats: {}, claudeSessions: {}, claudePendingPrompts: {} });
 });
 
+it("shows what an agent wrote as a line that opens, also while it waits", async () => {
+  const words = "**Halfway**, about 6 more minutes.\n\nNo problem found.";
+  const from = "abf37a8e527b09808";
+  await show(true, { queued: [{ text: words, from, agent: true }, { text: "Done", from: "Analysis", agent: true }] });
+  const lines = [...box.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+  const [first, second] = lines.filter((line) => line.textContent?.startsWith("Message from"));
+  expect(first.textContent).toBe("Message from an agent: Halfway, about 6 more minutes. No problem found.");
+  expect(second.textContent).toBe("Message from Analysis: Done");
+  expect(box.textContent).not.toContain(from);
+  expect(box.textContent?.match(/Waiting for Claude/g)).toHaveLength(2);
+  // Nobody can send it at once or take it back.
+  expect(button("Send now")).toHaveLength(0);
+  await act(async () => first.click());
+  expect(first.getAttribute("aria-expanded")).toBe("true");
+  expect(document.getElementById(first.getAttribute("aria-controls")!)?.querySelector("strong")?.textContent).toBe("Halfway");
+});
+
 it("offers it once for all that wait, and only while Claude works", async () => {
   await show(true, { queued: [waits("First"), waits("Second"), waits("Hello", "Lead")] });
   expect(button("Send now")).toHaveLength(1);

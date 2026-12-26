@@ -2,7 +2,9 @@
 //! `owlroom::claude_sessions`.
 
 use owlroom::claude_sessions::activity::ActivityPage;
-use owlroom::claude_sessions::chat::{AskAnswer, CHAT_EVENT, ChatPage, OlderEntries, Picture};
+use owlroom::claude_sessions::chat::{
+    AskAnswer, CHAT_EVENT, ChatPage, OlderEntries, Opening, Picture,
+};
 use owlroom::claude_sessions::notes::{InstructionFile, Instructions, Notes, Whose};
 use owlroom::claude_sessions::overview::Overview;
 use owlroom::claude_sessions::take_back::TakenBack;
@@ -276,19 +278,19 @@ pub async fn open_claude_chat(
     chat_session_id: String,
     limit: Option<u64>,
     opening: Option<String>,
+    only_added: Option<bool>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<ChatPage, String> {
     let (out, mut changes) = out_channel();
+    let opening = Opening {
+        limit,
+        name: opening,
+        only_added: only_added == Some(true),
+    };
     let page = state
         .claude_sessions
-        .open_chat(
-            &chat_session_id,
-            &local_viewer(&state),
-            limit,
-            opening.as_deref(),
-            out,
-        )
+        .open_chat(&chat_session_id, &local_viewer(&state), opening, out)
         .await?;
     // Ends when the chat is left, or opened again.
     tauri::async_runtime::spawn(async move {

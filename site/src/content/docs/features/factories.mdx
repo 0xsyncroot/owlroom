@@ -516,7 +516,7 @@ Agents propose and people start. Run from an agent session, the CLI refuses the 
 
 ## Limits and what is not supported yet
 
-- **Other devices.** A device paired with this machine (Share this machine, or the mobile app) can call the same methods: pairing is the only check, as it is for creating workspaces or sending messages. A paired client gets the same `{code, message}` error the CLI gets (in the error's `data`) and receives `factory-updated` events. See [From other devices](#from-other-devices) and [Remote machines](/owlroom/features/remote-workspaces/).
+- **Other devices.** A device paired with this machine (Share this machine, or the mobile app) can call the same methods: pairing is the only check, as it is for sending messages. A paired client gets the same `{code, message}` error the CLI gets (in the error's `data`) and receives `factory-updated` events. See [From other devices](#from-other-devices) and [Remote machines](/owlroom/features/remote-workspaces/).
 - **Mobile app and remote desktops.** They show no factory views. They can still call the factory methods like any paired client.
 - **Standalone server.** Turns on a standalone `owlroom-server` never reach the factory (see [From other devices](#from-other-devices)), and there a reviewer's request for a tool outside the `review` profile is neither denied nor approvable, so the turn waits (see [Review permission](#review-permission)).
 - **Required inputs.** Repositories that declare required workspace inputs cannot host a factory or get worker workspaces yet.

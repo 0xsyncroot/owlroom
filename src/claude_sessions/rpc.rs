@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::chat::Opening;
 use super::manager::ClaudeSessions;
 use super::{NOT_FOUND, OpenReply, OutSink, Viewer};
 
@@ -217,9 +218,15 @@ impl Call<'_> {
     }
 
     async fn open_chat(&self, out: &OutSink) -> Result<Value, String> {
-        let (id, limit) = (self.visible_id()?, self.params["limit"].as_u64());
-        let (sessions, opening) = (self.sessions, self.params["opening"].as_str());
-        let open = sessions.open_chat(id, self.viewer, limit, opening, out.clone());
+        let id = self.visible_id()?;
+        let opening = Opening {
+            limit: self.params["limit"].as_u64(),
+            name: self.params["opening"].as_str().map(str::to_string),
+            only_added: self.params["only_added"] == true,
+        };
+        let open = self
+            .sessions
+            .open_chat(id, self.viewer, opening, out.clone());
         let page = open.await?;
         // Sharing may have ended while it was read.
         self.visible_id()?;

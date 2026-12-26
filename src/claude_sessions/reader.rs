@@ -6,12 +6,17 @@
 //! to [`FLUSH_INTERVAL`] (or as long as the caller says) or [`FLUSH_BYTES`]. The first bytes after a pause go
 //! out at once: typing one key shows its echo without waiting.
 
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// Longest time output waits for more output to join it.
 pub const FLUSH_INTERVAL: Duration = Duration::from_millis(8);
+/// The same for a stream that answers no key. What a window draws of it costs
+/// far more than the output itself.
+pub(super) const STREAM_INTERVAL: Duration = Duration::from_millis(33);
+/// Output this soon after a key is its echo.
+pub(super) const ECHO_WINDOW: Duration = Duration::from_millis(300);
 /// Largest batch handed on.
 pub const FLUSH_BYTES: usize = 32 * 1024;
 /// Unread output held before reading stops and the process has to wait.
@@ -116,19 +121,53 @@ impl OutputCoalescer {
     }
 }
 
-/// Read `reader` until it ends, on threads of its own. `on_data` gets each
-/// batch in order; `on_eof` runs once, after the last one. Used by Claude
-/// sessions and by plain shells.
-pub fn spawn_reader<R, D, E>(reader: R, on_data: D, on_eof: E) -> io::Result<()>
+/// When something was last written into a shell's terminal.
+#[derive(Clone)]
+pub struct Typing(Arc<Mutex<Instant>>);
+
+impl Typing {
+    /// `writer`, and what knows when it was used.
+    pub fn of(writer: Box<dyn Write + Send>) -> (Box<dyn Write + Send>, Self) {
+        let typing = Self(Arc::new(Mutex::new(Instant::now())));
+        let writer = Typed(writer, typing.clone());
+        (Box::new(writer), typing)
+    }
+
+    fn pace(&self) -> Duration {
+        let last = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match last.elapsed() < ECHO_WINDOW {
+            true => FLUSH_INTERVAL,
+            false => STREAM_INTERVAL,
+        }
+    }
+}
+
+struct Typed(Box<dyn Write + Send>, Typing);
+
+impl Write for Typed {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        *self.1.0.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+        self.0.write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// Read the `reader` of a shell's terminal until it ends, on threads of its
+/// own. `on_data` gets each batch in order; `on_eof` runs once, after the last
+/// one.
+pub fn spawn_reader<R, D, E>(reader: R, typing: Typing, on_data: D, on_eof: E) -> io::Result<()>
 where
     R: Read + Send + 'static,
     D: FnMut(Vec<u8>) + Send + 'static,
     E: FnOnce() + Send + 'static,
 {
-    spawn_paced_reader(reader, || FLUSH_INTERVAL, on_data, on_eof)
+    spawn_paced_reader(reader, move || typing.pace(), on_data, on_eof)
 }
 
-/// The same, with `pace` in place of [`FLUSH_INTERVAL`].
+/// The same for any terminal, with a `pace` of its own.
 pub(super) fn spawn_paced_reader<R, P, D, E>(
     mut reader: R,
     pace: P,
@@ -280,6 +319,15 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_what_answers_a_key_comes_at_the_fast_pace() {
+        let (mut writer, typing) = Typing::of(Box::new(io::sink()));
+        *typing.0.lock().unwrap() -= ECHO_WINDOW;
+        assert_eq!(typing.pace(), STREAM_INTERVAL);
+        writer.write_all(b"l").unwrap();
+        assert_eq!(typing.pace(), FLUSH_INTERVAL);
+    }
+
     /// 5 MB in 1 KiB reads: every byte in order, far fewer batches.
     #[test]
     fn a_flood_keeps_every_byte_in_a_few_batches() {
@@ -296,6 +344,7 @@ mod tests {
         let sink = got.clone();
         spawn_reader(
             Small(io::Cursor::new(sent.clone())),
+            Typing::of(Box::new(io::sink())).1,
             move |batch| {
                 let mut got = sink.lock().unwrap();
                 got.0.extend_from_slice(&batch);

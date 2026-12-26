@@ -13,8 +13,8 @@ const MAX_LIVE: usize = 256 * 1024;
 /// How long finished text may wait for the transcript.
 const LAST_WAIT: Duration = Duration::from_secs(2);
 
-/// All of the text goes out each time, to everybody who reads along: this much
-/// of it in a millisecond, for each of them.
+/// All of the text goes out each time to everybody with an older version: this
+/// much of it in a millisecond, for each of them.
 const BYTES_PER_MS: usize = 512;
 
 /// Whether `current` only has more of a long text, soon after the last one.
@@ -32,6 +32,19 @@ pub(super) fn may_wait(view: &View, current: &Current) -> bool {
             }
 }
 
+impl LiveText {
+    /// What this has more than `sent`, for those who have that. `None` when it
+    /// is another text, or lost its beginning to the transcript.
+    pub(super) fn added_to(&self, sent: &Self) -> Option<Self> {
+        let added = self.text.strip_prefix(&sent.text)?;
+        (self.message_id == sent.message_id).then(|| Self {
+            message_id: self.message_id.clone(),
+            text: added.to_string(),
+            after: Some(sent.text.encode_utf16().count()),
+        })
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Live {
     message_id: String,
@@ -45,6 +58,16 @@ pub(super) struct Live {
     after_ms: i64,
     /// The turn is over; the text goes away then.
     until: Option<Instant>,
+    turn: Turn,
+}
+
+/// For how long Claude takes to say something.
+#[derive(Default, Clone, Copy)]
+struct Turn {
+    is_on: bool,
+    /// Since then nothing was said. `None` also when the prompt came while
+    /// Claude was at work: what it says next may be about the one before.
+    asked: Option<Instant>,
 }
 
 /// Texts that may be ahead of the hook.
@@ -60,7 +83,8 @@ impl Live {
         }
     }
 
-    pub(super) fn add(&mut self, note: &Value, now_ms: i64) {
+    /// Returns how long it took when these are the first words of a turn.
+    pub(super) fn add(&mut self, note: &Value, now_ms: i64) -> Option<Duration> {
         let text = |key: &str| note[key].as_str().unwrap_or_default();
         let message_id = cap(text("message_id"), MAX_ID).0;
         if message_id != self.message_id {
@@ -75,6 +99,7 @@ impl Live {
         }
         let early = std::mem::take(&mut self.early);
         self.early = early.into_iter().filter_map(|w| self.match_up(w)).collect();
+        self.turn.asked.take().map(|asked| asked.elapsed())
     }
 
     /// These are in the transcript now. Each may come only once.
@@ -115,16 +140,22 @@ impl Live {
     /// prompt may also wait while Claude goes on, so the text stays.
     pub(super) fn next_turn(&mut self) {
         self.early.clear();
+        self.turn.asked = (!self.turn.is_on).then(Instant::now);
+        self.turn.is_on = true;
     }
 
     pub(super) fn turn_over(&mut self) {
+        self.turn = Turn::default();
         if !self.text.is_empty() {
             self.until.get_or_insert(Instant::now() + LAST_WAIT);
         }
     }
 
     pub(super) fn clear(&mut self) {
-        *self = Self::since(self.said_ms);
+        *self = Self {
+            turn: self.turn,
+            ..Self::since(self.said_ms)
+        };
     }
 
     pub(super) fn shown(&mut self) -> Option<LiveText> {
@@ -134,6 +165,7 @@ impl Live {
         (!self.text.trim().is_empty()).then(|| LiveText {
             message_id: self.message_id.clone(),
             text: cap(&self.text, MAX_LIVE).0,
+            after: None,
         })
     }
 }
@@ -146,6 +178,28 @@ mod tests {
     fn said(live: &mut Live, id: &str, delta: &str) -> Option<String> {
         live.add(&json!({ "message_id": id, "delta": delta }), 5000);
         live.shown().map(|live| live.text)
+    }
+
+    #[test]
+    fn only_the_first_words_after_a_prompt_are_timed() {
+        let mut live = Live::since(0);
+        let says = |live: &mut Live| live.add(&json!({ "message_id": "a", "delta": "x" }), 1);
+        assert_eq!(says(&mut live), None, "nobody asked");
+        live.turn_over();
+        live.next_turn();
+        // What the last turn left goes away meanwhile.
+        live.until = Some(Instant::now());
+        assert!(live.shown().is_none());
+        assert!(says(&mut live).is_some());
+        assert_eq!(says(&mut live), None);
+        // Asked while Claude is at work.
+        live.next_turn();
+        assert_eq!(says(&mut live), None);
+        // A turn without a word, and then something nobody asked for.
+        live.turn_over();
+        live.next_turn();
+        live.turn_over();
+        assert_eq!(says(&mut live), None);
     }
 
     fn entry(text: &str, at_ms: i64) -> ChatEntry {
@@ -164,6 +218,7 @@ mod tests {
             live: Some(LiveText {
                 message_id: "m".into(),
                 text: "x".repeat(bytes),
+                after: None,
             }),
             ..Current::default()
         };
@@ -187,6 +242,23 @@ mod tests {
         view.sent = Some(current(400));
         view.sent_at = Instant::now();
         assert!(!may_wait(&view, &current(500)), "short ones never wait");
+    }
+
+    #[test]
+    fn only_what_was_added_to_the_same_text() {
+        let of = |message_id: &str, text: &str| LiveText {
+            message_id: message_id.into(),
+            text: text.into(),
+            after: None,
+        };
+        let sent = of("m1", "Chào 👋\n");
+        let added = of("m1", "Chào 👋\nMai").added_to(&sent).unwrap();
+        // The hand counts twice in JavaScript.
+        assert_eq!((added.text.as_str(), added.after), ("Mai", Some(8)));
+        let nothing = sent.added_to(&sent).unwrap();
+        assert_eq!((nothing.text.as_str(), nothing.after), ("", Some(8)));
+        assert_eq!(of("m2", "Chào 👋\nMai").added_to(&sent), None);
+        assert_eq!(of("m1", "Mai").added_to(&sent), None);
     }
 
     #[test]

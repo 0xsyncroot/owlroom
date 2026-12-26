@@ -17,6 +17,7 @@ use owlroom::claude_sessions::{
     self, ActivityState, ClaudeHost, LiveSession, NOT_CLAUDE, NOT_FOUND, NativeClaudeParams,
     NativeCommand, SessionStart,
 };
+use owlroom::claude_sign_in::{SIGNED_OUT, SignIn};
 use owlroom::db::Database;
 use owlroom::env::WorkspaceEnv;
 use owlroom::env_provider::ResolvedEnv;
@@ -88,6 +89,8 @@ struct Notes {
     limits: HashMap<String, (Limits, Instant)>,
     /// Sessions whose current turn must not announce that it finished.
     quiet: HashSet<String>,
+    /// Sessions whose next launch shows Claude's own sign-in if it has to.
+    in_terminal: HashSet<String>,
 }
 
 impl Launches {
@@ -147,6 +150,15 @@ impl Launches {
             .limits
             .insert(chat_session_id.into(), (limits, Instant::now()));
         choice
+    }
+
+    /// The person signs in in Claude's terminal. Counts for one launch.
+    pub(crate) fn use_terminal(&self, chat_session_id: &str) {
+        self.notes().in_terminal.insert(chat_session_id.into());
+    }
+
+    fn takes_terminal(&self, chat_session_id: &str) -> bool {
+        self.notes().in_terminal.remove(chat_session_id)
     }
 
     /// The process is gone, or never started.
@@ -319,6 +331,7 @@ impl Plan {
             name: self.name,
             opens_sessions: self.opens_sessions,
             initial_prompt: None,
+            sign_in: SignIn::default(),
         }
     }
 
@@ -354,60 +367,17 @@ impl DesktopClaudeHost {
     ) -> Result<(String, NativeCommand), String> {
         let app = &self.app;
         let state = app.state::<AppState>();
-        let mut plan = {
-            let db = open_db(&state)?;
-            let factory = crate::commands::factory::orchestrator::factory_session(&db, id)?;
-            let choice = state.claude_launches.begin(id, &factory);
-            Plan::read(&db, id, factory, choice)?
+        // First: it counts for this launch, also when that comes to nothing.
+        let in_terminal = state.claude_launches.takes_terminal(id);
+        let plan = plan_of(&open_db(&state)?, id, Some(&state.claude_launches))?;
+        let sign_in = SignIn {
+            in_terminal,
+            ..SignIn::here(!in_terminal)
         };
         let workspace_id = plan.workspace.id.clone();
         if plan.workspace.sleeping {
             crate::commands::workspace_sleep::wake_workspace_inner(&workspace_id, app, &state)
                 .await?;
-        }
-        owlroom::missing_cli::precheck_cwd(&plan.worktree)?;
-
-        let mut runtime = agent_backends::resolve_backend_runtime(
-            &state,
-            plan.backend_id.as_deref(),
-            plan.backend_model.as_deref(),
-        )
-        .await?;
-        if runtime.harness != owlroom::agent_backend::AgentBackendRuntimeHarness::ClaudeCode {
-            return Err(NOT_CLAUDE.into());
-        }
-        if !runtime.env.is_empty() {
-            // Another provider's model has no other way to be named.
-            plan.settings.model = plan.settings.model.or(plan.backend_model.take());
-        }
-        {
-            let db = open_db(&state)?;
-            owlroom::claude_accounts::apply_workspace_account(&db, &workspace_id, &mut runtime)?;
-        }
-        plan.settings.extra_claude_flags = extra_flags(&state, &plan.workspace.repository_id).await;
-        plan.settings.backend_runtime = runtime;
-
-        let resolved_env = resolve_env(app, &state, &plan).await?;
-        if !claude_is_installed(&plan.worktree, &resolved_env).await {
-            return Err(owlroom::missing_cli::format_err("claude"));
-        }
-        let start = claude_sessions::fork::start_for(
-            &open_db(&state)?,
-            id,
-            &plan.worktree,
-            plan.saved.as_deref(),
-            &plan.settings.backend_runtime,
-            Some(&resolved_env),
-        )?;
-        let ws_env = workspace_env(&plan, id).await;
-        // Before the process starts: a crash must not lose the conversation.
-        {
-            let db = open_db(&state)?;
-            db.save_chat_session_state(id, start.saved_id(), plan.turn_count)
-                .map_err(|e| e.to_string())?;
-            // Marks the session as Claude's once and for all.
-            db.set_chat_session_cli_invocation(id, "claude")
-                .map_err(|e| e.to_string())?;
         }
         // What an earlier agent of this session left for the next one.
         let agents = state.agents.read().await;
@@ -423,19 +393,110 @@ impl DesktopClaudeHost {
             None => prompt.to_string(),
         });
 
-        let command = claude_sessions::build_native_claude(NativeClaudeParams {
-            ws_env: Some(ws_env),
-            resolved_env: Some(resolved_env),
-            agent_identity: Some(state.child_auth.identity_for(id)),
-            initial_prompt,
-            ..plan.params(start)
-        })
-        .await?;
+        let turn_count = plan.turn_count;
+        let built = build(app, id, plan, initial_prompt, sign_in).await;
+        if let Err(why) = &built {
+            keep_as_claude(&open_db(&state)?, id, why)?;
+        }
+        let (start, command) = built?;
+        claude_sessions::fork::save(&open_db(&state)?, id, &start, turn_count)?;
         if hands_over && let Some(agent) = state.agents.write().await.get_mut(id) {
             agent.pending_history_prelude = None;
         }
         Ok((workspace_id, command))
     }
+}
+
+/// Whether this session would open now, as far as the sign-in goes. One that
+/// runs has to take messages again, too, see `ClaudeSessions::signs_in_with`.
+/// `None` while the workspace sleeps: a question does not wake it, starts
+/// nothing and leaves no trace.
+pub(crate) async fn is_signed_in(app: &AppHandle, id: &str) -> Result<Option<bool>, String> {
+    let sessions = app.state::<AppState>().claude_sessions.clone();
+    let Some(sign_in) = sessions.signs_in_with(id, SignIn::here(true)) else {
+        return Ok(Some(false));
+    };
+    let plan = plan_of(&open_db(&app.state::<AppState>())?, id, None)?;
+    if plan.workspace.sleeping {
+        return Ok(None);
+    }
+    // Another trouble shows when the session opens.
+    let built = build(app, id, plan, None, sign_in).await;
+    Ok(Some(!built.is_err_and(|e| e == SIGNED_OUT)))
+}
+
+/// The plan for a launch. Without `launches` only for a question: what a send
+/// or the person left for the next launch stays there.
+fn plan_of(db: &Database, id: &str, launches: Option<&Launches>) -> Result<Plan, String> {
+    let factory = crate::commands::factory::orchestrator::factory_session(db, id)?;
+    let choice = launches.and_then(|launches| launches.begin(id, &factory));
+    Plan::read(db, id, factory, choice)
+}
+
+/// Whoever signs in after this wants Claude, also where the default is another
+/// agent.
+fn keep_as_claude(db: &Database, id: &str, why: &str) -> Result<(), String> {
+    if why != SIGNED_OUT {
+        return Ok(());
+    }
+    let marked = db.set_chat_session_cli_invocation(id, "claude");
+    marked.map_err(|e| e.to_string())
+}
+
+/// The command of a session and the conversation it opens. Changes nothing.
+async fn build(
+    app: &AppHandle,
+    id: &str,
+    mut plan: Plan,
+    initial_prompt: Option<String>,
+    sign_in: SignIn,
+) -> Result<(SessionStart, NativeCommand), String> {
+    let state = app.state::<AppState>();
+    owlroom::missing_cli::precheck_cwd(&plan.worktree)?;
+
+    let mut runtime = agent_backends::resolve_backend_runtime(
+        &state,
+        plan.backend_id.as_deref(),
+        plan.backend_model.as_deref(),
+    )
+    .await?;
+    if runtime.harness != owlroom::agent_backend::AgentBackendRuntimeHarness::ClaudeCode {
+        return Err(NOT_CLAUDE.into());
+    }
+    if !runtime.env.is_empty() {
+        // Another provider's model has no other way to be named.
+        plan.settings.model = plan.settings.model.or(plan.backend_model.take());
+    }
+    {
+        let db = open_db(&state)?;
+        owlroom::claude_accounts::apply_workspace_account(&db, &plan.workspace.id, &mut runtime)?;
+    }
+    plan.settings.extra_claude_flags = extra_flags(&state, &plan.workspace.repository_id).await;
+    plan.settings.backend_runtime = runtime;
+
+    let resolved_env = resolve_env(app, &state, &plan).await?;
+    if !claude_is_installed(&plan.worktree, &resolved_env).await {
+        return Err(owlroom::missing_cli::format_err("claude"));
+    }
+    let start = claude_sessions::fork::start_for(
+        &open_db(&state)?,
+        id,
+        &plan.worktree,
+        plan.saved.as_deref(),
+        &plan.settings.backend_runtime,
+        Some(&resolved_env),
+    )?;
+    let ws_env = workspace_env(&plan, id).await;
+    let command = claude_sessions::build_native_claude(NativeClaudeParams {
+        ws_env: Some(ws_env),
+        resolved_env: Some(resolved_env),
+        agent_identity: Some(state.child_auth.identity_for(id)),
+        initial_prompt,
+        sign_in,
+        ..plan.params(start.clone())
+    })
+    .await?;
+    Ok((start, command))
 }
 
 fn open_db(state: &AppState) -> Result<Database, String> {

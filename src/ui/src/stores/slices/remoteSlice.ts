@@ -19,6 +19,11 @@ export interface RemoteSlice {
   activeRemoteIds: string[];
   /** Saved connections with an automatic (re)connect attempt pending. */
   reconnectingRemoteIds: string[];
+  /** Milliseconds to a connected machine and back, as last measured. */
+  remoteLatency: Record<string, number>;
+  setRemoteLatency: (id: string, ms: number) => void;
+  /** Connected machines where only the person there opens new sessions. */
+  closedToNewSessions: string[];
   setRemoteReconnecting: (id: string, reconnecting: boolean) => void;
   setRemoteConnections: (conns: RemoteConnectionInfo[]) => void;
   addRemoteConnection: (conn: RemoteConnectionInfo) => void;
@@ -64,6 +69,12 @@ export const createRemoteSlice: StateCreator<
   discoveredServers: [],
   activeRemoteIds: [],
   reconnectingRemoteIds: [],
+  closedToNewSessions: [],
+  remoteLatency: {},
+  setRemoteLatency: (id, ms) =>
+    set((s) =>
+      s.remoteLatency[id] === ms ? s : { remoteLatency: { ...s.remoteLatency, [id]: ms } },
+    ),
   setRemoteReconnecting: (id, reconnecting) =>
     set((s) => {
       const has = s.reconnectingRemoteIds.includes(id);
@@ -92,9 +103,13 @@ export const createRemoteSlice: StateCreator<
         : [...s.activeRemoteIds, id],
     })),
   removeActiveRemoteId: (id) =>
-    set((s) => ({
-      activeRemoteIds: s.activeRemoteIds.filter((rid) => rid !== id),
-    })),
+    set((s) => {
+      const { [id]: _, ...remoteLatency } = s.remoteLatency;
+      return {
+        activeRemoteIds: s.activeRemoteIds.filter((rid) => rid !== id),
+        remoteLatency,
+      };
+    }),
   mergeRemoteData: (connectionId, data) =>
     set((s) => {
       // Tag remote repos and workspaces with the connection ID, then merge.
@@ -120,7 +135,10 @@ export const createRemoteSlice: StateCreator<
           ([id]) => !previousRemoteRepoIds.has(id),
         ),
       );
+      const othersClosed = s.closedToNewSessions.filter((id) => id !== connectionId);
       return {
+        closedToNewSessions:
+          data.may_open_sessions === false ? [...othersClosed, connectionId] : othersClosed,
         repositories: [
           ...s.repositories.filter(
             (r) => r.remote_connection_id !== connectionId,
@@ -149,6 +167,7 @@ export const createRemoteSlice: StateCreator<
       return {
         ...clearedClaudeSessions(s, connectionId),
         ...clearedClaudeChats(s, connectionId),
+        closedToNewSessions: s.closedToNewSessions.filter((id) => id !== connectionId),
         repositories: s.repositories.filter(
           (r) => r.remote_connection_id !== connectionId,
         ),

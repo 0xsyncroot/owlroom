@@ -1,12 +1,21 @@
 // @vitest-environment happy-dom
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** What Linux and Windows say without a plan, in their own words. */
+const NO_PLAN = /const NO_PLAN_LOGIN: &str =\s*"([^"]+)"/.exec(
+  readFileSync(resolve(__dirname, "../../../../usage/anthropic_oauth.rs"), "utf8"),
+)![1];
+
 const appStore = vi.hoisted(() => ({
   claudeCodeUsage: null,
   setClaudeCodeUsage: vi.fn(),
+  claudeSignIn: null as { in_use: boolean } | null,
+  claudeLogin: null,
 }));
 
 const serviceMocks = vi.hoisted(() => ({
@@ -16,10 +25,12 @@ const serviceMocks = vi.hoisted(() => ({
   cancelClaudeAuthLogin: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("../../stores/useAppStore", () => ({
-  useAppStore: <T,>(selector: (state: typeof appStore) => T): T =>
-    selector(appStore),
-}));
+vi.mock("../../stores/useAppStore", () => {
+  const useAppStore = <T,>(selector: (state: typeof appStore) => T): T =>
+    selector(appStore);
+  useAppStore.getState = () => appStore;
+  return { useAppStore };
+});
 
 vi.mock("../../services/tauri", () => serviceMocks);
 
@@ -60,6 +71,7 @@ async function renderCard(): Promise<HTMLElement> {
 describe("ClaudeUsageCard auth failures", () => {
   beforeEach(() => {
     appStore.claudeCodeUsage = null;
+    appStore.claudeSignIn = null;
     appStore.setClaudeCodeUsage.mockClear();
     serviceMocks.getClaudeCodeUsage.mockReset();
     document.body.innerHTML = "";
@@ -85,6 +97,18 @@ describe("ClaudeUsageCard auth failures", () => {
 
     expect(container.textContent).toContain("auth_panel_title");
     expect(container.textContent).toContain("Token refresh failed: HTTP 401");
+  });
+
+  it("does not ask for a sign-in while an API key is in use", async () => {
+    appStore.claudeSignIn = { in_use: true };
+    for (const why of ["Not logged in", "ENV_AUTH: ANTHROPIC_API_KEY is set", NO_PLAN]) {
+      serviceMocks.getClaudeCodeUsage.mockRejectedValue(new Error(why));
+      const container = await renderCard();
+      expect(container.textContent, why).toContain("usage_api_key");
+      expect(container.textContent, why).not.toContain("auth_panel_title");
+    }
+    serviceMocks.getClaudeCodeUsage.mockRejectedValue(new Error("Offline"));
+    expect((await renderCard()).textContent).toContain("Offline");
   });
 });
 

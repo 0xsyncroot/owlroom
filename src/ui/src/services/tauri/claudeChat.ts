@@ -10,8 +10,10 @@ export function openClaudeChat(
   limit: number,
   opening: string,
 ): Promise<ClaudeChatPage> {
-  return viaSession(sessionId, "open_claude_chat", { limit, opening }, () =>
-    invoke("open_claude_chat", { chatSessionId: sessionId, limit, opening }),
+  // Of the text Claude is writing, events say what was added: see `takeEvent`.
+  const only_added = true;
+  return viaSession(sessionId, "open_claude_chat", { limit, opening, only_added }, () =>
+    invoke("open_claude_chat", { chatSessionId: sessionId, limit, opening, onlyAdded: only_added }),
   );
 }
 

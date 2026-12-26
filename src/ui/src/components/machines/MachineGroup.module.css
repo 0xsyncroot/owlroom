@@ -105,6 +105,7 @@
 }
 
 .count,
+.latency,
 .needYou {
   flex-shrink: 0;
   color: var(--text-dim);

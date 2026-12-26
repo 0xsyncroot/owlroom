@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ClaudeAccountsSetting } from "../../auth/ClaudeAccountsSetting";
-import { ClaudeCodeAuthSetting } from "../../auth/ClaudeCodeAuthSetting";
+import { ClaudeSignInSetting } from "../../auth/ClaudeSignInSetting";
 import { PagePart, PageTitle } from "../SettingsHeading";
 import { SettingGroup } from "../SettingRow";
 import { ClaudeFlagsSettings } from "../sections/ClaudeFlagsSettings";
@@ -14,7 +14,7 @@ export function ClaudePage() {
     <>
       <PageTitle>{t("nav_claude")}</PageTitle>
       <SettingGroup>
-        <ClaudeCodeAuthSetting />
+        <ClaudeSignInSetting />
         <ClaudeAccountsSetting />
       </SettingGroup>
       <PagePart id="claude-sessions">
