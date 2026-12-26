@@ -11,7 +11,11 @@ fn start(hub: &Hub, now: Moment) {
 }
 
 fn start_with(hub: &Hub, on_saved_key: bool, now: Moment) {
-    let started = Started {
+    hub.insert(ID, started(on_saved_key), now);
+}
+
+fn started(on_saved_key: bool) -> Started {
+    Started {
         workspace_id: "w1".into(),
         pty_id: PTY,
         size: (120, 40),
@@ -22,8 +26,8 @@ fn start_with(hub: &Hub, on_saved_key: bool, now: Moment) {
         permission_mode: PermissionMode::Bypass,
         last_prompt: None,
         first_prompt: None,
-    };
-    hub.insert(ID, started, now);
+        agent: SessionAgent::Claude,
+    }
 }
 
 fn hub(default_shared: bool) -> (Hub, Moment) {
@@ -498,6 +502,47 @@ fn a_requested_end_is_no_failure_and_names_who_asked() {
         };
         assert_eq!((code, stopped_by), (Some(STOPPED), by));
     }
+}
+
+/// Codex may ask whether to trust the folder, in a box that we don't know.
+#[test]
+fn only_claude_gets_a_message_without_a_box() {
+    for (agent, takes) in [(SessionAgent::Claude, true), (SessionAgent::Codex, false)] {
+        let (hub, now) = hub(true);
+        hub.end(ID, PTY, Some(0), now);
+        let started = Started {
+            agent,
+            ..started(true)
+        };
+        hub.insert(ID, started, now);
+        hub.output(ID, PTY, b"\x1b[?2004h> Trust this folder?", now);
+        hub.hook(ID, PTY, &note("SessionStart", None, ""), now);
+        assert_eq!(hub.takes_prompt(ID, later(now, 60_000)), takes);
+    }
+}
+
+#[test]
+fn an_agent_that_does_not_open_says_why() {
+    let end = |agent, output: &[u8], asked: bool| {
+        let (hub, now) = hub(true);
+        hub.end(ID, PTY, Some(0), now);
+        let started = Started {
+            agent,
+            ..started(true)
+        };
+        hub.insert(ID, started, now);
+        hub.output(ID, PTY, output, now);
+        if asked {
+            hub.stopping(ID, PTY, None);
+        }
+        hub.end(ID, PTY, Some(1), now).unwrap().session.last_lines
+    };
+    let error = b"Error loading config.toml\r\n\r\nunknown variant `x`\r\n";
+    let why = "Error loading config.toml\nunknown variant `x`";
+    assert_eq!(end(SessionAgent::Codex, error, false).as_deref(), Some(why));
+    assert_eq!(end(SessionAgent::Codex, error, true), None);
+    assert_eq!(end(SessionAgent::Claude, error, false), None);
+    assert_eq!(end(SessionAgent::Codex, b"", false), None);
 }
 
 #[test]

@@ -68,6 +68,7 @@ export default defineConfig({
           items: [
             { slug: 'features/parallel-agents' },
             { slug: 'features/claude-sessions' },
+            { slug: 'features/switch-agents' },
             { slug: 'features/working-together' },
             { slug: 'features/lead-sessions' },
             { slug: 'features/many-sessions' },

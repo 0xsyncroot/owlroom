@@ -84,6 +84,18 @@ fn is_over(go: Go) -> Option<bool> {
     }
 }
 
+/// What the menus of the app type for a person. An older one on a paired
+/// machine has them for every session.
+fn only_claude_knows(text: &str) -> bool {
+    let mut words = text.split_whitespace();
+    match words.next() {
+        Some("/rewind" | "/context" | "/plugin") => true,
+        // Without a word behind them they open a menu that the others have, too.
+        Some("/model" | "/effort" | "/cd" | "/add-dir") => words.next().is_some(),
+        _ => false,
+    }
+}
+
 impl ClaudeSessions {
     /// Send `text` as a prompt, starting Claude if needed. Tries once: fails
     /// without pressing Enter when Claude waits for an answer.
@@ -217,6 +229,13 @@ impl ClaudeSessions {
         }
         if Message::with_pictures(&prompt).is_blank() {
             return Err("There is nothing to send".to_string());
+        }
+        if only_claude_knows(&prompt.text) {
+            let holder = self.holder(id)?;
+            if !holder.is_claude() {
+                let name = holder.name();
+                return Err(format!("{name} does not know this command of Claude Code"));
+            }
         }
         let announced = self.chats.announce(id, &prompt, &sender);
         Ok(Letter {

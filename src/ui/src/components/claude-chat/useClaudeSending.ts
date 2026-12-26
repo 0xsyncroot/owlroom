@@ -4,6 +4,7 @@ import type { StoredAttachment } from "../../types/chat";
 import type { PendingClaudePrompt } from "../../stores/slices/claudeChatSlice";
 import type { ClaudePromptEntry } from "../../types/claudeChat";
 import { sendClaudePrompt } from "../claude-session/sendClaudePrompt";
+import { untilHandedOver } from "../claude-session/switchAgent";
 import type { ShownChat } from "./chatState";
 import { isPicture } from "./files/chatFiles";
 import { blobOf } from "./files/MessageFiles";
@@ -91,6 +92,7 @@ export function useClaudeSending(
       const store = useAppStore.getState();
       const after = store.claudeChats[sessionId]?.entries.at(-1)?.id ?? null;
       if (isClaudeCommand(content)) {
+        await untilHandedOver(sessionId);
         const began = performance.now();
         await sendClaudePrompt(sessionId, content, attachments);
         const waited = performance.now() - began > WAITED_MS;
@@ -105,6 +107,7 @@ export function useClaudeSending(
         store.setClaudePendingPrompts(sessionId, [...others(), sent]);
       }
       try {
+        await untilHandedOver(sessionId);
         await sendClaudePrompt(sessionId, content, attachments);
       } catch (error) {
         store.setClaudePendingPrompts(sessionId, others().filter((p) => p.id !== id));

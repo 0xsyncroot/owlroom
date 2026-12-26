@@ -5,6 +5,7 @@
 
 use serde_json::Value;
 
+use super::super::agents::talk::marked;
 use super::super::clean_identity;
 use super::super::history::{
     agent_message, clean_prompt, clean_text, is_from_a_person, peer_message,
@@ -16,7 +17,7 @@ use super::text::{
     MAX_ID, MAX_TOOL_NAME, MAX_TOOL_TEXT, cap, inside, result_text, short, shorten_json, title,
     without_escapes,
 };
-use super::{Body, ChatEntry, ChatFile, NoteKind, Place, Queued, ToolStatus, files};
+use super::{Body, ChatEntry, ChatFile, Limit, NoteKind, Place, Queued, ToolStatus, files};
 
 /// Longest text of one entry, in bytes.
 const MAX_TEXT: usize = 256 * 1024;
@@ -46,6 +47,19 @@ pub(super) struct Row {
     pub place: Option<(Place, i64)>,
     /// What Claude got from outside, for [`QueueChange::Given`].
     pub given: Option<String>,
+    /// Another agent goes on from here: what was known before was about the
+    /// last one.
+    pub handed_over: bool,
+    /// Whether the usage limit was reached with this answer.
+    pub limit: Option<Option<Limit>>,
+}
+
+impl Row {
+    /// A notice without a parent is not a part of the talk, nor is a line of a
+    /// kind that nobody knows its end.
+    pub(super) fn is_talk(&self) -> bool {
+        self.known && (self.parent.is_some() || !self.items.is_empty() || self.starts_turn)
+    }
 }
 
 #[derive(Debug)]
@@ -287,6 +301,11 @@ pub(super) fn parse_queue(line: &[u8]) -> Option<QueueChange> {
     }
 }
 
+/// Whether the conversation may go on from this line. See [`Row::is_talk`].
+pub(in super::super) fn is_talk(row: &Value) -> bool {
+    read(row, 0).is_some_and(|row| row.is_talk())
+}
+
 /// Read the line that begins at `offset`. `None` when it is not a part of the
 /// conversation: bookkeeping, a subagent's line, or not JSON at all.
 pub(super) fn parse(line: &[u8], offset: u64) -> Option<Row> {
@@ -311,8 +330,13 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
     let (mut starts_turn, mut ends_tools, mut known) = (false, false, true);
     let message = &row["message"];
     let (mut model, mut effort) = (None, None);
-    let (mut used, mut told) = (None, None);
+    let (mut used, mut told, mut limit) = (None, None, None);
+    let holder = marked(row);
     match text("type")? {
+        "user" if let Some(agent) = holder => {
+            made.note(NoteKind::Agent, agent.id(), None);
+            (starts_turn, ends_tools) = (true, true);
+        }
         "user" => {
             starts_turn = made.user(row);
             told = context::told(row, made.at_ms);
@@ -323,6 +347,7 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
             model = name.map(short);
             effort = text("effort").map(short);
             used = context::used(&message["usage"]);
+            limit = Some(limit_of(row));
             made.assistant(message, row["isApiErrorMessage"] == true);
         }
         "system" => {
@@ -336,7 +361,7 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
     }
     let attachment = &row["attachment"];
     let given = match text("type")? {
-        "user" if row["isCompactSummary"] != true => given(&message["content"]),
+        "user" if row["isCompactSummary"] != true && holder.is_none() => given(&message["content"]),
         "attachment" if attachment["type"] == "queued_command" => given(&attachment["prompt"]),
         _ => None,
     };
@@ -353,6 +378,8 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
     Some(Row {
         used,
         told,
+        limit,
+        handed_over: holder.is_some(),
         place: place.map(|place| (place, made.at_ms)),
         given,
         // A compacted conversation goes on after what it was made from.
@@ -367,6 +394,24 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
         ends_tools,
         model,
         effort,
+    })
+}
+
+/// Claude Code says so instead of an answer.
+fn limit_of(row: &Value) -> Option<Limit> {
+    let quota = &row["quotaLimits"];
+    let one_model = row["apiError"] == "model_requires_usage_credits";
+    let is_limit = row["isApiErrorMessage"] == true
+        && (one_model || row["apiError"] == "usage_limit_reached" || quota["status"] == "rejected");
+    is_limit.then(|| Limit {
+        until_ms: quota["resetsAt"]
+            .as_i64()
+            .and_then(|at| at.checked_mul(1000)),
+        // Such as `seven_day_opus`. The limits of an account name only a time.
+        one_model: one_model
+            || quota["rateLimitType"]
+                .as_str()
+                .is_some_and(|kind| !matches!(kind, "five_hour" | "seven_day" | "overage")),
     })
 }
 

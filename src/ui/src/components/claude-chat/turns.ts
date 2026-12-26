@@ -43,9 +43,14 @@ export interface Turn {
 /** Like a prompt they give Claude something to do. */
 const FROM_OUTSIDE = new Set<ClaudeChatEntry["kind"]>(["peer", "task"]);
 
+/** Another agent goes on from there. */
+const goesOn = (entry: ClaudeChatEntry) => entry.kind === "note" && entry.note === "agent";
+
 /** Several from outside in a row are taken up together. */
 function beginsTurn(entry: ClaudeChatEntry, before: ClaudeChatEntry): boolean {
   if (entry.kind === "prompt") return true;
+  // Below the end of what the last agent did, not in it.
+  if (goesOn(entry)) return !goesOn(before);
   return FROM_OUTSIDE.has(entry.kind) && !FROM_OUTSIDE.has(before.kind);
 }
 
@@ -149,6 +154,9 @@ function buildTurn(entries: ClaudeChatEntry[], tasks: TaskList): Turn {
         continue;
       }
       work = null;
+      // Switched again before anybody wrote: only the last one counts.
+      const last = turn.blocks.at(-1);
+      if (goesOn(entry) && last?.type === "note" && goesOn(last.entry)) turn.blocks.pop();
       turn.blocks.push({ type: "note", id: entry.id, entry });
     } else if (entry.kind === "tool") {
       if (QUIET_TOOLS.has(entry.name)) continue;
@@ -269,4 +277,21 @@ export function groupTurns(entries: ClaudeChatEntry[], before: Turn[] = []): Tur
 export function turnGrouper(): (entries: ClaudeChatEntry[]) => Turn[] {
   let before: Grouped = { entries: [], turns: [], tasks: [] };
   return (entries) => (before = group(entries, before)).turns;
+}
+
+/** Who did each turn: the last note says who went on from there. Before the
+ *  first one it was Claude, and without any the one that holds the session.
+ *  Null where only an older entry, that is not loaded, could tell. */
+export function agentsOfTurns(
+  turns: readonly Turn[],
+  holder: string,
+  hasMore = false,
+): (string | null)[] {
+  const next = turns.map(({ blocks }) => {
+    const note = blocks.findLast((block) => block.type === "note" && goesOn(block.entry));
+    return note?.type === "note" ? note.entry.text : null;
+  });
+  const switched = next.some((agent) => agent !== null);
+  let by: string | null = !switched ? holder : hasMore ? null : "claude";
+  return next.map((agent) => (by = agent ?? by));
 }

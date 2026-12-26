@@ -318,3 +318,33 @@ async fn one_that_rests_can_be_ended() {
     let last = lock(&room.rig.host.changes).last().cloned().unwrap();
     assert_eq!((last.state, last.resting), (ActivityState::Exited, false));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_to_one_that_codex_has_says_why_it_stays() {
+    let room = Room::new("").await;
+    let (rig, sessions) = (&room.rig, room.rig.sessions.clone());
+    room.claude.note(json!({"event": "Stop"})).await;
+    let codex = SessionAgent::Codex;
+    sessions.switch_agent(&room.id, codex, false).await.unwrap();
+    assert!(!room.runs());
+    room.forgets();
+    let db = sessions.host().unwrap().open_db().unwrap();
+    let other = db.create_chat_session("w1").unwrap().id;
+    let (_mai, _seen) = super::history_tests::enter(rig, &other, "Mai").await;
+    let claude = Claude::of(rig).await;
+    claude.starts(&claude.transcript("other.jsonl")).await;
+    let said = |to: &str| {
+        let input = json!({"to": to, "message": "Hello"});
+        let call = json!({"hook_event_name": "PreToolUse", "tool_name": "SendMessage",
+                          "tool_input": input});
+        reply(claude.calls(call))["hookSpecificOutput"].clone()
+    };
+    for to in ["beta", "uds:/run/old.sock"] {
+        let said = said(to);
+        assert_eq!(said["permissionDecision"], "deny", "{to}");
+        let why = said["permissionDecisionReason"].as_str().unwrap();
+        assert!(why.starts_with("Codex works in the other session"), "{why}");
+    }
+    // Nobody started it for that.
+    assert!(!room.runs());
+}

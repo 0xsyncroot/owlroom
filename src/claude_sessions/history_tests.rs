@@ -26,12 +26,19 @@ impl Claude {
     }
 
     pub(super) async fn note(&self, event: Value) {
+        self.asks(event).await;
+    }
+
+    /// What the hook gives back to the program that called it.
+    pub(super) async fn asks(&self, event: Value) -> Option<Value> {
         let request = BridgeRequest {
             token: self.token.clone(),
             payload: BridgePayload::HookEvent { input: event },
         };
         let sent = crate::agent_mcp::server::send_to_bridge(&self.addr, &request).await;
-        assert!(sent.unwrap().ok);
+        let answer = sent.unwrap();
+        assert!(answer.ok);
+        answer.data
     }
 
     pub(super) async fn submits(&self, prompt: &str) {

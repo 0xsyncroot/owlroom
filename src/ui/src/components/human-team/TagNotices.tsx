@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAppStore } from "../../stores/useAppStore";
 import type { SessionTagged } from "../../types/claudeTeam";
 import { showClaudePlace } from "../activity/useClaudePlace";
+import { agentName, useSessionAgent } from "../claude-session/sessionAgent";
 import { sessionNameIn } from "../sessions/sessionName";
 import { SignDot } from "../sessions/SessionDot";
 import { Button, Icon, Surface } from "../ui";
@@ -36,6 +37,7 @@ function TagNotice({ notice }: { notice: SessionTagged }) {
       ? sessionNameIn(s, workspaceId, sessionId)
       : t("panel:team_a_session"),
   );
+  const agent = agentName(useSessionAgent(sessionId));
   const close = () => useAppStore.getState().removeTagNotice(sessionId);
 
   // Not while somebody reads it or is about to click.
@@ -77,7 +79,7 @@ function TagNotice({ notice }: { notice: SessionTagged }) {
           <span className={styles.title}>
             {by
               ? t("panel:tagged_by", { name: by.name, session })
-              : t("panel:tagged_by_claude", { session })}
+              : t("panel:tagged_by_claude", { session, agent })}
           </span>
           {text && <span className={styles.text}>{text}</span>}
         </span>

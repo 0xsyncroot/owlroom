@@ -162,6 +162,7 @@ describe("notSentText", () => {
     ["Attach at most 10 files with 45 MB in all", "at most 10 files"],
     ["Claude ended while starting", "has ended"],
     ["Claude has ended", "has ended"],
+    ["Codex does not know this command of Claude Code", "doesn't know this command"],
     ["Session not found", "no longer shared"],
     ["Remote connection c1 is not connected", "connection to that machine is gone"],
     ["Claude did not take the message. Try again.", "did not reach Claude"],

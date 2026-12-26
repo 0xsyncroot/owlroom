@@ -53,11 +53,14 @@ pub(super) use coming::{Announced, Go, Sent, has_pictures};
 pub use context::{ContextList, ContextPart, ContextReport, ContextUse};
 pub(super) use http::{LEAD_PATH, Pass, Receiver, Reply, hooks, port};
 pub(super) use kept::Kept;
+pub(super) use lines::is_written;
 pub(super) use place::Transcript;
 pub(super) use proxy::is_avoided as avoids_proxies;
+pub(super) use row::is_talk;
 pub use state::{ChatOut, Chats};
 pub(super) use step::Steps;
 pub(super) use title::{read as title_of, take_over as use_title};
+pub(super) use transcript::{MAX_GAP, USUAL_GAP};
 pub(super) use usage::utc;
 
 /// The ask was answered, or is no longer open.
@@ -91,6 +94,9 @@ pub enum NoteKind {
     Error,
     Command,
     TurnEnd,
+    /// Another agent goes on from here. Its text says which, see
+    /// [`SessionAgent::id`](super::agents::SessionAgent::id).
+    Agent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -359,10 +365,24 @@ pub struct Current {
     /// also while nothing runs: the next start has its own.
     pub permission_mode: Option<String>,
     pub context: ContextUse,
+    /// The last answer was that the usage limit is reached.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<Limit>,
     /// Where Claude works when that isn't in the folder it was started in: it
     /// was sent somewhere else with `/cd`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub moved_to: Option<Place>,
+}
+
+/// What an agent may use is used up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Limit {
+    /// `None` when it did not say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub until_ms: Option<i64>,
+    /// Other models still answer.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub one_model: bool,
 }
 
 /// A folder that Claude works in.

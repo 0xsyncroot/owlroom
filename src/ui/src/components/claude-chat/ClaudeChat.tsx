@@ -16,6 +16,7 @@ import { Button, Icon, LoadingLabel, Mascot, WorkingSign } from "../ui";
 import { claudeNeedsYou, claudeStatusState } from "../claude-session/claudeStatus";
 import { anyPersonLabel, ownViewerId, personLabel } from "../claude-session/people";
 import { useClaudePlace } from "../activity/useClaudePlace";
+import { useSessionAgent } from "../claude-session/sessionAgent";
 import { useSettled } from "../claude-session/useSettled";
 import { useWorkspaceFileOpener } from "../chat/useWorkspaceFileOpener";
 import type { ShownChat } from "./chatState";
@@ -28,7 +29,7 @@ import { RightNow } from "./RightNow";
 import { onTheWay, type OnItsWay } from "./pendingPrompts";
 import { mayTakeBack } from "./takeBack";
 import { LiveText, Turn, WaitingMessage } from "./Turn";
-import { turnGrouper } from "./turns";
+import { agentsOfTurns, turnGrouper } from "./turns";
 import { useChatScroll, type PlaceKeeper } from "./useChatScroll";
 import { TURN_SPACE, useNearTurns } from "./useNearTurns";
 import styles from "./ClaudeChat.module.css";
@@ -73,6 +74,8 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
   const lastInQueue = waiting.findLastIndex((m) => m.inQueue && m.from === null);
   const [group] = useState(turnGrouper);
   const turns = useMemo(() => group(entries), [group, entries]);
+  const holder = useSessionAgent(sessionId);
+  const doneBy = useMemo(() => agentsOfTurns(turns, holder, hasMore), [turns, holder, hasMore]);
   const working =
     !!session && claudeStatusState(session) === "running" && !chat.ask && !claudeNeedsYou(session.waiting);
   const tasks = useMemo(() => (working ? tasksOf(turns) : null), [working, turns]);
@@ -192,6 +195,7 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
                     live={working && part.index === turns.length - 1}
                     writing={!!live && part.index === turns.length - 1}
                     tasksBelow={tasks?.id}
+                    by={doneBy[part.index]}
                   />
                 ) : (
                   <div

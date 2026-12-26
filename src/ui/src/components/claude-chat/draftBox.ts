@@ -26,6 +26,15 @@ export function startMessage(sessionId: string, text: string): void {
   store.setChatDraft(sessionId, change(store.chatDrafts[sessionId] ?? ""));
 }
 
+/** Put a text back in front of what was written since, without a word. */
+export function putBack(sessionId: string, text: string): void {
+  const change = (now: string) => inFront(text, now);
+  const box = boxes.get(sessionId);
+  if (box) return box(change);
+  const store = useAppStore.getState();
+  store.setChatDraft(sessionId, change(store.chatDrafts[sessionId] ?? ""));
+}
+
 /**
  * Give back a text that did not reach Claude, in front of what was written
  * since. The person may have gone to another session meanwhile: then it waits

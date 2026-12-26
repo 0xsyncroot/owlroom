@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
+use super::agents::SessionAgent;
 use super::chat::Kept;
 use super::manager::{ClaudeSessions, Running, lock};
 use super::own_name::{address, has_bridge};
@@ -88,7 +89,10 @@ impl Signs {
             matches!(name, "--model" | "--effort")
         };
         let signs = Self::default();
-        if command.permission_mode == PermissionMode::Limited || command.args.iter().any(is_chosen)
+        // What another agent left running in the background nobody knows.
+        if command.other.is_some()
+            || command.permission_mode == PermissionMode::Limited
+            || command.args.iter().any(is_chosen)
         {
             signs.only_here();
         }
@@ -323,7 +327,7 @@ impl ClaudeSessions {
     }
 
     /// Others may still write to where it takes messages now.
-    async fn keep_before(self: &Arc<Self>, live: &LiveSession, running: &Running) {
+    pub(super) async fn keep_before(self: &Arc<Self>, live: &LiveSession, running: &Running) {
         let id = live.chat_session_id.clone();
         let Some((dir, claude_id)) = self.chats.claude_of(&id) else {
             return;
@@ -404,14 +408,22 @@ impl ClaudeSessions {
                 return None;
             }
         }
+        // Nobody would read it, and Claude can tell its person why.
+        let deny = |why: String| {
+            Some(json!({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                "permissionDecisionReason": why}}))
+        };
+        if let Some(other) = self.held_by_another(id).await {
+            let name = other.name();
+            return deny(format!(
+                "{name} works in the other session now, and {name} gets no messages from other \
+                 sessions. The person can write there, or hand that session back to Claude."
+            ));
+        }
         let now = match self.wake(id).await {
             Ok(now) => now?,
-            // Nobody would read it, and Claude can tell its person why.
-            Err(why) => {
-                return Some(json!({"hookSpecificOutput": {
-                    "hookEventName": "PreToolUse", "permissionDecision": "deny",
-                    "permissionDecisionReason": format!("The other session can't start. {why}")}}));
-            }
+            Err(why) => return deny(format!("The other session can't start. {why}")),
         };
         let to = match known {
             Known::Same => return None,
@@ -427,6 +439,14 @@ impl ClaudeSessions {
         input["to"] = json!(to);
         Some(json!({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "updatedInput": input}}))
+    }
+
+    /// The agent that has the session, when it is not Claude.
+    async fn held_by_another(&self, id: &str) -> Option<SessionAgent> {
+        let (host, id) = (self.host()?, id.to_string());
+        let read = move || SessionAgent::of(&host.open_db()?, &id);
+        let holder = tokio::task::spawn_blocking(read).await.ok()?.ok()?;
+        (!holder.is_claude()).then_some(holder)
     }
 
     /// Start a session that rests. Returns where it takes messages, once it

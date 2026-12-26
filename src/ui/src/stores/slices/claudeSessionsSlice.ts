@@ -10,6 +10,7 @@ import type {
 import type { ClaudeSignInStatus, SavedClaudeKey } from "../../services/tauri/claudeSignIn";
 import { ownViewerId } from "../../components/claude-session/people";
 import type { AppState } from "../useAppStore";
+import { withHolders } from "./sessionAgentsSlice";
 
 /** Claude Code sessions running in a terminal, on this machine and on the
  *  paired ones, keyed by chat session id. */
@@ -223,11 +224,12 @@ export const createClaudeSessionsSlice: StateCreator<AppState, [], [], ClaudeSes
           : !live && known?.kind === "exited"
             ? known
             : { kind: "exited", code: null };
+        const lastLines = payload.last_lines?.trimEnd();
         return {
           claudeSessions: without(s.claudeSessions, id),
           claudeSessionEnds: isAsleep(s, payload.workspace_id)
             ? without(s.claudeSessionEnds, id)
-            : { ...s.claudeSessionEnds, [id]: end },
+            : { ...s.claudeSessionEnds, [id]: lastLines ? { ...end, lastLines } : end },
           claudeSessionLastExit: isLocal
             ? { ...s.claudeSessionLastExit, [id]: payload.pty_id }
             : s.claudeSessionLastExit,
@@ -237,6 +239,7 @@ export const createClaudeSessionsSlice: StateCreator<AppState, [], [], ClaudeSes
       if (isLocal && s.claudeSessionLastExit[id] === payload.pty_id) return s;
       return {
         claudeSessions: { ...s.claudeSessions, [id]: { ...payload, connectionId } },
+        sessionHolders: withHolders(s.sessionHolders, [payload]),
         claudeFirstPrompts: withFirstPrompts(s.claudeFirstPrompts, [payload]),
         claudeLastPrompts: withLastPrompts(s.claudeLastPrompts, lastPromptsOf([payload])),
         claudeSessionEnds: staysSignedOut(s, payload)
@@ -263,6 +266,7 @@ export const createClaudeSessionsSlice: StateCreator<AppState, [], [], ClaudeSes
           ...kept,
           ...running.map((session) => [session.chat_session_id, { ...session, connectionId }]),
         ]),
+        sessionHolders: withHolders(s.sessionHolders, running),
         claudeFirstPrompts: withFirstPrompts(s.claudeFirstPrompts, running),
         claudeLastPrompts: withLastPrompts(s.claudeLastPrompts, lastPromptsOf(running)),
         claudeSessionEnds: ends,
@@ -278,7 +282,9 @@ export const createClaudeSessionsSlice: StateCreator<AppState, [], [], ClaudeSes
           ? known
           : end.kind === "exited" && s.claudeStopsAsked[sessionId]
             ? { ...end, code: null }
-            : end;
+            : end.kind === "exited" && !live && known?.kind === "exited" && known.lastLines
+              ? { ...end, lastLines: known.lastLines }
+              : end;
       return {
         claudeSessions: without(s.claudeSessions, sessionId),
         claudeSessionEnds:

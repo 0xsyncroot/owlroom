@@ -13,6 +13,7 @@
 
 #[cfg(feature = "native-pty")]
 pub mod activity;
+pub mod agents;
 pub mod attachments;
 #[cfg(feature = "native-pty")]
 pub mod chat;
@@ -107,7 +108,7 @@ use serde::Serialize;
 
 pub use launch::{
     NativeClaudeParams, OPEN_MODE_SETTING, OpenMode, SessionStart, build_native_claude,
-    claude_transcript_exists, may_open_sessions, session_start,
+    claude_config_dir, claude_transcript_exists, may_open_sessions, session_start,
 };
 #[cfg(feature = "native-pty")]
 pub use manager::ClaudeSessions;
@@ -500,6 +501,12 @@ pub struct LiveSession {
     /// How Claude's last answer begins, for a notice on this machine.
     #[serde(skip)]
     pub gist: Option<String>,
+    /// Who runs in it.
+    pub agent: agents::SessionAgent,
+    /// What another agent than Claude printed last, when it ended before it
+    /// took a message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_lines: Option<String>,
 }
 
 /// Somebody whose answer a session needs.
@@ -586,6 +593,8 @@ pub struct NativeCommand {
     /// Somebody is to sign in on Claude's own screen, which stands where the
     /// input box belongs until they are through with it.
     pub signs_in: bool,
+    /// Set when this is not Claude.
+    pub other: Option<Box<agents::OtherRun>>,
 }
 
 /// Names only: the environment holds the user's secrets.
@@ -742,6 +751,8 @@ mod identity_tests {
     #[test]
     fn the_wire_shape_is_snake_case() {
         let session = LiveSession {
+            agent: agents::SessionAgent::Claude,
+            last_lines: None,
             chat_session_id: "s".into(),
             workspace_id: "w".into(),
             pty_id: FIRST_PTY_ID,

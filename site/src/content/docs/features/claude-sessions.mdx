@@ -9,6 +9,8 @@ Opening a session is the same as typing `claude` in that folder. Your sign-in, m
 
 Owlroom adds only what it needs to manage the session: its id, and hooks that report what Claude is doing. It also passes what you set in Owlroom on purpose: a project's instructions and MCP servers, extra folders, and your [Claude CLI flags](/owlroom/features/agent-configuration/#claude-cli-flags).
 
+When Claude's usage limit is reached, the same session can go on with Codex or Antigravity: see [Claude, Codex and Antigravity in one session](/owlroom/features/switch-agents/).
+
 ## Start a session
 
 - **+** next to a project starts a session in the project's folder, on the branch that is checked out there. Start as many as you like.
@@ -117,7 +119,7 @@ Under the box you see where Claude works, the model with its effort, and how ful
 - **Folder**: show it in Explorer, Finder or Files, open the repository's page, copy the path, or open a terminal there. **Change folder…** sends Claude to another folder with `/cd`. **Add folder…** lets it use one more, with `/add-dir`. Claude Code may ask whether you trust the folder; you answer in the chat. After a change the folder and branch here are the new ones.
 - **Computer**, for a session on another machine or in WSL: start a session here or in another project.
 - **Branch**: **Switch branch** lists the branches in the repository. When you choose one, Claude gets the message "Switch to the branch …" and does it, so that it can take care of changes you have not committed. You can also copy the name.
-- **Model and effort**: Owlroom types `/model` or `/effort`.
+- **Agent, model and effort**: the group **Agent** hands the session to [Codex or Antigravity](/owlroom/features/switch-agents/) and back. For the model and effort, Owlroom types `/model` or `/effort`.
 
 For a session on another machine you can copy the path and the branch name. The rest is for the person at that computer.
 

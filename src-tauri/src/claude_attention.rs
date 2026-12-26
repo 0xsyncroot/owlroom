@@ -288,7 +288,8 @@ fn has_room(told: &Mutex<Vec<Instant>>, now: Instant) -> bool {
 fn words(locale: Locale, session: &LiveSession) -> String {
     let waiting = session.waiting.as_ref();
     let detail = waiting.and_then(|waiting| waiting.detail.as_deref());
-    let about = |key: &str| detail.map(|what| t_args(locale, key, &[("what", what)]));
+    let agent = ("agent", session.agent.name());
+    let about = |key: &str| detail.map(|what| t_args(locale, key, &[agent, ("what", what)]));
     let (words, otherwise) = match waiting.map(|waiting| waiting.reason) {
         Some(WaitReason::Confirm) => (about("notification_allow"), "notification_needs_you"),
         Some(WaitReason::Plan) => (about("notification_plan"), "notification_needs_you"),
@@ -296,7 +297,7 @@ fn words(locale: Locale, session: &LiveSession) -> String {
         Some(WaitReason::Failed) => (None, "notification_failed"),
         Some(WaitReason::Done) | None => (session.gist.clone(), "notification_done"),
     };
-    words.unwrap_or_else(|| t(locale, otherwise))
+    words.unwrap_or_else(|| t_args(locale, otherwise, &[agent]))
 }
 
 /// What the list calls it: its name, or how it began while it has none.
@@ -394,6 +395,8 @@ pub(crate) mod tests {
     /// A shared, running session, as the manager reports it.
     pub(crate) fn live(id: &str, state: ActivityState, waiting: Option<WaitReason>) -> LiveSession {
         LiveSession {
+            agent: Default::default(),
+            last_lines: None,
             chat_session_id: id.into(),
             workspace_id: "w1".into(),
             pty_id: FIRST_PTY_ID,
@@ -450,6 +453,9 @@ pub(crate) mod tests {
         assert_eq!(allow, "Claude needs your OK: Bash: npm test");
         let plan = says(WaitReason::Plan, None, gist);
         assert_eq!(plan, "Claude is waiting for your answer");
+        let mut codex = live("s", Idle, Some(WaitReason::Done));
+        codex.agent = owlroom::claude_sessions::agents::SessionAgent::Codex;
+        assert_eq!(words(Locale::En, &codex), "Codex is done");
     }
 
     #[test]

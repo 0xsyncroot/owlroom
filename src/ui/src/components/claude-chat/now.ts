@@ -47,8 +47,8 @@ export function stepText(t: TFunction<"chat">, step: Step | null): string {
 }
 
 /** "529 Overloaded. Claude is trying again (3/10)" */
-export function retryText(t: TFunction<"chat">, { why, attempt }: ClaudeRetry): string {
-  const text = t("claude_chat_retrying", { why });
+export function retryText(t: TFunction<"chat">, agent: string, { why, attempt }: ClaudeRetry): string {
+  const text = t("claude_chat_retrying", { why, agent });
   return attempt ? `${text} (${attempt})` : text;
 }
 

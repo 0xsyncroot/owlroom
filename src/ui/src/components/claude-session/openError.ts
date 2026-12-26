@@ -1,5 +1,7 @@
 import type { TFunction } from "i18next";
+import i18n from "../../i18n";
 import type { ClaudeSessionEnd } from "../../types/claudeSession";
+import { blockText, isBlock } from "./agentBlock";
 
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -24,6 +26,7 @@ const NOT_SENT: [RegExp, string][] = [
   [/did not confirm the message|response channel closed|no response from the server/i, "not_sent_unconfirmed"],
   [/other messages go in first/i, "not_sent_busy"],
   [/claude is still starting/i, "not_sent_starting"],
+  [/does not know this command of Claude Code/i, "not_sent_claude_command"],
   [/message is too long/i, "not_sent_too_long"],
   [/attach at most \d+ files/i, "not_sent_too_many_files"],
   [/claude (has ended|ended while starting)/i, "not_sent_ended"],
@@ -32,10 +35,10 @@ const NOT_SENT: [RegExp, string][] = [
 ];
 
 /** Why a message did not reach Claude, as a sentence of our own. */
-export function notSentText(t: TFunction<"chat">, error: unknown): string {
+export function notSentText(t: TFunction<"chat">, error: unknown, agent = "Claude"): string {
   const text = errorText(error);
   const known = NOT_SENT.find(([sentence]) => sentence.test(text));
-  return t((known?.[1] ?? "claude_prompt_failed") as "claude_prompt_failed");
+  return t((known?.[1] ?? "claude_prompt_failed") as "claude_prompt_failed", { agent });
 }
 
 /** What a failed open means for the person. The texts are fixed by the Rust
@@ -47,5 +50,6 @@ export function classifyOpenError(error: unknown, isRemote: boolean): ClaudeSess
   if (/^Claude is not signed in on this machine/.test(message)) return { kind: "signed-out", isRemote };
   if (isRemote && /unknown method|^update \S+ on .+ to open this session/i.test(message)) return { kind: "old-peer" };
   if (isRemote && /session not found/i.test(message)) return { kind: "unshared" };
-  return { kind: "error", message };
+  // Said here, since it shows in every list of sessions too.
+  return { kind: "error", message: isBlock(message) ? blockText(i18n.getFixedT(null, "chat"), message) : message };
 }

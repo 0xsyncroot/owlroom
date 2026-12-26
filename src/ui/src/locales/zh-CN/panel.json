@@ -117,7 +117,7 @@
   "tagged_here": "有人在这里标记了你",
   "tag_notices": "标记",
   "tagged_by": "{{name}} 在 {{session}} 中标记了你",
-  "tagged_by_claude": "Claude 在 {{session}} 中向你提问",
+  "tagged_by_claude": "{{agent}} 在 {{session}} 中向你提问",
   "project_remote_on": "此项目的所有会话均已开启 Remote",
   "remote_scope_workspace": "此处的所有会话,包括新会话",
   "remote_scope_project": "此项目的所有会话,包括新会话",

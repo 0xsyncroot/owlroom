@@ -56,12 +56,13 @@ button.part:hover,
 .menus {
   display: flex;
   flex-shrink: 0;
+  max-width: 70%;
   gap: 4px;
 }
 
 .engine {
   display: flex;
-  flex-shrink: 0;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   height: 24px;
@@ -71,7 +72,12 @@ button.part:hover,
   background: none;
   color: inherit;
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.engine > svg {
+  flex-shrink: 0;
 }
 
 .engine:hover:not(:disabled) {

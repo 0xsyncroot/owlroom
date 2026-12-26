@@ -3,7 +3,8 @@ import { useAppStore } from "../../stores/useAppStore";
 
 const EXIT_TIMEOUT_MS = 8000;
 
-function waitForEnd(sessionId: string): Promise<void> {
+/** Until this window knows that the process of the session is over. */
+export function waitForEnd(sessionId: string): Promise<void> {
   if (!useAppStore.getState().claudeSessions[sessionId]) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {

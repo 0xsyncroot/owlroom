@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { isMacHotkeyPlatform } from "../../hotkeys/platform";
+import { agentName, useSessionAgent } from "../claude-session/sessionAgent";
 import { useSlashPicker } from "../../hooks/useSlashPicker";
 import {
   listSlashCommands,
@@ -294,6 +295,9 @@ export function ClaudeComposer({
     }
   };
 
+  const holder = useSessionAgent(sessionId);
+  const agent = agentName(holder);
+
   // Text other parts of the app put into the message box.
   const prefill = useAppStore((s) => s.chatInputPrefill);
   const { restore } = docRefs;
@@ -309,7 +313,7 @@ export function ClaudeComposer({
   const slash = useSlashPicker({
     chatInput: text,
     composerMode: "prompt",
-    slashCommands: purpose.kind === "message" ? commands.list : NO_COMMANDS,
+    slashCommands: purpose.kind === "message" && holder === "claude" ? commands.list : NO_COMMANDS,
     onSelectCommand: (command, line) => {
       pasted.clear();
       if (!ready) {
@@ -446,7 +450,7 @@ export function ClaudeComposer({
     purpose.kind === "message"
       ? working
         ? t("claude_chat_placeholder_working", { keys: isMacHotkeyPlatform() ? "⌘+Enter" : "Ctrl+Enter" })
-        : t("claude_chat_placeholder")
+        : t("claude_chat_placeholder", { agent })
       : answering
         ? purpose.placeholder
         : purpose.reason;
@@ -509,7 +513,7 @@ export function ClaudeComposer({
             data-highlight={pasted.hasActiveTokens || undefined}
             value={text}
             placeholder={placeholder}
-            aria-label={t("claude_chat_placeholder")}
+            aria-label={t("claude_chat_placeholder", { agent })}
             onChange={(e) => {
               typedText.current = e.target.value;
               setText(e.target.value);

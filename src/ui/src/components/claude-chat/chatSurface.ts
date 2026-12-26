@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ClaudePromptEntry } from "../../types/claudeChat";
+import { agentName, useSessionAgent } from "../claude-session/sessionAgent";
 
 /** What every part of one conversation needs from the pane around it. */
 export interface ChatSurface {
@@ -23,3 +24,8 @@ export const ChatSurfaceContext = createContext<ChatSurface>({
 });
 
 export const useChatSurface = () => useContext(ChatSurfaceContext);
+
+/** For `{{agent}}` in a text about the one that has this conversation. */
+export function useHolderName(): string {
+  return agentName(useSessionAgent(useChatSurface().sessionId));
+}

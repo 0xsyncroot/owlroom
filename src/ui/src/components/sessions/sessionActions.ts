@@ -19,6 +19,7 @@ import { errorText } from "../claude-session/openError";
 import { openSessionTerminal } from "../claude-session/openSessionTerminal";
 import { otherViewers, ownViewerId } from "../claude-session/people";
 import { restartClaudeSession } from "../claude-session/restartClaudeSession";
+import { holderName } from "../claude-session/sessionAgent";
 import { createProjectSession } from "../sidebar/workspaceActions";
 import { mayOpenSessionsIn, sayOnlyHostOpens } from "./mayOpenSessions";
 import { projectForNew } from "./projectForNew";
@@ -120,7 +121,7 @@ export async function forkSession(workspaceId: string, sessionId: string): Promi
     openSession(workspaceId, fork.id);
   } catch (error) {
     const message = /NOTHING_TO_FORK/.test(String(error))
-      ? i18n.t("chat:fork_nothing")
+      ? i18n.t("chat:fork_nothing", { agent: holderName(sessionId) })
       : i18n.t("chat:fork_workspace_failed", { error: errorText(error) });
     report("fork", message, error);
   } finally {
@@ -218,7 +219,7 @@ async function agreed(sessionId: string, question: string, okLabel: string): Pro
   const claude = state.claudeSessions[sessionId];
   if (!claude || otherViewers(claude, ownViewerId(state, claude)).length === 0) return true;
   return ask(question, {
-    title: i18n.t("chat:claude_session_label"),
+    title: i18n.t("chat:claude_session_label", { agent: holderName(sessionId) }),
     kind: "warning",
     okLabel,
     cancelLabel: i18n.t("common:cancel"),
@@ -245,7 +246,7 @@ function runningBelow(sessionId: string): string[] {
 
 /** Which of them to stop, or null when the person changed their mind. */
 async function whatToStop(sessionId: string): Promise<{ withChildren: boolean } | null> {
-  const confirm = i18n.t("chat:claude_stop_confirm");
+  const confirm = i18n.t("chat:claude_stop_confirm", { agent: holderName(sessionId) });
   const children = runningBelow(sessionId).length;
   if (children === 0) {
     return (await agreed(sessionId, confirm, i18n.t("chat:claude_stop")))
@@ -258,7 +259,7 @@ async function whatToStop(sessionId: string): Promise<{ withChildren: boolean } 
   const [yes, no] = [i18n.t("panel:lead_stop_all"), i18n.t("panel:lead_stop_only")];
   const question = i18n.t("panel:lead_stop_question", { count: children });
   const answer = await message(others ? `${confirm}\n\n${question}` : question, {
-    title: i18n.t("chat:claude_session_label"),
+    title: i18n.t("chat:claude_session_label", { agent: holderName(sessionId) }),
     kind: "warning",
     buttons: { yes, no, cancel: i18n.t("common:cancel") },
   }).catch(() => null);
@@ -275,7 +276,7 @@ export async function stopSession(sessionId: string): Promise<void> {
     try {
       await stopAgent(sessionId);
     } catch (error) {
-      report("stop", i18n.t("chat:claude_stop_failed"), error);
+      report("stop", i18n.t("chat:claude_stop_failed", { agent: holderName(sessionId) }), error);
     }
     return;
   }
@@ -287,18 +288,18 @@ export async function stopSession(sessionId: string): Promise<void> {
     await (what.withChildren ? stopClaudeSession(sessionId, true) : stopClaudeSession(sessionId));
   } catch (error) {
     for (const id of stopping) store.setClaudeStopAsked(id, false);
-    report("stop", i18n.t("chat:claude_stop_failed"), error);
+    report("stop", i18n.t("chat:claude_stop_failed", { agent: holderName(sessionId) }), error);
   }
 }
 
 /** Claude starts again when its session is on the screen, so show it. */
 export async function restartSession(workspaceId: string, sessionId: string): Promise<void> {
-  if (!(await agreed(sessionId, i18n.t("chat:claude_restart_confirm"), i18n.t("chat:claude_restart")))) return;
+  if (!(await agreed(sessionId, i18n.t("chat:claude_restart_confirm", { agent: holderName(sessionId) }), i18n.t("chat:claude_restart")))) return;
   try {
     await restartClaudeSession(sessionId);
     openSession(workspaceId, sessionId);
   } catch (error) {
-    report("restart", i18n.t("chat:claude_stop_failed"), error);
+    report("restart", i18n.t("chat:claude_stop_failed", { agent: holderName(sessionId) }), error);
   }
 }
 

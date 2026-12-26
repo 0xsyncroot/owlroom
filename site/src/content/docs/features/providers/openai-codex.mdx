@@ -8,6 +8,8 @@ OpenAI API and Codex now use different execution paths:
 - **OpenAI API** — Owlroom keeps the gateway path. It starts a local HTTP listener that translates Claude's wire format into the OpenAI Responses API (`/v1/responses`) so the official `claude` CLI can talk to OpenAI-shaped endpoints.
 - **Codex** — Owlroom uses the `codex` CLI app-server (`codex app-server --listen stdio://`) and talks JSON-RPC to that process. This path supersedes the old `codex-subscription` gateway row when **Codex** is enabled.
 
+To go on with Codex in a session that you began with Claude, see [Claude, Codex and Antigravity in one session](/owlroom/features/switch-agents/). That needs only the `codex` command, not the settings on this page.
+
 ## Prerequisites
 
 For the OpenAI API backend, make sure **Settings > Agents and providers > Agent providers** is on. OpenAI API remains manual because it needs an API key.

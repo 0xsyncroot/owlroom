@@ -21,8 +21,8 @@ import { usePendingChatPrompt } from "../chat/usePendingChatPrompt";
 import { Button, LoadingLabel } from "../ui";
 import { LazyFactoryView, lazyView } from "../factory/lazyView";
 import type { ClaudeHistoryProps } from "./ClaudeHistory";
-import { ClaudeSessionEndCard, exitTitle } from "./ClaudeSessionEndCard";
-import { claudeStatusState } from "./claudeStatus";
+import { ClaudeSessionEndCard, exitDetail, exitTitle } from "./ClaudeSessionEndCard";
+import { claudeNeedsYou, claudeStatusState } from "./claudeStatus";
 import { interruptClaude } from "./membership";
 import { useChatMember } from "./useChatMember";
 import { ClaudeSessionHeader } from "./ClaudeSessionHeader";
@@ -32,6 +32,8 @@ import { anyPersonLabel, otherViewers, ownViewerId } from "./people";
 import { KeyStrips } from "./KeyStrips";
 import { notSentText, waitsInTerminal } from "./openError";
 import { MessageWaitsStrip } from "./MessageWaitsStrip";
+import { agentName, holderName, useSessionAgent } from "./sessionAgent";
+import { switchAgent } from "./switchAgent";
 import { SentPromptsPanel } from "./SentPromptsPanel";
 import { Strip } from "./Strip";
 import { useStays } from "./useStays";
@@ -129,6 +131,16 @@ export function ClaudeSessionPane({
   const [room, setRoom] = useState<TerminalSize | null>(null);
   // On its way from the old run to the next: no end to show.
   const busy = useAppStore((s) => s.claudeRestarting[sessionId] === true);
+  // Another agent takes over: it starts when the one before has ended.
+  const handingOver = useAppStore((s) => s.sessionHandOvers[sessionId]);
+  const holder = useSessionAgent(sessionId);
+  // Until then the one before is on its way out: nothing of it counts any more.
+  const oldEnds = !!handingOver && (!session || (session.agent ?? "claude") !== handingOver);
+  const newAsks = !!handingOver && !oldEnds && claudeNeedsYou(session?.waiting);
+  // While it restarts or goes to another agent, an end is only a step of that.
+  const shownEnd = busy ? undefined : end;
+  const agent = agentName(holder);
+  const backToClaude = holder === "claude" || isRemote ? null : () => void switchAgent(sessionId, "claude");
   const [notice, setNotice] = useState<{
     text: string;
     about: "keys" | "action";
@@ -145,7 +157,7 @@ export function ClaudeSessionPane({
   if (talks && talkedRun !== run.count) setTalkedRun(run.count);
   const chatStays = talkedRun === run.count && end?.kind === "exited";
   // Instead of a terminal there may be only the reason why there is none.
-  const view = end && !lastScreen && !(chatStays && wantedView === "chat") ? "terminal" : wantedView;
+  const view = shownEnd && !lastScreen && !(chatStays && wantedView === "chat") ? "terminal" : wantedView;
   const { question } = chat;
   const [putAway, setPutAway] = useState<string | null>(null);
   const questionOpen = runs && view === "chat" && !historyOpen && !!question && putAway !== question.id;
@@ -161,7 +173,7 @@ export function ClaudeSessionPane({
   const interrupt = () =>
     void interruptClaude(sessionId).catch((error) => {
       console.error("[claude-session]", error);
-      setNotice({ text: t("claude_keys_failed"), about: "keys" });
+      setNotice({ text: t("claude_keys_failed", { agent }), about: "keys" });
     });
   const deliver = useClaudeSending(sessionId, chat, working, interrupt);
   const send = useCallback<SendToClaude>(
@@ -207,7 +219,7 @@ export function ClaudeSessionPane({
   }, [asksAtStart, started, sessionId]);
 
   const sendFailed = (error: unknown) => {
-    setNotice({ text: notSentText(t, error), about: "action", inTerminal: waitsInTerminal(error) });
+    setNotice({ text: notSentText(t, error, agent), about: "action", inTerminal: waitsInTerminal(error) });
   };
   const openTerminal = () => {
     setHistoryOpen(sessionId, false);
@@ -220,7 +232,7 @@ export function ClaudeSessionPane({
     if (!notSent) return;
     const why = useAppStore.getState().claudeNotSentWhy[sessionId];
     useAppStore.getState().setClaudeNotSent(sessionId, false);
-    setNotice({ text: notSentText(t, why), about: "action", inTerminal: waitsInTerminal(why) });
+    setNotice({ text: notSentText(t, why, holderName(sessionId)), about: "action", inTerminal: waitsInTerminal(why) });
   }, [notSent, sessionId, t]);
 
   const markDrawn = useCallback(() => setDrawnRun(run.count), [run.count, setDrawnRun]);
@@ -308,20 +320,22 @@ export function ClaudeSessionPane({
     (lastScreen || chatStays) && !busy && end?.kind === "exited"
       ? refused
         ? t("start_refused")
-        : exitTitle(t, end)
+        : exitTitle(t, end, holder)
       : null;
+  const endLines = endNote && end?.kind === "exited" ? end.lastLines : undefined;
+  const endDetail = endNote && end?.kind === "exited" ? exitDetail(t, end, holder) : null;
   return (
-    <section className={styles.pane} aria-label={t("claude_session_label")}>
+    <section className={styles.pane} aria-label={t("claude_session_label", { agent })}>
       <ClaudeSessionHeader
         sessionId={sessionId}
         workspaceId={workspaceId}
-        view={chat.status === "missing" || (end && !lastScreen && !chatStays) ? null : view}
+        view={chat.status === "missing" || (shownEnd && !lastScreen && !chatStays) ? null : view}
         onViewChange={(next) => {
           setHistoryOpen(sessionId, false);
           updateView((v) => chooseView(v, next));
         }}
         session={session}
-        end={busy ? undefined : end}
+        end={shownEnd}
         historyOpen={historyOpen}
         cramped={showSizeNote && view === "terminal"}
         sent={mayReadSent ? { id: sentId, open: sentOpen } : null}
@@ -384,7 +398,7 @@ export function ClaudeSessionPane({
         </Strip>
       )}
 
-      {runs && !isRemote && (
+      {runs && !isRemote && holder === "claude" && (
         // One that rests is about to start, with the key of now.
         <KeyStrips
           sessionId={sessionId}
@@ -397,14 +411,18 @@ export function ClaudeSessionPane({
 
       {runs && calledBy && (
         <Strip role="note">
-          {calledBy === "start" ? t("start_in_terminal") : t("command_in_terminal")}
+          {calledBy === "start"
+            ? holder === "claude"
+              ? t("start_in_terminal")
+              : t("agent_asks_here", { agent })
+            : t("command_in_terminal")}
         </Strip>
       )}
 
       <div className={styles.body}>
         {/* First, so that a search for the message box finds the chat's before
             the terminal's, which is there too. */}
-        {chat.status !== "missing" && (!end || lastScreen || chatStays) && (
+        {chat.status !== "missing" && (!shownEnd || lastScreen || chatStays) && (
           <div
             className={
               chatStaysOver ? styles.over : historyOpen || view !== "chat" ? styles.covered : styles.layer
@@ -426,36 +444,59 @@ export function ClaudeSessionPane({
               onScreen={uncovered && !historyOpen && view === "chat" && !questionOpen}
               leaving={chatStaysOver}
               // One that is sent while Claude starts waits in the line.
-              ready={takesMessages || (runs && starting)}
+              ready={takesMessages || (runs && starting) || !!handingOver}
               working={working}
               onReload={reload}
               onSend={send}
               onSendFailed={sendFailed}
               onStop={interrupt}
               onOpenTerminal={openTerminal}
-              ended={lastScreen || chatStays}
+              ended={(lastScreen || chatStays) && !handingOver}
+              handingOver={!!handingOver}
+              oldEnds={oldEnds}
+              endNote={
+                endNote &&
+                (backToClaude ? (
+                  <DockNote
+                    title={endNote}
+                    detail={endDetail}
+                    lines={endLines}
+                    actions={[
+                      { label: t("claude_try_again"), onClick: retry, primary: true },
+                      { label: t("agent_back", { agent: agentName("claude") }), onClick: backToClaude },
+                    ]}
+                  />
+                ) : (
+                  <DockNote
+                    title={endNote}
+                    detail={endDetail}
+                    lines={endLines}
+                    action={t(refused ? "start_ask_again" : "claude_restart")}
+                    onAction={retry}
+                  />
+                ))
+              }
             >
-              {endNote && (
+              {startTakesLong && !oldEnds ? (
                 <DockNote
-                  title={endNote}
-                  action={t(refused ? "start_ask_again" : "claude_restart")}
-                  onAction={retry}
-                />
-              )}
-              {startTakesLong ? (
-                <DockNote
-                  title={t("start_takes_long")}
+                  title={t("start_takes_long", { agent })}
                   action={t("claude_ask_open_terminal")}
                   onAction={openTerminal}
                 />
               ) : (
-                startTakes && (
-                  <div className={styles.starting}>
-                    <LoadingLabel label={t("claude_starting")} />
+                (handingOver ? !newAsks : startTakes) && (
+                  <div className={styles.startingLine}>
+                    <LoadingLabel
+                      label={
+                        handingOver
+                          ? t("agent_handing_over", { agent: agentName(handingOver) })
+                          : t("claude_starting", { agent })
+                      }
+                    />
                   </div>
                 )
               )}
-              {runs && question && !questionOpen && (
+              {runs && question && !questionOpen && !oldEnds && (
                 <DockNote
                   title={t("start_put_away")}
                   action={t("start_show")}
@@ -495,7 +536,7 @@ export function ClaudeSessionPane({
                     ? current?.about === "keys"
                       ? null
                       : current
-                    : { text: t("claude_keys_failed"), about: "keys" },
+                    : { text: t("claude_keys_failed", { agent }), about: "keys" },
                 )
               }
             />
@@ -514,8 +555,13 @@ export function ClaudeSessionPane({
             onTerminal={() => updateView((v) => callTerminal(v, "start"))}
           />
         )}
-        {end && !lastScreen && !historyOpen && view === "terminal" &&
-          (end.kind === "signed-out" && !isRemote ? (
+        {handingOver && !showTerminal && !historyOpen && view === "terminal" && (!end || busy) && (
+          <div className={styles.starting}>
+            <LoadingLabel label={t("agent_handing_over", { agent: agentName(handingOver) })} />
+          </div>
+        )}
+        {shownEnd && !lastScreen && !historyOpen && view === "terminal" &&
+          (shownEnd.kind === "signed-out" && !isRemote ? (
             <ClaudeSignInCard
               sessionId={sessionId}
               workspaceId={workspaceId}
@@ -528,7 +574,14 @@ export function ClaudeSessionPane({
               }}
             />
           ) : (
-            <ClaudeSessionEndCard end={end} isRemote={isRemote} refused={refused} onRetry={retry} />
+            <ClaudeSessionEndCard
+              end={shownEnd}
+              isRemote={isRemote}
+              refused={refused}
+              onRetry={retry}
+              agent={holder}
+              onBackToClaude={backToClaude}
+            />
           ))}
         {historyOpen && (
           <LazyFactoryView
@@ -561,13 +614,21 @@ export function ClaudeSessionPane({
       {endNote && lastScreen && !historyOpen && view === "terminal" && (
         <Strip
           role="status"
+          lines={endLines}
           action={
-            <Button variant="primary" size="sm" onClick={retry}>
-              {t("claude_restart")}
-            </Button>
+            <>
+              <Button variant="primary" size="sm" onClick={retry}>
+                {t(backToClaude ? "claude_try_again" : "claude_restart")}
+              </Button>
+              {backToClaude && (
+                <Button size="sm" onClick={backToClaude}>
+                  {t("agent_back", { agent: agentName("claude") })}
+                </Button>
+              )}
+            </>
           }
         >
-          {endNote}
+          {endDetail ? `${endNote}. ${endDetail}` : endNote}
         </Strip>
       )}
     </section>

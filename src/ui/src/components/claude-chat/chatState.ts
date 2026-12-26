@@ -5,6 +5,7 @@ import type {
   ClaudeChatPage,
   ClaudeComing,
   ClaudeContextUse,
+  ClaudeLimit,
   ClaudeLiveChange,
   ClaudeLiveText,
   ClaudeOlderEntries,
@@ -34,6 +35,7 @@ export interface ClaudeChatState {
   permission_mode?: string | null;
   context?: ClaudeContextUse;
   moved_to?: { folder: string; branch: string | null };
+  limit?: ClaudeLimit | null;
 }
 
 /** The conversation without what changes often: the text that is being written
@@ -118,7 +120,7 @@ export function takeEvent(chat: ClaudeChatState, event: ClaudeChatChanged): Take
   if (event.seq !== chat.seq + 1) return { chat, again: true };
   const live = takeLive(chat.live, event.live);
   if (live === undefined) return { chat, again: true };
-  const { seq, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to } = event;
+  const { seq, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to, limit } = event;
   return {
     chat: {
       ...chat,
@@ -135,6 +137,7 @@ export function takeEvent(chat: ClaudeChatState, event: ClaudeChatChanged): Take
       permission_mode,
       context: takeContext(chat.context, context),
       moved_to: same(chat.moved_to, moved_to),
+      limit: same(chat.limit, limit),
     },
     again: false,
   };
@@ -163,7 +166,7 @@ export function takePage(
   page: ClaudeChatPage,
   waiting: ClaudeChatChanged[],
 ): Taken {
-  const { epoch, seq, has_more, entries, live, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to } = page;
+  const { epoch, seq, has_more, entries, live, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to, limit } = page;
   const old = before?.epoch === epoch ? before : undefined;
   const joint = old && entries[0] ? old.entries.findIndex((e) => e.id === entries[0].id) : -1;
   let taken: Taken = {
@@ -184,6 +187,7 @@ export function takePage(
       permission_mode,
       context: takeContext(old?.context, context),
       moved_to: same(old?.moved_to, moved_to),
+      limit: same(old?.limit, limit),
     },
     again: false,
   };

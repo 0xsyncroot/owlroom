@@ -13,16 +13,16 @@ use std::sync::Arc;
 use super::context::{ContextReport, Told};
 use super::lines::{Backward, Forward, Line, complete_end, is_written, read_at};
 use super::row::{self, Item, QueueChange, Row, ToolResult};
-use super::{Body, ChatEntry, Place, ToolStatus};
+use super::{Body, ChatEntry, Limit, Place, ToolStatus};
 
 /// A page may end early when its entries are this large together.
 const MAX_PAGE_BYTES: usize = 2 << 20;
 /// How far behind a page to look for the results of its tools.
 const MAX_LOOK_AHEAD: u64 = 32 << 20;
 /// How far to look for the next line of the chain.
-pub(super) const MAX_GAP: u64 = 64 << 20;
+pub(in super::super) const MAX_GAP: u64 = 64 << 20;
 /// Nearly always it is closer than this. If not, it may not be there at all.
-const USUAL_GAP: u64 = 1 << 20;
+pub(in super::super) const USUAL_GAP: u64 = 1 << 20;
 
 /// Where a line is in the chain.
 pub(super) struct Link {
@@ -48,6 +48,9 @@ pub(super) struct Page {
     pub told: Option<Told>,
     pub report: Option<Arc<ContextReport>>,
     pub place: Option<(Place, i64)>,
+    pub limit: Option<Option<Limit>>,
+    /// What stands before this was said by another agent.
+    handed_over: bool,
 }
 
 impl Page {
@@ -234,9 +237,7 @@ impl Walk {
                 self.page.queue.push(QueueChange::Given(words));
             }
             self.collect_results(&mut row);
-            // A notice without a parent is not a part of the talk.
-            let is_talk =
-                row.known && (row.parent.is_some() || !row.items.is_empty() || row.starts_turn);
+            let is_talk = row.is_talk();
             let on_chain = match &wanted {
                 None => is_talk,
                 Some(wanted) => wanted.as_ref() == Some(&row.uuid),
@@ -297,12 +298,16 @@ impl Walk {
             parent: row.parent,
             visible: !row.items.is_empty(),
         });
-        self.page.model = self.page.model.take().or(row.model);
-        self.page.effort = self.page.effort.take().or(row.effort);
-        self.page.used = self.page.used.or(row.used);
-        let report = row.told.as_ref().and_then(Told::report).cloned();
-        self.page.report = self.page.report.take().or(report);
-        self.page.told = self.page.told.take().or(row.told);
+        if !self.page.handed_over {
+            self.page.model = self.page.model.take().or(row.model);
+            self.page.effort = self.page.effort.take().or(row.effort);
+            self.page.used = self.page.used.or(row.used);
+            let report = row.told.as_ref().and_then(Told::report).cloned();
+            self.page.report = self.page.report.take().or(report);
+            self.page.told = self.page.told.take().or(row.told);
+            self.page.limit = self.page.limit.or(row.limit);
+        }
+        self.page.handed_over |= row.handed_over;
         self.page.place = self.page.place.take().or(row.place);
         let mut entries = Vec::new();
         for item in row.items {

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useAppStore } from "../../stores/useAppStore";
 import type { ClaudeChatEntry } from "../../types/claudeChat";
+import { useSessionAgent } from "../claude-session/sessionAgent";
 import { useClaudeCommand } from "../right-sidebar/overview/useClaudeCommand";
 import { forkSession } from "../sessions/sessionActions";
 import { ContextMenu, type ContextMenuItem } from "../shared/ContextMenu";
@@ -32,6 +33,7 @@ export function useMessageMenu(
   const { t } = useTranslation(["chat", "common"]);
   const [shown, setShown] = useState<Shown | null>(null);
   const { off, run } = useClaudeCommand(workspaceId, sessionId);
+  const canRewind = useSessionAgent(sessionId) === "claude";
 
   const onContextMenu = (e: MouseEvent<HTMLElement>) => {
     // A picture has its own.
@@ -91,8 +93,8 @@ export function useMessageMenu(
           },
         ]
       : []),
-    ...((byPerson || canFork) && (source || selected) ? [{ type: "separator" as const }] : []),
-    ...(byPerson
+    ...(((byPerson && canRewind) || canFork) && (source || selected) ? [{ type: "separator" as const }] : []),
+    ...(byPerson && canRewind
       ? [
           {
             label: t("message_rewind"),

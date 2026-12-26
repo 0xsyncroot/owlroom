@@ -47,6 +47,7 @@ impl ClaudeHost for Host {
             paste_prompt: None,
             permission_mode: PermissionMode::Cli,
             signs_in: false,
+            other: None,
         };
         Ok(("w1".into(), command))
     }

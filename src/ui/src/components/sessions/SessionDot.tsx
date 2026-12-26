@@ -5,6 +5,7 @@ import { usePacedStore } from "../../hooks/usePacedStore";
 import type { AppState } from "../../stores/useAppStore";
 import { claudeStatusLabel } from "../claude-session/claudeStatus";
 import { anyPersonLabel } from "../claude-session/people";
+import { agentName } from "../claude-session/sessionAgent";
 import { cx } from "../ui/cx";
 import {
   sessionSignal,
@@ -65,7 +66,7 @@ function signalTexts(
     case "failed":
       return say(
         t("chat:rich_status_failed"),
-        signal.reason ?? (signal.code ? t("chat:claude_ended_code", { code: signal.code }) : null),
+        signal.reason ?? (signal.code ? t("chat:claude_ended_code", { code: signal.code, agent: agentName(signal.agent ?? "claude") }) : null),
       );
     case "needs-you": {
       const { reason, detail } = signal.ask;

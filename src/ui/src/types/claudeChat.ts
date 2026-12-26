@@ -81,7 +81,8 @@ export interface ClaudeToolEntry extends EntryBase {
   cut: boolean;
 }
 
-export type ClaudeNote = "compacted" | "interrupted" | "error" | "command" | "turn_end";
+/** `agent`: another agent goes on from there. The text is its id. */
+export type ClaudeNote = "compacted" | "interrupted" | "error" | "command" | "turn_end" | "agent";
 
 export interface ClaudeNoteEntry extends EntryBase {
   kind: "note";
@@ -232,6 +233,14 @@ export interface ClaudeContextUse {
   report?: ClaudeContextReport;
 }
 
+/** The last answer said that the usage limit is reached. */
+export interface ClaudeLimit {
+  /** When it ends, if it said so. */
+  until_ms?: number;
+  /** Only for the model in use: others still answer. */
+  one_model?: boolean;
+}
+
 interface ClaudeChatNow {
   live: ClaudeLiveText | null;
   ask: ClaudeAsk | null;
@@ -251,6 +260,9 @@ interface ClaudeChatNow {
   context?: ClaudeContextUse;
   /** Where Claude works when it was sent to another folder with `/cd`. */
   moved_to?: { folder: string; branch: string | null };
+  /** Until the next real answer. Missing when there is none, and on an older
+   *  machine. */
+  limit?: ClaudeLimit | null;
 }
 
 export interface ClaudeChatPage extends ClaudeChatNow {

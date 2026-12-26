@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-26
+
+- **One session, three agents.** When Claude's usage limit is reached, the same session can go on with Codex or Antigravity, and come back to Claude later. The conversation goes with it, so you don't open a new session or explain anything again. Each runs as its own real program. Click the model under the message box to switch at any time. A session still starts with Claude, and Owlroom never switches by itself.
 - **The chat takes messages again after a restart.** After you closed Owlroom and opened it again, the chat of a session could refuse every message until you opened its terminal once. Now it sees that Claude is ready also when old messages look like a question, and joins a session again that it lost. A message that you send while Claude starts waits in the chat and goes in by itself, and **Starting Claude** also shows while the folder is still being prepared.
 
 ## 0.2.0 - 2026-12-26

@@ -15,6 +15,7 @@ import {
 import { resolveUltrathinkEffort } from "./ultrathink";
 import { selectClaudeSession } from "../../stores/slices/claudeSessionsSlice";
 import { notSentText } from "../claude-session/openError";
+import { holderName } from "../claude-session/sessionAgent";
 import { sendClaudePrompt } from "../claude-session/sendClaudePrompt";
 
 interface DispatchChatMessageArgs {
@@ -64,7 +65,7 @@ export async function dispatchChatMessage({
       await sendClaudePrompt(sessionId, trimmed, attachments);
     } catch (e) {
       // The terminal can't show what never reached it.
-      state.addToast(notSentText(i18n.getFixedT(null, "chat"), e));
+      state.addToast(notSentText(i18n.getFixedT(null, "chat"), e, holderName(sessionId)));
       throw e;
     }
     return { workspaceId, messageId };

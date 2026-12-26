@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use super::agents::{SessionAgent, screen};
 use super::decisions::Decisions;
 use super::grid::{Grid, Screen};
 use super::hook::{HookEvent, clean_detail};
@@ -31,6 +32,8 @@ use super::{
 
 /// How long Claude may take to go on after an answer.
 const ANSWER_TAKEN: Duration = Duration::from_millis(1500);
+/// How often to read the screen of another agent while it draws.
+const LOOK_EVERY: Duration = Duration::from_millis(600);
 
 /// Output this recent means the session is working, when its title does not
 /// say.
@@ -46,6 +49,7 @@ const ACTIVITY_TICK: Duration = Duration::from_millis(250);
 const BRACKETED_PASTE: u16 = 2004;
 /// A screen is read once it stood still this long, or it may be half drawn.
 const DRAWN: Duration = Duration::from_millis(100);
+const MAX_LAST_LINES: usize = 6;
 /// How long after its start Claude may not have drawn its input box yet.
 const BOX_WAIT: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 15 });
 /// A session that nobody watches is packed after this long without output.
@@ -73,6 +77,7 @@ struct Slot {
 }
 
 struct Session {
+    agent: SessionAgent,
     workspace_id: String,
     pty_id: u64,
     cols: u16,
@@ -93,6 +98,9 @@ struct Session {
     quiet_until: Option<Instant>,
     /// Someone sent something: before that Claude has nothing to work on.
     asked: bool,
+    /// A turn has begun and is not over. Only for agents other than Claude:
+    /// the titles of their terminals are not to be relied on.
+    in_turn: bool,
     last_send: Option<LastSend>,
     waiting: Option<Waiting>,
     start: Start,
@@ -165,6 +173,7 @@ pub struct Started {
     pub permission_mode: PermissionMode,
     pub last_prompt: Option<LastPrompt>,
     pub first_prompt: Option<LastPrompt>,
+    pub agent: SessionAgent,
 }
 
 /// A prompt Claude received.
@@ -256,6 +265,8 @@ impl Session {
             retry: self.retry.clone().filter(|_| self.running),
             resting: false,
             gist: self.gist.clone(),
+            agent: self.agent,
+            last_lines: None,
         }
     }
 
@@ -329,6 +340,9 @@ impl Session {
         if self.waiting.is_some() || self.start.asks.is_some() {
             return false;
         }
+        if !self.agent.is_claude() {
+            return self.in_turn;
+        }
         if let Some(spinning) = self.spinning {
             return spinning;
         }
@@ -372,6 +386,30 @@ impl Session {
         true
     }
 
+    /// Another agent than Claude: `asks` is what stands where its input box
+    /// belongs.
+    fn asks_on_screen(&mut self, asks: Option<&str>, has_box: bool, now: Moment) -> bool {
+        let waits = self.waiting.as_ref().map(|w| w.reason);
+        match asks {
+            Some(_) => self.wait_for(Some(WaitReason::Question), asks, now),
+            None => {
+                has_box && waits.is_some_and(|w| w.needs_answer()) && self.wait_for(None, None, now)
+            }
+        }
+    }
+
+    /// As Claude would show it, see [`super::agents::screen`].
+    fn screen(&self) -> Screen {
+        screen::as_claudes(self.agent, self.grid.screen())
+    }
+
+    fn rows(&self) -> Vec<String> {
+        match self.agent.is_claude() {
+            true => self.grid.lines(),
+            false => self.screen().rows,
+        }
+    }
+
     fn start_is_over(&mut self) {
         self.start = Start {
             over: true,
@@ -401,6 +439,12 @@ impl Session {
 
     fn hook(&mut self, event: &HookEvent, now: Moment) -> bool {
         self.hooked = true;
+        match event.event.as_str() {
+            _ if event.subagent => {}
+            "UserPromptSubmit" => self.in_turn = true,
+            "Stop" | "StopFailure" | "Interrupt" | "SessionEnd" => self.in_turn = false,
+            _ => {}
+        }
         let waiting = self.waiting.as_ref();
         let must_answer = waiting.is_some_and(|w| w.reason.needs_answer());
         let detail = event.detail.as_deref();
@@ -508,6 +552,7 @@ impl Hub {
         state.sessions.insert(
             id.to_string(),
             Session {
+                agent: started.agent,
                 workspace_id: started.workspace_id,
                 pty_id: started.pty_id,
                 cols,
@@ -524,6 +569,7 @@ impl Hub {
                 last_output: None,
                 quiet_until: None,
                 asked: started.asked.is_some(),
+                in_turn: false,
                 last_send: None,
                 waiting: None,
                 start: Start::default(),
@@ -585,6 +631,9 @@ impl Hub {
         s.loose_since = Some(now.at);
         if !s.start.over {
             s.start.drew = Some(now.at);
+        } else if !s.agent.is_claude() && s.look_again.is_none() {
+            // Nothing but the screen tells that it asks something.
+            s.look_again = Some(now.at + LOOK_EVERY);
         }
         s.offset += bytes.len() as u64;
         let (modes, spinning, grid) = (&mut s.modes, &mut s.spinning, &mut s.grid);
@@ -1104,7 +1153,10 @@ impl Hub {
         let session = state.sessions.get(id);
         session.is_some_and(|s| {
             let is_late = now.at >= s.started.at + BOX_WAIT;
-            let is_drawn = s.start.had_box || is_late && !s.signs_in;
+            // The others may still ask whether to trust the folder, and Enter
+            // would answer that.
+            let does_without = is_late && !s.signs_in && s.agent.is_claude();
+            let is_drawn = s.start.had_box || does_without;
             is_drawn
                 && s.modes.is_on(BRACKETED_PASTE)
                 && (s.hooked || !s.expects_hooks || s.hooks_overdue(now))
@@ -1129,11 +1181,11 @@ impl Hub {
 
     /// The rows on the screen, from the top.
     pub(super) fn screen(&self, id: &str) -> Option<Vec<String>> {
-        Some(self.lock().sessions.get(id)?.grid.lines())
+        self.lock().sessions.get(id).map(Session::rows)
     }
 
     pub(super) fn input_box(&self, id: &str) -> Option<InputBox> {
-        let look = |s: &Session| (s.grid.screen(), s.senders.has_draft());
+        let look = |s: &Session| (s.screen(), s.senders.has_draft());
         let (screen, is_typed) = self.lock().sessions.get(id).map(look)?;
         let input_box = InputBox::read(&screen)?;
         if let Some(s) = self.lock().sessions.get_mut(id) {
@@ -1151,14 +1203,34 @@ impl Hub {
     }
 
     pub(super) fn can_go_aside(&self, id: &str) -> bool {
+        if self.other_agent(id).is_some() {
+            // Ctrl+S does something else there.
+            return false;
+        }
         let rows = self.screen(id);
         self.input_box(id)
             .zip(rows)
             .is_some_and(|(shown, rows)| shown.can_go_aside(&rows))
     }
 
+    /// Which agent runs, if it is not Claude.
+    pub(super) fn other_agent(&self, id: &str) -> Option<SessionAgent> {
+        let agent = self.lock().sessions.get(id)?.agent;
+        (!agent.is_claude()).then_some(agent)
+    }
+
+    /// Whether another agent than Claude asks something right now.
+    pub(super) fn asks_on_screen(&self, id: &str) -> bool {
+        let shown = |s: &Session| (s.agent, s.rows());
+        let shown = self.lock().sessions.get(id).map(shown);
+        shown.is_some_and(|(agent, rows)| screen::asks(agent, &rows).is_some())
+    }
+
     /// The permission mode that Claude shows below its input box.
     pub(super) fn mode(&self, id: &str) -> Option<&'static str> {
+        if self.other_agent(id).is_some() {
+            return None;
+        }
         mode::shown_in(InputBox::footer(&self.screen(id)?)?)
     }
 
@@ -1237,11 +1309,15 @@ impl Hub {
             let again = s.look_again.take_if(|at| now.at >= *at).is_some();
             if is_drawn(s) || again {
                 s.start.drew = None;
-                screens.push((id.clone(), s.pty_id, s.grid.screen()));
+                screens.push((id.clone(), s.pty_id, s.agent, s.screen()));
             }
         }
-        let read = |(id, pty_id, screen): (String, u64, Screen)| {
+        let read = |(id, pty_id, agent, screen): (String, u64, SessionAgent, Screen)| {
             let over = InputBox::read(&screen).is_some();
+            if !agent.is_claude() {
+                let asks = screen::asks(agent, &screen.rows);
+                return (id, pty_id, over, asks.clone(), asks);
+            }
             let list = question::list_on(&screen.rows);
             // Such as how to log in: nothing but the terminal shows that one.
             let asks = question::title_on(&screen.rows).or_else(|| list.clone());
@@ -1255,6 +1331,12 @@ impl Hub {
             let Some(s) = session.filter(|s| s.pty_id == pty_id) else {
                 continue;
             };
+            if s.start.over && !s.agent.is_claude() {
+                if s.asks_on_screen(list.as_deref(), over, now) {
+                    changed.push(id);
+                }
+                continue;
+            }
             if s.start.over {
                 let is_new = s.waiting.is_none() && !over && list.is_some();
                 if is_new && s.wait_for(Some(WaitReason::Question), list.as_deref(), now) {
@@ -1335,6 +1417,9 @@ impl Hub {
                 undelivered,
             });
         }
+        if !s.agent.is_claude() && s.stopped.is_none() && !s.start.had_box {
+            session.last_lines = last_lines(&s.rows());
+        }
         session.state = ActivityState::Exited;
         session.waiting = None;
         session.stopped_by = s.stopped.flatten();
@@ -1344,6 +1429,14 @@ impl Hub {
             undelivered,
         })
     }
+}
+
+/// Why a program did not open, in its own words.
+fn last_lines(rows: &[String]) -> Option<String> {
+    let said: Vec<&str> = rows.iter().map(|row| row.trim_end()).collect();
+    let said: Vec<&str> = said.into_iter().filter(|row| !row.is_empty()).collect();
+    let last = &said[said.len().saturating_sub(MAX_LAST_LINES)..];
+    (!last.is_empty()).then(|| last.join("\n"))
 }
 
 impl Session {

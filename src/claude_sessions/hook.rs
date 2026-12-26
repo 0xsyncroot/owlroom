@@ -4,7 +4,9 @@
 //! look the same. Claude Code runs a hook command at both moments, so each
 //! session starts with hooks that call this program with [`HOOK_FLAG`]. That
 //! process passes a short note to the host over a local socket and ends. It
-//! never answers for the person: it prints nothing and always exits 0.
+//! never answers for the person and always exits 0. For Claude it prints
+//! nothing. Codex and Antigravity call it the same way, and it gives them what
+//! happened in a session before they took over, see [`super::agents`].
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -96,6 +98,9 @@ pub(super) struct HookEvent {
     /// For a `StopFailure`: what it says about the key, if it was ours.
     #[serde(default)]
     pub key: Option<KeyTrouble>,
+    /// Why a turn of Antigravity failed, in its words.
+    #[serde(default)]
+    pub error: Option<String>,
 }
 
 impl HookEvent {
@@ -159,13 +164,18 @@ async fn forward() -> Option<()> {
         input: serde_json::to_value(event).ok()?,
     };
     let request = BridgeRequest { token, payload };
-    crate::agent_mcp::server::send_to_bridge(&addr, &request)
-        .await
-        .ok()?;
+    let answer = crate::agent_mcp::server::send_to_bridge(&addr, &request).await;
+    if let Some(told) = answer.ok()?.data {
+        use std::io::Write;
+        let _ = std::io::stdout().write_all(told.to_string().as_bytes());
+    }
     Some(())
 }
 
 fn read_event(input: &Value) -> Option<HookEvent> {
+    if input["hookEventName"].is_string() {
+        return super::agents::antigravity::hook(input);
+    }
     let text = |key: &str| input.get(key).and_then(Value::as_str);
     let event = text("hook_event_name")?.to_string();
     let (reason, detail) = match event.as_str() {
@@ -228,6 +238,7 @@ fn read_event(input: &Value) -> Option<HookEvent> {
         detail: detail.as_deref().and_then(clean_detail),
         prompt,
         key,
+        error: None,
     })
 }
 

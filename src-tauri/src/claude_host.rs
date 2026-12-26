@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use owlroom::agent::AgentSettings;
 use owlroom::claude_sessions::activity::{ACTIVITY_EVENT, Activity};
+use owlroom::claude_sessions::agents::{Seat, SessionAgent, launch};
 use owlroom::claude_sessions::launch::{OPEN_MODE_SETTING, OpenMode};
 use owlroom::claude_sessions::{
     self, ActivityState, ClaudeHost, LiveSession, NOT_CLAUDE, NOT_FOUND, NativeClaudeParams,
@@ -27,6 +28,7 @@ use owlroom::model::{Repository, SessionStatus, Workspace};
 use crate::claude_attention::Attention;
 use crate::commands::agent_backends;
 use crate::commands::claude_session::{local_viewer, machine_name};
+use crate::session_agents;
 use crate::state::{AppState, ClaudeFlagDiscovery};
 
 /// Payload: [`LiveSession`], or `{chat_session_id, workspace_id, shared}` for
@@ -398,8 +400,7 @@ impl DesktopClaudeHost {
         if let Err(why) = &built {
             keep_as_claude(&open_db(&state)?, id, why)?;
         }
-        let (start, command) = built?;
-        claude_sessions::fork::save(&open_db(&state)?, id, &start, turn_count)?;
+        let command = built?.begin(&state, id, turn_count).await?;
         if hands_over && let Some(agent) = state.agents.write().await.get_mut(id) {
             agent.pending_history_prelude = None;
         }
@@ -416,10 +417,16 @@ pub(crate) async fn is_signed_in(app: &AppHandle, id: &str) -> Result<Option<boo
     let Some(sign_in) = sessions.signs_in_with(id, SignIn::here(true)) else {
         return Ok(Some(false));
     };
-    let plan = plan_of(&open_db(&app.state::<AppState>())?, id, None)?;
+    let db = open_db(&app.state::<AppState>())?;
+    let plan = plan_of(&db, id, None)?;
     if plan.workspace.sleeping {
         return Ok(None);
     }
+    // The others have a sign-in of their own.
+    if !SessionAgent::of(&db, id)?.is_claude() {
+        return Ok(Some(true));
+    }
+    drop(db);
     // Another trouble shows when the session opens.
     let built = build(app, id, plan, None, sign_in).await;
     Ok(Some(!built.is_err_and(|e| e == SIGNED_OUT)))
@@ -443,6 +450,28 @@ fn keep_as_claude(db: &Database, id: &str, why: &str) -> Result<(), String> {
     marked.map_err(|e| e.to_string())
 }
 
+/// Why no other agent can hold this session, if so.
+pub(crate) fn why_only_claude(
+    state: &AppState,
+    db: &Database,
+    id: &str,
+) -> Result<Option<&'static str>, String> {
+    let plan = plan_of(db, id, None)?;
+    let trust = owlroom::code_trust::for_workspace_at(&state.db_path, &plan.workspace.id);
+    let start = SessionStart::default();
+    Ok(launch::why_not(&plan.params(start), trust.is_trusted()))
+}
+
+/// The command of a session and the conversation it opens.
+pub(crate) struct Opening {
+    pub start: SessionStart,
+    pub command: NativeCommand,
+    pub worktree: PathBuf,
+    pub config_dir: Option<PathBuf>,
+    /// Set when another agent than Claude holds the session.
+    pub seat: Option<Seat>,
+}
+
 /// The command of a session and the conversation it opens. Changes nothing.
 async fn build(
     app: &AppHandle,
@@ -450,7 +479,7 @@ async fn build(
     mut plan: Plan,
     initial_prompt: Option<String>,
     sign_in: SignIn,
-) -> Result<(SessionStart, NativeCommand), String> {
+) -> Result<Opening, String> {
     let state = app.state::<AppState>();
     owlroom::missing_cli::precheck_cwd(&plan.worktree)?;
 
@@ -475,7 +504,8 @@ async fn build(
     plan.settings.backend_runtime = runtime;
 
     let resolved_env = resolve_env(app, &state, &plan).await?;
-    if !claude_is_installed(&plan.worktree, &resolved_env).await {
+    let agent = SessionAgent::of(&open_db(&state)?, id)?;
+    if agent.is_claude() && !claude_is_installed(&plan.worktree, &resolved_env).await {
         return Err(owlroom::missing_cli::format_err("claude"));
     }
     let start = claude_sessions::fork::start_for(
@@ -487,16 +517,36 @@ async fn build(
         Some(&resolved_env),
     )?;
     let ws_env = workspace_env(&plan, id).await;
-    let command = claude_sessions::build_native_claude(NativeClaudeParams {
+    let worktree = plan.worktree.clone();
+    let config_dir =
+        claude_sessions::claude_config_dir(&plan.settings.backend_runtime, Some(&resolved_env));
+    let params = NativeClaudeParams {
         ws_env: Some(ws_env),
-        resolved_env: Some(resolved_env),
+        resolved_env: None,
         agent_identity: Some(state.child_auth.identity_for(id)),
         initial_prompt,
         sign_in,
         ..plan.params(start.clone())
+    };
+    let (command, seat) = if agent.is_claude() {
+        let resolved_env = Some(resolved_env);
+        let params = NativeClaudeParams {
+            resolved_env,
+            ..params
+        };
+        (claude_sessions::build_native_claude(params).await?, None)
+    } else {
+        let seat = session_agents::seat(&state, id, agent, &start, &worktree, config_dir.clone())?;
+        let built = launch::build(agent, params, &resolved_env, &seat).await?;
+        (built, Some(seat))
+    };
+    Ok(Opening {
+        start,
+        command,
+        worktree,
+        config_dir,
+        seat,
     })
-    .await?;
-    Ok((start, command))
 }
 
 fn open_db(state: &AppState) -> Result<Database, String> {

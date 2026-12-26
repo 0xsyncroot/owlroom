@@ -41,6 +41,20 @@ afterEach(() => {
 });
 
 describe("ContextMenu", () => {
+  it("names a group of items for a screen reader, and only that one", () => {
+    mount([
+      { type: "header", label: "Agent", group: true },
+      { label: "Claude", onSelect: vi.fn() },
+      { label: "Codex", onSelect: vi.fn() },
+      { type: "header", label: "Model" },
+      { label: "Opus", onSelect: vi.fn() },
+    ]);
+    const groups = [...document.querySelectorAll('[role="group"]')];
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Agent"]);
+    expect(menuItems(groups[0]).map((b) => b.textContent)).toEqual(["Claude", "Codex"]);
+    expect(menuItems().map((b) => b.textContent)).toEqual(["Claude", "Codex", "Opus"]);
+  });
+
   it("renders interactive items and skips separators", () => {
     mount([
       { label: "Open", onSelect: vi.fn() },

@@ -8,6 +8,7 @@ import type { SessionPlace } from "../../stores/slices/sessionListSlice";
 import { useAppStore } from "../../stores/useAppStore";
 import { launchPinnedPromptInNewSession } from "../chat/pinnedPromptLaunch";
 import { chooseView } from "../claude-chat/sessionView";
+import { agentName } from "../claude-session/sessionAgent";
 import { useSessionSurface } from "../claude-session/useSessionSurface";
 import { hasSeveralSessions, isScopeOn, setScopeRemote } from "../human-team/remoteScopes";
 import { askForLead } from "../lead/startLead";
@@ -96,6 +97,7 @@ export function useSessionMenu(
       nested: isNested,
       archived: !active,
       sleeping: ws.sleeping === true,
+      agent: live && agentName(live.agent ?? "claude"),
       running: live ? "claude" : session?.agent_status === "Running" ? "agent" : null,
       view: isClaude && awake && !chatMissing ? view : null,
       remote: !machineShared || !live ? "later" : live.shared ? "on" : "off",

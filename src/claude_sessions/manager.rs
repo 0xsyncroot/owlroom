@@ -11,6 +11,8 @@ use std::time::Duration;
 use tokio::sync::{Notify, OwnedMutexGuard, watch};
 
 use super::activity::Recorder;
+use super::agents::SessionAgent;
+use super::agents::scribe::{self, Scribe};
 use super::chat::{self, Chats};
 use super::history;
 use super::hook::{self, HookEvent};
@@ -58,6 +60,8 @@ pub(super) struct Running {
     /// Where it runs.
     pub folder: String,
     workspace_id: String,
+    /// Writes down what another agent than Claude says.
+    scribe: Option<Arc<Scribe>>,
     ended: watch::Sender<bool>,
     /// Receives the hook notes of this process.
     _hooks: Option<McpBridgeSession>,
@@ -125,6 +129,8 @@ pub struct ClaudeSessions {
     naming: Mutex<()>,
     /// Held while the choices about sharing are written.
     keeping_choices: Mutex<()>,
+    /// Of processes that run, or whose last words are still written down.
+    scribes: Mutex<HashMap<String, Arc<Scribe>>>,
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -155,6 +161,7 @@ impl ClaudeSessions {
             looks: Arc::default(),
             naming: Mutex::default(),
             keeping_choices: Mutex::default(),
+            scribes: Mutex::default(),
         })
     }
 
@@ -294,15 +301,27 @@ impl ClaudeSessions {
         self.start_ticker();
         self.start_looks();
         let ticket = StartTicket::new(self.clone(), id);
+        // The next agent has to know all that the last one said.
+        self.is_written_down(id).await;
         let (workspace_id, command) = host.prepare(id, prompt.map(|(text, _)| text)).await?;
         let pty_id = self.next_pty_id.fetch_add(1, Ordering::Relaxed);
-        let notes = HookNotes {
+        let scribe = match command.other.clone() {
+            Some(run) => {
+                let (host, id) = (host.clone(), id.to_string());
+                let known = move || scribe::read_before(&*host, &id, &run);
+                let known = tokio::task::spawn_blocking(known).await;
+                Scribe::new(&ticket.id, &command, known.unwrap_or_default())
+            }
+            None => None,
+        };
+        let notes = Arc::new(HookNotes {
             sessions: Arc::downgrade(self),
             id: id.to_string(),
             pty_id,
             prompts: history::recorder(Arc::downgrade(self), id.to_string(), pty_id),
-        };
-        let hooks = match McpBridgeSession::start(Arc::new(notes)).await {
+            scribe: scribe.clone(),
+        });
+        let hooks = match McpBridgeSession::start(Arc::new(notes.clone())).await {
             Ok(hooks) => Some(hooks),
             Err(e) => {
                 tracing::warn!(target: "owlroom::pty", "no session hooks: {e}");
@@ -329,6 +348,7 @@ impl ClaudeSessions {
                 last_prompt,
                 first_prompt,
                 runtime,
+                scribe: scribe.clone(),
             };
             let (id, sessions) = (ticket.id.clone(), ticket.sessions.clone());
             let began = ticket.begin(begin, first);
@@ -336,6 +356,8 @@ impl ClaudeSessions {
                 sessions.chats.end_run(&id, pty_id);
                 sessions.usage_ended(pty_id);
                 host.not_started(&id);
+            } else if let Some(scribe) = scribe {
+                sessions.write_down(&id, scribe, notes);
             }
             began
         })
@@ -343,6 +365,34 @@ impl ClaudeSessions {
         .map_err(|e| format!("Failed to start Claude: {e}"))??;
         self.touched(id);
         Ok((session, paste_prompt))
+    }
+
+    fn write_down(&self, id: &str, scribe: Arc<Scribe>, notes: Arc<HookNotes>) {
+        lock(&self.scribes).insert(id.to_string(), scribe.clone());
+        let (me, id) = (self.me.clone(), id.to_string());
+        let Some(runtime) = self.runtime() else {
+            return;
+        };
+        runtime.spawn(async move {
+            scribe.clone().follow(notes).await;
+            if let Some(sessions) = me.upgrade() {
+                let mut all = lock(&sessions.scribes);
+                if all
+                    .get(&id)
+                    .is_some_and(|other| Arc::ptr_eq(other, &scribe))
+                {
+                    all.remove(&id);
+                }
+            }
+        });
+    }
+
+    /// Returns once nothing more comes from a process that is gone.
+    pub(super) async fn is_written_down(&self, id: &str) {
+        let scribe = lock(&self.scribes).get(id).cloned();
+        if let Some(scribe) = scribe {
+            scribe.done().await;
+        }
     }
 
     pub fn leave(&self, id: &str, viewer_id: &str) {
@@ -449,7 +499,12 @@ impl ClaudeSessions {
         };
         let mut stops = tokio::task::JoinSet::new();
         for running in found {
-            stops.spawn(async move { running.end().await });
+            stops.spawn(async move {
+                running.end().await;
+                if let Some(scribe) = &running.scribe {
+                    scribe.done().await;
+                }
+            });
         }
         while stops.join_next().await.is_some() {}
         // One may have gone to rest meanwhile.
@@ -526,7 +581,9 @@ impl ClaudeSessions {
         let decided = self.hub.decisions(id, |known| known.hook(event, now));
         self.decided(id, decided.unwrap_or_default());
         let transcript = self.chats.hook(id, pty_id, event);
-        self.usage_heard(id, pty_id, event);
+        if self.hub.other_agent(id).is_none() {
+            self.usage_heard(id, pty_id, event);
+        }
         transcript
     }
 
@@ -537,8 +594,11 @@ impl ClaudeSessions {
             let ours = processes.live.get(id).is_some_and(|r| r.pty_id == pty_id);
             ours.then(|| processes.live.remove(id)).flatten()
         };
-        if running.is_some() {
+        if let Some(running) = &running {
             self.fork_begun(id);
+            if let Some(scribe) = &running.scribe {
+                scribe.end();
+            }
         }
         self.chats.end_run(id, pty_id);
         self.usage_ended(pty_id);
@@ -629,6 +689,7 @@ struct Begin {
     last_prompt: Option<LastPrompt>,
     first_prompt: Option<LastPrompt>,
     runtime: tokio::runtime::Handle,
+    scribe: Option<Arc<Scribe>>,
 }
 
 impl StartTicket {
@@ -681,7 +742,10 @@ impl StartTicket {
         }
         let weak = Arc::downgrade(sessions);
         let chat_env = sessions.chats.begin_run(weak, id, pty_id, &begin.command);
-        sessions.usage_began(id, pty_id, &begin.command.cwd);
+        // The figures are Claude's.
+        if begin.command.other.is_none() {
+            sessions.usage_began(id, pty_id, &begin.command.cwd);
+        }
         extra_env.extend(chat_env);
         let pty::Spawned {
             pty,
@@ -707,12 +771,20 @@ impl StartTicket {
                 pty_id,
                 size,
                 asked: begin.asked,
-                expects_hooks: begin.hooks.is_some() && hook::is_in(&begin.command.args),
+                // The others call theirs at the first prompt only.
+                expects_hooks: begin.hooks.is_some()
+                    && begin.scribe.is_none()
+                    && hook::is_in(&begin.command.args),
                 signs_in: begin.command.signs_in,
                 on_saved_key: claude_sign_in::helper::is_in(&begin.command.args),
                 permission_mode: begin.command.permission_mode,
                 last_prompt: begin.last_prompt,
                 first_prompt: begin.first_prompt,
+                agent: begin
+                    .command
+                    .other
+                    .as_ref()
+                    .map_or(SessionAgent::Claude, |o| o.agent),
             };
             sessions.hub.insert(id, started, now);
             if let Some(joining) = first {
@@ -730,6 +802,7 @@ impl StartTicket {
                 signs: Signs::of(&begin.command, now),
                 folder: crate::path::strip_verbatim_prefix(&cwd).to_string(),
                 workspace_id: begin.workspace_id,
+                scribe: begin.scribe,
                 ended: watch::Sender::new(false),
                 _hooks: begin.hooks,
             };
@@ -776,95 +849,117 @@ impl Drop for StartTicket {
 }
 
 /// Receives the hook notes of one process.
-struct HookNotes {
+pub(super) struct HookNotes {
     sessions: Weak<ClaudeSessions>,
     id: String,
     pty_id: u64,
     prompts: tokio::sync::mpsc::UnboundedSender<Prompt>,
+    /// Set when this is not Claude.
+    scribe: Option<Arc<Scribe>>,
 }
 
-impl Sink for HookNotes {
+impl HookNotes {
+    pub(super) fn sessions(&self) -> &Weak<ClaudeSessions> {
+        &self.sessions
+    }
+
+    async fn heard(self: &Arc<Self>, payload: BridgePayload) -> BridgeResponse {
+        let BridgePayload::HookEvent { input } = payload else {
+            return BridgeResponse::err("not a session hook");
+        };
+        let Ok(event) = serde_json::from_value::<HookEvent>(input) else {
+            return BridgeResponse::err("unreadable hook");
+        };
+        match &self.scribe {
+            Some(scribe) => scribe.hook(event, self).await,
+            None => self.note(event).await,
+        }
+    }
+
+    pub(super) async fn note_all(&self, events: Vec<HookEvent>) {
+        for event in events {
+            self.note(event).await;
+        }
+    }
+
+    /// What Claude's hooks say, or a scribe in their place.
+    pub(super) async fn note(&self, event: HookEvent) -> BridgeResponse {
+        let Some(sessions) = self.sessions.upgrade() else {
+            return BridgeResponse::err("no session");
+        };
+        let (hub, now) = (&sessions.hub, Moment::now());
+        let transcript = sessions.noted(&self.id, self.pty_id, &event, now);
+        if let Some(prompt) = event.prompt.filter(|_| !event.subagent) {
+            let prompt = history::clean_prompt(&prompt);
+            if history::is_from_a_person(&prompt) {
+                let mut prompt = hub.prompt(&self.id, self.pty_id, prompt, now);
+                if let Some(sender) = &prompt.sender {
+                    sessions.chats.came_from(&self.id, &prompt.text, sender);
+                }
+                if sessions.is_told_again(&self.id, self.pty_id, &prompt.text) {
+                    return BridgeResponse::ok("noted");
+                }
+                prompt.prompt_id = event.prompt_id;
+                prompt.text = sessions.tags_for_people(prompt.text);
+                let by = By::Person(prompt.sender.as_ref());
+                let of = prompt.prompt_id.clone();
+                if sessions.mentions(&self.id, self.pty_id, &prompt.text, by, of, now) {
+                    sessions.touched(&self.id);
+                }
+                let _ = self.prompts.send(prompt);
+            }
+        }
+        if event.event == "Stop"
+            && !event.subagent
+            && let Some(path) = sessions.chats.path(&self.id)
+        {
+            let naming = chat::use_title(self.sessions.clone(), self.id.clone(), path);
+            tokio::spawn(naming);
+        }
+        if event.event == "Interrupt"
+            && !event.subagent
+            && let Some(running) = sessions.running(&self.id)
+            && running.pty_id == self.pty_id
+        {
+            lock(&running.left_behind).stopped();
+        }
+        if !event.subagent && matches!(event.event.as_str(), "Stop" | "StopFailure" | "Interrupt") {
+            let (sessions, id) = (sessions.clone(), self.id.clone());
+            tokio::task::spawn_blocking(move || sessions.fork_begun(&id));
+        }
+        if event.event == "SessionStart"
+            && !event.subagent
+            && let Some(claude_id) = event.claude_session_id
+            && !sessions
+                .chats
+                .is_empty_fork(&self.id, self.pty_id, &claude_id)
+            && let Some(host) = sessions.host()
+        {
+            let id = self.id.clone();
+            let saved = tokio::task::spawn_blocking(move || {
+                host.claude_session_id(&id, &claude_id);
+                if let Some(transcript) = transcript
+                    && transcript.resolve().is_ok()
+                    && let Ok(db) = host.open_db()
+                {
+                    // Without it the path is worked out again.
+                    let path = transcript.path().to_string_lossy();
+                    let _ = db.save_claude_transcript(&id, &claude_id, &path);
+                }
+            });
+            // A folder that doesn't answer must not hold up Claude.
+            let _ = tokio::time::timeout(SAVE_WAIT, saved).await;
+        }
+        BridgeResponse::message("ok")
+    }
+}
+
+impl Sink for Arc<HookNotes> {
     fn handle(
         &self,
         payload: BridgePayload,
     ) -> Pin<Box<dyn Future<Output = BridgeResponse> + Send + '_>> {
-        Box::pin(async move {
-            let BridgePayload::HookEvent { input } = payload else {
-                return BridgeResponse::err("not a session hook");
-            };
-            let Ok(event) = serde_json::from_value::<HookEvent>(input) else {
-                return BridgeResponse::err("unreadable hook");
-            };
-            let Some(sessions) = self.sessions.upgrade() else {
-                return BridgeResponse::err("no session");
-            };
-            let (hub, now) = (&sessions.hub, Moment::now());
-            let transcript = sessions.noted(&self.id, self.pty_id, &event, now);
-            if let Some(prompt) = event.prompt.filter(|_| !event.subagent) {
-                let prompt = history::clean_prompt(&prompt);
-                if history::is_from_a_person(&prompt) {
-                    let mut prompt = hub.prompt(&self.id, self.pty_id, prompt, now);
-                    if let Some(sender) = &prompt.sender {
-                        sessions.chats.came_from(&self.id, &prompt.text, sender);
-                    }
-                    if sessions.is_told_again(&self.id, self.pty_id, &prompt.text) {
-                        return BridgeResponse::ok("noted");
-                    }
-                    prompt.prompt_id = event.prompt_id;
-                    prompt.text = sessions.tags_for_people(prompt.text);
-                    let by = By::Person(prompt.sender.as_ref());
-                    let of = prompt.prompt_id.clone();
-                    if sessions.mentions(&self.id, self.pty_id, &prompt.text, by, of, now) {
-                        sessions.touched(&self.id);
-                    }
-                    let _ = self.prompts.send(prompt);
-                }
-            }
-            if event.event == "Stop"
-                && !event.subagent
-                && let Some(path) = sessions.chats.path(&self.id)
-            {
-                let naming = chat::use_title(self.sessions.clone(), self.id.clone(), path);
-                tokio::spawn(naming);
-            }
-            if event.event == "Interrupt"
-                && !event.subagent
-                && let Some(running) = sessions.running(&self.id)
-                && running.pty_id == self.pty_id
-            {
-                lock(&running.left_behind).stopped();
-            }
-            if !event.subagent
-                && matches!(event.event.as_str(), "Stop" | "StopFailure" | "Interrupt")
-            {
-                let (sessions, id) = (sessions.clone(), self.id.clone());
-                tokio::task::spawn_blocking(move || sessions.fork_begun(&id));
-            }
-            if event.event == "SessionStart"
-                && !event.subagent
-                && let Some(claude_id) = event.claude_session_id
-                && !sessions
-                    .chats
-                    .is_empty_fork(&self.id, self.pty_id, &claude_id)
-                && let Some(host) = sessions.host()
-            {
-                let id = self.id.clone();
-                let saved = tokio::task::spawn_blocking(move || {
-                    host.claude_session_id(&id, &claude_id);
-                    if let Some(transcript) = transcript
-                        && transcript.resolve().is_ok()
-                        && let Ok(db) = host.open_db()
-                    {
-                        // Without it the path is worked out again.
-                        let path = transcript.path().to_string_lossy();
-                        let _ = db.save_claude_transcript(&id, &claude_id, &path);
-                    }
-                });
-                // A folder that doesn't answer must not hold up Claude.
-                let _ = tokio::time::timeout(SAVE_WAIT, saved).await;
-            }
-            BridgeResponse::message("ok")
-        })
+        Box::pin(self.heard(payload))
     }
 }
 

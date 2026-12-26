@@ -268,11 +268,20 @@ pub fn guidance_for(tool: &str) -> MissingCli {
             platform,
             install_options: gh_options(),
         },
+        "codex" => MissingCli {
+            tool: tool.to_string(),
+            display_name: "Codex CLI".to_string(),
+            purpose: "Owlroom runs Codex with the `codex` command — it needs to be \
+                installed and on PATH."
+                .to_string(),
+            platform,
+            install_options: codex_options(),
+        },
         "agy" => MissingCli {
             tool: tool.to_string(),
             display_name: "Antigravity CLI".to_string(),
-            purpose: "Owlroom runs Antigravity agents through the `agy` CLI's \
-                ACP server — it needs to be installed and on PATH."
+            purpose: "Owlroom runs Antigravity with the `agy` command — it needs to be \
+                installed and on PATH."
                 .to_string(),
             platform,
             install_options: agy_options(),
@@ -366,6 +375,28 @@ fn gh_options() -> Vec<InstallOption> {
             InstallOption::link("Install guide", "https://github.com/cli/cli#installation"),
         ]
     }
+}
+
+fn codex_options() -> Vec<InstallOption> {
+    let script = if cfg!(target_os = "windows") {
+        InstallOption::cmd(
+            "Install with PowerShell (recommended)",
+            "irm https://chatgpt.com/codex/install.ps1 | iex",
+        )
+    } else {
+        InstallOption::cmd(
+            "Install (recommended)",
+            "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+        )
+    };
+    vec![
+        script,
+        InstallOption::cmd("Install with npm", "npm install -g @openai/codex"),
+        InstallOption::link(
+            "Installation guide",
+            "https://developers.openai.com/codex/cli",
+        ),
+    ]
 }
 
 fn agy_options() -> Vec<InstallOption> {
@@ -546,6 +577,14 @@ mod tests {
         let g = guidance_for("gh");
         assert_eq!(g.tool, "gh");
         assert!(!g.install_options.is_empty());
+    }
+
+    #[test]
+    fn guidance_for_codex_has_npm_option() {
+        let g = guidance_for("codex");
+        assert_eq!(g.display_name, "Codex CLI");
+        let npm = |o: &InstallOption| o.command.as_deref() == Some("npm install -g @openai/codex");
+        assert!(g.install_options.iter().any(npm));
     }
 
     #[test]

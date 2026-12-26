@@ -179,6 +179,8 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         "delete_workspaces_bulk"
         | "set_claude_session_shared"
         | "fork_claude_session"
+        | "get_session_agents"
+        | "switch_session_agent"
         | "get_cowork_identity"
         | "set_cowork_identity"
         | "rename_team_member"

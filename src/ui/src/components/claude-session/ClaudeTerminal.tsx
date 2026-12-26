@@ -50,6 +50,7 @@ import { claudeKeyAction, type ClaudeKeyAction } from "./claudeKeys";
 import { holdMembership, takeJoinReply } from "./membership";
 import { classifyOpenError } from "./openError";
 import { ownViewerId } from "./people";
+import { agentName, holderName, useSessionAgent } from "./sessionAgent";
 import { inSessionOrder } from "./sessionQueue";
 import { shouldSend } from "./terminalReplies";
 import { mayTakeFocus } from "./terminalFocus";
@@ -234,7 +235,7 @@ export function ClaudeTerminal({
     if (!isRemote && platform === "windows") term.options.windowsPty = { backend: "conpty" };
     // Everything that wants to put the cursor "in the chat" finds it here.
     term.textarea?.setAttribute("data-chat-input", "");
-    term.textarea?.setAttribute("aria-label", t("claude_session_label"));
+    term.textarea?.setAttribute("aria-label", t("claude_session_label", { agent: holderName(sessionId) }));
 
     let disposed = false;
     let joined = false;
@@ -439,6 +440,7 @@ export function ClaudeTerminal({
     if (onScreen && mayTakeFocus()) openRef.current?.term.focus();
   }, [onScreen]);
 
+  const agent = agentName(useSessionAgent(sessionId));
   const isMac = isMacHotkeyPlatform();
   const menuItems: AttachmentContextMenuItem[] = [
     ...(menu?.hasSelection
@@ -482,7 +484,7 @@ export function ClaudeTerminal({
       <div ref={hostRef} className={styles.screenHost} />
       {startTakes && (
         <div className={styles.starting}>
-          <LoadingLabel label={t("claude_starting")} />
+          <LoadingLabel label={t("claude_starting", { agent })} />
         </div>
       )}
       {!isRemote && <TerminalEnvOverlay workspaceId={workspaceId} />}

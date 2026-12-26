@@ -14,6 +14,8 @@ export interface SessionMenuFacts {
   sleeping: boolean;
   /** Its Claude, or another agent, is running. */
   running: "claude" | "agent" | null;
+  /** What that agent is called, when a session like Claude's has another. */
+  agent?: string;
   /** What the main pane shows. Null for an agent without the two views. */
   view: ClaudeView | null;
   /** Whether people on other machines may join. `later`: this machine isn't
@@ -170,10 +172,11 @@ export function buildSessionMenu(
     ...line("issue", actions.link?.label ?? "", actions.link?.open),
     ...(top ? line("mail", t("context_mark_as_unread"), actions.markUnread) : []),
   ];
+  const agent = facts.agent ?? "Claude";
   const run: ContextMenuItem[] = [
-    ...(running === "claude" ? line("refresh", t("session_restart"), actions.restart) : []),
+    ...(running === "claude" ? line("refresh", t("session_restart", { agent }), actions.restart) : []),
     ...(running
-      ? line("stop", t(running === "claude" ? "session_stop" : "session_stop_agent"), actions.stop)
+      ? line("stop", running === "claude" ? t("session_stop", { agent }) : t("session_stop_agent"), actions.stop)
       : []),
   ];
 

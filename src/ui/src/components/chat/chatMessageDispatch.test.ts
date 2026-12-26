@@ -74,5 +74,14 @@ describe("a message for a Claude terminal", () => {
     invoke.mockRejectedValue("gone");
     await expect(dispatchChatMessage({ sessionId: "s1", content: "Hi" })).rejects.toBe("gone");
     expect(useAppStore.getState().toasts).toHaveLength(1);
+    expect(useAppStore.getState().toasts[0].message).toContain("did not reach Claude");
+  });
+
+  it("names the agent that it did not reach", async () => {
+    setUp(null);
+    useAppStore.setState({ claudeSessions: { s1: makeEntry({ agent: "codex" }) } });
+    invoke.mockRejectedValue("gone");
+    await expect(dispatchChatMessage({ sessionId: "s1", content: "Hi" })).rejects.toBe("gone");
+    expect(useAppStore.getState().toasts[0].message).toContain("did not reach Codex");
   });
 });

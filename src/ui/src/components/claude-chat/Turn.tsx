@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import type { ClaudeNoteEntry, ClaudePromptEntry } from "../../types/claudeChat";
 import { formatDurationMs } from "../chat/chatHelpers";
+import { agentNamed } from "../claude-session/sessionAgent";
 import { useSettled } from "../claude-session/useSettled";
 import { formatTime } from "../scheduler/calendarFormat";
 import { Icon } from "../ui";
 import { ClaudeProse } from "./ClaudeProse";
-import { useChatSurface } from "./chatSurface";
+import { useChatSurface, useHolderName } from "./chatSurface";
 import { MessageFiles, NamedFiles, SentFiles } from "./files/MessageFiles";
 import { PersonText } from "./files/PictureNames";
 import { MessageMore } from "./MessageMenu";
@@ -25,6 +26,7 @@ export const Turn = memo(function Turn({
   live,
   writing = false,
   tasksBelow = null,
+  by = "claude",
 }: {
   turn: TurnData;
   live: boolean;
@@ -32,6 +34,8 @@ export const Turn = memo(function Turn({
   writing?: boolean;
   /** The list of tasks that stands at the end of the conversation now. */
   tasksBelow?: string | null;
+  /** Who did it. */
+  by?: string | null;
 }) {
   const { t } = useTranslation("chat");
   const said = turn.blocks.flatMap((b) => (b.type === "text" ? [b.entry.text] : []));
@@ -42,7 +46,7 @@ export const Turn = memo(function Turn({
         // Both are at the end of the conversation then, see Now.
         block.id === tasksBelow ||
         (live && block.type === "work" && !writing && i === turn.blocks.length - 1) ? null : (
-          <Block key={block.id} block={block} live={live} />
+          <Block key={block.id} block={block} live={live} by={by} />
         ),
       )}
       {!live && said.length > 0 && (
@@ -58,7 +62,7 @@ export const Turn = memo(function Turn({
   );
 });
 
-const Block = memo(function Block({ block, live }: { block: TurnBlock; live: boolean }) {
+const Block = memo(function Block({ block, live, by }: { block: TurnBlock; live: boolean; by: string | null }) {
   switch (block.type) {
     case "text":
       return <ClaudeText text={block.entry.text} />;
@@ -83,7 +87,7 @@ const Block = memo(function Block({ block, live }: { block: TurnBlock; live: boo
         </dl>
       );
     case "note":
-      return <Note entry={block.entry} />;
+      return <Note entry={block.entry} by={by} />;
   }
 });
 
@@ -103,16 +107,16 @@ export function LiveText({ sessionId }: { sessionId: string }) {
 /** Claude Code's words when nothing more fits into the conversation. */
 const FULL = "Prompt is too long";
 
-function Note({ entry }: { entry: ClaudeNoteEntry }) {
+function Note({ entry, by }: { entry: ClaudeNoteEntry; by: string | null }) {
   const { t } = useTranslation("chat");
   if (entry.note === "error") {
     return (
       <div className={styles.error} role="alert">
         <Icon name="warning" size={14} />
         <span>
-          <strong>{t("claude_chat_error")}</strong>
+          <strong>{by ? t("claude_chat_error", { agent: agentNamed(by) }) : t("agent_error")}</strong>
           {entry.text && <span className={styles.errorText}>{entry.text}</span>}
-          {entry.text.startsWith(FULL) && (
+          {by === "claude" && entry.text.startsWith(FULL) && (
             <span className={styles.errorText}>{t("claude_chat_full")}</span>
           )}
         </span>
@@ -120,6 +124,9 @@ function Note({ entry }: { entry: ClaudeNoteEntry }) {
     );
   }
   if (entry.note === "command") return <pre className={styles.command}>{entry.text}</pre>;
+  if (entry.note === "agent") {
+    return <p className={styles.note}>{t("agent_continues", { agent: agentNamed(entry.text) })}</p>;
+  }
   const label =
     entry.note === "compacted" ? t("claude_chat_compacted") : t("claude_chat_interrupted");
   return <p className={styles.note}>{label}</p>;
@@ -238,6 +245,7 @@ const PRESSED_MS = 4000;
 /** Stops the turn: Claude then takes what waits by itself. */
 function SendNow({ onSendNow }: { onSendNow: () => void }) {
   const { t } = useTranslation("chat");
+  const agent = useHolderName();
   // A second one would stop the turn that begins with the message.
   const [pressed, setPressed] = useState(false);
   useEffect(() => {
@@ -250,7 +258,7 @@ function SendNow({ onSendNow }: { onSendNow: () => void }) {
       type="button"
       className={styles.sendNow}
       disabled={pressed}
-      title={t("claude_chat_send_now_title")}
+      title={t("claude_chat_send_now_title", { agent })}
       onClick={() => {
         setPressed(true);
         onSendNow();
@@ -270,6 +278,7 @@ function TakeBack({
   mayEdit: boolean;
 }) {
   const { t } = useTranslation("chat");
+  const agent = useHolderName();
   const [busy, setBusy] = useState(false);
   const take = (edit: boolean) => {
     setBusy(true);
@@ -292,7 +301,7 @@ function TakeBack({
         type="button"
         className={styles.sendNow}
         disabled={busy}
-        title={t("claude_chat_cancel_waiting_title")}
+        title={t("claude_chat_cancel_waiting_title", { agent })}
         onClick={() => take(false)}
       >
         {t("claude_chat_cancel_waiting")}
@@ -329,6 +338,7 @@ export function WaitingMessage({
 }) {
   const { t } = useTranslation("chat");
   const { nameOf } = useChatSurface();
+  const holder = useHolderName();
   if (from !== null) {
     return (
       <div className={styles.fromPeer}>
@@ -338,7 +348,7 @@ export function WaitingMessage({
         ) : (
           <Peer from={from} text={text} />
         )}
-        <div className={styles.queued}>{t("claude_chat_queued")}</div>
+        <div className={styles.queued}>{t("claude_chat_queued", { agent: holder })}</div>
       </div>
     );
   }
@@ -365,7 +375,7 @@ export function WaitingMessage({
         {onSendNow ? (
           <SendNow onSendNow={onSendNow} />
         ) : (
-          <span className={styles.queued}>{t(HELD[held] ?? HELD.turn)}</span>
+          <span className={styles.queued}>{t(HELD[held] ?? HELD.turn, { agent: holder })}</span>
         )}
         {(held === "typing" || held === "busy") && onOpenTerminal && (
           <button type="button" className={styles.sendNow} onClick={onOpenTerminal}>

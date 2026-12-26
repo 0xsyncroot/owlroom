@@ -52,7 +52,7 @@ pub async fn resolve_claude_path() -> OsString {
 /// because GUI launches on Windows and Linux can miss user-level npm shims
 /// even when the child process later receives an enriched `PATH`.
 pub async fn resolve_codex_path() -> OsString {
-    if let Some(cached) = RESOLVED_CODEX_PATH.get() {
+    if let Some(cached) = still_there(&RESOLVED_CODEX_PATH) {
         return cached.clone();
     }
     #[cfg(unix)]
@@ -73,7 +73,7 @@ pub async fn resolve_codex_path() -> OsString {
 /// Mirrors [`resolve_codex_path`] with Antigravity-specific binary names and
 /// install directories (`~/.local/bin/agy`, `%LOCALAPPDATA%\agy\bin\agy.exe`).
 pub async fn resolve_agy_path() -> OsString {
-    if let Some(cached) = RESOLVED_AGY_PATH.get() {
+    if let Some(cached) = still_there(&RESOLVED_AGY_PATH) {
         return cached.clone();
     }
     #[cfg(unix)]
@@ -142,7 +142,7 @@ pub fn resolve_claude_path_blocking() -> OsString {
 
 /// Resolve the `codex` CLI path from a synchronous (non-async) context.
 pub fn resolve_codex_path_blocking() -> OsString {
-    if let Some(cached) = RESOLVED_CODEX_PATH.get() {
+    if let Some(cached) = still_there(&RESOLVED_CODEX_PATH) {
         return cached.clone();
     }
     let path = if crate::env::shell_path_is_cached() {
@@ -170,7 +170,7 @@ pub fn resolve_codex_path_blocking() -> OsString {
 
 /// Resolve the `agy` (Antigravity) CLI path from a synchronous (non-async) context.
 pub fn resolve_agy_path_blocking() -> OsString {
-    if let Some(cached) = RESOLVED_AGY_PATH.get() {
+    if let Some(cached) = still_there(&RESOLVED_AGY_PATH) {
         return cached.clone();
     }
     let path = if crate::env::shell_path_is_cached() {
@@ -200,6 +200,11 @@ pub fn resolve_agy_path_blocking() -> OsString {
 /// Only populated for absolute paths — the bare-`claude` fallback stays
 /// uncached so the next call gets a chance to find a real install.
 static RESOLVED_CLAUDE_PATH: OnceLock<OsString> = OnceLock::new();
+
+/// An update may put the program into another folder.
+fn still_there(path: &'static OnceLock<OsString>) -> Option<&'static OsString> {
+    path.get().filter(|path| Path::new(path).is_file())
+}
 
 /// Shared cache for [`resolve_codex_path`] and [`resolve_codex_path_blocking`].
 /// Only populated for absolute paths so installing Codex during a running
@@ -560,6 +565,15 @@ fn claude_fallback_paths(home: Option<&Path>) -> Vec<PathBuf> {
     out
 }
 
+/// `<dir>/<any folder>/<name>`, the newest file.
+#[cfg(any(windows, test))]
+fn newest_in_a_folder(dir: &Path, name: &str) -> Option<PathBuf> {
+    let folders = std::fs::read_dir(dir).ok()?.flatten();
+    let files = folders.map(|folder| folder.path().join(name));
+    let written = |file: PathBuf| Some((file.metadata().ok()?.modified().ok()?, file));
+    files.filter_map(written).max().map(|(_, file)| file)
+}
+
 /// Well-known install locations for the `codex` CLI on the current target.
 fn codex_fallback_paths(home: Option<&Path>) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
@@ -577,6 +591,11 @@ fn codex_fallback_paths(home: Option<&Path>) -> Vec<PathBuf> {
                     .join("bin")
                     .join("codex.exe"),
             );
+            // Each version in a folder of its own.
+            out.extend(newest_in_a_folder(
+                &home.join("AppData/Local/OpenAI/Codex/bin"),
+                "codex.exe",
+            ));
             out.push(home.join(".local").join("bin").join("codex.exe"));
             out.push(
                 home.join("AppData")
@@ -730,6 +749,37 @@ fn login_shell_path() -> Option<OsString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_newest_codex_of_the_installer_is_found() {
+        let dir = tempfile::tempdir().unwrap();
+        for (folder, seconds) in [("old", 1), ("new", 2)] {
+            let folder = dir.path().join(folder);
+            std::fs::create_dir(&folder).unwrap();
+            let file = std::fs::File::create(folder.join("codex.exe")).unwrap();
+            let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
+            file.set_modified(at).unwrap();
+        }
+        std::fs::create_dir(dir.path().join("empty")).unwrap();
+        let found = newest_in_a_folder(dir.path(), "codex.exe").unwrap();
+        assert_eq!(found, dir.path().join("new/codex.exe"));
+        assert_eq!(
+            newest_in_a_folder(&dir.path().join("none"), "codex.exe"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_program_that_moved_is_looked_for_again() {
+        static FOUND: OnceLock<OsString> = OnceLock::new();
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("codex");
+        FOUND.set(program.clone().into()).unwrap();
+        std::fs::write(&program, "").unwrap();
+        assert_eq!(still_there(&FOUND), Some(&program.clone().into()));
+        std::fs::remove_file(&program).unwrap();
+        assert_eq!(still_there(&FOUND), None);
+    }
 
     #[test]
     fn claude_desktop_is_not_the_cli() {

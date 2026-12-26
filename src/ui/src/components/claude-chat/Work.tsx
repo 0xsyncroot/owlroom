@@ -4,7 +4,7 @@ import type { ClaudeRetry } from "../../types/claudeSession";
 import { useNow } from "../../hooks/useNow";
 import { Icon, WorkingSign } from "../ui";
 import { formatElapsedSeconds } from "../chat/chatHelpers";
-import { useChatSurface } from "./chatSurface";
+import { useChatSurface, useHolderName } from "./chatSurface";
 import { retryText, runningText, type Now } from "./now";
 import type { WorkEntry } from "./turns";
 import { useOpened } from "./useOpened";
@@ -101,10 +101,11 @@ function Elapsed({ since }: { since: number }) {
  *  high, whatever it says. */
 export function NowLine(props: { now: Now; retry?: ClaudeRetry | null } | { waits: string; since: number | null }) {
   const { t } = useTranslation("chat");
+  const agent = useHolderName();
   const now = "now" in props ? props.now : null;
   const retry = "now" in props ? props.retry : null;
   const doing = "now" in props ? runningText(t, props.now.running) : { text: props.waits, more: 0 };
-  const { text, more } = retry ? { text: retryText(t, retry), more: 0 } : doing;
+  const { text, more } = retry ? { text: retryText(t, agent, retry), more: 0 } : doing;
   const since = "now" in props ? props.now.since : props.since;
   const line = (
     <>

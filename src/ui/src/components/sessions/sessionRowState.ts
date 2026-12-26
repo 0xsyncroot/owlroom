@@ -1,6 +1,6 @@
 import type { AppState } from "../../stores/useAppStore";
 import type { ChatSession } from "../../types/chat";
-import type { ClaudePerson, ClaudeWaiting } from "../../types/claudeSession";
+import type { ClaudePerson, ClaudeWaiting, SessionAgent } from "../../types/claudeSession";
 import type { AgentStatus } from "../../types/workspace";
 import { isAgentBusy } from "../../utils/agentStatus";
 import { sessionHasLiveAgents } from "../../utils/liveAgentTasks";
@@ -12,7 +12,8 @@ export type SessionSign = (typeof SESSION_SIGNS)[number];
 
 /** What the dot of a session says. Plain data, so that a row can compare it. */
 export type SessionSignal =
-  | { sign: "failed"; reason: string | null; code?: number }
+  /** `agent`: which one ended, unless it was Claude. */
+  | { sign: "failed"; reason: string | null; code?: number; agent?: SessionAgent }
   | { sign: "needs-you"; ask: Pick<ClaudeWaiting, "reason" | "detail"> }
   /** Nobody in `people`: it is this person who is tagged. */
   | { sign: "tagged"; people: Pick<ClaudePerson, "name" | "role">[] }
@@ -27,7 +28,8 @@ type Known = Pick<
   | "claudeSeenDone"
   | "liveAgentTasks"
   | "subagentRuns"
->;
+> &
+  Partial<Pick<AppState, "sessionHolders">>;
 type SessionOf = Pick<ChatSession, "id" | "agent_status" | "needs_attention" | "attention_kind">;
 
 function failure(s: Known, id: string): SessionSignal | null {
@@ -39,7 +41,9 @@ function failure(s: Known, id: string): SessionSignal | null {
   }
   const end = s.claudeSessionEnds[id];
   if (end?.kind === "error") return { sign: "failed", reason: end.message };
-  return end?.kind === "exited" && end.code ? { sign: "failed", reason: null, code: end.code } : null;
+  if (end?.kind !== "exited" || !end.code) return null;
+  const agent = s.sessionHolders?.[id] ?? "claude";
+  return { sign: "failed", reason: null, code: end.code, ...(agent !== "claude" && { agent }) };
 }
 
 /** What one session tells a person who doesn't look at it; null when that is

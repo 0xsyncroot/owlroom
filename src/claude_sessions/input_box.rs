@@ -195,7 +195,7 @@ fn place(rows: &[String]) -> Option<Range<usize>> {
 }
 
 /// It may carry the name of the session at its end.
-fn is_line(row: &str) -> bool {
+pub(super) fn is_line(row: &str) -> bool {
     row.chars().take(MIN_LINE).filter(|c| *c == '─').count() == MIN_LINE
 }
 

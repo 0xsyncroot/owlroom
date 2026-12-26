@@ -10,7 +10,7 @@ use super::lines::{Forward, Line, complete_end, is_written, read_at};
 use super::place::{Shown, Transcript};
 use super::row::{self, Item, Queue, QueueChange, Row};
 use super::transcript::{Link, MAX_GAP, Page, give_up, give_up_before, last_page, page_before};
-use super::{ChatEntry, Place};
+use super::{ChatEntry, Limit, Place};
 
 /// So many entries, or bytes of them, per look.
 const MAX_ENTRIES: usize = 100;
@@ -51,6 +51,7 @@ pub(super) struct Follower {
     /// The newest one, whatever was told after it.
     pub report: Option<Arc<ContextReport>>,
     pub place: Option<(Place, i64)>,
+    pub limit: Option<Limit>,
     /// The last look failed halfway: what is known here is half of it, too.
     broken: bool,
 }
@@ -80,6 +81,7 @@ impl Follower {
             told: None,
             report: None,
             place: None,
+            limit: None,
             broken: false,
         };
         let Some(file) = new.of.path.open()? else {
@@ -105,6 +107,7 @@ impl Follower {
         new.told = page.told.take();
         new.report = page.report.take();
         new.place = page.place.take();
+        new.limit = page.limit.flatten();
         page.shorten(limit);
         Ok((new, page))
     }
@@ -221,6 +224,11 @@ impl Follower {
             uuid: row.uuid,
             parent: row.parent,
         });
+        if row.handed_over {
+            (self.model, self.effort, self.limit) = (None, None, None);
+            (self.used, self.told, self.report) = (None, None, None);
+        }
+        self.limit = row.limit.unwrap_or(self.limit);
         self.model = row.model.or(self.model.take());
         self.effort = row.effort.or(self.effort.take());
         self.used = row.used.or(self.used);

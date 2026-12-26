@@ -368,6 +368,7 @@ mod tests {
             paste_prompt: None,
             permission_mode: PermissionMode::Cli,
             signs_in: false,
+            other: None,
         }
     }
 

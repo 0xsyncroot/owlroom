@@ -15,6 +15,7 @@ const INPUTS = [
   "selectedSessionIdByWorkspaceId",
   "claudeSessions",
   "claudeSessionEnds",
+  "sessionHolders",
   "claudeTagged",
   "claudeSeenDone",
   "coworkIdentity",
@@ -48,6 +49,7 @@ function buildFromStore(s: AppState): SessionRow[] {
     claudeSessions: s.claudeSessions,
     claudeFirstPrompts: s.claudeFirstPrompts,
     claudeSessionEnds: s.claudeSessionEnds,
+    sessionHolders: s.sessionHolders,
     claudeTagged: s.claudeTagged,
     claudeSeenDone: s.claudeSeenDone,
     me: s.coworkIdentity && {

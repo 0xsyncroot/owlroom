@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { note, peer, prompt, task, text, thinking, tool } from "./testing";
 import type { ClaudeChatEntry } from "../../types/claudeChat";
-import { answeredQuestions, groupTurns, turnGrouper, type Turn } from "./turns";
+import { agentsOfTurns, answeredQuestions, groupTurns, turnGrouper, type Turn } from "./turns";
 
 const shape = (turn: Turn) =>
   turn.blocks.map((b) => (b.type === "work" ? `work:${b.entries.map((e) => e.id).join("+")}` : `${b.type}:${b.id}`));
@@ -161,5 +161,37 @@ describe("turnGrouper", () => {
     expect(after[1]).toBe(before[1]);
     expect(after[2]).not.toBe(before[2]);
     before[2].blocks.forEach((block, i) => expect(after[2].blocks[i]).toBe(block));
+  });
+});
+
+describe("a conversation that went from one agent to another", () => {
+  const to = (id: string, agent: string) => note(id, { note: "agent", text: agent });
+
+  it("has the note above what the next one does", () => {
+    const turns = groupTurns([prompt("p1"), text("t1"), to("n1", "codex"), prompt("p2"), text("t2")]);
+    expect(turns.map(shape).flat()).toContain("note:n1");
+    const note1 = turns.findIndex((turn) => shape(turn).includes("note:n1"));
+    expect(shape(turns[note1])).not.toContain("text:t1");
+    expect(agentsOfTurns(turns, "codex").at(0)).toBe("claude");
+    expect(agentsOfTurns(turns, "codex").at(-1)).toBe("codex");
+  });
+
+  it("keeps only the last of several notes with nothing between them", () => {
+    const turns = groupTurns([text("t1"), to("n1", "codex"), to("n2", "antigravity"), to("n3", "claude")]);
+    expect(turns.map(shape).flat().filter((id) => id.startsWith("note:"))).toEqual(["note:n3"]);
+  });
+
+  it("is nobody's before the first note while older ones may be missing", () => {
+    const turns = groupTurns([note("e1", { note: "error", text: "no" }), to("n1", "claude"), prompt("p2")]);
+    expect(agentsOfTurns(turns, "claude", true).at(0)).toBeNull();
+    expect(agentsOfTurns(turns, "claude", true).at(-1)).toBe("claude");
+    expect(agentsOfTurns(turns, "claude", false).at(0)).toBe("claude");
+    // Without any note there was no switch as far back as one can see.
+    expect(agentsOfTurns(groupTurns([prompt("p1")]), "codex", true)).toEqual(["codex"]);
+  });
+
+  it("is the holder's as long as no note says otherwise", () => {
+    const turns = groupTurns([prompt("p1"), text("t1")]);
+    expect(agentsOfTurns(turns, "codex").every((agent) => agent === "codex")).toBe(true);
   });
 });

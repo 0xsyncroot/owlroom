@@ -72,7 +72,9 @@ impl ClaudeSessions {
     pub(super) fn nothing_open(&self, id: &str) -> Result<(), String> {
         let (hooked, waiting) = self.hub.waiting(id).ok_or(ENDED)?;
         let open = match waiting {
-            Some(reason) => reason.needs_answer(),
+            Some(reason) if reason.needs_answer() => true,
+            _ if self.hub.other_agent(id).is_some() => self.hub.asks_on_screen(id),
+            Some(_) => false,
             // Hooks are off or not there yet: look at the screen. Above the
             // input box may stand a message that begins like a choice.
             None if !hooked && self.hub.input_box(id).is_none() => {

@@ -5,6 +5,7 @@ import type { ClaudeOverview, ClaudeTask } from "../../../types/claudeOverview";
 import { showClaudePlace } from "../../activity/useClaudePlace";
 import { formatDurationMs } from "../../chat/chatHelpers";
 import { Icon, WorkingSign, type IconName } from "../../ui";
+import { useSessionAgent } from "../../claude-session/sessionAgent";
 import { splitTasks } from "./overviewModel";
 import { OverviewRow, OverviewSection, useFew } from "./OverviewParts";
 import { useClaudeCommand } from "./useClaudeCommand";
@@ -108,6 +109,7 @@ const TaskRow = memo(function TaskRow({
 }) {
   const { t } = useTranslation("panel");
   const { off, run } = useClaudeCommand(workspaceId, sessionId);
+  const isClaude = useSessionAgent(sessionId) === "claude";
   const runs = status === "running";
   return (
     <OverviewRow
@@ -131,7 +133,7 @@ const TaskRow = memo(function TaskRow({
         )
       }
       action={
-        runs
+        runs && isClaude
           ? {
               icon: "terminal",
               label: t("manage_in_claude"),

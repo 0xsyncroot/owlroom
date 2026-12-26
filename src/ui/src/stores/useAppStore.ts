@@ -19,6 +19,7 @@ import {
 import { saveDrafts } from "./draftStorage";
 import { createClaudeChatSlice, type ClaudeChatSlice } from "./slices/claudeChatSlice";
 import { createClaudeTeamSlice, type ClaudeTeamSlice } from "./slices/claudeTeamSlice";
+import { createSessionAgentsSlice, type SessionAgentsSlice } from "./slices/sessionAgentsSlice";
 import { createSessionListSlice, type SessionListSlice } from "./slices/sessionListSlice";
 import {
   createClaudeSessionsSlice,
@@ -167,6 +168,7 @@ export type AppState = RepositoriesSlice &
   ClaudeChatSlice &
   ClaudeTeamSlice &
   SessionListSlice &
+  SessionAgentsSlice &
   SettingsSlice &
   RemoteSlice &
   SystemSlice &
@@ -207,6 +209,7 @@ export const useAppStore = create<AppState>()((...a) => ({
   ...createClaudeChatSlice(...a),
   ...createClaudeTeamSlice(...a),
   ...createSessionListSlice(...a),
+  ...createSessionAgentsSlice(...a),
   ...createSettingsSlice(...a),
   ...createRemoteSlice(...a),
   ...createSystemSlice(...a),

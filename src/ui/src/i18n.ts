@@ -60,7 +60,17 @@ void i18n
     partialBundledLanguages: true,
     interpolation: {
       escapeValue: false,
+      // Who holds a session, where nobody says that it is another one.
+      defaultVariables: { agent: "Claude" },
     },
   });
+
+/** `{{agent, of}}` where a language changes the name itself: "Claudes Frage",
+ *  "la question d’Antigravity". */
+i18n.services.formatter?.add("of", (name: string, language) => {
+  if (language === "de") return /[sxzß]$/i.test(name) ? `${name}’` : `${name}s`;
+  if (language === "fr") return /^[aeiouyh]/i.test(name) ? `d’${name}` : `de ${name}`;
+  return name;
+});
 
 export default i18n;

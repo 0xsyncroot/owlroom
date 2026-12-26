@@ -73,3 +73,19 @@ it("says what helps when a conversation is full", () => {
   expect(box.textContent).toContain("529 Overloaded");
   expect(box.textContent).not.toContain("/compact");
 });
+
+it("names nobody for an error when only an older entry could tell", () => {
+  const entry: ClaudeNoteEntry = {
+    id: "n", at_ms: 1000, kind: "note", note: "error", text: "Prompt is too long", duration_ms: null,
+  };
+  act(() =>
+    root.render(
+      <ChatSurfaceContext.Provider value={surface}>
+        <Turn turn={groupTurns([entry])[0]} live={false} by={null} />
+      </ChatSurfaceContext.Provider>,
+    ),
+  );
+  expect(box.textContent).toContain("The agent reported an error");
+  expect(box.textContent).not.toContain("Claude");
+  expect(box.textContent).not.toContain("/compact");
+});

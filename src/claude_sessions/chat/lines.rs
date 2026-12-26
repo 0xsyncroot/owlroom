@@ -71,7 +71,12 @@ pub(super) fn read_at(mut file: &File, offset: u64, length: usize) -> io::Result
 
 /// Whether the line called `uuid` is in the last `reach` bytes before `end`.
 /// Looks at bytes only, which is far quicker than reading the lines.
-pub(super) fn is_written(file: &File, end: u64, reach: u64, uuid: &str) -> io::Result<bool> {
+pub(in super::super) fn is_written(
+    file: &File,
+    end: u64,
+    reach: u64,
+    uuid: &str,
+) -> io::Result<bool> {
     let wanted = format!("\"uuid\":\"{uuid}\"");
     let finder = memchr::memmem::Finder::new(&wanted);
     let stop = end.saturating_sub(reach);

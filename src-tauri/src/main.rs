@@ -42,6 +42,7 @@ mod remote_host;
 mod remote_pty;
 #[cfg(feature = "server")]
 mod remote_share;
+mod session_agents;
 mod share_again;
 mod single_instance;
 #[cfg(windows)]
@@ -1292,6 +1293,8 @@ fn main() {
             commands::claude_session::write_claude_session,
             commands::claude_session::resize_claude_session,
             commands::claude_session::stop_claude_session,
+            session_agents::get_session_agents,
+            session_agents::switch_session_agent,
             commands::claude_session::list_claude_sessions,
             commands::claude_session::list_claude_session_prompts,
             commands::claude_session::list_claude_session_activity,

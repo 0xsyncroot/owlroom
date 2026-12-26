@@ -229,6 +229,10 @@ impl ClaudeSessions {
 
     fn shown_question(&self, id: &str) -> Option<Shown> {
         let running = self.running(id)?;
+        if self.hub.other_agent(id).is_some() {
+            // Its questions are answered in its terminal.
+            return None;
+        }
         Shown::read(&self.hub.screen(id)?, &running.folder)
     }
 

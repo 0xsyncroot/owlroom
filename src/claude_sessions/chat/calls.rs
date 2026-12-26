@@ -575,8 +575,10 @@ impl Chat {
         let queue = follower.zip(since_ms);
         let mut queued = queue.map_or_else(Vec::new, |(f, since)| f.queue.shown(since));
         let coming = state.coming.apart_from(&mut queued);
+        let limit = follower.and_then(|follower| follower.limit);
         let Some(run) = &mut state.run else {
             return Current {
+                limit,
                 coming,
                 model,
                 effort,
@@ -598,6 +600,7 @@ impl Chat {
             .filter(|(place, at_ms)| *at_ms >= run.since_ms && !run.folder.holds(&place.folder))
             .map(|(place, _)| place.clone());
         Current {
+            limit,
             moved_to,
             live: run.live.shown(),
             ask,

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import { isMacHotkeyPlatform } from "../../hotkeys/platform";
 import { useAppStore } from "../../stores/useAppStore";
+import { useSessionAgent } from "../claude-session/sessionAgent";
 import { useClaudeCommand } from "../right-sidebar/overview/useClaudeCommand";
 import { ContextMenu, type ContextMenuItem } from "../shared/ContextMenu";
 import { Icon } from "../ui";
@@ -25,6 +26,8 @@ export function PlusMenu({ sessionId, workspaceId, isRemote, onPickFiles, onSlas
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const { off, run } = useClaudeCommand(workspaceId, sessionId);
   const mode = usePermissionMode(sessionId, off);
+  // The rest is Claude Code's own.
+  const isClaude = useSessionAgent(sessionId) === "claude";
   // Without a dialog of the system files still come by drop and paste.
   const canBrowse = useAppStore((s) => s.fileDialogAvailable !== false);
 
@@ -50,7 +53,7 @@ export function PlusMenu({ sessionId, workspaceId, isRemote, onPickFiles, onSlas
           },
         ]
       : []),
-    ...(canBrowse && !isRemote
+    ...(canBrowse && !isRemote && isClaude
       ? [
           {
             label: t("plus_folder"),
@@ -61,20 +64,25 @@ export function PlusMenu({ sessionId, workspaceId, isRemote, onPickFiles, onSlas
           },
         ]
       : []),
-    {
-      label: t("plus_commands"),
-      icon: <Icon name="slash-command" />,
-      disabled: !onSlash,
-      disabledReason: t("plus_commands_off"),
-      onSelect: () => onSlash?.(),
-    },
-    command(t("panel:connectors"), "connector", "/mcp"),
-    command(t("plus_plugins"), "plugin", "/plugin"),
-    ...(mode ? [mode] : []),
+    ...(isClaude
+      ? [
+          {
+            label: t("plus_commands"),
+            icon: <Icon name="slash-command" />,
+            disabled: !onSlash,
+            disabledReason: t("plus_commands_off"),
+            onSelect: () => onSlash?.(),
+          },
+          command(t("panel:connectors"), "connector", "/mcp"),
+          command(t("plus_plugins"), "plugin", "/plugin"),
+          ...(mode ? [mode] : []),
+        ]
+      : []),
   ];
 
   // The press that closes the menu must not open it again.
   const wasOpen = useRef(false);
+  if (items.length === 0) return null;
   return (
     <div className={styles.attach}>
       <button

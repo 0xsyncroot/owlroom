@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import type { AgentBackendConfig } from "../../services/tauri/agentBackends";
 import { effectiveHarness } from "../../services/tauri/agentBackends";
+import type { SessionAgent } from "../../types/claudeSession";
+import { agentName as holderLabel } from "../claude-session/sessionAgent";
 import { claudeStatusLabel } from "../claude-session/claudeStatus";
 import { resolveSessionBackend } from "../chat/resolveSessionBackend";
 import { rowSign, type SessionNeed, type SessionRow } from "./sessionRows";
@@ -47,9 +49,10 @@ export function agentName(
     selectedModelProvider: Record<string, string | undefined>;
     agentBackends: AgentBackendConfig[];
     defaultAgentBackendId: string;
+    sessionHolders?: Record<string, SessionAgent>;
   },
 ): string {
-  if (row.claude) return "Claude";
+  if (row.claude) return holderLabel((row.sessionId && s.sessionHolders?.[row.sessionId]) || "claude");
   if (!row.sessionId || !s.selectedModelProvider[row.sessionId]) return "";
   const backend = resolveSessionBackend({ ...s, sessionId: row.sessionId });
   if (!backend) return "";

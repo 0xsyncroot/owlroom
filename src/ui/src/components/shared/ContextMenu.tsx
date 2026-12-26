@@ -53,7 +53,10 @@ export type ContextMenuItem =
   /// "Send to new workspace" model picker) to label groups so the
   /// reader can tell Claude Code curated entries from Pi-discovered
   /// sub-provider blocks. Skipped by hover/keyboard navigation.
-  | { type: "header"; label: string };
+  ///
+  /// `group`: the label belongs to the items below it, up to the next header
+  /// or separator, for a screen reader too.
+  | { type: "header"; label: string; group?: boolean };
 
 interface ContextMenuProps {
   x: number;
@@ -143,6 +146,24 @@ function moveFocus(key: string, menu: HTMLElement | null, submenu: HTMLElement |
   if (next === undefined || items.length === 0) return false;
   items[(next + items.length) % items.length].focus();
   return true;
+}
+
+/** Puts the items below a header with `group` into a group of its name. */
+function grouped(list: ContextMenuItem[], nodes: ReactNode[]): ReactNode[] {
+  const all: ReactNode[] = [];
+  for (let i = 0; i < list.length; i++) {
+    all.push(nodes[i]);
+    const header = list[i];
+    if (header.type !== "header" || !header.group) continue;
+    const from = i + 1;
+    while (i + 1 < list.length && list[i + 1].type !== "header" && list[i + 1].type !== "separator") i++;
+    all.push(
+      <div key={`group:${from}`} role="group" aria-label={header.label}>
+        {nodes.slice(from, i + 1)}
+      </div>,
+    );
+  }
+  return all;
 }
 
 /** The children of a submenu, below a field to find one when there is `label`. */
@@ -381,7 +402,7 @@ export function ContextMenu({
       assignRef?: (index: number, el: HTMLButtonElement | null) => void;
     },
   ) => {
-    return list.map((item, i) => {
+    const nodes = list.map((item, i) => {
       if (item.type === "separator") {
         return <div key={i} className={styles.separator} role="separator" />;
       }
@@ -462,6 +483,7 @@ export function ContextMenu({
         </button>
       );
     });
+    return grouped(list, nodes);
   };
 
   const tree = (

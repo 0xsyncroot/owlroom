@@ -100,6 +100,15 @@ describe("background tasks", () => {
     expect(host.send).toHaveBeenCalledWith("s1", "/tasks");
   });
 
+  it("sends nothing of Claude Code's to another agent", async () => {
+    useAppStore.setState({ claudeSessions: { s1: makeEntry({ agent: "codex" }) } });
+    const { container } = await renderUi(
+      <BackgroundTasks workspaceId="w1" sessionId="s1" overview={overview({ tasks: [task("1")] })} />,
+    );
+    expect(byText(container, "Task 1")).toBeDefined();
+    expect(byText(container, "Manage in Claude Code")).toBeUndefined();
+  });
+
   it("is not there without any", async () => {
     const { container } = await renderUi(
       <BackgroundTasks workspaceId="w1" sessionId="s1" overview={overview({})} />,

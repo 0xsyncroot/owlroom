@@ -31,7 +31,7 @@ use super::lines::complete_end;
 use super::live::Live;
 use super::place::{Folder, Shown, Transcript};
 use super::text::short;
-use super::{ChatEntry, ChatEvent, Current, place};
+use super::{ChatEntry, ChatEvent, Current, Limit, place};
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -292,6 +292,20 @@ impl Chats {
         }
     }
 
+    /// Whether the last answer in a session was that the usage limit is
+    /// reached. May block.
+    pub(in super::super) fn limit(
+        &self,
+        host: &dyn ClaudeHost,
+        id: &str,
+    ) -> Result<Option<Limit>, String> {
+        let Some(shown) = self.of(id).shown(host)? else {
+            return Ok(None);
+        };
+        let (follower, _) = Follower::start(shown, 1).map_err(|e| e.to_string())?;
+        Ok(follower.limit)
+    }
+
     pub(super) fn left_early(&self, id: &str, viewer_id: &str, opening: &str) {
         let mut left = lock(&self.1);
         if left.len() >= MAX_LEFT {
@@ -351,6 +365,7 @@ impl Chats {
         let chat = self.of(id);
         let host = sessions.upgrade().and_then(|sessions| sessions.host());
         let fork = host.and_then(|host| Fork::of(&*host, id, command));
+        let other = command.other.as_deref();
         let lead = lead::pass_for(sessions.clone(), id, pty_id, &command.args);
         let (mut env, mut pass) = (Vec::new(), None);
         let no_list = place::no_plugin_list(command);
@@ -380,9 +395,15 @@ impl Chats {
         lock(&chat.state).run = Some(Run {
             pty_id,
             since_ms,
-            config_dir: place::config_dir_of(command),
+            config_dir: match other {
+                Some(other) => Some(other.config_dir.clone()),
+                None => place::config_dir_of(command),
+            },
             folder: Folder::new(&command.cwd),
-            path: None,
+            // No hook of another agent names the file that we write.
+            path: other.and_then(|other| {
+                Transcript::named(&other.record.to_string_lossy(), &other.config_dir)
+            }),
             fork,
             started: false,
             live: Live::since(since_ms),

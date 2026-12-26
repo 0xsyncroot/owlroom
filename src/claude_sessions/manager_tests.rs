@@ -24,6 +24,10 @@ mod chat_tests;
 
 #[path = "rest_tests.rs"]
 mod rest_tests;
+
+#[path = "agent_tests.rs"]
+mod agent_tests;
+
 #[path = "take_back_tests.rs"]
 mod take_back_tests;
 
@@ -108,6 +112,7 @@ impl ClaudeHost for FakeHost {
             paste_prompt: prompt.filter(|_| self.paste),
             permission_mode: PermissionMode::Bypass,
             signs_in: self.signs_in,
+            other: agent_tests::other_run(self, id),
         };
         Ok(("w1".into(), command))
     }

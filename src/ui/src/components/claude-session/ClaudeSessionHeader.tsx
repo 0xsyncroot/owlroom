@@ -21,6 +21,7 @@ import { claudeNeedsYou, claudeStatusLabel, claudeStatusState } from "./claudeSt
 import { Company } from "./Company";
 import { HeaderButton } from "./HeaderButton";
 import { RemoteControl } from "./RemoteControl";
+import { agentName, useSessionAgent } from "./sessionAgent";
 import styles from "./ClaudeSessionHeader.module.css";
 
 interface ClaudeSessionHeaderProps {
@@ -67,6 +68,7 @@ export function ClaudeSessionHeader({
   const chatSession = useAppStore((s) =>
     s.sessionsByWorkspace[workspaceId]?.find((c) => c.id === sessionId),
   );
+  const agent = agentName(useSessionAgent(sessionId));
   const worktreePath = useAppStore(
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.worktree_path ?? null,
   );
@@ -133,7 +135,7 @@ export function ClaudeSessionHeader({
   return (
     <header
       className={styles.header}
-      aria-label={t("claude_session_label")}
+      aria-label={t("claude_session_label", { agent })}
       onMouseDownCapture={keepKeyboard}
     >
       <PanelHeader left={left} right={right} />

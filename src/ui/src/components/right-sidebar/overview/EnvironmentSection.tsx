@@ -6,6 +6,7 @@ import { useAppStore } from "../../../stores/useAppStore";
 import type { Workspace } from "../../../types";
 import type { ClaudeSessionEntry } from "../../../types/claudeSession";
 import { NotesRows } from "../../claude-notes/NotesRows";
+import { useSessionAgent } from "../../claude-session/sessionAgent";
 import { useMachine } from "../../machines/machine";
 import { setSessionRemote } from "../../sessions/sessionActions";
 import { Icon, Switch, type IconName } from "../../ui";
@@ -24,6 +25,7 @@ export const EnvironmentSection = memo(function EnvironmentSection({
 }) {
   const { t } = useTranslation("panel");
   const claude = useAppStore(selectClaudeSession(sessionId));
+  const holder = useSessionAgent(sessionId);
   const wsl = wslSystem(workspace.worktree_path);
   return (
     <OverviewSection
@@ -43,7 +45,9 @@ export const EnvironmentSection = memo(function EnvironmentSection({
       {claude && (
         <>
           <NotesRows session={claude} workspace={workspace} />
-          <CommandRow session={claude} icon="connector" label={t("connectors")} command="/mcp" />
+          {holder === "claude" && (
+            <CommandRow session={claude} icon="connector" label={t("connectors")} command="/mcp" />
+          )}
           {claude.connectionId === null && <RemoteRow session={claude} />}
         </>
       )}

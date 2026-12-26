@@ -5,6 +5,8 @@ import type {
   LiveClaudeSession,
   OpenClaudeSessionReply,
   SentPrompt,
+  SessionAgent,
+  SessionAgents,
 } from "../../types/claudeSession";
 import { sendRemoteCommand } from "./remote";
 import { remoteConnectionForSession, viaSession } from "./remoteRouting";
@@ -284,4 +286,22 @@ export function setCoworkIdentity(
   emoji?: string,
 ): Promise<CoworkIdentity | null> {
   return invoke("set_cowork_identity", { name, role, emoji });
+}
+
+// -- Which agent holds it --------------------------------------------------
+
+/** Who can hold a session of this machine. */
+export function getSessionAgents(chatSessionId: string): Promise<SessionAgents> {
+  return invoke("get_session_agents", { chatSessionId });
+}
+
+/** Hand a session of this machine to `agent`. Ends the one that runs; the next
+ *  start of the session is with the new one. Fails with `AGENT_IS_BUSY:…` when
+ *  something would be lost, unless `stopWork`. */
+export function switchSessionAgent(
+  chatSessionId: string,
+  agent: SessionAgent,
+  stopWork: boolean,
+): Promise<void> {
+  return invoke("switch_session_agent", { chatSessionId, agent, stopWork });
 }

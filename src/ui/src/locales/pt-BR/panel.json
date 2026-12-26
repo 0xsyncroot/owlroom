@@ -117,7 +117,7 @@
   "tagged_here": "Você foi marcado aqui",
   "tag_notices": "Marcações",
   "tagged_by": "{{name}} marcou você em {{session}}",
-  "tagged_by_claude": "Claude pergunta a você em {{session}}",
+  "tagged_by_claude": "{{agent}} pergunta a você em {{session}}",
   "project_remote_on": "O Remote está ligado para todas as sessões deste projeto",
   "remote_scope_workspace": "Todas as sessões daqui, inclusive as novas",
   "remote_scope_project": "Todas as sessões deste projeto, inclusive as novas",

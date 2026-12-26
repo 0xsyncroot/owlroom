@@ -201,6 +201,18 @@ fn every_routable_method_has_a_rule() {
     );
 }
 
+/// Another agent means another company that gets what is said, and the account
+/// of the person at this computer.
+#[test]
+fn nobody_else_hands_a_session_to_another_agent() {
+    let w = world();
+    for method in ["get_session_agents", "switch_session_agent"] {
+        assert!(matches!(method_rule(method), Some(MethodRule::HostOnly)));
+        let asked = json!({"chat_session_id": w.shared, "agent": "codex", "stop_work": true});
+        assert!(w.admit(method, asked).is_err(), "{method}");
+    }
+}
+
 /// It reads any file of the person at this computer.
 #[test]
 fn files_of_this_computer_are_not_read_for_others() {

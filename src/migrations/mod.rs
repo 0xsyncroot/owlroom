@@ -444,4 +444,9 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("20261226060829_remote_choices.sql"),
         legacy_version: None,
     },
+    Migration {
+        id: "20261226072133_session_agents",
+        sql: include_str!("20261226072133_session_agents.sql"),
+        legacy_version: None,
+    },
 ];

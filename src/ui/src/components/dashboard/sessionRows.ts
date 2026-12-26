@@ -2,7 +2,7 @@
 // finished or failed, for every agent and machine. No React, no store
 // access; `useSessionRows` feeds it.
 
-import type { ClaudeSessionEnd, ClaudeSessionEntry, SessionViewer } from "../../types/claudeSession";
+import type { ClaudeSessionEnd, ClaudeSessionEntry, SessionAgent, SessionViewer } from "../../types/claudeSession";
 import type { ChatSession } from "../../types/chat";
 import type { Workspace } from "../../types/workspace";
 import { subagentSessionKey } from "../../types/subagent";
@@ -11,6 +11,7 @@ import { isAgentBusy } from "../../utils/agentStatus";
 import { claudeNeedsYou } from "../claude-session/claudeStatus";
 import { otherViewers } from "../claude-session/people";
 import { foldText } from "../claude-session/sentPrompts";
+import { agentName } from "../claude-session/sessionAgent";
 import { groupSessions, sessionNameOrNull } from "../sessions/sessionGroup";
 import { liveName, unnamedName } from "../sessions/unnamed";
 import type { SessionSign } from "../sessions/sessionRowState";
@@ -100,6 +101,8 @@ export interface SessionRowsInput {
   /** The start of a session's first message, by session. */
   claudeFirstPrompts?: Readonly<Record<string, string>>;
   claudeSessionEnds: Readonly<Record<string, ClaudeSessionEnd>>;
+  /** Who has a session, where it isn't Claude. */
+  sessionHolders?: Readonly<Record<string, SessionAgent>>;
   /** Sessions this person is tagged in, with their workspace. */
   claudeTagged: Readonly<Record<string, string>>;
   /** The finished turn this person has looked at, by session. */
@@ -292,7 +295,10 @@ export function buildSessionRows(input: SessionRowsInput): SessionRow[] {
       } else if (end?.kind === "error") {
         rows.push({ ...row, state: "failed", claude: true, problem: firstLine(end.message) || null });
       } else if (end?.kind === "exited" && end.code) {
-        const problem = i18n.t("chat:claude_ended_code", { code: end.code });
+        const problem = i18n.t("chat:claude_ended_code", {
+          code: end.code,
+          agent: agentName(input.sessionHolders?.[session.id] ?? "claude"),
+        });
         rows.push({ ...row, state: "failed", claude: true, problem });
       } else if (session.agent_status === "Stopped") {
         rows.push({ ...row, state: "idle", stopped: true });

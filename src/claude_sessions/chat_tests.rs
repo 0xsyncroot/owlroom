@@ -29,6 +29,8 @@ fn rig(change: impl FnOnce(&mut FakeHost)) -> (Rig, String) {
     super::history_tests::rig_with(script, |host| {
         let config = host.dir.join("config");
         host.env.push(("CLAUDE_CONFIG_DIR".into(), config.into()));
+        let codex = host.dir.join("codex");
+        host.env.push(("CODEX_HOME".into(), codex.into()));
         host.args.push(hooks_argument().into());
         change(host);
     })

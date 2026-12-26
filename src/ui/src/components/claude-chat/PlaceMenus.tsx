@@ -6,6 +6,7 @@ import { getRepoWebUrl, listFolderBranches, openInEditor, openUrl } from "../../
 import { useAppStore } from "../../stores/useAppStore";
 import type { Workspace } from "../../types/workspace";
 import { useWhyNotInClaude } from "../claude-session/runInClaude";
+import { agentName, useSessionAgent } from "../claude-session/sessionAgent";
 import { sendClaudePrompt } from "../claude-session/sendClaudePrompt";
 import { useMachine } from "../machines/machine";
 import { wslSystem } from "../right-sidebar/overview/overviewModel";
@@ -42,7 +43,8 @@ function FolderPlace({ sessionId, workspace, name, path }: PlaceProps & { name: 
   const { t } = useTranslation("chat");
   const copy = useCopy();
   const { off, run } = useClaudeCommand(workspace.id, sessionId);
-  const canBrowse = useAppStore((s) => s.fileDialogAvailable !== false);
+  const isClaude = useSessionAgent(sessionId) === "claude";
+  const canBrowse = useAppStore((s) => s.fileDialogAvailable !== false) && isClaude;
   const [site, setSite] = useState<string | null>(null);
   const here = !workspace.remote_connection_id;
   const other = path !== workspace.worktree_path;
@@ -167,6 +169,7 @@ function MachinePlace({ workspace }: { workspace: Workspace }) {
 function BranchPlace({ sessionId, workspace, branch, path }: PlaceProps & { branch: string; path: string | null }) {
   const { t } = useTranslation("chat");
   const copy = useCopy();
+  const agent = agentName(useSessionAgent(sessionId));
   const isOver = useWhyNotInClaude(sessionId) === "not-running";
   const [branches, setBranches] = useState<string[]>([]);
   const here = !workspace.remote_connection_id && path !== null;
@@ -175,7 +178,7 @@ function BranchPlace({ sessionId, workspace, branch, path }: PlaceProps & { bran
       await sendClaudePrompt(sessionId, t("place_switch_prompt", { branch: name }));
     } catch (error) {
       console.error("Failed to ask for another branch:", error);
-      useAppStore.getState().addToast(t("place_switch_failed"));
+      useAppStore.getState().addToast(t("place_switch_failed", { agent }));
     }
   };
   const items: ContextMenuItem[] = [
@@ -184,7 +187,7 @@ function BranchPlace({ sessionId, workspace, branch, path }: PlaceProps & { bran
           {
             type: "submenu" as const,
             label: t("place_switch"),
-            value: t("place_asks_claude"),
+            value: t("place_asks_claude", { agent }),
             icon: <Icon name="branch" />,
             disabled: isOver || branches.length < 2,
             disabledReason: t(isOver ? "place_switch_not_running" : "place_no_other_branch"),

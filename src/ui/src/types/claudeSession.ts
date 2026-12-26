@@ -41,7 +41,38 @@ export interface ClaudeLastSend {
  *  because it runs as root, with the person's own settings, or capped. */
 export type ClaudePermissionMode = "bypass" | "auto_root" | "cli" | "limited";
 
+/** Who can hold a session. The ids are those of the Rust side. */
+export type SessionAgent = "claude" | "codex" | "antigravity";
+
+/** Why a session has to stay with Claude. */
+export type SessionAgentBlock =
+  | "AGENT_LEADS_SESSIONS"
+  | "AGENT_NEEDS_FULL_ACCESS"
+  | "AGENT_NEEDS_TRUSTED_CODE";
+
+export interface SessionAgentChoice {
+  agent: SessionAgent;
+  is_current: boolean;
+  installed: boolean;
+  blocked: SessionAgentBlock | null;
+  /** It said that its usage limit is reached, in whichever session. */
+  limited: boolean;
+  limited_until_ms: number | null;
+}
+
+/** Which agents a session can go to. */
+export interface SessionAgents {
+  agents: SessionAgentChoice[];
+  /** The session left Claude at its usage limit, which ends then. */
+  claude_is_back_ms: number | null;
+}
+
+/** What the agent of a session has not finished. */
+export type SessionAgentBusy = "working" | "asking" | "background";
+
 export interface LiveClaudeSession {
+  /** Whose process it is. Missing from an older machine: Claude's. */
+  agent?: SessionAgent;
   chat_session_id: string;
   workspace_id: string;
   pty_id: number;
@@ -67,6 +98,9 @@ export interface LiveClaudeSession {
   parent_session_id?: string | null;
   /** With `exited`: who asked for it, when somebody did. */
   stopped_by?: SessionViewer | null;
+  /** With `exited`: what another agent than Claude printed last, when it ended
+   *  by itself before it took a message. */
+  last_lines?: string | null;
   waiting: ClaudeWaiting | null;
   state_since_ms: number;
   started_at_ms: number;
@@ -163,8 +197,8 @@ export type ClaudeSessionChanged = (
 /** Why the terminal of a session is not on screen any more. */
 export type ClaudeSessionEnd =
   /** Claude ended; a null code means it is unknown. `stoppedBy` is set when
-   *  another person ended it. */
-  | { kind: "exited"; code: number | null; stoppedBy?: SessionViewer }
+   *  another person ended it, `lastLines` when it never took a message. */
+  | { kind: "exited"; code: number | null; stoppedBy?: SessionViewer; lastLines?: string }
   /** The other machine stopped sharing the session. */
   | { kind: "unshared" }
   /** The machine that runs the session has a version without it. */

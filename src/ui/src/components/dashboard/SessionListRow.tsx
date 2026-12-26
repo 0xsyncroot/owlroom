@@ -4,12 +4,14 @@ import { SignDot } from "../sessions/SessionDot";
 import { Button, Icon } from "../ui";
 import { cx } from "../ui/cx";
 import { usePacedStore } from "../../hooks/usePacedStore";
+import { selectSessionAgent } from "../../stores/slices/sessionAgentsSlice";
 import type { AppState } from "../../stores/useAppStore";
 import { agentActionText, formatAgentAction } from "../../utils/agentLatestAction";
 import { formatChurn, formatCost } from "../../utils/format";
 import { clippedMarkdownPreview } from "../../utils/markdownPreview";
 import { retryText, stepText } from "../claude-chat/now";
 import { findModelInRegistry, type Model } from "../chat/modelRegistry";
+import { agentName as holderLabel } from "../claude-session/sessionAgent";
 import { useSessionSurface } from "../claude-session/useSessionSurface";
 import { PrTag } from "../sidebar/PrTag";
 import { MachineChip } from "../machines/MachineChip";
@@ -48,6 +50,7 @@ function useLastActivity(row: SessionRow): string {
   const retry = usePacedStore((s) =>
     row.state === "running" && row.sessionId ? s.claudeSessions[row.sessionId]?.retry : undefined,
   );
+  const agent = usePacedStore((s) => holderLabel(selectSessionAgent(row.sessionId)(s)));
   const message = usePacedStore(useMemo(() => selectLastMessage(row), [row]));
   const activity = usePacedStore((s) =>
     row.state === "running" && row.sessionId ? s.toolActivities[row.sessionId]?.at(-1) : undefined,
@@ -58,7 +61,7 @@ function useLastActivity(row: SessionRow): string {
   return useMemo(() => {
     if (row.need) return needText(t, row.need);
     if (row.problem) return row.problem;
-    if (retry) return retryText(t, retry);
+    if (retry) return retryText(t, agent, retry);
     if (step) return stepText(t, step) + (step.more > 0 ? ` +${step.more}` : "");
     if (activity) return agentActionText(formatAgentAction(activity.toolName, activity.inputJson, worktree));
     const you = tc("dashboard_role_user");
@@ -69,7 +72,7 @@ function useLastActivity(row: SessionRow): string {
     if (!message) return "";
     const preview = clippedMarkdownPreview(message.content);
     return message.role === "User" ? `${you}: ${preview}` : preview;
-  }, [row, step, retry, activity, worktree, message, t, tc]);
+  }, [row, agent, step, retry, activity, worktree, message, t, tc]);
 }
 
 export interface SessionListRowProps {

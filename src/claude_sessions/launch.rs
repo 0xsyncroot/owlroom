@@ -55,7 +55,7 @@ impl OpenMode {
 }
 
 /// Which conversation Claude opens.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SessionStart {
     /// Claude's own session id. Save it on the chat session before the spawn.
     pub session_id: String,
@@ -144,17 +144,28 @@ pub fn session_start(
 
 /// Whether Claude has a transcript of `session_id` for this folder.
 pub fn claude_transcript_exists(working_dir: &Path, session_id: &str, config_dir: &Path) -> bool {
-    let exists = |dir: &Path| {
-        naming::claude_transcript_path_in(config_dir, &dir.to_string_lossy(), session_id).is_file()
-    };
+    transcript_of(working_dir, session_id, config_dir).is_some()
+}
+
+/// The transcript of `session_id` for this folder, if there is one.
+pub(super) fn transcript_of(
+    working_dir: &Path,
+    session_id: &str,
+    config_dir: &Path,
+) -> Option<PathBuf> {
+    let path = |dir: &str| naming::claude_transcript_path_in(config_dir, dir, session_id);
+    let there = |path: PathBuf| path.is_file().then_some(path);
     // Claude names the folder after its own cwd, which has no symlinks.
-    exists(working_dir)
-        || (working_dir.canonicalize())
-            .is_ok_and(|real| exists(Path::new(&crate::path::plain(&real))))
+    there(path(&working_dir.to_string_lossy())).or_else(|| there(path(&real_name(working_dir)?)))
+}
+
+/// Without symlinks.
+pub(super) fn real_name(dir: &Path) -> Option<String> {
+    Some(crate::path::plain(&dir.canonicalize().ok()?))
 }
 
 /// The config folder the session will use: its account's, else the user's.
-pub(crate) fn claude_config_dir(
+pub fn claude_config_dir(
     runtime: &AgentBackendRuntime,
     resolved_env: Option<&ResolvedEnv>,
 ) -> Option<PathBuf> {
@@ -247,20 +258,18 @@ async fn build_with(
     let own_flag = permission_flag_of(&settings.extra_claude_flags);
     let permission_mode = if chosen || !trust.is_trusted() {
         PermissionMode::Limited
-    } else if let Some(bypass) = own_flag {
-        // The person's own flag is passed instead of ours.
-        if bypass {
-            PermissionMode::Bypass
-        } else {
-            PermissionMode::Cli
-        }
-    } else if p.open_mode == OpenMode::Cli {
-        PermissionMode::Cli
-    } else if machine.root && !says_sandbox(&p.working_dir, resolved_env, &claude) {
-        // Claude refuses to bypass permissions as root and exits.
-        PermissionMode::AutoRoot
     } else {
-        PermissionMode::Bypass
+        match chosen_mode(own_flag, p.open_mode) {
+            // Claude refuses to bypass permissions as root and exits.
+            PermissionMode::Bypass
+                if own_flag.is_none()
+                    && machine.root
+                    && !says_sandbox(&p.working_dir, resolved_env, &claude) =>
+            {
+                PermissionMode::AutoRoot
+            }
+            mode => mode,
+        }
     };
     let args = native_args(&p, settings, permission_mode);
     let args = crate::code_trust::agent::claude_args(args, trust, || {
@@ -389,7 +398,28 @@ async fn build_with(
         paste_prompt,
         permission_mode,
         signs_in: login || asks_itself,
+        other: None,
     })
+}
+
+/// What the person chose: with a flag of their own, which is passed instead of
+/// ours, or for all sessions.
+fn chosen_mode(own_flag: Option<bool>, open_mode: OpenMode) -> PermissionMode {
+    match own_flag {
+        Some(true) => PermissionMode::Bypass,
+        None if open_mode != OpenMode::Cli => PermissionMode::Bypass,
+        _ => PermissionMode::Cli,
+    }
+}
+
+/// The same for an agent that is not Claude. `None` when the session is
+/// limited to less: no other agent keeps to those limits.
+#[cfg(feature = "native-pty")]
+pub(super) fn mode_for_others(p: &NativeClaudeParams) -> Option<PermissionMode> {
+    let settings = &p.settings;
+    let limited = p.permission.is_some() || settings.review_session || settings.plan_mode;
+    let own_flag = permission_flag_of(&settings.extra_claude_flags);
+    (!limited).then(|| chosen_mode(own_flag, p.open_mode))
 }
 
 /// Whether the person exports `IS_SANDBOX=1`, which allows root to bypass
@@ -420,10 +450,10 @@ fn permission_flag_of(flags: &[(String, Option<String>)]) -> Option<bool> {
     Some(name.starts_with(BYPASS_FLAG) || bypasses(name) || value.as_deref().is_some_and(bypasses))
 }
 
-type EnvChanges = (Vec<(OsString, OsString)>, Vec<OsString>);
+pub(super) type EnvChanges = (Vec<(OsString, OsString)>, Vec<OsString>);
 
 /// What `cmd` sets and removes.
-fn changed_env(cmd: &std::process::Command) -> EnvChanges {
+pub(super) fn changed_env(cmd: &std::process::Command) -> EnvChanges {
     let mut env = Vec::new();
     let mut env_remove = Vec::new();
     for (key, value) in cmd.get_envs() {
