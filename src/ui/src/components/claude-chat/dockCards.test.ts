@@ -26,6 +26,7 @@ const state = (over: Partial<DockState> = {}): DockState => ({
   asks: false,
   asked: null,
   ended: false,
+  side: false,
   started: true,
   working: false,
   limit: null,
@@ -44,11 +45,14 @@ describe("the card above the message box", () => {
       asks: true,
       asked: { to: "codex", busy: "working" },
       ended: true,
+      side: true,
       limit,
     } as const;
     expect(kind(all)).toBe("question");
     expect(kind({ ...all, asks: false })).toBe("confirm");
     expect(kind({ ...all, asks: false, asked: null })).toBe("end");
+    expect(kind({ side: true, limit })).toBe("side");
+    expect(kind({ side: true, isRemote: true, working: true })).toBe("side");
     expect(kind({ limit })).toBe("limit");
     expect(kind({})).toBeNull();
   });

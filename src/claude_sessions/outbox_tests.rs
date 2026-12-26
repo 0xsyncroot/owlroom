@@ -14,14 +14,14 @@ async fn end_of(sent: Sent) -> Result<(), String> {
 }
 
 impl Room {
-    fn deliver(&self, who: &Viewer, text: &str) -> Sent {
+    pub(super) fn deliver(&self, who: &Viewer, text: &str) -> Sent {
         let (sessions, id, who) = (self.rig.sessions.clone(), self.id.clone(), who.clone());
         let prompt = text.into();
         tokio::spawn(async move { sessions.deliver(&id, prompt, who).await })
     }
 
     /// Until this waits, as everybody sees it.
-    async fn waits(&self, wanted: &[(&str, Held)]) {
+    pub(super) async fn waits(&self, wanted: &[(&str, Held)]) {
         let waits = || {
             let coming = self.rig.sessions.chats.coming(&self.id);
             let held = coming.into_iter().map(|one| Some((one.text, one.held?)));

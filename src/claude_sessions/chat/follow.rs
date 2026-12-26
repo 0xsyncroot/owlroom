@@ -216,7 +216,7 @@ impl Follower {
     }
 
     fn add(&mut self, mut row: Row, entries: &mut Vec<ChatEntry>) {
-        if let Some(words) = row.given.take() {
+        for words in std::mem::take(&mut row.given) {
             self.queue.apply(QueueChange::Given(words));
         }
         self.link(Link {

@@ -210,7 +210,9 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
               {waiting.map((message, i) => (
                 <WaitingMessage
                   key={i}
-                  message={message}
+                  message={
+                    message.held === "question" && chat.side?.open ? { ...message, held: "side" } : message
+                  }
                   together={together}
                   onSendNow={i === lastInQueue && working ? onSendNow : null}
                   onTakeBack={

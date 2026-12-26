@@ -67,8 +67,9 @@ export function opensPanel(command: string): boolean {
   return PANELS.has(name) && !argument;
 }
 
-/** They do the thing themselves when they are told what to do. */
-const DOES_IT = /^\/(cd|add-dir|model|effort|autocompact)\s+\S/;
+/** They do the thing themselves when they are told what to do. The panel of
+ *  `/btw` shows in the chat. */
+const DOES_IT = /^\/((cd|add-dir|model|effort|autocompact)\s+\S|btw(\s|$))/;
 
 /** How long a command may do nothing visible before it must have opened a
  *  menu. A slow computer needs seconds to show what these ask or did, and the

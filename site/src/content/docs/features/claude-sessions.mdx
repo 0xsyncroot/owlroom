@@ -72,6 +72,7 @@ You never have to send a message twice because Claude could not take it right th
 |---|---|
 | Waiting for Claude | Other messages go first, or Claude is working |
 | Waiting until Claude's question is answered | Somebody has to answer the question, in the chat or in the terminal |
+| Waiting until the side question is answered | Claude still answers a `/btw`. The message goes in after that |
 | Waiting: someone is typing in the terminal | The text in the terminal's box has to be sent or cleared. **Open terminal** shows it |
 | Waiting until Claude has started | Nothing to do |
 | Waiting: Claude is not responding yet | Usually nothing to do. **Open terminal** shows what Claude does |
@@ -84,6 +85,24 @@ When Claude's service fails, Claude Code tries again up to 10 times, which may t
 - **Edit** takes your waiting message out of the queue and puts it back into the box. `↑` in the empty box does the same with your newest one.
 - **Cancel** takes it out, and Claude never gets it. Other people's messages stay in the queue in their order. On the computer where Claude runs you can edit and cancel everybody's. A message with pasted pictures can't be taken back, and neither can one that Claude has read already.
 - **Stop**: while Claude works and the box is empty, the send button is a stop button. It ends the current work, not the session. `Escape` does the same.
+
+### Side questions
+
+`/btw` asks Claude something without a trace in the conversation, also while it works. The chat shows your question and the answer in a card above the message box. **Close** puts it away, for everybody in the session.
+
+In the terminal the answer is a panel in place of Claude Code's input box, and everything for Claude waits behind it. So Owlroom closes that panel by itself:
+
+- as soon as you send a message in the chat, once the answer is complete
+- after 5 seconds when nobody has the terminal open. When the terminal has more of the answer than the chat, it only does so if something waits for Claude
+- after a minute when somebody has the terminal open, and only if something waits for Claude
+
+The card in the chat stays until somebody closes it. It shows as much of the answer as the terminal does. When there is more, **Open terminal** leads to it. Claude Code keeps only the last answer: `/btw` without a question opens it again.
+
+### Messages between sessions
+
+Claude can write to your other sessions. When the two sessions have different permission modes, Claude Code holds such a message until a person allows it. The chat of the sender then says so and names the other session. Click the name to go there. Claude Code's question stands in the chat of that session, and what you send there waits until it is answered: deliver the message or decline it. When nobody answers, the message expires, and the sender is told.
+
+To have them delivered at once, give both sessions the same permission mode, or change **Messages from your other sessions** in Claude Code's `/config`.
 
 ### Pictures and files
 

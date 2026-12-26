@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-26
+
+- **Messages between sessions no longer look stuck.** When a session or a helper sent several messages and Claude took them all at once, only one of them went away. The others stayed at **Waiting for Claude**, though Claude had read them. Each now also stands on its own in the chat.
+- **A side question no longer holds messages up.** The panel of Claude Code's `/btw` hides its input box, and every message waited until somebody pressed `Esc` in the terminal. Now the chat shows the question and the answer above the message box, with a **Close** button. Owlroom closes the panel in the terminal itself when a message waits behind it or nobody has the terminal open, and the answer stays in the chat.
+- **The chat says what became of a message to another session.** Claude Code's notes about a message that was held, allowed or declined stood there like something that you had typed, with "Waiting for Claude", **Edit** and **Cancel**. Now each is a line of its own that names the other session. When a session has to decide about such a message, the question stands in its chat, too, and no longer only in the terminal.
+
 ## 0.3.0 - 2026-12-26
 
 - **One session, three agents.** When Claude's usage limit is reached, the same session can go on with Codex or Antigravity, and come back to Claude later. The conversation goes with it, so you don't open a new session or explain anything again. Each runs as its own real program. Click the model under the message box to switch at any time. A session still starts with Claude, and Owlroom never switches by itself.

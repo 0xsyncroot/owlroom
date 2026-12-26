@@ -591,10 +591,10 @@ impl Chat {
         run.mode = sessions.hub.mode(&self.id).or(run.mode);
         let ask = run.asks.shown().cloned();
         // Later such a list is mostly one that a person opened, like
-        // `/model`, but not when it is about a folder.
+        // `/model`.
         let question = sessions
             .question(&self.id)
-            .filter(|question| ask.is_none() && (!run.started || question.path.is_some()));
+            .filter(|question| ask.is_none() && (!run.started || question.comes_by_itself()));
         let place = follower.and_then(|follower| follower.place.as_ref());
         let moved_to = place
             .filter(|(place, at_ms)| *at_ms >= run.since_ms && !run.folder.holds(&place.folder))
@@ -605,6 +605,7 @@ impl Chat {
             live: run.live.shown(),
             ask,
             question,
+            side: sessions.hub.side(&self.id, |side| side.now()).flatten(),
             queued,
             coming,
             started: run.started,

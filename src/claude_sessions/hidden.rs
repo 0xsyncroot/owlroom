@@ -71,6 +71,7 @@ impl ClaudeSessions {
         queued.any(is_peer_hidden)
             || entries.iter().any(|entry| match &entry.body {
                 Body::Peer { from, .. } => !by_agent(&entry.body) && is_peer_hidden(from),
+                Body::Delivery { session, .. } => is_peer_hidden(session),
                 Body::Prompt {
                     sender: Some(sender),
                     ..
@@ -107,6 +108,14 @@ impl ClaudeSessions {
                     if fields.contains_key("session_id") {
                         fields.insert("session_id".into(), Value::Null);
                     }
+                    hid = true;
+                }
+                if fields.get("kind") == Some(&json!("delivery"))
+                    && let Some(name) = fields["session"].as_str()
+                    && !name.is_empty()
+                    && !matches!(self.session_called(name), Some((_, true)))
+                {
+                    fields.insert("session".into(), json!(""));
                     hid = true;
                 }
                 // What a lead opened may be private.

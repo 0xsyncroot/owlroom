@@ -23,6 +23,7 @@ use super::screen::{Modes, Piece, Scanner, title_of, title_says_working};
 use super::scrollback::{SCROLLBACK_BYTES, Scrollback};
 use super::senders::{Keyboard, Senders};
 use super::sharing::{Changed, Sharing};
+use super::side_question::{LeftOpen, Side};
 use super::step::ClaudeStep;
 use super::team::Place;
 use super::{
@@ -127,6 +128,7 @@ struct Session {
     stopped: Option<Option<Viewer>>,
     /// Its process ends, and the session stays.
     goes_to_rest: bool,
+    side: Side,
 }
 
 /// What Claude asks before it takes prompts, such as whether to trust the
@@ -591,6 +593,7 @@ impl Hub {
                 look_again: None,
                 stopped: None,
                 goes_to_rest: false,
+                side: Side::default(),
             },
         );
     }
@@ -634,6 +637,9 @@ impl Hub {
         } else if !s.agent.is_claude() && s.look_again.is_none() {
             // Nothing but the screen tells that it asks something.
             s.look_again = Some(now.at + LOOK_EVERY);
+        }
+        if s.agent.is_claude() {
+            s.side.drew(bytes, now.at);
         }
         s.offset += bytes.len() as u64;
         let (modes, spinning, grid) = (&mut s.modes, &mut s.spinning, &mut s.grid);
@@ -1266,6 +1272,7 @@ impl Hub {
     /// Returns the sessions whose state changed.
     pub fn tick(&self, now: Moment) -> Vec<String> {
         let mut changed = self.look_at_starts(now);
+        self.look_at_sides(now.at);
         let mut to_pack = PACKED_PER_TICK;
         for (id, s) in &mut self.lock().sessions {
             s.catch_up();
@@ -1355,6 +1362,34 @@ impl Hub {
         changed
     }
 
+    fn look_at_sides(&self, now: Instant) {
+        for s in self.lock().sessions.values_mut() {
+            if s.side.is_due(now) {
+                let rows = s.rows();
+                s.side.saw(&rows, now);
+            }
+        }
+    }
+
+    /// What is known about the side question of a session that runs.
+    pub(super) fn side<T>(&self, id: &str, use_it: impl FnOnce(&mut Side) -> T) -> Option<T> {
+        let mut state = self.lock();
+        Some(use_it(&mut state.sessions.get_mut(id)?.side))
+    }
+
+    pub(super) fn left_open(&self, now: Instant) -> Vec<LeftOpen> {
+        let left = |(id, s): (&String, &mut Session)| {
+            let is_watched = s.slots.iter().any(Slot::shows_terminal);
+            let (question, may_be_read) = s.side.left_open(is_watched, now)?;
+            Some(LeftOpen {
+                session: id.clone(),
+                question,
+                may_be_read,
+            })
+        };
+        self.lock().sessions.iter_mut().filter_map(left).collect()
+    }
+
     /// When [`Self::tick`] is needed next; `None` while nothing can change
     /// by itself.
     pub fn next_tick(&self) -> Option<Duration> {
@@ -1367,6 +1402,7 @@ impl Hub {
             s.running
                 || s.start.drew.is_some()
                 || s.look_again.is_some()
+                || s.side.is_busy()
                 || s.slots.iter().any(|t| t.typing_until.is_some())
                 || (s.slots.is_empty() && s.loose_since.is_some())
         };

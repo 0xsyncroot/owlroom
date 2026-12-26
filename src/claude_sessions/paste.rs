@@ -181,6 +181,7 @@ impl ClaudeSessions {
         id: &str,
         running: &'a Running,
     ) -> Result<EmptyLine<'a>, String> {
+        self.leave_side_question(id, running).await?;
         let (asked_at, before) = (Instant::now(), self.drawn(id)?);
         let mut was_empty = true;
         let mut may_put_aside = true;

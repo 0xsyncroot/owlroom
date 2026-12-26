@@ -56,4 +56,5 @@ it("knows the commands that continue in the terminal", () => {
   // The app shows what these ask.
   expect(["/add-dir /work/my docs", "/cd /work/other"].map(opensPanel)).toEqual([false, false]);
   expect(["/mcp", "/my-own", "/cd /work/other"].map(menuAfterMs)).toEqual([0, 1500, 10_000]);
+    expect(["/btw why?", "/btw", "/btwice"].map(menuAfterMs)).toEqual([10_000, 10_000, 1500]);
 });

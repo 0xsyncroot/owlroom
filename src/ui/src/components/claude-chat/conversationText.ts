@@ -11,6 +11,7 @@ function blockText(block: TurnBlock): string {
       return block.answers.map(({ question, answer }) => `${question}\n${answer}`).join("\n\n");
     case "work":
     case "tasks":
+    case "delivery":
       return "";
   }
 }

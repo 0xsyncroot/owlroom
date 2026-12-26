@@ -52,6 +52,7 @@ impl ClaudeSessions {
             return Err(NOT_FOUND.to_string());
         }
         let running = self.running(id).ok_or(NOT_FOUND)?;
+        self.leave_side_question(id, &running).await?;
         let _input = running.input.lock().await;
         if !self.may_decide(id, by.is_local()) {
             return Err(HOST_DECIDES.to_string());

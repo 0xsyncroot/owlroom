@@ -91,6 +91,19 @@ export interface ClaudeNoteEntry extends EntryBase {
   duration_ms: number | null;
 }
 
+/** What became of a message between two sessions. `asks`: one for this
+ *  session that somebody has to allow first. */
+export type ClaudeDeliveryState = "held" | "released" | "denied" | "lost" | "asks";
+
+export interface ClaudeDeliveryEntry extends EntryBase {
+  kind: "delivery";
+  state: ClaudeDeliveryState;
+  /** The other session. Empty when it isn't known. */
+  session: string;
+  /** Claude Code's words on why it was lost, or how the message begins. */
+  text: string;
+}
+
 export type ClaudeChatEntry =
   | ClaudePromptEntry
   | ClaudePeerEntry
@@ -98,7 +111,8 @@ export type ClaudeChatEntry =
   | ClaudeTextEntry
   | ClaudeThinkingEntry
   | ClaudeToolEntry
-  | ClaudeNoteEntry;
+  | ClaudeNoteEntry
+  | ClaudeDeliveryEntry;
 
 /** A message that waits until Claude takes it. */
 export interface ClaudeQueued {
@@ -241,6 +255,20 @@ export interface ClaudeLimit {
   one_model?: boolean;
 }
 
+/** What a person asked besides the conversation, with `/btw`. */
+export interface ClaudeSideQuestion {
+  /** The same while Claude answers and after. */
+  id: string;
+  question: string;
+  /** As far as the terminal shows it. Empty while Claude thinks. */
+  answer: string;
+  answering?: boolean;
+  /** The terminal has more of the answer. */
+  cut?: boolean;
+  /** It is still open in the terminal, in place of Claude's input box. */
+  open: boolean;
+}
+
 interface ClaudeChatNow {
   live: ClaudeLiveText | null;
   ask: ClaudeAsk | null;
@@ -249,6 +277,8 @@ interface ClaudeChatNow {
   coming?: ClaudeComing[];
   /** Missing on an older machine, whose questions only its terminal shows. */
   question?: ClaudeStartQuestion | null;
+  /** Missing when there is none, and on an older machine. */
+  side?: ClaudeSideQuestion | null;
   /** Claude is past the questions it asks at its own start (trust, login). */
   started: boolean;
   model: string | null;

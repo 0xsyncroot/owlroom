@@ -68,7 +68,7 @@ function keepPictures(sessionId: string, sent: PendingClaudePrompt, entry: Claud
  */
 export function useClaudeSending(
   sessionId: string,
-  chat: Pick<ShownChat, "entries" | "queued" | "coming" | "question">,
+  chat: Pick<ShownChat, "entries" | "queued" | "coming" | "question" | "side">,
   working: boolean,
   interrupt: () => void,
 ): SendToClaude {
@@ -79,7 +79,8 @@ export function useClaudeSending(
     stop.current = interrupt;
   });
   const { entries, queued, coming } = chat;
-  const asks = chat.question !== null;
+  // Both stand in the chat, too.
+  const asks = chat.question !== null || !!chat.side?.open;
   const last = entries.at(-1)?.id ?? null;
   const pending = useAppStore((s) => s.claudePendingPrompts[sessionId]);
   const command = useAppStore((s) => s.claudeCommands[sessionId]);
@@ -137,7 +138,7 @@ export function useClaudeSending(
   useEffect(() => {
     if (!command) return;
     const { updateClaudeView, setClaudeCommand } = useAppStore.getState();
-    // What it asks is in a dialog above the chat.
+    // What it asks is in a dialog above the chat, a side question in a card.
     if (working || asks || last !== command.after) {
       updateClaudeView(sessionId, (view) => reasonOver(view, "command"));
       setClaudeCommand(sessionId, null);

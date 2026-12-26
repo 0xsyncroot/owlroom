@@ -3,6 +3,7 @@ import type { ToolActivity } from "../../stores/slices/chatSlice";
 import { parseToolInput } from "../../utils/toolInput";
 import type {
   ClaudeChatEntry,
+  ClaudeDeliveryEntry,
   ClaudeNoteEntry,
   ClaudePeerEntry,
   ClaudePromptEntry,
@@ -28,7 +29,8 @@ export type TurnBlock =
   | { type: "tasks"; id: string; tasks: TrackedTask[] }
   /** What a person answered to Claude's questions. */
   | { type: "answers"; id: string; answers: AnsweredQuestion[] }
-  | { type: "note"; id: string; entry: ClaudeNoteEntry };
+  | { type: "note"; id: string; entry: ClaudeNoteEntry }
+  | { type: "delivery"; id: string; entry: ClaudeDeliveryEntry };
 
 /** What a person or another session sent and everything Claude did about it. */
 export interface Turn {
@@ -45,6 +47,14 @@ const FROM_OUTSIDE = new Set<ClaudeChatEntry["kind"]>(["peer", "task"]);
 
 /** Another agent goes on from there. */
 const goesOn = (entry: ClaudeChatEntry) => entry.kind === "note" && entry.note === "agent";
+
+/** Whether `next` says how the message ended that was held. */
+const isOverWith = (held: ClaudeDeliveryEntry, next: ClaudeDeliveryEntry) =>
+  held.state === "held" &&
+  next.state !== "held" &&
+  next.state !== "asks" &&
+  held.session !== "" &&
+  held.session === next.session;
 
 /** Several from outside in a row are taken up together. */
 function beginsTurn(entry: ClaudeChatEntry, before: ClaudeChatEntry): boolean {
@@ -158,6 +168,12 @@ function buildTurn(entries: ClaudeChatEntry[], tasks: TaskList): Turn {
       const last = turn.blocks.at(-1);
       if (goesOn(entry) && last?.type === "note" && goesOn(last.entry)) turn.blocks.pop();
       turn.blocks.push({ type: "note", id: entry.id, entry });
+    } else if (entry.kind === "delivery") {
+      work = null;
+      // Only how it ended counts.
+      const held = turn.blocks.findIndex((block) => block.type === "delivery" && isOverWith(block.entry, entry));
+      if (held >= 0) turn.blocks.splice(held, 1);
+      turn.blocks.push({ type: "delivery", id: entry.id, entry });
     } else if (entry.kind === "tool") {
       if (QUIET_TOOLS.has(entry.name)) continue;
       const answers = answeredQuestions(entry);

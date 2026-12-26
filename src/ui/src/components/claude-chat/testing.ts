@@ -2,6 +2,7 @@ import type {
   ClaudeAsk,
   ClaudeChatChanged,
   ClaudeChatPage,
+  ClaudeDeliveryEntry,
   ClaudeNoteEntry,
   ClaudePeerEntry,
   ClaudePromptEntry,
@@ -41,6 +42,13 @@ export const peer = (id: string, from = "Lead", body = id, more?: Partial<Claude
 export const task = (id: string, title = id, status: ClaudeTaskEntry["status"] = "completed"): ClaudeTaskEntry => ({
   id, at_ms: 1000, kind: "task", title, status,
 });
+
+export const delivery = (
+  id: string,
+  state: ClaudeDeliveryEntry["state"],
+  session = "web",
+  text = "",
+): ClaudeDeliveryEntry => ({ id, at_ms: 1000, kind: "delivery", state, session, text });
 
 const now = { live: null, ask: null, queued: [], started: true, model: null, effort: null };
 export const page = (more: Partial<ClaudeChatPage> = {}): ClaudeChatPage => ({

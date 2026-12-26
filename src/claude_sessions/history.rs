@@ -98,11 +98,12 @@ pub(super) fn without_paste_marks(text: &str) -> String {
     clean
 }
 
-/// Claude tells itself about finished background work in the same way, and
-/// hands on what other sessions write.
+/// Claude tells itself about finished background work and about its messages to
+/// other sessions in the same way, and hands on what those write.
 pub(super) fn is_from_a_person(prompt: &str) -> bool {
     let nothing = prompt.trim().is_empty();
-    let own = prompt.trim_start().starts_with("<task-notification>");
+    let own = ["<task-notification>", "[Cross-session delivery notice]"];
+    let own = own.iter().any(|by| prompt.trim_start().starts_with(by));
     let of_claude = peer_message(prompt).is_some()
         || agent_message(prompt).is_some()
         || teammate_messages(prompt).is_some();
@@ -476,6 +477,8 @@ mod tests {
         assert!(!is_from_a_person(note));
         assert!(!is_from_a_person(" \n"));
         assert!(is_from_a_person("what is a <task-notification>?"));
+        let of_delivery = "[Cross-session delivery notice] Your message to another session was";
+        assert!(!is_from_a_person(of_delivery));
     }
 
     /// As 2.1.358 sends it on Windows.

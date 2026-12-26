@@ -52,7 +52,7 @@ export interface OnItsWay extends ClaudeQueued {
   images?: number;
   names?: string[];
   /** The machine that runs the session keeps it until it can go in. */
-  held?: ClaudeHeld;
+  held?: ClaudeHeld | "side";
   /** What the machine or Claude's queue has, which is not always how it looks
    *  here. */
   asQueued?: string;

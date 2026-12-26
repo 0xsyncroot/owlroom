@@ -650,9 +650,11 @@ impl ClaudeSessions {
                 let Some(sessions) = sessions.upgrade() else {
                     return;
                 };
-                for id in sessions.hub.tick(Moment::now()) {
+                let now = Moment::now();
+                for id in sessions.hub.tick(now) {
                     sessions.touched(&id);
                 }
+                sessions.close_left_open(now.at);
             }
         });
     }

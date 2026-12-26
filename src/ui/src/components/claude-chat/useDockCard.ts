@@ -49,6 +49,7 @@ export function useDockCard({
 
   return dockCard({
     ...shown,
+    side: !!chat.side,
     holder,
     isRemote,
     asked,

@@ -13,6 +13,8 @@ export interface DockState {
   asked: AskedSwitch | null;
   /** How the agent ended is to be shown. */
   ended: boolean;
+  /** A person asked something on the side, and has not closed it. */
+  side: boolean;
   /** The agent is there and takes messages. */
   started: boolean;
   working: boolean;
@@ -28,6 +30,7 @@ export type DockCard =
   | { kind: "question" }
   | { kind: "confirm"; asked: AskedSwitch }
   | { kind: "end" }
+  | { kind: "side" }
   | { kind: "limit"; key: string; untilMs: number | null; model: string | null; others: SessionAgent[] }
   | { kind: "back"; key: string };
 
@@ -53,6 +56,7 @@ export function dockCard(s: DockState): DockCard | null {
   if (s.asks && s.asked?.busy !== "asking") return { kind: "question" };
   if (s.asked) return { kind: "confirm", asked: s.asked };
   if (s.ended) return { kind: "end" };
+  if (s.side) return { kind: "side" };
   if (s.isRemote || !s.started) return null;
   return limitCard(s) ?? backCard(s);
 }

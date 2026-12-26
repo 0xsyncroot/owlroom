@@ -19,6 +19,7 @@ mod branch;
 mod calls;
 mod coming;
 mod context;
+mod delivery;
 mod files;
 mod follow;
 mod given_back;
@@ -46,6 +47,7 @@ use serde::{Deserialize, Serialize};
 
 use super::overview::TaskStatus;
 use super::question::ClaudeQuestion;
+use super::side_question::SideQuestion;
 
 pub(super) use background::Background;
 pub use coming::Held;
@@ -97,6 +99,22 @@ pub enum NoteKind {
     /// Another agent goes on from here. Its text says which, see
     /// [`SessionAgent::id`](super::agents::SessionAgent::id).
     Agent,
+}
+
+/// What became of a message between two sessions. Claude Code asks a person
+/// first when the two are not equally free to act.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeliveryState {
+    /// Somebody has to allow it in the other session.
+    Held,
+    /// Somebody did.
+    Released,
+    Denied,
+    /// It didn't arrive for another reason.
+    Lost,
+    /// One for this session: somebody has to allow it here.
+    Asks,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -179,6 +197,15 @@ pub enum Body {
         text: String,
         duration_ms: Option<u64>,
     },
+    Delivery {
+        state: DeliveryState,
+        /// The other one. Empty when it has no name, and on paired machines
+        /// when they may not see it.
+        session: String,
+        /// Why it was [`Lost`](DeliveryState::Lost), or how the message
+        /// begins that [`Asks`](DeliveryState::Asks).
+        text: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -207,6 +234,7 @@ impl ChatEntry {
             Body::Text { text } | Body::Thinking { text } | Body::Note { text, .. } => text.len(),
             Body::Peer { from, text, .. } => from.len() + text.len(),
             Body::Task { title, .. } => title.len(),
+            Body::Delivery { session, text, .. } => session.len() + text.len(),
             Body::Tool {
                 name,
                 title,
@@ -353,6 +381,9 @@ pub struct Current {
     /// What Claude asks in its terminal only, before it takes prompts or
     /// about another folder.
     pub question: Option<ClaudeQuestion>,
+    /// What a person asked besides the conversation, with `/btw`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<SideQuestion>,
     pub queued: Vec<Queued>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub coming: Vec<Coming>,

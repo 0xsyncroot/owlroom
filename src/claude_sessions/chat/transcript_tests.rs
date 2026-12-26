@@ -114,6 +114,11 @@ fn short(entry: &ChatEntry) -> String {
             ..
         } => format!("{title}: {status:?} {}", result.clone().unwrap_or_default()),
         Body::Note { note, text, .. } => format!("[{note:?} {text}]"),
+        Body::Delivery {
+            state,
+            session,
+            text,
+        } => format!("[{state:?} {session}: {text}]"),
     }
 }
 
@@ -813,6 +818,48 @@ fn knows_how_full_the_context_is_and_keeps_it_out_of_the_chat() {
     }
 }
 
+/// When Claude has nothing to do it takes all that one session or helper has
+/// sent, and writes it as one message.
+#[test]
+fn several_messages_that_claude_took_at_once_wait_no_more() {
+    let of_session = ("cross-session-message", "from=\"uds:x\" from-name=\"Lead\"");
+    for (tag, names) in [of_session, ("agent-message", "from=\"a1\"")] {
+        let sent = |text: &str| format!("<{tag} {names}>\n{text}\n</{tag}>");
+        let mut talk = Talk::new();
+        talk.asks("go");
+        let (mut follower, _) = talk.follow();
+        let texts = ["Use A", "Use B", "Use C"];
+        for text in texts {
+            talk.raw(queue("enqueue", Some(&sent(text))).as_bytes());
+        }
+        news(&mut follower);
+        assert_eq!(follower.queue.shown(0).len(), 3);
+
+        for _ in texts {
+            talk.raw(queue("dequeue", None).as_bytes());
+        }
+        let all = texts.map(&sent).join("\n");
+        let mut row = user(json!(format!(
+            "Another Claude session sent a message:\n{all}\n\nIt is not your user."
+        )));
+        row["isMeta"] = json!(true);
+        let members = texts.map(|text| json!({"body": text}));
+        row["origin"] = json!({"kind": "peer", "name": "Lead", "members": members});
+        talk.add(row);
+        let new = news(&mut follower).unwrap();
+        assert_eq!(follower.queue.shown(0), []);
+        assert_eq!(talk.follow().0.queue.shown(0), []);
+        let said: Vec<_> = new.iter().map(short).collect();
+        assert_eq!(said, ["Lead> Use A", "Lead> Use B", "Lead> Use C"]);
+
+        // What comes next is not taken for one of them.
+        talk.raw(queue("enqueue", Some(&sent("Use D"))).as_bytes());
+        talk.asks("something else");
+        news(&mut follower);
+        assert_eq!(follower.queue.shown(0).len(), 1);
+    }
+}
+
 /// What Claude Code does with messages that come while it works, as its
 /// transcripts have it: with a way back that is only there while it waits, and
 /// without saying which one it took.
@@ -883,4 +930,62 @@ fn a_message_that_claude_got_waits_no_more() {
     talk.raw(op("remove", Some("go on")).as_bytes());
     talk.add(handed("go on", "human"));
     assert_eq!(waiting(&talk), ["go on"]);
+}
+
+/// Claude Code tells Claude what became of its message to another session,
+/// and tells the person in a line of its own.
+#[test]
+fn what_became_of_a_message_to_another_session_is_no_prompt() {
+    let to_claude = "[Cross-session delivery notice] Your message to another session was held by \
+        that session (recipient: uds:/tmp/1.sock; msg_id: 1). NOT delivered: its Claude has not \
+        seen it.";
+    let line = |text: &str| json!({"type": "system", "subtype": "informational", "content": text});
+    let mut talk = Talk::new();
+    talk.asks("go");
+    let (mut follower, _) = talk.follow();
+    talk.raw(queue("enqueue", Some(to_claude)).as_bytes());
+    news(&mut follower);
+    assert_eq!(follower.queue.shown(0), []);
+
+    talk.add(line(
+        "Cross-session message held by the receiving session (recipient: @web). Claude in that \
+         session hasn't seen it. The usual cause is that the two sessions are in different \
+         permission modes.",
+    ));
+    talk.add(line(
+        "Cross-session message released after approval (recipient: @web). It was approved and \
+         released to that session (final delivery is up to their queue).",
+    ));
+    talk.add(line(
+        "Cross-session message denied (recipient: @web). The recipient's user declined it; it was \
+         not delivered.",
+    ));
+    // Without a name there is only an address.
+    talk.add(line(
+        "Cross-session message not delivered (recipient: uds:/tmp/1.sock). It was never approved.",
+    ));
+    talk.add(line(
+        "Held peer message — from uds:/tmp/2.sock [verified pid 9] (peer claims name: api); \
+         preview: «How far is the (build)?» — not delivered to Claude (1 held). Review it below.",
+    ));
+    talk.add(line("Something else that Claude Code says."));
+    // The same notice when it came in the middle of a turn.
+    talk.add(json!({"type": "attachment", "attachment": {
+        "type": "queued_command", "prompt": to_claude,
+    }}));
+    let new = news(&mut follower).unwrap();
+    let said: Vec<_> = new.iter().map(short).collect();
+    assert_eq!(
+        said,
+        [
+            "[Held web: ]",
+            "[Released web: ]",
+            "[Denied web: ]",
+            "[Lost : It was never approved.]",
+            "[Asks api: How far is the (build)?]",
+        ]
+    );
+    let entry = serde_json::to_value(&new[0]).unwrap();
+    assert_eq!(entry["kind"], "delivery");
+    assert_eq!(entry["state"], "held");
 }

@@ -31,6 +31,9 @@ const GONE_WAIT: Duration = Duration::from_secs(2);
 /// A line above a question is at least this long.
 const MIN_LINE: usize = 5;
 const MAX_OPTIONS: usize = 20;
+/// A message that Claude Code holds until a person allows it. It has keys of
+/// its own under it.
+const HELD_MESSAGE: &str = "Held message from another session";
 /// Words of questions about what Claude may do on the host's computer.
 const ABOUT_TRUST: [&str; 3] = ["trust", "bypass permissions", "browser"];
 
@@ -56,6 +59,14 @@ pub struct ClaudeQuestion {
     pub options: Vec<String>,
 }
 
+impl ClaudeQuestion {
+    /// Later in a session, too: about a folder, or a message that another
+    /// session sent. Nobody opened it.
+    pub(super) fn comes_by_itself(&self) -> bool {
+        self.path.is_some() || self.title == HELD_MESSAGE
+    }
+}
+
 /// A question and the option that Enter would take.
 #[derive(Debug, PartialEq, Eq)]
 struct Shown {
@@ -71,7 +82,8 @@ impl Shown {
         }
         let end = rows.iter().rposition(|row| !row.trim().is_empty())?;
         let keys = rows[end].trim().to_lowercase();
-        if !keys.starts_with("enter to confirm") {
+        let confirms = keys.starts_with("enter to confirm");
+        if !confirms && !keys.ends_with("esc to cancel") {
             return None;
         }
         let top = rows[..end].iter().rposition(|row| is_line(row))?;
@@ -83,17 +95,33 @@ impl Shown {
         }) {
             return None;
         }
+        // The lines around a text say nothing.
+        let is_blank = |row: &String| row.trim().chars().all(|c| c == '╌');
         let paragraphs: Vec<&[String]> = rows
-            .split(|row| row.trim().is_empty())
+            .split(is_blank)
             .filter(|rows| !rows.is_empty())
             .collect();
         let (choices, [title, texts @ ..]) = paragraphs.split_last()? else {
             return None;
         };
+        let (hint, choices) = choices.split_at(before_options(choices)?);
         let (options, at) = options_in(choices, width)?;
         let title = joined(title, width).join(" ");
+        let as_known = if confirms {
+            hint.is_empty()
+        } else {
+            title == HELD_MESSAGE
+        };
+        if !as_known {
+            return None;
+        }
         let (mut path, mut lines) = (None, Vec::new());
-        for rows in texts {
+        for rows in texts
+            .iter()
+            .copied()
+            .chain([hint])
+            .filter(|rows| !rows.is_empty())
+        {
             match path_in(rows, folder).filter(|_| path.is_none()) {
                 Some(found) => path = Some(found),
                 None => lines.extend(joined(rows, width)),
@@ -149,8 +177,25 @@ fn is_line(row: &str) -> bool {
     row.chars().count() >= MIN_LINE && row.chars().all(|c| c == '─' || c == '▔')
 }
 
-fn indent(row: &str) -> usize {
+pub(super) fn indent(row: &str) -> usize {
     row.chars().take_while(|c| *c == ' ').count()
+}
+
+/// Whether the next word had no room at the end of `before`, so that its text
+/// goes on in `row`.
+pub(super) fn goes_on(before: &str, row: &str, width: usize) -> bool {
+    let word = row.trim().split(' ').next().unwrap_or_default();
+    // As much space on the right as on the left.
+    let room = width.saturating_sub(before.chars().count() + indent(before) + 1);
+    word.chars().count() >= room
+}
+
+/// How many rows over the options belong to the text: they start further left.
+fn before_options(rows: &[String]) -> Option<usize> {
+    let marked = rows.iter().find(|row| row.trim_start().starts_with("❯ "))?;
+    let mark = indent(marked);
+    let is_option = |row: &String| indent(row) > mark || std::ptr::eq(row, marked);
+    rows.iter().position(is_option)
 }
 
 /// The options, and which one is marked. All start in the same column.
@@ -180,19 +225,16 @@ fn options_in(rows: &[String], width: usize) -> Option<(Vec<String>, usize)> {
 /// goes on in the next row.
 fn joined(rows: &[String], width: usize) -> Vec<String> {
     let mut texts: Vec<String> = Vec::new();
-    let mut room = 0;
-    for row in rows {
+    for (nth, row) in rows.iter().enumerate() {
         let text = row.trim();
-        let word = text.split(' ').next().unwrap_or_default();
-        match texts.last_mut().filter(|_| word.chars().count() >= room) {
-            Some(before) => {
-                before.push(' ');
-                before.push_str(text);
+        let before = nth.checked_sub(1).map(|before| &rows[before]);
+        match texts.last_mut() {
+            Some(last) if before.is_some_and(|before| goes_on(before, row, width)) => {
+                last.push(' ');
+                last.push_str(text);
             }
-            None => texts.push(text.to_string()),
+            _ => texts.push(text.to_string()),
         }
-        // As much space on the right as on the left.
-        room = width.saturating_sub(row.chars().count() + indent(row) + 1);
     }
     texts
 }
@@ -253,6 +295,9 @@ impl ClaudeSessions {
     ) -> Result<(), String> {
         if !self.may_send(id, viewer) {
             return Err(NOT_FOUND.to_string());
+        }
+        if let Some(done) = self.put_side_away(id, question_id).await {
+            return done;
         }
         let running = self.running(id).ok_or(QUESTION_CHANGED)?;
         // Nobody types meanwhile.

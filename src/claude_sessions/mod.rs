@@ -83,6 +83,8 @@ mod senders;
 #[cfg(feature = "native-pty")]
 pub mod sharing;
 mod shim;
+#[cfg(feature = "native-pty")]
+pub mod side_question;
 pub mod step;
 #[cfg(feature = "native-pty")]
 mod tagging;

@@ -3,9 +3,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "../../i18n";
-import type { ClaudeNoteEntry, ClaudePromptEntry } from "../../types/claudeChat";
+import type { ClaudeDeliveryEntry, ClaudeNoteEntry, ClaudePromptEntry } from "../../types/claudeChat";
 import { ChatSurfaceContext, type ChatSurface } from "./chatSurface";
-import { prompt } from "./testing";
+import { delivery, prompt } from "./testing";
 import { Turn } from "./Turn";
 import { groupTurns } from "./turns";
 
@@ -22,7 +22,7 @@ const surface: ChatSurface = {
 };
 let box: HTMLElement;
 let root: Root;
-const show = (entry: ClaudePromptEntry | ClaudeNoteEntry) =>
+const show = (entry: ClaudePromptEntry | ClaudeNoteEntry | ClaudeDeliveryEntry) =>
   act(() =>
     root.render(
       <ChatSurfaceContext.Provider value={surface}>
@@ -88,4 +88,18 @@ it("names nobody for an error when only an older entry could tell", () => {
   expect(box.textContent).toContain("The agent reported an error");
   expect(box.textContent).not.toContain("Claude");
   expect(box.textContent).not.toContain("/compact");
+});
+
+it("says what became of a message to another session, apart from what people wrote", () => {
+  show(delivery("d", "held"));
+  const note = () => box.querySelector("[role=note]")!;
+  expect(note().textContent).toMatch(/^web.*held there/);
+  expect(box.querySelector("p")).toBeNull();
+  show(delivery("e", "lost", "", "It was never approved."));
+  expect(note().textContent).toBe(
+    "Another sessionThe message was not delivered.It was never approved.",
+  );
+  // A state that only a newer machine knows.
+  show({ ...delivery("f", "held"), state: "later" as ClaudeDeliveryEntry["state"] });
+  expect(note().textContent).toContain("not delivered");
 });

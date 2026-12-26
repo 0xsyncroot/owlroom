@@ -10,6 +10,7 @@ import type {
   ClaudeLiveText,
   ClaudeOlderEntries,
   ClaudeQueued,
+  ClaudeSideQuestion,
   ClaudeStartQuestion,
 } from "../../types/claudeChat";
 
@@ -25,6 +26,7 @@ export interface ClaudeChatState {
   ask: ClaudeAsk | null;
   /** Asked in the terminal, outside the conversation. */
   question: ClaudeStartQuestion | null;
+  side?: ClaudeSideQuestion | null;
   /** Sent, but Claude has not read it yet. */
   queued: ClaudeQueued[];
   /** Sent by anybody, and still on its way to Claude. */
@@ -120,7 +122,7 @@ export function takeEvent(chat: ClaudeChatState, event: ClaudeChatChanged): Take
   if (event.seq !== chat.seq + 1) return { chat, again: true };
   const live = takeLive(chat.live, event.live);
   if (live === undefined) return { chat, again: true };
-  const { seq, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to, limit } = event;
+  const { seq, ask, question = null, side = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to, limit } = event;
   return {
     chat: {
       ...chat,
@@ -129,6 +131,7 @@ export function takeEvent(chat: ClaudeChatState, event: ClaudeChatChanged): Take
       live,
       ask: same(chat.ask, ask),
       question: same(chat.question, question),
+      side: same(chat.side, side),
       queued: same(chat.queued, queued),
       coming: same(chat.coming, coming),
       started,
@@ -166,7 +169,7 @@ export function takePage(
   page: ClaudeChatPage,
   waiting: ClaudeChatChanged[],
 ): Taken {
-  const { epoch, seq, has_more, entries, live, ask, question = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to, limit } = page;
+  const { epoch, seq, has_more, entries, live, ask, question = null, side = null, queued, coming = [], started, model, effort, permission_mode, context, moved_to, limit } = page;
   const old = before?.epoch === epoch ? before : undefined;
   const joint = old && entries[0] ? old.entries.findIndex((e) => e.id === entries[0].id) : -1;
   let taken: Taken = {
@@ -179,6 +182,7 @@ export function takePage(
       live,
       ask: old ? same(old.ask, ask) : ask,
       question: old ? same(old.question, question) : question,
+      side: same(old?.side, side),
       queued: old ? same(old.queued, queued) : queued,
       coming: old ? same(old.coming, coming) : coming,
       started,

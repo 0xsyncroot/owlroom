@@ -24,6 +24,7 @@ import type { OnItsWay } from "./pendingPrompts";
 import { PeopleProvider, usePeopleOf } from "./People";
 import { lastWaiting, takeBack } from "./takeBack";
 import { useTeam } from "../human-team/useTeam";
+import { SideCard } from "./SideCard";
 import { SwitchCard } from "./SwitchCards";
 import { useAsk } from "./useAsk";
 import { useDockCard } from "./useDockCard";
@@ -168,6 +169,15 @@ export function ClaudeChatView({
             <ClaudeChat sessionId={sessionId} workspaceId={workspaceId} chat={chat} onReload={onReload} onSendNow={ready && !open ? onStop : null} onTakeBack={ready ? onTakeBack : null} asks={!!open} onOpenTerminal={onOpenTerminal}>
               {children}
               {card?.kind === "end" && endNote}
+              {ready && card?.kind === "side" && chat.side && (
+                <SideCard
+                  key={chat.side.id}
+                  sessionId={sessionId}
+                  side={chat.side}
+                  onOpenTerminal={onOpenTerminal}
+                  onDone={() => composerRef.current?.focus()}
+                />
+              )}
               {ready && open && showsAsk && <AskCard open={open} onScreen={onScreen} />}
               {ready && askHidden && showsAsk && session && (
                 <DockNote

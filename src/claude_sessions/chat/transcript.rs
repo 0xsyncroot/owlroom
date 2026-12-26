@@ -232,9 +232,11 @@ impl Walk {
                 }
                 continue;
             };
-            if let Some(words) = row.given.take().filter(|_| offset < queue_from) {
+            if !row.given.is_empty() && offset < queue_from {
                 queue_from = offset;
-                self.page.queue.push(QueueChange::Given(words));
+                // The last one first, as all here.
+                let given = std::mem::take(&mut row.given).into_iter().rev();
+                self.page.queue.extend(given.map(QueueChange::Given));
             }
             self.collect_results(&mut row);
             let is_talk = row.is_talk();

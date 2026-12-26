@@ -17,7 +17,9 @@ use super::text::{
     MAX_ID, MAX_TOOL_NAME, MAX_TOOL_TEXT, cap, inside, result_text, short, shorten_json, title,
     without_escapes,
 };
-use super::{Body, ChatEntry, ChatFile, Limit, NoteKind, Place, Queued, ToolStatus, files};
+use super::{
+    Body, ChatEntry, ChatFile, Limit, NoteKind, Place, Queued, ToolStatus, delivery, files,
+};
 
 /// Longest text of one entry, in bytes.
 const MAX_TEXT: usize = 256 * 1024;
@@ -45,8 +47,8 @@ pub(super) struct Row {
     pub told: Option<Told>,
     /// Where Claude was, and when.
     pub place: Option<(Place, i64)>,
-    /// What Claude got from outside, for [`QueueChange::Given`].
-    pub given: Option<String>,
+    /// What Claude got from outside, for [`QueueChange::Given`] each.
+    pub given: Vec<String>,
     /// Another agent goes on from here: what was known before was about the
     /// last one.
     pub handed_over: bool,
@@ -182,18 +184,33 @@ fn words(raw: &str) -> String {
     }
 }
 
+/// When Claude has nothing to do it takes all that one session or helper has
+/// sent and writes it as one message. These are its parts, if there are any.
+fn parts(origin: &Value) -> impl Iterator<Item = &str> {
+    let members = origin["members"].as_array().into_iter().flatten();
+    members.filter_map(|one| Some(one["body"].as_str()?.trim_matches(['\r', '\n'])))
+}
+
 /// The [`words`] of what Claude got, unless that is what a tool answered.
-fn given(content: &Value) -> Option<String> {
+fn given(content: &Value, origin: &Value) -> Vec<String> {
     let is_result = |block: &Value| block["type"] == "tool_result";
     if blocks(content).iter().any(is_result) {
-        return None;
+        return Vec::new();
     }
     let text = said(content, &Value::Null).0;
     let text = match text.is_empty() {
         true => teammates::first_text(content),
         false => &text,
     };
-    Some(words(text)).filter(|words| !words.is_empty())
+    if let Some(Message { from, .. }) = one_message(text) {
+        let parts = parts(origin).map(|text| format!("{from}\n{text}"));
+        let parts: Vec<_> = parts.collect();
+        if !parts.is_empty() {
+            return parts;
+        }
+    }
+    let words = Some(words(text)).filter(|words| !words.is_empty());
+    words.into_iter().collect()
 }
 
 /// More than anybody would wait with.
@@ -273,6 +290,12 @@ impl Queue {
     pub(super) fn shown(&self, since_ms: i64) -> Vec<Queued> {
         let waiting = self.waiting.iter().filter(|one| one.at_ms >= since_ms);
         waiting.filter_map(|one| one.shown.clone()).collect()
+    }
+
+    /// Also what the chat doesn't show, such as notes about the background.
+    pub(super) fn holds_any(&self, since_ms: i64) -> bool {
+        let waiting = self.waiting.iter().filter(|one| one.at_ms >= since_ms);
+        waiting.count() > self.unnamed
     }
 }
 
@@ -361,9 +384,13 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
     }
     let attachment = &row["attachment"];
     let given = match text("type")? {
-        "user" if row["isCompactSummary"] != true && holder.is_none() => given(&message["content"]),
-        "attachment" if attachment["type"] == "queued_command" => given(&attachment["prompt"]),
-        _ => None,
+        "user" if row["isCompactSummary"] != true && holder.is_none() => {
+            given(&message["content"], &row["origin"])
+        }
+        "attachment" if attachment["type"] == "queued_command" => {
+            given(&attachment["prompt"], &attachment["origin"])
+        }
+        _ => Vec::new(),
     };
     let items = made.items;
     if let Some(Told::Report(report)) = &told {
@@ -470,19 +497,25 @@ impl Made<'_> {
         self.items.push(Item::Entry(entry));
     }
 
-    /// A message of another Claude session.
+    /// A message of another Claude session, or several that came as one.
     fn peer(&mut self, origin: &Value, raw: &str) {
         let wrapped = peer_message(raw);
         let name = origin["name"].as_str().map(str::to_string);
         let name = name.or_else(|| wrapped.as_ref().map(|(from, _)| from.clone()));
         let text = origin["body"].as_str();
         let text = text.or(wrapped.as_ref().map(|(_, text)| *text));
-        self.push(Body::Peer {
-            from: clean_identity(&name.unwrap_or_default()),
-            session_id: None,
-            text: clean_prompt(text.unwrap_or(raw)),
-            agent: origin["senderTaskId"].is_string(),
-        });
+        let mut texts: Vec<_> = parts(origin).collect();
+        if texts.is_empty() {
+            texts.push(text.unwrap_or(raw));
+        }
+        for text in texts {
+            self.push(Body::Peer {
+                from: clean_identity(name.as_deref().unwrap_or_default()),
+                session_id: None,
+                text: clean_prompt(text),
+                agent: origin["senderTaskId"].is_string(),
+            });
+        }
     }
 
     /// What helpers of this session wrote. One that only says that it is done
@@ -679,6 +712,12 @@ impl Made<'_> {
             }
             "local_command" if !context::is_printed(row) => {
                 self.command_output(row["content"].as_str().unwrap_or_default());
+            }
+            "informational" => {
+                let line = row["content"].as_str().unwrap_or_default();
+                if let Some(told) = delivery::read(line) {
+                    self.push(told);
+                }
             }
             _ => {}
         }

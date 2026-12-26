@@ -1,6 +1,6 @@
 [package]
 name = "owlroom-tauri"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 description = "Many Claude Code sessions in one place, shared with your team"
 authors = ["0xsyncroot"]

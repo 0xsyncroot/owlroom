@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { note, peer, prompt, task, text, thinking, tool } from "./testing";
+import { delivery, note, peer, prompt, task, text, thinking, tool } from "./testing";
 import type { ClaudeChatEntry } from "../../types/claudeChat";
 import { agentsOfTurns, answeredQuestions, groupTurns, turnGrouper, type Turn } from "./turns";
 
@@ -51,6 +51,27 @@ describe("groupTurns", () => {
     ]);
     expect(turn.durationMs).toBe(66_000);
     expect(shape(turn)).toEqual(["text:a", "note:i"]);
+  });
+
+  it("shows how a message to another session ended, not that it was held before", () => {
+    const [turn] = groupTurns([
+      prompt("p"),
+      tool("t", "SendMessage"),
+      delivery("h1", "held"),
+      delivery("h2", "held", "api"),
+      delivery("h3", "held", ""),
+      text("a"),
+      delivery("r", "released"),
+      delivery("l", "lost", ""),
+    ]);
+    expect(shape(turn)).toEqual([
+      "work:t",
+      "delivery:h2",
+      "delivery:h3",
+      "text:a",
+      "delivery:r",
+      "delivery:l",
+    ]);
   });
 
   it("keeps one card of tasks for a turn, with the newest state", () => {

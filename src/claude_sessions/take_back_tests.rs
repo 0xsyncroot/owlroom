@@ -9,6 +9,8 @@ use std::io::{Read, Write};
 
 #[path = "outbox_tests.rs"]
 mod outbox_tests;
+#[path = "side_panel_tests.rs"]
+mod side_panel_tests;
 
 /// What is typed goes to `input`, and `screen` is what the terminal shows.
 const SCRIPT: &str = "mkfifo screen; (cat screen) & exec cat > input";
@@ -23,6 +25,8 @@ struct Busy {
     queue: Vec<String>,
     /// It reads no further than the next Enter.
     stops_at_enter: bool,
+    /// The panel of a side question, in place of the input box.
+    panel: Option<String>,
 }
 
 impl Busy {
@@ -38,12 +42,18 @@ impl Busy {
             text: String::new(),
             queue: Vec::new(),
             stops_at_enter: false,
+            panel: None,
         };
         busy.draws();
         busy
     }
 
     fn draws(&mut self) {
+        if let Some(panel) = &self.panel {
+            let line = "▔".repeat(100);
+            let shown = format!("\x1b[H\x1b[J● Done\r\n{line}\r\n{panel}");
+            return self.screen.write_all(shown.as_bytes()).unwrap();
+        }
         let text = self.text.replace('\n', "\r\n  ");
         let shown = format!("\x1b[?2004h\x1b[H\x1b[J────────\r\n❯ {text}\r\n────────");
         self.screen.write_all(shown.as_bytes()).unwrap();
@@ -62,7 +72,12 @@ impl Busy {
         self.typed.read_to_end(&mut self.keys).unwrap();
         while !self.keys.is_empty() {
             let keys = String::from_utf8_lossy(&self.keys).into_owned();
-            let used = if let Some(paste) = keys.strip_prefix("\x1b[200~") {
+            let used = if self.panel.is_some() {
+                // Any other key would do something else there.
+                assert!(keys.starts_with(' '), "{keys:?}");
+                self.panel = None;
+                1
+            } else if let Some(paste) = keys.strip_prefix("\x1b[200~") {
                 let Some((text, _)) = paste.split_once("\x1b[201~") else {
                     return;
                 };

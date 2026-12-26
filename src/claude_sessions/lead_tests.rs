@@ -307,13 +307,17 @@ async fn a_private_lead_has_no_name_on_other_machines() {
 
     // The same for what sessions write to each other.
     let chat = json!({
-        "entries": [{"kind": "peer", "from": "Lead", "session_id": lead, "text": "hi"}],
+        "entries": [
+            {"kind": "peer", "from": "Lead", "session_id": lead, "text": "hi"},
+            {"kind": "delivery", "state": "held", "session": "Lead", "text": ""},
+        ],
         "queued": [{"from": "Lead", "text": "and"}, {"from": "Analysis", "text": "done"}],
     });
     let mut hidden = chat.clone();
     assert!(sessions.hide_names(&mut hidden));
     let nobody = json!({"kind": "peer", "from": "", "session_id": null, "text": "hi"});
-    assert_eq!(hidden["entries"], json!([nobody]));
+    assert_eq!(hidden["entries"][0], nobody);
+    assert_eq!(hidden["entries"][1]["session"], "");
     assert_eq!(hidden["queued"][0]["from"], "");
     assert_eq!(hidden["queued"][1], chat["queued"][1]);
     // Once the lead is shared, everybody may know it.

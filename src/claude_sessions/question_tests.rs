@@ -100,6 +100,61 @@ fn other_words_and_other_lines_are_read_too() {
     assert_eq!(shown.lines, ["Is this one you trust?"]);
 }
 
+/// It comes in the middle of a session, and everything for Claude waits.
+#[test]
+fn a_message_that_claude_code_holds_is_a_question() {
+    let held = "──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Held message from another session
+
+ Another Claude session sent a message: from uds:/tmp/cc-socks/4711.sock [verified pid 4711] (peer claims
+ name: shop-api-60)
+
+ The sending session's permission mode class doesn't match this session's, so it wasn't delivered
+ automatically.
+
+ Message body (this is what will be delivered):
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Is the discount per line?
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Deliver by default: /config → Messaging → Messages from your other sessions
+ ❯ Deny — drop it and tell the sender it was declined
+   Deliver this message to Claude
+
+ ctrl+x a to always deliver › · esc to cancel";
+    let shown = read(held).unwrap();
+    assert_eq!(shown.at, 0);
+    assert!(shown.question.comes_by_itself());
+    let ClaudeQuestion {
+        title,
+        lines,
+        options,
+        ..
+    } = shown.question;
+    assert_eq!(title, "Held message from another session");
+    assert!(
+        lines[0].ends_with("(peer claims name: shop-api-60)"),
+        "{lines:?}"
+    );
+    assert_eq!(lines[3], "Is the discount per line?");
+    assert!(lines[4].starts_with("Deliver by default: /config"));
+    let deny = "Deny — drop it and tell the sender it was declined";
+    assert_eq!(options, [deny, "Deliver this message to Claude"]);
+    let moved = held
+        .replace("❯ Deny", "  Deny")
+        .replace("  Deliver this", "❯ Deliver this");
+    assert_eq!(read(&moved).unwrap().at, 1);
+
+    // Other dialogs with such keys are not known.
+    assert_eq!(read(&held.replace("Held message", "Some message")), None);
+    assert_eq!(
+        read(&held.replace(
+            "ctrl+x a to always deliver › · esc",
+            "enter to confirm · esc"
+        )),
+        None
+    );
+}
+
 #[test]
 fn a_question_about_nothing_on_this_computer_is_told_apart() {
     let theme = "──────────────────────────────

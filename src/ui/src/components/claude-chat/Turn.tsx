@@ -9,6 +9,7 @@ import { formatTime } from "../scheduler/calendarFormat";
 import { Icon } from "../ui";
 import { ClaudeProse } from "./ClaudeProse";
 import { useChatSurface, useHolderName } from "./chatSurface";
+import { DeliveryNote } from "./DeliveryNote";
 import { MessageFiles, NamedFiles, SentFiles } from "./files/MessageFiles";
 import { PersonText } from "./files/PictureNames";
 import { MessageMore } from "./MessageMenu";
@@ -88,6 +89,8 @@ const Block = memo(function Block({ block, live, by }: { block: TurnBlock; live:
       );
     case "note":
       return <Note entry={block.entry} by={by} />;
+    case "delivery":
+      return <DeliveryNote entry={block.entry} />;
   }
 });
 
@@ -316,6 +319,7 @@ const HELD = {
   typing: "claude_held_typing",
   starting: "claude_held_starting",
   busy: "claude_held_busy",
+  side: "claude_held_side",
 } as const;
 
 /** A message on its way: Claude has not taken it up yet. */
