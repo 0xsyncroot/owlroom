@@ -260,19 +260,20 @@ When the session is checked out on the base branch itself, that choice collapses
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Sound source | Where notification sounds come from: **System sounds** (your OS sound library) or **Sound packs (OpenPeon)** (downloadable packs). | System sounds |
+| Sound source | Where notification sounds come from: **Owlroom and system sounds** (its own sound and your OS sound library) or **Sound packs (OpenPeon)** (downloadable packs). | Owlroom and system sounds |
 | Active pack | When OpenPeon is selected, the sound pack used for event sounds. Manage packs via **Browse packs**. | — |
 | Volume | Playback volume for notification sounds (0–100%). | 100% |
 | Mute all sounds | Silence every notification sound without changing per-event selections. | Off |
-| Event sounds | Per-event sound selectors for **Agent question**, **Plan ready**, **Work complete**, **Error**, and **New session**. Each row has a preview button. | Default |
+| Event sounds | Per-event sound selectors for **Agent question**, **Plan ready**, **Work complete**, **Error**, and **New session**. Each row has a preview button. | Owlroom |
 | Notification command | Custom shell command to run on notification. **Test command** runs it once. | — |
 
 #### Notification sound
 
-Each event in the table above has its own sound selector. Choose from built-in sounds or your system's sound library:
+Each event in the table above has its own sound selector. Choose **Owlroom**, the sound that only this app has, or one of your system:
 
 - **macOS**: System sounds from `/System/Library/Sounds/`
-- **Linux**: XDG sound theme sounds
+- **Windows**: the sounds in `C:\Windows\Media`
+- **Linux**: only Owlroom's own
 
 Select **None** for an event to disable its sound, or use **Mute all sounds** to silence everything.
 

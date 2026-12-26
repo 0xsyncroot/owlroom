@@ -364,19 +364,20 @@ unsafe fn post(workspace_id: &str, title: &str, body: &str, sound: &str) {
 
     // Sound matrix — same surface as the old code:
     //   "None"    → no sound (content.sound stays nil)
-    //   "Default" → UNNotificationSound.defaultSound
+    //   "Default" → Owlroom's own, `Resources/owlroom.wav` in the bundle
+    //              (macOS plays its default sound when it is not there)
     //   custom    → UNNotificationSound.soundNamed:<name>
     //              (resolves /Library/Sounds and /System/Library/Sounds)
     match sound {
         "None" => {}
-        "Default" => {
+        chosen => {
             let cls = class!(UNNotificationSound);
-            let s: *mut Object = unsafe { msg_send![cls, defaultSound] };
-            let _: () = unsafe { msg_send![content, setSound: s] };
-        }
-        custom => {
-            let cls = class!(UNNotificationSound);
-            let name = unsafe { nsstring(custom) };
+            let name = if chosen == "Default" {
+                "owlroom.wav"
+            } else {
+                chosen
+            };
+            let name = unsafe { nsstring(name) };
             let s: *mut Object = unsafe { msg_send![cls, soundNamed: name] };
             let _: () = unsafe { msg_send![content, setSound: s] };
         }

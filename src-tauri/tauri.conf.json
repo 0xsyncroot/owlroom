@@ -70,6 +70,9 @@
       "icons/icon.ico"
     ],
     "macOS": {
+      "files": {
+        "Resources/owlroom.wav": "../assets/sounds/owlroom.wav"
+      },
       "dmg": {
         "appPosition": { "x": 180, "y": 170 },
         "applicationFolderPosition": { "x": 480, "y": 170 },

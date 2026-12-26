@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Owlroom has its own notification sound.** An owl calls three times, so you no longer take it for Windows or another program. It replaces **Default** on every system; sounds that you chose yourself stay. When several sessions call at once, you hear it once, and the volume setting now works for it on Windows too.
+
 ## 0.1.0 - 2026-12-26
 
 - **Messages wait instead of coming back.** When Claude asks something, somebody types in the terminal or others are first, a message stays in the chat and goes in by itself, in order. Everybody sees why it waits, and its sender can edit or cancel it. This also holds for people on other computers, and when their connection breaks for a moment. A message comes back only when Claude has ended or the session is no longer shared with you.

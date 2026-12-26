@@ -8,10 +8,9 @@
 //! Windows is different: there is no equivalent shipped CLI player, so we
 //! drive playback in-process via two complementary backends:
 //!
-//! 1. **`PlaySoundW`** (Win32) for system-sound aliases like `SystemDefault`
-//!    and bare WAV files from `<windows-media-dir>()`. Zero decoder cost,
-//!    plays at the user's system volume, and respects whatever sound the
-//!    user has assigned to the *Default Beep* in Sound settings.
+//! 1. **`PlaySoundW`** (Win32) for Owlroom's own sound (`own_sound`), from
+//!    memory, and bare WAV files from `<windows-media-dir>()`. Zero decoder
+//!    cost, plays at the user's system volume.
 //!
 //! 2. **`rodio`** (pure Rust on top of `cpal` + `symphonia`) for OpenPeon
 //!    sound packs that ship MP3 / OGG. `PlaySoundW` only handles PCM WAV,
@@ -28,7 +27,7 @@ mod win {
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
     use windows_sys::Win32::Media::Audio::{
-        PlaySoundW, SND_ALIAS, SND_ASYNC, SND_FILENAME, SND_NODEFAULT,
+        PlaySoundW, SND_ASYNC, SND_FILENAME, SND_MEMORY, SND_NODEFAULT,
     };
 
     fn to_wide_nul(s: &std::ffi::OsStr) -> Vec<u16> {
@@ -71,18 +70,17 @@ mod win {
         ok != 0
     }
 
-    /// Play a Windows system-sound alias asynchronously (e.g. `"SystemAsterisk"`,
-    /// `"SystemDefault"`, `"MailBeep"`). Returns `true` on success.
-    pub fn play_alias_async(alias: &str) -> bool {
-        let os: std::ffi::OsString = alias.into();
-        let wide = to_wide_nul(os.as_os_str());
-        // SAFETY: as above, with `SND_ALIAS` the lpszSound buffer must be
-        // valid for the duration of the call only.
+    /// Play a WAV file that is part of the program, asynchronously. Windows
+    /// reads it while it plays, so it has to stay. `true` on success.
+    pub fn play_wav_in_memory_async(wav: &'static [u8]) -> bool {
+        // SAFETY: with `SND_MEMORY` the pointer is to a whole WAV file, whose
+        // head says how long it is. It is never freed, so it outlives the
+        // playback that `SND_ASYNC` leaves behind.
         let ok = unsafe {
             PlaySoundW(
-                wide.as_ptr(),
+                wav.as_ptr().cast(),
                 std::ptr::null_mut(),
-                SND_ALIAS | SND_ASYNC | SND_NODEFAULT,
+                SND_MEMORY | SND_ASYNC | SND_NODEFAULT,
             )
         };
         ok != 0
@@ -170,7 +168,7 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{play_alias_async, play_audio_file_async, play_wav_file_async};
+pub use win::{play_audio_file_async, play_wav_file_async, play_wav_in_memory_async};
 
 /// Directory holding Windows' built-in system sound files. Reads
 /// `%WINDIR%` so non-default install drives (Windows on `D:`, Windows
@@ -232,11 +230,10 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn play_alias_does_not_panic() {
-        // `SystemDefault` is a stock alias present on every Windows
-        // install. We don't assert success — audio devices may not
-        // exist in CI — only that the FFI path is sound.
-        let _ = super::play_alias_async("SystemDefault");
+    fn play_from_memory_does_not_panic() {
+        // We don't assert success — audio devices may not exist in CI —
+        // only that the FFI path is sound.
+        let _ = super::play_wav_in_memory_async(include_bytes!("../assets/sounds/owlroom.wav"));
     }
 
     #[cfg(windows)]

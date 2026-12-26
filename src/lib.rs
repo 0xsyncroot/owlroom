@@ -39,6 +39,7 @@ pub mod model;
 pub mod names;
 pub mod old_names;
 pub mod ops;
+pub mod own_sound;
 pub mod path;
 pub mod permissions;
 pub mod picked_file;

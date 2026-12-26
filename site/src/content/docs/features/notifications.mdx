@@ -25,7 +25,7 @@ When somebody tags you with `@`, a notice such as "Mai tagged you in Checkout" a
 
 Open **Settings → Keyboard and notifications**:
 
-- **Sound source**: system sounds or an OpenPeon sound pack
+- **Sound source**: Owlroom's own sound and those of your system, or an OpenPeon sound pack
 - **Volume** (0–100%)
 - **Mute all sounds**, which keeps your choices
 - **Event sounds**: one sound for each event above. **None** turns one off.
@@ -38,7 +38,7 @@ For each event Owlroom uses the first of these that is set:
 1. The **per-event** setting (e.g. `notification_sound_finished`)
 2. The **global** notification sound, if set
 3. The legacy `audio_notifications` toggle, if it's set to `false` (silences notifications)
-4. The built-in **Default** sound
+4. **Owlroom**, its own sound
 
 ## OpenPeon sound packs
 
@@ -88,13 +88,14 @@ The tray icon and the dots in the sidebar show which sessions need you, also wit
 
 Sound playback is platform-specific and uses each OS's native audio path:
 
-- **macOS** — plays AIFF files from `/System/Library/Sounds` via `afplay`. The sound dropdown enumerates the same directory.
-- **Linux** — plays via `canberra-gtk-play` (with `paplay` as fallback) using freedesktop sound names.
+- **Owlroom** (the default) is the same on every system: an owl that calls three times, for less than a second. It is part of the app, so you know that Owlroom called and not another program. When several sessions call at the same moment, you hear it once.
+- **macOS** — plays the other sounds, AIFF files from `/System/Library/Sounds`, via `afplay`. The sound dropdown enumerates the same directory.
+- **Linux** — plays via `paplay`, `ffplay` or `canberra-gtk-play`, whichever is there.
 - **Windows** — has two paths depending on which kind of sound is playing:
-  - **System sounds** (the dropdown items resolved from `%WINDIR%\Media`, typically `C:\Windows\Media`) play via the `PlaySoundW` Win32 API. "Default" maps to the system Notification Default alias, which respects whatever you've picked in **Settings → System → Sound → More sound settings**. PlaySoundW plays at the user's system volume — fine for short beeps, no decoder cost.
+  - **Owlroom's sound and system sounds** (the dropdown items resolved from `%WINDIR%\Media`, typically `C:\Windows\Media`) play via the `PlaySoundW` Win32 API, without a decoder. The volume slider works for Owlroom's sound; system sounds play at the volume of Windows. To get the usual notification sound of Windows back, choose **Windows Notify System Generic**.
   - **Sound packs (OpenPeon)** decode in-process via [`rodio`](https://crates.io/crates/rodio) (cpal + Symphonia). WAV, MP3, and OGG all work, and the volume slider attenuates per-call playback exactly the way it does on macOS / Linux.
 
-The split is intentional: short system beeps don't need a decoder pipeline, and rodio is only spun up when a user actually opts into a sound pack.
+The split is intentional: short sounds don't need a decoder pipeline, and rodio is only spun up when a user actually opts into a sound pack.
 
 ## Custom notification command
 

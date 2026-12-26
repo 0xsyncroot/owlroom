@@ -238,13 +238,14 @@ pub fn play_notification_sound(sound: String, volume: Option<f64>) {
     if vol <= 0.0 {
         return;
     }
+    // One of the system could come from any app.
+    if sound == "Default" {
+        owlroom::own_sound::play(vol);
+        return;
+    }
     #[cfg(target_os = "macos")]
     {
-        let path = if sound == "Default" {
-            "/System/Library/Sounds/Tink.aiff".to_string()
-        } else {
-            format!("/System/Library/Sounds/{sound}.aiff")
-        };
+        let path = format!("/System/Library/Sounds/{sound}.aiff");
         if let Ok(child) = owlroom::process::std_command("afplay")
             .arg("-v")
             .arg(format!("{vol}"))
@@ -256,11 +257,7 @@ pub fn play_notification_sound(sound: String, volume: Option<f64>) {
     }
     #[cfg(target_os = "linux")]
     {
-        let sound_name = if sound == "Default" {
-            "bell".to_string()
-        } else {
-            sound.to_lowercase()
-        };
+        let sound_name = sound.to_lowercase();
         let pa_volume = (vol * 65536.0) as u32;
         if let Ok(child) = owlroom::process::std_command("canberra-gtk-play")
             .arg("-i")
@@ -283,17 +280,8 @@ pub fn play_notification_sound(sound: String, volume: Option<f64>) {
     {
         // PlaySoundW plays at system volume — `vol` is treated as a mute
         // toggle (handled above by the `<= 0.0` early return). For named
-        // sounds we look up `<windows-media-dir>\<name>.wav`; "Default"
-        // maps to the system "Notification.Default" alias which respects
-        // the user's chosen Default Beep in Sound settings.
-        if sound == "Default" {
-            // Try the modern "Notification.Default" alias first; fall
-            // back to `SystemDefault` (NT-era) for older Windows. Both
-            // are Win32 PlaySound aliases — no file paths involved.
-            if !owlroom::audio::play_alias_async("Notification.Default") {
-                owlroom::audio::play_alias_async("SystemDefault");
-            }
-        } else if !is_safe_sound_name(&sound) {
+        // sounds we look up `<windows-media-dir>\<name>.wav`.
+        if !is_safe_sound_name(&sound) {
             // Reject path separators, drive letters, and `..` so a
             // setting like "..\..\Users\foo\secret" can't make us play
             // arbitrary WAV files outside the system Media directory.

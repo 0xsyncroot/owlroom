@@ -29,7 +29,7 @@ Both stage the CLI sidecar first (`make sidecar`): the `binaries/owlroom` extern
 - `src/tray.rs` handles attention notifications (AskUserQuestion, ExitPlanMode). `src/commands/chat/` handles agent-finished ones.
 - Both go through `build_notification_command` in `src/commands/settings.rs`. That runs `sh -c <cmd>` on macOS and Linux, and `cmd.exe /S /C <cmd>` on Windows.
 - Banners use `mac-notification-sys` on macOS (click to navigate) and `tauri-plugin-notification` on Linux and Windows.
-- On macOS and Linux, sounds shell out to `afplay`, `paplay` or `ffplay`. On Windows, `owlroom::audio` (`src/audio.rs` in the core crate) uses `PlaySoundW` for system sounds and `rodio` for sound packs. New Windows audio code goes in `audio.rs`, so the `unsafe` FFI stays in one place.
+- On macOS and Linux, sounds shell out to `afplay`, `paplay` or `ffplay`. The "Default" sound is Owlroom's own on every system (`src/own_sound.rs` in the core crate). On Windows, `owlroom::audio` (`src/audio.rs` in the core crate) uses `PlaySoundW` for system sounds and `rodio` for sound packs. New Windows audio code goes in `audio.rs`, so the `unsafe` FFI stays in one place.
 
 ## Voice
 
