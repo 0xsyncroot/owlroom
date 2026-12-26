@@ -406,7 +406,9 @@ impl TauriRpcHost {
     /// The gate for paired machines: every request that is not a
     /// [`RpcHost::claude_call`] comes through here.
     async fn serve(&self, method: &str, params: Value, sender: Viewer) -> Result<Value, RpcError> {
-        let work = |params| sent_by(sender, self.run(method, params));
+        // On the heap: each layer around it held a copy on the stack, and a
+        // dev build ran out of stack at the first request.
+        let work = |params| sent_by(sender, Box::pin(self.run(method, params)));
         let (result, created) = self.share.serve(method, params, work).await?;
         if let Some(row) = created {
             // The event of the creation itself came before the session was
@@ -579,6 +581,15 @@ mod tests {
         }
         assert_eq!(src.matches("self.run(").count(), 1, "only behind the gate");
         assert_eq!(src.matches("self.dispatch(").count(), 1, "only from `run`");
+    }
+
+    /// A dev build of the host crashed when another machine asked for
+    /// anything: about 2 MB of stack, which is all that a worker has.
+    #[test]
+    fn a_request_does_not_travel_on_the_stack() {
+        let src = include_str!("remote_host.rs");
+        let src = &src[..src.find("#[cfg(test)]").unwrap()];
+        assert!(src.contains("Box::pin(self.run(method, params))"));
     }
 
     #[test]
