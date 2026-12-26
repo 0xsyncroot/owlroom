@@ -67,6 +67,7 @@ pub mod question;
 pub mod reader;
 #[cfg(feature = "native-pty")]
 pub mod rest;
+#[cfg_attr(not(feature = "native-pty"), allow(dead_code))]
 pub mod retry;
 #[cfg(feature = "native-pty")]
 mod room;
@@ -109,6 +110,7 @@ pub use launch::{
 };
 #[cfg(feature = "native-pty")]
 pub use manager::ClaudeSessions;
+#[cfg(feature = "native-pty")]
 pub use outbox::until_in_line;
 #[cfg(feature = "native-pty")]
 pub use prompt::{NOT_CONFIRMED, NOT_TAKEN, SOMEONE_IS_TYPING, STILL_STARTING, WAITING_FOR_ANSWER};

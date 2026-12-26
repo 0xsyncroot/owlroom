@@ -80,6 +80,8 @@ lint: lint-rust lint-ui ## Clippy on the core crates + frontend lints
 
 lint-rust: ## Clippy on owlroom, -server, -cli with warnings denied (CI: Lint)
 	$(RUN) cargo clippy $(CORE_CRATES) --all-targets --all-features -- -D warnings
+	@# The command on its own, as a release builds it: without the terminal part.
+	$(RUN) cargo clippy -p owlroom-cli -- -D warnings
 
 lint-ui: $(UI)/node_modules ## CSS token check (CI: Frontend) + ESLint (not in CI)
 	cd $(UI) && $(RUN) bun run lint:css
