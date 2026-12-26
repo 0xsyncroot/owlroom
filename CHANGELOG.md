@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-26
+
 - **Messages wait instead of coming back.** When Claude asks something, somebody types in the terminal or others are first, a message stays in the chat and goes in by itself, in order. Everybody sees why it waits, and its sender can edit or cancel it. This also holds for people on other computers, and when their connection breaks for a moment. A message comes back only when Claude has ended or the session is no longer shared with you.
 - **"Someone is typing in this session's terminal" when nobody was.** On some Windows computers the terminal shows the grey hints of Claude Code, such as "Press up to edit queued messages", like typed text. Owlroom took them for somebody's text and sent nothing, also no `/compact`. Now it knows them by the cursor.
 - **No message is given back because of an older one.** When somebody stopped Claude before it answered, or its service failed, Claude Code put that message back into its box. Then every new one waited 30 seconds and came back with "Your message did not reach Claude", also `/compact`, until somebody cleared the box in the terminal. Now the next message goes out at once.
