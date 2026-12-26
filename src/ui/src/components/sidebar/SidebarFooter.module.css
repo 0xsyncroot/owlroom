@@ -1,0 +1,101 @@
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 6px 12px;
+}
+
+.named {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  /* A long language puts the second label below instead of cutting both. */
+  flex-wrap: wrap;
+}
+
+/* The same width for each, more for a longer word. A narrow sidebar puts the
+   last ones below. */
+.rest {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.rest > * {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+.wide,
+.item {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+  font-family: inherit;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.wide {
+  min-width: 0;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+}
+
+.item {
+  position: relative;
+  /* Help stands in an anchor of its own. */
+  flex: 1 1 0;
+  min-width: min-content;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px 4px;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-lh);
+  font-weight: var(--type-micro-weight);
+}
+
+.wide:hover,
+.item:hover {
+  color: var(--text-primary);
+  background: var(--hover-bg);
+}
+
+.wide:focus-visible,
+.item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.wide > svg {
+  flex-shrink: 0;
+}
+
+.label {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Others can connect now. The word says it too. */
+.on {
+  color: var(--text-primary);
+}
+
+.on::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 9px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-success);
+}

@@ -1,11 +1,16 @@
 /* Compact usage meter beside the footer's Usage glyph: one bar per
    provider, each its tightest window's share left. Neutral unless low. */
+.reading {
+  display: flex;
+  align-items: center;
+}
+
 .bars {
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  margin-left: 6px;
+  margin-left: 4px;
 }
 
 .track {

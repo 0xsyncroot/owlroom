@@ -31,6 +31,9 @@ const VIEWPORT_MARGIN = 8;
 
 interface HelpMenuProps {
   buttonClassName: string;
+  labelClassName: string;
+  /** The word under the icon; `triggerLabel` says more. */
+  label: string;
   triggerLabel: string;
 }
 
@@ -39,7 +42,7 @@ interface MenuPosition {
   top: number;
 }
 
-export function HelpMenu({ buttonClassName, triggerLabel }: HelpMenuProps) {
+export function HelpMenu({ buttonClassName, labelClassName, label, triggerLabel }: HelpMenuProps) {
   const { t } = useTranslation(["settings", "chat"]);
   const openModal = useAppStore((s) => s.openModal);
   const keybindings = useAppStore((s) => s.keybindings);
@@ -281,6 +284,7 @@ export function HelpMenu({ buttonClassName, triggerLabel }: HelpMenuProps) {
         aria-expanded={open}
       >
         <Icon name="help" size={16} />
+        <span className={labelClassName}>{label}</span>
       </button>
       {menu && typeof document !== "undefined"
         ? createPortal(menu, document.body)

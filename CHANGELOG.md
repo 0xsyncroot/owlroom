@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The buttons at the bottom of the sidebar say what they do.** Connect, Share, Usage and Help have a word under a clearer icon. While your computer is shared, the button says **Sharing** and has a green dot.
 - **Owlroom has its own notification sound.** An owl calls three times, so you no longer take it for Windows or another program. It replaces **Default** on every system; sounds that you chose yourself stay. When several sessions call at once, you hear it once, and the volume setting now works for it on Windows too.
 
 ## 0.1.0 - 2026-12-26

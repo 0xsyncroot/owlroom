@@ -11,7 +11,13 @@ import styles from "./UsageFooterButton.module.css";
 /** Sidebar footer entry point for the Usage panel (`UsageModal`). Shows
  *  one small bar per provider with the tightest window's share left,
  *  from the last reading the panel or dashboard made. Never reads. */
-export function UsageFooterButton({ className }: { className: string }) {
+export function UsageFooterButton({
+  className,
+  labelClassName,
+}: {
+  className: string;
+  labelClassName: string;
+}) {
   const { t } = useTranslation("sidebar");
   const { t: tSettings } = useTranslation("settings");
   const openModal = useAppStore((s) => s.openModal);
@@ -61,19 +67,22 @@ export function UsageFooterButton({ className }: { className: string }) {
       title={title}
       aria-label={title}
     >
-      <Icon name="usage" size={16} />
-      {readings.length > 0 && (
-        <span className={styles.bars} aria-hidden="true">
-          {readings.map((r) => (
-            <span key={r.provider} className={styles.track}>
-              <span
-                className={`${styles.fill} ${styles[usageLeftBand(r.pctLeft)] ?? ""}`}
-                style={{ width: `${r.pctLeft}%` }}
-              />
-            </span>
-          ))}
-        </span>
-      )}
+      <span className={styles.reading}>
+        <Icon name="usage" size={16} />
+        {readings.length > 0 && (
+          <span className={styles.bars} aria-hidden="true">
+            {readings.map((r) => (
+              <span key={r.provider} className={styles.track}>
+                <span
+                  className={`${styles.fill} ${styles[usageLeftBand(r.pctLeft)] ?? ""}`}
+                  style={{ width: `${r.pctLeft}%` }}
+                />
+              </span>
+            ))}
+          </span>
+        )}
+      </span>
+      <span className={labelClassName}>{label}</span>
     </button>
   );
 }

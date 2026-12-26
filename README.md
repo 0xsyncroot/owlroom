@@ -64,9 +64,9 @@ The program is in `target/release`. On Linux and macOS the installers are in `ta
 
 ## Share a session
 
-1. On the computer that runs the session, click **Share this machine** and copy the connection string.
+1. On the computer that runs the session, click **Share** at the bottom of the sidebar and copy the connection string.
 2. Open the session, click **Remote** and turn on **This session**. Nobody sees a session before that.
-3. On the other computer, click **Add remote machine**, paste the string, and check your name and role.
+3. On the other computer, click **Connect** at the bottom of the sidebar, paste the string, and check your name and role.
 
 Traffic is encrypted with TLS, and the certificate is pinned on the first connection. A paired machine can also open terminals on the host and reach its files that way, so treat the string like a password.
 

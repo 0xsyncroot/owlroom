@@ -5,14 +5,13 @@ import { isAgentBusy } from "../../utils/agentStatus";
 import { reorderRepositories, reorderWorkspaces } from "../../services/tauri";
 import { Icon, LoadingLabel } from "../ui";
 import { SidebarNav } from "./SidebarNav";
-import { HelpMenu } from "./HelpMenu";
 import { WorkspaceViewMenu } from "./WorkspaceViewMenu";
-import { UsageFooterButton } from "./UsageFooterButton";
+import { SidebarFooter } from "./SidebarFooter";
 import { UpdateBanner } from "../layout/UpdateBanner";
 import { showPacedNow, usePacedStore } from "../../hooks/usePacedStore";
 import { useTabDragReorder } from "../../hooks/useTabDragReorder";
 import { TabDragGhost } from "../shared/TabDragGhost";
-import { tooltipAttributes, tooltipForBoundHotkey } from "../../hotkeys/display";
+import { tooltipForBoundHotkey } from "../../hotkeys/display";
 import { isMacHotkeyPlatform } from "../../hotkeys/platform";
 import type { HotkeyActionId } from "../../hotkeys/actions";
 import {
@@ -40,7 +39,7 @@ import { ProjectHeader } from "./ProjectHeader";
 import { ThisMachine } from "../machines/MachineGroup";
 import { RemoteSections } from "./RemoteSections";
 import { useSidebarKeys } from "./useSidebarKeys";
-import { createProjectSession, shareThisMachine } from "./workspaceActions";
+import { createProjectSession } from "./workspaceActions";
 import { SidebarNodeRows } from "./SidebarNodeRows";
 import { nodeSteadier } from "./steadyNodes";
 import type { WorkspaceRowActions } from "./WorkspaceRow";
@@ -80,7 +79,6 @@ export const Sidebar = memo(function Sidebar() {
   const statusGroupCollapsed = useAppStore((s) => s.statusGroupCollapsed);
   const toggleStatusGroupCollapsed = useAppStore((s) => s.toggleStatusGroupCollapsed);
   const openModal = useAppStore((s) => s.openModal);
-  const openSettings = useAppStore((s) => s.openSettings);
   const scmSummary = usePacedStore((s) => s.scmSummary);
   const factories = useAppStore((s) => s.factories);
   const tasksByFactory = useAppStore((s) => s.tasksByFactory);
@@ -705,43 +703,7 @@ export const Sidebar = memo(function Sidebar() {
 
       <UpdateBanner />
 
-      <div className={styles.footer}>
-        <div className={styles.footerRow}>
-          <button
-            className={`${styles.footerBtn} ${styles.footerBtnLabelled}`}
-            onClick={() => openModal("addRepo")}
-            title={t("add_repository")}
-          >
-            <Icon name="add" size={16} />
-            <span className={styles.footerLabel}>{t("add_repository")}</span>
-          </button>
-          <button
-            className={`${styles.footerBtn} ${styles.footerBtnLabelled}`}
-            onClick={() => openSettings()}
-            {...tooltipAttributes(t("settings"), "global.open-settings", keybindings, isMac)}
-            aria-label={t("settings")}
-          >
-            <Icon name="settings" size={16} />
-            <span className={styles.footerLabel}>{t("settings")}</span>
-          </button>
-        </div>
-        <div className={styles.footerRow}>
-          <button
-            className={styles.footerBtn}
-            onClick={() => openModal("addRemote")}
-            title={t("add_remote")}
-            aria-label={t("add_remote")}
-          >
-            <Icon name="web" size={16} />
-          </button>
-          <ShareButton openModal={openModal} />
-          <UsageFooterButton className={styles.footerBtn} />
-          <HelpMenu
-            buttonClassName={styles.footerBtn}
-            triggerLabel={t("help_menu_trigger")}
-          />
-        </div>
-      </div>
+      <SidebarFooter />
       {workspaceDrag.dragGhost && workspaceDrag.draggingId !== null && (
         <TabDragGhost ghost={workspaceDrag.dragGhost} />
       )}
@@ -749,27 +711,3 @@ export const Sidebar = memo(function Sidebar() {
     </div>
   );
 });
-
-function ShareButton({ openModal }: { openModal: (name: string) => void }) {
-  const { t } = useTranslation("sidebar");
-  const running = useAppStore((s) => s.localServerRunning);
-  const [loading, setLoading] = useState(false);
-
-  const handleClick = async () => {
-    setLoading(true);
-    if (await shareThisMachine()) openModal("share");
-    setLoading(false);
-  };
-
-  return (
-    <button
-      className={`${styles.footerBtn}${running ? ` ${styles.shareBtnActive}` : ""}`}
-      onClick={handleClick}
-      title={running ? t("share_active_title") : t("share_inactive_title")}
-      aria-label={running ? t("share_active_title") : t("share_inactive_title")}
-      disabled={loading}
-    >
-      <Icon name="share" size={16} />
-    </button>
-  );
-}

@@ -187,7 +187,7 @@ export function buildListMenu(t: MenuT, actions: ListMenuActions): ContextMenuIt
         })),
       },
     ],
-    [{ label: t("add_remote"), icon: <Icon name="remote" />, onSelect: actions.connect }],
+    [{ label: t("add_remote"), icon: <Icon name="connect" />, onSelect: actions.connect }],
     sleepIdleOf(t, actions.sleepIdle),
     [{ label: t("settings"), icon: <Icon name="settings" />, onSelect: actions.settings }],
   );
