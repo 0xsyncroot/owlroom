@@ -184,6 +184,8 @@
   "files_rename_failed": "重命名失败：{{error}}",
   "files_menu_new_file": "新建文件",
   "files_menu_open": "打开",
+  "files_menu_open_default": "用默认应用打开",
+  "files_menu_open_browser": "在浏览器中打开",
   "files_menu_open_folder": "打开文件夹",
   "files_menu_reveal": "在文件管理器中显示",
   "files_menu_copy_path": "复制路径",

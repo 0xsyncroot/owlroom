@@ -105,6 +105,7 @@
   "did_denied": "拒绝了",
   "did_turn_stopped": "停止了 Claude 的工作",
   "did_session_stopped": "停止了会话",
+  "did_message_taken_back": "撤回了 Claude 尚未读取的消息",
   "did_rewind": "回到了之前的位置",
   "did_mode": "更改了模式",
   "did_remote_on": "开启了 Remote",

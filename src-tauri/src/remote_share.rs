@@ -338,6 +338,7 @@ mod tests {
             "give_claude_answer",
             "answer_claude_question",
             "set_claude_permission_mode",
+            "take_back_claude_message",
         ] {
             for id in [w.private.as_str(), "no-such-session"] {
                 let params = json!({ "chat_session_id": id, "content": "x", "name": "x" });

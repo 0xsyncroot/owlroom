@@ -100,6 +100,9 @@ export function LiveText({ sessionId }: { sessionId: string }) {
   return <ClaudeText text={useLiveText(sessionId)} growing />;
 }
 
+/** Claude Code's words when nothing more fits into the conversation. */
+const FULL = "Prompt is too long";
+
 function Note({ entry }: { entry: ClaudeNoteEntry }) {
   const { t } = useTranslation("chat");
   if (entry.note === "error") {
@@ -109,6 +112,9 @@ function Note({ entry }: { entry: ClaudeNoteEntry }) {
         <span>
           <strong>{t("claude_chat_error")}</strong>
           {entry.text && <span className={styles.errorText}>{entry.text}</span>}
+          {entry.text.startsWith(FULL) && (
+            <span className={styles.errorText}>{t("claude_chat_full")}</span>
+          )}
         </span>
       </div>
     );
@@ -255,16 +261,71 @@ function SendNow({ onSendNow }: { onSendNow: () => void }) {
   );
 }
 
+/** Take it back while Claude has not read it. `edit`: into the message box. */
+function TakeBack({
+  onTakeBack,
+  mayEdit,
+}: {
+  onTakeBack: (edit: boolean) => Promise<unknown>;
+  mayEdit: boolean;
+}) {
+  const { t } = useTranslation("chat");
+  const [busy, setBusy] = useState(false);
+  const take = (edit: boolean) => {
+    setBusy(true);
+    void onTakeBack(edit).finally(() => setBusy(false));
+  };
+  return (
+    <>
+      {mayEdit && (
+        <button
+          type="button"
+          className={styles.sendNow}
+          disabled={busy}
+          title={t("claude_chat_edit_waiting_title")}
+          onClick={() => take(true)}
+        >
+          {t("claude_chat_edit_waiting")}
+        </button>
+      )}
+      <button
+        type="button"
+        className={styles.sendNow}
+        disabled={busy}
+        title={t("claude_chat_cancel_waiting_title")}
+        onClick={() => take(false)}
+      >
+        {t("claude_chat_cancel_waiting")}
+      </button>
+    </>
+  );
+}
+
+const HELD = {
+  turn: "claude_chat_queued",
+  question: "claude_held_question",
+  typing: "claude_held_typing",
+  starting: "claude_held_starting",
+  busy: "claude_held_busy",
+} as const;
+
 /** A message on its way: Claude has not taken it up yet. */
 export function WaitingMessage({
-  message: { from, text, files, images = 0, names, by, own, sender = null },
+  message: { from, text, files, images = 0, names, by, own, held = "turn", sender = null },
   together = false,
   onSendNow = null,
+  onTakeBack = null,
+  mayEdit = true,
+  onOpenTerminal,
 }: {
   message: OnItsWay;
   /** Others write here too, so this person's own say so. */
   together?: boolean;
   onSendNow?: (() => void) | null;
+  /** Null when this person can't take it back. */
+  onTakeBack?: ((edit: boolean) => Promise<unknown>) | null;
+  mayEdit?: boolean;
+  onOpenTerminal?: () => void;
 }) {
   const { t } = useTranslation("chat");
   const { nameOf } = useChatSurface();
@@ -295,11 +356,19 @@ export function WaitingMessage({
       {files && <SentFiles files={files} />}
       {!files && names && <NamedFiles names={names} />}
       <BubbleText id={`waiting:${text}`} text={text} images={files ? 0 : images} />
-      {onSendNow ? (
-        <SendNow onSendNow={onSendNow} />
-      ) : (
-        <div className={styles.queued}>{t("claude_chat_queued")}</div>
-      )}
+      <div className={styles.waits}>
+        {onSendNow ? (
+          <SendNow onSendNow={onSendNow} />
+        ) : (
+          <span className={styles.queued}>{t(HELD[held] ?? HELD.turn)}</span>
+        )}
+        {(held === "typing" || held === "busy") && onOpenTerminal && (
+          <button type="button" className={styles.sendNow} onClick={onOpenTerminal}>
+            {t("claude_ask_open_terminal")}
+          </button>
+        )}
+        {onTakeBack && <TakeBack onTakeBack={onTakeBack} mayEdit={mayEdit} />}
+      </div>
     </div>
   );
 }

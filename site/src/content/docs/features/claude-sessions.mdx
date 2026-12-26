@@ -52,7 +52,7 @@ Some commands of Claude Code, like `/config`, open a menu that only the terminal
 
 ## Send messages
 
-Type in the message box and press `Enter`. `Shift + Enter` starts a new line. `Shift + ↑` brings back your last messages.
+Type in the message box and press `Enter`. `Shift + Enter` starts a new line. `↑` brings back your last messages, and `↓` goes forward again, as in the terminal. In a text with several lines, use `Shift + ↑`.
 
 What you typed stays in the box when you switch to another session. If a message doesn't reach Claude, it comes back into the box.
 
@@ -62,9 +62,25 @@ When somebody has a half-written text in the terminal of the same session, your 
 
 You can send more messages while Claude works. They wait in Claude Code's own queue and appear at the end of the chat. Claude reads them after the current work.
 
-Everybody who has the chat open sees a message as soon as somebody sends it, with the name of the sender and "Waiting for Claude" under it. When several people send at the same time, the messages go to Claude one after another, in the order in which they came. A message that did not reach Claude disappears again, and its sender is told why.
+Everybody who has the chat open sees a message as soon as somebody sends it, with the name of the sender and "Waiting for Claude" under it. When several people send at the same time, the messages go to Claude one after another, in the order in which they came.
+
+You never have to send a message twice because Claude could not take it right then. It waits on the computer where Claude runs and goes in by itself. Everybody sees why it waits:
+
+| Under the message | What it waits for |
+|---|---|
+| Waiting for Claude | Other messages go first, or Claude is working |
+| Waiting until Claude's question is answered | Somebody has to answer the question, in the chat or in the terminal |
+| Waiting: someone is typing in the terminal | The text in the terminal's box has to be sent or cleared. **Open terminal** shows it |
+| Waiting until Claude has started | Nothing to do |
+| Waiting: Claude is not responding yet | Usually nothing to do. **Open terminal** shows what Claude does |
+
+**Edit** and **Cancel** work there as well. A message comes back into the box only when it can't go in any more: Claude has ended, or the session is no longer shared with you.
+
+When Claude's service fails, Claude Code tries again up to 10 times, which may take minutes. The chat then shows why, and the attempt: "529 Overloaded. Claude is trying again (3/10)". Messages that you send meanwhile wait in the queue. **Stop** ends the attempts.
 
 - **Send now** under your waiting message stops the current work, and Claude reads the message at once. `Ctrl + Enter` (`⌘ + Enter` on macOS) sends what you are typing in the same way.
+- **Edit** takes your waiting message out of the queue and puts it back into the box. `↑` in the empty box does the same with your newest one.
+- **Cancel** takes it out, and Claude never gets it. Other people's messages stay in the queue in their order. On the computer where Claude runs you can edit and cancel everybody's. A message with pasted pictures can't be taken back, and neither can one that Claude has read already.
 - **Stop**: while Claude works and the box is empty, the send button is a stop button. It ends the current work, not the session. `Escape` does the same.
 
 ### Pictures and files
@@ -182,6 +198,21 @@ In a session on another machine you can read the project's instructions. That ma
 - **Stop Claude** in the session's menu ends Claude Code for everybody in the session. The conversation stays. **Restart Claude** continues it.
 - **Sleep** stops everything that runs for a session and keeps its files and conversation. See [Many sessions on small machines](/owlroom/features/many-sessions/#sleep).
 - **Archive** takes the session off the list and keeps its conversation, so you can restore it. The project's folder stays as it is. When the session has its own copy of the files, that goes and its branch stays, unless you turned on [**Delete branch on archive**](/owlroom/features/settings/#delete-branch-on-archive).
+
+## Idle sessions rest
+
+Each Claude Code that runs holds memory, and so does every MCP server that it started. A session that nobody has used for 15 minutes therefore gives them back. It stays in the sidebar as it was, and goes on in the same conversation when you open it, when somebody writes to it, or when another Claude session sends it a message.
+
+Claude Code must not lose anything by this. So a session keeps running when:
+
+- somebody has it open, a text stands half-written in its box, or it is tagged or waited for,
+- Claude works or asks something, or a session that it opened still runs,
+- it has a background task, a scheduled job, a monitor, or a program that one of its commands started, such as a development server,
+- it used a worktree, a helper with a name, or an MCP server that may remember something. Servers that only look things up, such as those of GitHub, Jira, Notion or Context7, don't count,
+- the model, the permission mode or the folder was changed in it, or `/clear` or another command was used whose effect only lasts as long as Claude runs,
+- another session wrote to it that Owlroom doesn't run, or it is controlled through Claude Code's Remote Control.
+
+Claude sessions outside of Owlroom can't write to a session while it rests. To change the time, or to turn this off, open **Settings → Claude → Let idle sessions rest**.
 
 ## The session names itself
 

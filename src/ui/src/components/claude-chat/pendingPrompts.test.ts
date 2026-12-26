@@ -50,15 +50,23 @@ describe("onTheWay", () => {
   it("shows a message once that waits in Claude's queue as well", () => {
     const queued = [{ text: "Fix  it", from: null }, { text: "Fix it", from: "Lead" }];
     expect(onTheWay([sent("Fix it"), sent("Then test")], queued)).toEqual([
-      { ...queued[0], inQueue: true, own: true },
-      { ...queued[1], inQueue: true },
+      { ...queued[0], inQueue: true, own: true, asQueued: "Fix  it", pendingId: "Fix it" },
+      { ...queued[1], inQueue: true, asQueued: "Fix it" },
       { text: "Then test", from: null, inQueue: false, own: true },
     ]);
   });
   it("keeps the files and the words of what Claude has in its queue", () => {
     const queued = [{ text: "/tmp/a.png Look at this", from: null }];
     expect(onTheWay([{ ...sent("Look at this"), files: [file] }], queued)).toEqual([
-      { text: "Look at this", from: null, files: [file], inQueue: true, own: true },
+      {
+        text: "Look at this",
+        from: null,
+        files: [file],
+        inQueue: true,
+        own: true,
+        asQueued: queued[0].text,
+        pendingId: "Look at this",
+      },
     ]);
   });
   it("shows two equal messages twice", () => {
@@ -85,7 +93,13 @@ describe("onTheWay", () => {
     const long = "word ".repeat(300);
     const [shown, ...more] = onTheWay([sent(long)], [], [from("me", `${long.slice(0, 1000)}…`)], "me");
     expect(more).toEqual([]);
-    expect(shown).toEqual({ text: long, from: null, inQueue: false, own: true });
+    expect(shown).toEqual({ text: long, from: null, inQueue: false, own: true, pendingId: long });
+  });
+  it("knows why the machine keeps a message, and how the machine calls it", () => {
+    const long = "word ".repeat(300);
+    const cut = `${long.slice(0, 1000)}…`;
+    const [shown] = onTheWay([sent(long)], [], [{ ...from("me", cut), held: "typing" }], "me");
+    expect(shown).toMatchObject({ text: long, own: true, held: "typing", asQueued: cut });
   });
   it("knows this person's own, also from the terminal", () => {
     const queued = [{ text: "typed", from: null, by: "me", sender: from("me", "").sender }];

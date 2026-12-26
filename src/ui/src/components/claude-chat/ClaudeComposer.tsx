@@ -81,8 +81,11 @@ interface ClaudeComposerProps {
   onSend: SendToClaude;
   onFailed: (error: unknown) => void;
   onStop: () => void;
-  /** The own messages of this conversation, for Shift+Up. */
+  /** The own messages of this conversation, for the Up key. */
   sent: string[];
+  /** Take the newest message that waits back into the box. False when none
+   *  does. */
+  onEditWaiting?: () => boolean;
   /** What goes with the next message. */
   files: ClaudeFiles;
   /** Who can be tagged. */
@@ -116,6 +119,7 @@ export function ClaudeComposer({
   onFailed,
   onStop,
   sent,
+  onEditWaiting,
   files,
   team,
   ref,
@@ -225,8 +229,8 @@ export function ClaudeComposer({
     });
   }, []);
 
-  // Older own messages, with Shift+Up and Shift+Down.
-  const recalled = useRef<{ index: number; draft: string } | null>(null);
+  // Older own messages, with Up and Down as in Claude's terminal.
+  const recalled = useRef<{ index: number; draft: string; shown: string } | null>(null);
   const recall = (step: -1 | 1): boolean => {
     const now = recalled.current;
     const index = (now?.index ?? sent.length) + step;
@@ -236,9 +240,23 @@ export function ClaudeComposer({
       write(now?.draft ?? "");
       return true;
     }
-    recalled.current = { index, draft: now?.draft ?? text };
-    write(forPeople(sent[index], team.map(({ name }) => name)));
+    const shown = forPeople(sent[index], team.map(({ name }) => name));
+    recalled.current = { index, draft: now?.draft ?? text, shown };
+    write(shown);
     return true;
+  };
+  // Inside a longer text the keys move the caret.
+  const goThroughSent = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    const step = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    if (!step || answering || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.shiftKey) return recall(step);
+    const { selectionStart: from, selectionEnd: to } = e.currentTarget;
+    if (from !== to) return false;
+    if (recalled.current?.shown === text) return to === text.length && recall(step);
+    if (step > 0) return false;
+    recalled.current = null;
+    if (empty && onEditWaiting?.()) return true;
+    return (from === 0 || !tall) && recall(step);
   };
 
   // Enter that was meant for a message must not answer a new question.
@@ -338,9 +356,7 @@ export function ClaudeComposer({
       files.remove(files.list[files.list.length - 1].id);
       return;
     }
-    if (e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-      if (recall(e.key === "ArrowUp" ? -1 : 1)) e.preventDefault();
-    }
+    if (goThroughSent(e)) e.preventDefault();
   };
 
   // Ctrl+U, Cmd+U on a Mac, wherever the focus is in this session's view.

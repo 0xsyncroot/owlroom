@@ -18,6 +18,8 @@ export interface PendingClaudePrompt {
   /** The last entry of the conversation when it was sent. */
   after: string | null;
   files?: StoredAttachment[];
+  /** Until the session has it. */
+  sending?: boolean;
 }
 
 /** Where a person is in a session. They find it like that when they come back. */

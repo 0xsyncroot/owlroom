@@ -447,7 +447,9 @@ impl Database {
 
     const CHAT_SESSION_COLS: &str = "id, workspace_id, session_id, name, name_edited, \
          turn_count, sort_order, status, created_at, archived_at, cli_invocation, \
-         parent_session_id, is_lead, claude_name";
+         parent_session_id, is_lead, claude_name, \
+         EXISTS(SELECT 1 FROM conversation_checkpoints WHERE chat_session_id = chat_sessions.id) \
+         OR EXISTS(SELECT 1 FROM subagent_runs WHERE subagent_runs.session_id = chat_sessions.id)";
 
     fn parse_chat_session_row(row: &rusqlite::Row) -> rusqlite::Result<ChatSession> {
         let status_str: String = row.get(7)?;
@@ -469,6 +471,7 @@ impl Database {
             parent_session_id: row.get(11)?,
             is_lead: row.get(12)?,
             claude_name: row.get(13)?,
+            has_turns: row.get(14)?,
             agent_status: AgentStatus::Idle,
             needs_attention: false,
             attention_kind: None,

@@ -69,7 +69,9 @@ A session that somebody starts from another machine is open to others from the b
 
 Everybody has their own view: one person can use the chat while another uses the terminal. A terminal has one size, so people who use the terminal view at the same time all get the size of the smallest window.
 
-When several people send at the same moment, the messages go in one after the other. A message waits up to 15 seconds for its turn. After that it comes back into the box with "Not sent: other messages go in first", and you can send it again. A message that waits for Claude shows who sent it, also when it was typed in the terminal. Your own says **You** when others are there too.
+When several people send at the same moment, the messages go in one after the other. They wait on the computer where Claude runs, up to 20 for a session, and everybody sees [why](/owlroom/features/claude-sessions/#while-claude-works). A message that waits for Claude shows who sent it, also when it was typed in the terminal. Your own says **You** when others are there too.
+
+When the connection breaks while your message waits, Owlroom connects again and sends it again, unless it has arrived. Keep the app open until then. After two minutes without a connection the text comes back into the box.
 
 Text that somebody has typed in the terminal and not sent doesn't stop it: Claude Code puts it aside and brings it back.
 
@@ -78,6 +80,7 @@ Text that somebody has typed in the terminal and not sent doesn't stop it: Claud
 Everybody who sees a session can look at the files it works on. Open **Files** in the right column, choose a file, and it opens beside the chat. Markdown and web pages are shown as they look; the code button shows the source.
 
 - The files stay on the host's computer. You only read them: what you open is kept in memory, and is gone when you close Owlroom. **Save a copy** puts one on your drive.
+- **Open in browser**, above an open file and in the menu of a file, shows it in your own browser. A web page finds its styles, scripts and pictures there, and nothing is written to your drive. The address works on your computer only, while Owlroom runs and the session is shared with you.
 - An open file follows the changes that Claude makes, a few seconds later.
 - Text files up to 2 MB and pictures up to 8 MB can be opened.
 - Turning Remote off for the last session of a project ends this too.

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::super::attachments::{Prompt, as_typed};
-use super::super::history::{clean_prompt, clean_text};
+use super::super::history::{clean_prompt, clean_text, without_paste_marks};
 use super::super::{Moment, Viewer};
 use super::state::{Chat, Chats, lock};
 use super::{Body, ChatEntry, Coming, Queued, Sender, files, who};
@@ -27,17 +27,61 @@ pub(super) struct AllComing {
     /// What Claude said it got, and from whom, the newest first. It says so
     /// also of what then waits in its queue.
     heard: VecDeque<Heard>,
+    /// The messages of people in Claude's queue, as they were told last.
+    queue: Vec<Queued>,
+    /// What the app sent, the newest first: Claude's queue has no pictures.
+    sent: VecDeque<Sent>,
 }
 
 struct Heard {
     text: String,
-    by: String,
+    by: Viewer,
     sender: Option<Sender>,
+}
+
+/// A message as it was sent.
+#[derive(Debug, Clone)]
+pub(in super::super) struct Sent {
+    kept: String,
+    pub prompt: Prompt,
+    pub sender: Viewer,
+}
+
+/// Why a message does not go to Claude yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Held {
+    /// Others go first.
+    Turn,
+    /// Claude asks something.
+    Question,
+    /// Somebody types in the terminal.
+    Typing,
+    Starting,
+    /// Claude does not react.
+    Busy,
+}
+
+/// Whether a message may go to Claude now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in super::super) enum Go {
+    Now,
+    /// Claude has got it already.
+    IsIn,
+    /// Somebody took it back.
+    IsOut,
 }
 
 struct One {
     key: u64,
     at_ms: i64,
+    prompt: Prompt,
+    /// It went to Claude at least once, and may be anywhere.
+    tried: bool,
+    /// It goes there just now.
+    goes: bool,
+    /// Somebody took it back.
+    is_out: bool,
     /// The text as the history and Claude's queue have it.
     kept: String,
     shown: Coming,
@@ -50,20 +94,37 @@ struct One {
 impl AllComing {
     fn add(&mut self, prompt: &Prompt, sender: &Viewer) -> Option<u64> {
         self.forget_old();
-        if self.list.len() >= MOST {
+        if !self.has_room() {
             return None;
         }
         self.last_key += 1;
         let marks = "[Image #1] ".repeat(prompt.pictures.len());
+        let kept = clean_prompt(&(marks + &prompt.text));
+        self.sent.truncate(MOST - 1);
+        self.sent.push_front(Sent {
+            kept: kept.clone(),
+            prompt: prompt.clone(),
+            sender: sender.clone(),
+        });
         self.list.push(One {
             key: self.last_key,
             at_ms: Moment::now().ms as i64,
-            kept: clean_prompt(&(marks + &prompt.text)),
+            kept,
+            prompt: prompt.clone(),
+            tried: false,
+            goes: false,
+            is_out: false,
             shown: Coming::of(prompt, sender),
             taken: None,
             is_queued: false,
         });
         Some(self.last_key)
+    }
+
+    /// What Claude has in its own queue takes none.
+    fn has_room(&self) -> bool {
+        let waits = |one: &&One| !one.is_queued && one.taken.is_none();
+        self.list.iter().filter(waits).count() < MOST
     }
 
     fn forget_old(&mut self) {
@@ -79,7 +140,8 @@ impl AllComing {
                 continue;
             };
             let text = files::as_kept(text, files);
-            let is_it = |one: &One| one.at_ms <= entry.at_ms && who::is_same(&text, &one.kept);
+            let is_it =
+                |one: &One| one.tried && one.at_ms <= entry.at_ms && who::is_same(&text, &one.kept);
             if let Some(at) = self.list.iter().position(is_it) {
                 self.list.remove(at);
             }
@@ -94,7 +156,9 @@ impl AllComing {
             .map(|one| std::mem::take(&mut one.is_queued))
             .collect();
         for waits in queued.iter_mut().filter(|one| one.from.is_none()) {
-            let is_it = |one: &&mut One| !one.is_queued && who::is_same(&waits.text, &one.kept);
+            let is_it = |one: &&mut One| {
+                one.tried && !one.is_queued && who::is_same(&waits.text, &one.kept)
+            };
             if let Some(one) = self.list.iter_mut().find(is_it) {
                 one.is_queued = true;
                 waits.by = Some(one.shown.by.clone());
@@ -107,17 +171,20 @@ impl AllComing {
                 && let Some(one) =
                     (self.heard.iter()).find(|one| who::is_same(&waits.text, &one.text))
             {
-                waits.by = Some(one.by.clone());
+                waits.by = Some(one.by.id.clone());
                 waits.sender = one.sender.clone();
             }
         }
+        self.queue.clear();
+        let of_people = queued.iter().filter(|one| one.from.is_none());
+        self.queue.extend(of_people.cloned());
         // Claude took it out of its queue.
         let mut was_queued = was_queued.into_iter();
         self.list.retain(|one| {
             let was_queued = was_queued.next().unwrap_or_default();
             one.is_queued || !was_queued
         });
-        let coming = self.list.iter().filter(|one| !one.is_queued);
+        let coming = (self.list.iter()).filter(|one| !one.is_queued && !one.is_out);
         coming.map(|one| one.shown.clone()).collect()
     }
 }
@@ -136,6 +203,7 @@ impl Coming {
             images: prompt.pictures.len() as u32,
             files: typed.files.into_iter().map(clean_text).collect(),
             sender: shown_sender(sender),
+            held: None,
         }
     }
 }
@@ -162,7 +230,10 @@ fn is_command(text: &str) -> bool {
 }
 
 /// As long as this is there, everybody sees the message on its way.
-pub(in super::super) struct Announced(Option<(Arc<Chat>, u64)>);
+pub(in super::super) struct Announced {
+    chat: Arc<Chat>,
+    key: Option<u64>,
+}
 
 impl Chats {
     pub(in super::super) fn announce(
@@ -171,14 +242,57 @@ impl Chats {
         prompt: &Prompt,
         sender: &Viewer,
     ) -> Announced {
+        let mut announced = Announced {
+            chat: self.of(id),
+            key: None,
+        };
         // Sessions send without anybody who waits for it.
-        if sender.is_session() || is_command(&prompt.text) {
-            return Announced(None);
+        if !sender.is_session() && !is_command(&prompt.text) {
+            announced.shown(prompt, sender);
         }
+        announced
+    }
+
+    /// Those who send to a session stand here one after the other.
+    pub(in super::super) fn line(&self, id: &str) -> Line {
+        Line(self.of(id))
+    }
+
+    /// Whether another message can wait where everybody sees it.
+    pub(in super::super) fn has_room(&self, id: &str) -> bool {
         let chat = self.of(id);
-        let key = lock(&chat.state).coming.add(prompt, sender);
+        lock(&chat.state).coming.has_room()
+    }
+
+    /// Take the last message back that says `text` and has not gone to Claude.
+    /// `may`: whether the viewer who sent it is one whose messages may go.
+    pub(in super::super) fn take_out_of_line(
+        &self,
+        id: &str,
+        text: &str,
+        may: impl Fn(&str) -> bool,
+    ) -> Result<Option<Prompt>, ()> {
+        let chat = self.of(id);
+        let list = &mut lock(&chat.state).coming.list;
+        let is_it = |one: &&mut One| {
+            let waits = !one.goes && !one.is_out && !one.is_queued && one.taken.is_none();
+            waits && one.shown.held.is_some() && one.shown.text == text
+        };
+        let mut all: Vec<_> = list.iter_mut().rev().filter(is_it).collect();
+        let Some(at) = all.iter().position(|one| may(&one.shown.by)) else {
+            return if all.is_empty() { Ok(None) } else { Err(()) };
+        };
+        all[at].is_out = true;
         chat.wake.notify_one();
-        Announced(key.map(|key| (chat, key)))
+        Ok(Some(all[at].prompt.clone()))
+    }
+}
+
+pub(in super::super) struct Line(Arc<Chat>);
+
+impl Line {
+    pub(in super::super) async fn lock(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.0.line.lock().await
     }
 }
 
@@ -190,30 +304,157 @@ impl Chats {
         heard.truncate(MOST - 1);
         heard.push_front(Heard {
             text: text.to_string(),
-            by: sender.id.clone(),
+            by: sender.clone(),
             sender: shown_sender(sender),
         });
         chat.wake.notify_one();
     }
+
+    /// What is on its way or waits, as everybody sees it.
+    #[cfg(test)]
+    pub(in super::super) fn coming(&self, id: &str) -> Vec<Coming> {
+        let chat = self.of(id);
+        let list = &lock(&chat.state).coming.list;
+        let shown = list.iter().filter(|one| !one.is_queued && !one.is_out);
+        shown.map(|one| one.shown.clone()).collect()
+    }
+
+    /// The messages of people that wait in Claude's queue, the oldest first.
+    pub(in super::super) fn queue(&self, id: &str) -> Vec<Queued> {
+        lock(&self.of(id).state).coming.queue.clone()
+    }
+
+    /// How a message that Claude's queue has as `raw` was sent. One that was
+    /// typed in the terminal has no pictures that the app knows of.
+    pub(in super::super) fn sent_as(&self, id: &str, raw: &str) -> Option<Sent> {
+        let chat = self.of(id);
+        let coming = &lock(&chat.state).coming;
+        let kept = clean_prompt(raw);
+        let sent = (coming.sent.iter()).find(|one| is_same_message(&kept, &one.kept));
+        sent.cloned().or_else(|| {
+            let heard = coming
+                .heard
+                .iter()
+                .find(|one| who::is_same(&kept, &one.text));
+            heard.map(|one| Sent {
+                prompt: without_paste_marks(raw).trim().into(),
+                kept,
+                sender: one.by.clone(),
+            })
+        })
+    }
+}
+
+const PICTURE: &str = "[Image #";
+
+/// Whether something of it can't be told from its text.
+pub(in super::super) fn has_pictures(text: &str) -> bool {
+    text.contains(PICTURE)
+}
+
+impl Sent {
+    pub(in super::super) fn new(raw: &str, prompt: Prompt, sender: Viewer) -> Self {
+        Self {
+            kept: clean_prompt(raw),
+            prompt,
+            sender,
+        }
+    }
+}
+
+/// Claude counts the pictures of the whole session.
+fn is_same_message(kept: &str, sent: &str) -> bool {
+    let without_numbers = |text: &str| {
+        let mut parts = text.split(PICTURE);
+        let mut all = parts.next().unwrap_or_default().to_string();
+        for part in parts {
+            all += PICTURE;
+            all += part.trim_start_matches(|c: char| c.is_ascii_digit());
+        }
+        all
+    };
+    who::is_same(&without_numbers(kept), &without_numbers(sent))
 }
 
 impl Announced {
+    /// Everybody sees it from now on.
+    pub(in super::super) fn shown(&mut self, prompt: &Prompt, sender: &Viewer) {
+        if self.key.is_none() {
+            self.key = lock(&self.chat.state).coming.add(prompt, sender);
+            self.chat.wake.notify_one();
+        }
+    }
+
+    fn with<T>(&self, change: impl FnOnce(&mut One) -> T) -> Option<T> {
+        let mut state = lock(&self.chat.state);
+        let mut list = state.coming.list.iter_mut();
+        list.find(|one| Some(one.key) == self.key).map(change)
+    }
+
+    /// It has to wait.
+    pub(in super::super) fn held(&self, why: Held) {
+        let is_new = self.with(|one| {
+            one.goes = false;
+            one.shown.held.replace(why) != Some(why)
+        });
+        if is_new == Some(true) {
+            self.chat.wake.notify_one();
+        }
+    }
+
+    /// It takes longer than usual, and has not gone to Claude yet.
+    pub(in super::super) fn waits(&self) {
+        if self.with(|one| one.goes) == Some(false) {
+            self.held(Held::Turn);
+        }
+    }
+
+    /// Claude's queue or the conversation has it.
+    pub(in super::super) fn is_in(&self) -> bool {
+        let is_there = self.with(|one| one.is_queued || one.taken.is_some());
+        is_there.unwrap_or(self.key.is_some())
+    }
+
+    /// It goes to Claude now, unless that would be wrong.
+    pub(in super::super) fn goes(&self) -> Go {
+        let go = self.with(|one| {
+            if one.is_out {
+                return Go::IsOut;
+            }
+            if one.is_queued || one.taken.is_some() {
+                return Go::IsIn;
+            }
+            (one.tried, one.goes, one.shown.held) = (true, true, None);
+            Go::Now
+        });
+        // The conversation has it when it isn't on the list any more.
+        go.unwrap_or(match self.key {
+            Some(_) => Go::IsIn,
+            None => Go::Now,
+        })
+    }
+
     /// Claude has it. It stays until the conversation shows it.
     pub(in super::super) fn taken(mut self) {
-        if let Some((chat, key)) = self.0.take() {
-            let mut state = lock(&chat.state);
-            if let Some(one) = state.coming.list.iter_mut().find(|one| one.key == key) {
-                one.taken = Some(Instant::now());
-            }
+        let is_over = self.with(|one| {
+            one.taken = Some(Instant::now());
+            (one.goes, one.shown.held) = (false, None);
+            is_command(&one.prompt.text)
+        });
+        if is_over != Some(true) {
+            self.key = None;
         }
     }
 }
 
 impl Drop for Announced {
     fn drop(&mut self) {
-        if let Some((chat, key)) = self.0.take() {
-            lock(&chat.state).coming.list.retain(|one| one.key != key);
-            chat.wake.notify_one();
+        if let Some(key) = self.key.take() {
+            lock(&self.chat.state)
+                .coming
+                .list
+                .retain(|one| one.key != key);
+            self.chat.wake.notify_one();
         }
     }
 }
@@ -225,6 +466,7 @@ mod tests {
     fn sent(all: &mut AllComing, text: &str, name: &str) {
         let prompt = Prompt::from(text);
         all.add(&prompt, &Viewer::new(name, name, "BA")).unwrap();
+        all.list.last_mut().unwrap().tried = true;
     }
 
     fn texts(coming: &[Coming]) -> Vec<(&str, &str)> {

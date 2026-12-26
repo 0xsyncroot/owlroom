@@ -13,7 +13,7 @@ use tokio::sync::Notify;
 use super::chat::{Background, Steps};
 use super::manager::{ClaudeSessions, lock};
 use super::overview::{OVERVIEW_EVENT, Overview, TaskStatus};
-use super::{ClaudeHost, Moment};
+use super::{ClaudeHost, Moment, retry};
 
 const PAUSE: Duration = Duration::from_secs(1);
 /// A hook may come a moment before the line that belongs to it.
@@ -172,7 +172,11 @@ impl ClaudeSessions {
                 let mut steps = lock(&one.steps);
                 let step = sessions.chats.step(&*host, &id, pty_id, &mut steps);
                 drop(steps);
-                if sessions.hub.set_step(&id, pty_id, step) {
+                let screen = sessions.hub.screen(&id).unwrap_or_default();
+                if sessions
+                    .hub
+                    .set_step(&id, pty_id, step, retry::shown_in(&screen))
+                {
                     sessions.touched(&id);
                 }
             }

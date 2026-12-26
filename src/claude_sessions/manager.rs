@@ -21,6 +21,7 @@ use super::looks::Looks;
 use super::pty::{self, Pty};
 use super::question::HOST_DECIDES;
 use super::reader::spawn_paced_reader;
+use super::rest::{Before, Signs};
 use super::tagging::By;
 use super::team::Team;
 use super::usage::Bookkeeper;
@@ -49,6 +50,10 @@ pub(super) struct Running {
     /// Held for one key press or one whole prompt, so they never mix.
     pub input: tokio::sync::Mutex<()>,
     pub left_behind: Mutex<LeftBehind>,
+    /// Messages that go back into Claude's queue. It tells of them again.
+    pub again: Mutex<Vec<String>>,
+    /// Whether it may rest.
+    pub signs: Signs,
     /// Where it runs.
     pub folder: String,
     workspace_id: String,
@@ -61,6 +66,15 @@ impl Running {
     async fn gone(&self) {
         // An error means that `self` is gone, which it is not.
         let _ = self.ended.subscribe().wait_for(|ended| *ended).await;
+    }
+
+    /// Returns once it is gone, or doesn't go.
+    pub async fn end(self: &Arc<Self>) {
+        self.kill().await;
+        let gone = tokio::time::timeout(STOP_WAIT, self.gone());
+        if gone.await.is_err() {
+            tracing::warn!(target: "owlroom::pty", "Claude did not end in time");
+        }
     }
 
     async fn kill(self: &Arc<Self>) {
@@ -87,6 +101,8 @@ struct Processes {
 /// All Claude sessions of this machine.
 pub struct ClaudeSessions {
     pub(super) hub: Hub,
+    /// How others reached sessions before those rested.
+    pub(super) before: Mutex<Before>,
     pub(super) chats: Chats,
     pub(super) activity: Recorder,
     pub(super) usage: Bookkeeper,
@@ -119,6 +135,7 @@ impl ClaudeSessions {
         let team = Arc::new(Team::default());
         Arc::new_cyclic(|me| Self {
             hub: Hub::new(default_shared),
+            before: Mutex::default(),
             chats: Chats::default(),
             activity: Recorder::new(team.clone()),
             usage: Bookkeeper::default(),
@@ -346,6 +363,7 @@ impl ClaudeSessions {
         if !is_only_answers(data) && !self.may_decide(id, is_local) {
             return Err(HOST_DECIDES.to_string());
         }
+        running.signs.typed(data);
         let changed = self.hub.input(id, viewer_id, data, Moment::now())?;
         running.pty.write(data).await?;
         if changed {
@@ -369,7 +387,7 @@ impl ClaudeSessions {
 
     /// `by` ends a session for everyone.
     pub async fn stop_by(&self, id: &str, by: Viewer) {
-        if self.running(id).is_some() {
+        if self.get(id).is_some() {
             self.did(id, "session_stopped", "", Some(&by));
         }
         self.stop_for(id, Some(by)).await;
@@ -388,7 +406,7 @@ impl ClaudeSessions {
         self.stop_where(
             None,
             |_, starting| starting.stopped_workspaces.push(workspace_id.to_string()),
-            |_, running| running.workspace_id == workspace_id,
+            |_, of| of == workspace_id,
         )
         .await;
     }
@@ -404,7 +422,7 @@ impl ClaudeSessions {
         &self,
         by: Option<Viewer>,
         mark: impl Fn(&str, &mut Starting),
-        matches: impl Fn(&str, &Running) -> bool,
+        matches: impl Fn(&str, &str) -> bool,
     ) {
         let found: Vec<Arc<Running>> = {
             let mut processes = lock(&self.processes);
@@ -412,7 +430,7 @@ impl ClaudeSessions {
                 mark(id, starting);
             }
             let live = processes.live.iter();
-            live.filter(|(id, running)| matches(id, running))
+            live.filter(|(id, running)| matches(id, &running.workspace_id))
                 .map(|(id, running)| {
                     self.hub.stopping(id, running.pty_id, by.clone());
                     running.clone()
@@ -421,17 +439,21 @@ impl ClaudeSessions {
         };
         let mut stops = tokio::task::JoinSet::new();
         for running in found {
-            stops.spawn(async move {
-                running.kill().await;
-                if tokio::time::timeout(STOP_WAIT, running.gone())
-                    .await
-                    .is_err()
-                {
-                    tracing::warn!(target: "owlroom::pty", "Claude did not end in time");
-                }
-            });
+            stops.spawn(async move { running.end().await });
         }
         while stops.join_next().await.is_some() {}
+        // One may have gone to rest meanwhile.
+        let is_it = |live: &LiveSession| matches(&live.chat_session_id, &live.workspace_id);
+        for ended in self.hub.end_rest(by.as_ref(), is_it, Moment::now()) {
+            let _order = lock(&self.emitting);
+            if let Some(host) = self.host() {
+                host.changed(&ended);
+            }
+        }
+    }
+
+    pub(super) fn has_processes(&self) -> bool {
+        !lock(&self.processes).live.is_empty()
     }
 
     pub fn get(&self, id: &str) -> Option<LiveSession> {
@@ -453,6 +475,7 @@ impl ClaudeSessions {
             running
                 .pty
                 .resize(|| self.hub.get(id).map(|s| (s.cols, s.rows)));
+            running.signs.used(Moment::now());
             self.looks.touched(id);
         }
         self.wake.notify_one();
@@ -471,6 +494,30 @@ impl ClaudeSessions {
         } else {
             self.wake.notify_one();
         }
+    }
+
+    /// What a hook of the process `pty_id` said, whichever way it came.
+    /// Returns the transcript if this is a new one.
+    pub(super) fn noted(
+        &self,
+        id: &str,
+        pty_id: u64,
+        event: &HookEvent,
+        now: Moment,
+    ) -> Option<chat::Transcript> {
+        let running = self.running(id).filter(|running| running.pty_id == pty_id);
+        if let (Some(running), Some(claude_id)) = (running, &event.claude_session_id) {
+            running.signs.talks_in(claude_id);
+        }
+        let waits = self.heard(id, pty_id, event, now);
+        if self.hub.hook(id, pty_id, event, now) || waits {
+            self.touched(id);
+        }
+        let decided = self.hub.decisions(id, |known| known.hook(event, now));
+        self.decided(id, decided.unwrap_or_default());
+        let transcript = self.chats.hook(id, pty_id, event);
+        self.usage_heard(id, pty_id, event);
+        transcript
     }
 
     /// The process of `id` is gone.
@@ -496,8 +543,10 @@ impl ClaudeSessions {
             let _order = lock(&self.emitting);
             self.present(id, &[]);
             if let Some(host) = self.host() {
-                host.changed(&ended.session);
-                // Someone may have started it again already.
+                if !ended.session.resting {
+                    host.changed(&ended.session);
+                }
+                // It rests, or someone may have started it again already.
                 if let Some(session) = self.hub.get(id) {
                     host.changed(&session);
                 }
@@ -518,6 +567,7 @@ impl ClaudeSessions {
         }
         let sessions = Arc::downgrade(self);
         let wake = self.wake.clone();
+        self.watch_idle();
         tokio::spawn(async move {
             loop {
                 let Some(pause) = sessions.upgrade().map(|s| s.hub.next_tick()) else {
@@ -664,6 +714,8 @@ impl StartTicket {
                 turn: tokio::sync::Mutex::new(()),
                 input: tokio::sync::Mutex::new(()),
                 left_behind: Mutex::default(),
+                again: Mutex::default(),
+                signs: Signs::of(&begin.command, now),
                 folder: crate::path::strip_verbatim_prefix(&cwd).to_string(),
                 workspace_id: begin.workspace_id,
                 ended: watch::Sender::new(false),
@@ -735,20 +787,16 @@ impl Sink for HookNotes {
                 return BridgeResponse::err("no session");
             };
             let (hub, now) = (&sessions.hub, Moment::now());
-            let waits = sessions.heard(&self.id, self.pty_id, &event, now);
-            if hub.hook(&self.id, self.pty_id, &event, now) || waits {
-                sessions.touched(&self.id);
-            }
-            let decided = hub.decisions(&self.id, |known| known.hook(&event, now));
-            sessions.decided(&self.id, decided.unwrap_or_default());
-            let transcript = sessions.chats.hook(&self.id, self.pty_id, &event);
-            sessions.usage_heard(&self.id, self.pty_id, &event);
+            let transcript = sessions.noted(&self.id, self.pty_id, &event, now);
             if let Some(prompt) = event.prompt.filter(|_| !event.subagent) {
                 let prompt = history::clean_prompt(&prompt);
                 if history::is_from_a_person(&prompt) {
                     let mut prompt = hub.prompt(&self.id, self.pty_id, prompt, now);
                     if let Some(sender) = &prompt.sender {
                         sessions.chats.came_from(&self.id, &prompt.text, sender);
+                    }
+                    if sessions.is_told_again(&self.id, self.pty_id, &prompt.text) {
+                        return BridgeResponse::ok("noted");
                     }
                     prompt.prompt_id = event.prompt_id;
                     prompt.text = sessions.tags_for_people(prompt.text);
@@ -766,6 +814,13 @@ impl Sink for HookNotes {
             {
                 let naming = chat::use_title(self.sessions.clone(), self.id.clone(), path);
                 tokio::spawn(naming);
+            }
+            if event.event == "Interrupt"
+                && !event.subagent
+                && let Some(running) = sessions.running(&self.id)
+                && running.pty_id == self.pty_id
+            {
+                lock(&running.left_behind).stopped();
             }
             if !event.subagent
                 && matches!(event.event.as_str(), "Stop" | "StopFailure" | "Interrupt")

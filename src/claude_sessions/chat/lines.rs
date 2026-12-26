@@ -32,6 +32,14 @@ impl Line {
             Self::Text(offset, _) | Self::Huge(offset, _) => *offset,
         }
     }
+
+    /// Behind its line break.
+    pub(super) fn end(&self) -> u64 {
+        match self {
+            Self::Text(offset, bytes) => offset + bytes.len() as u64 + 1,
+            Self::Huge(offset, length) => offset + length + 1,
+        }
+    }
 }
 
 /// Only the links of a line.
@@ -59,6 +67,25 @@ pub(super) fn read_at(mut file: &File, offset: u64, length: usize) -> io::Result
     let mut bytes = vec![0; length];
     file.read_exact(&mut bytes)?;
     Ok(bytes)
+}
+
+/// Whether the line called `uuid` is in the last `reach` bytes before `end`.
+/// Looks at bytes only, which is far quicker than reading the lines.
+pub(super) fn is_written(file: &File, end: u64, reach: u64, uuid: &str) -> io::Result<bool> {
+    let wanted = format!("\"uuid\":\"{uuid}\"");
+    let finder = memchr::memmem::Finder::new(&wanted);
+    let stop = end.saturating_sub(reach);
+    let mut at = end;
+    while at > stop {
+        let more = CHUNK.min(at - stop);
+        at -= more;
+        // Also what a boundary between two of these would cut in half.
+        let length = (more + wanted.len() as u64).min(end - at);
+        if finder.find(&read_at(file, at, length as usize)?).is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn first_break(bytes: &[u8]) -> Option<usize> {

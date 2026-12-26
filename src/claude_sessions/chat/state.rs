@@ -15,7 +15,7 @@ use serde_json::Value;
 use tokio::sync::Notify;
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
-use super::super::hook::HookEvent;
+use super::super::hook::{self, HookEvent};
 use super::super::launch;
 use super::super::lead;
 use super::super::manager::ClaudeSessions;
@@ -56,6 +56,8 @@ pub(super) struct Chat {
     pub view: Mutex<Option<View>>,
     pub state: Mutex<State>,
     pub wake: Notify,
+    /// Whoever sends to the session holds it, one after the other.
+    pub line: tokio::sync::Mutex<()>,
 }
 
 #[derive(Default)]
@@ -99,6 +101,11 @@ impl Chat {
         let config_dir = run(&lock(&self.state));
         let saved = place::saved(host, &self.id, config_dir)?;
         Ok(saved.map(Shown::from))
+    }
+
+    /// When the process began that runs now.
+    pub(super) fn runs_since_ms(&self) -> Option<i64> {
+        lock(&self.state).run.as_ref().map(|run| run.since_ms)
     }
 
     /// No tool that began before can still run. Without a process here, the
@@ -317,6 +324,7 @@ impl Chats {
                 view: Mutex::default(),
                 state: Mutex::default(),
                 wake: Notify::new(),
+                line: Default::default(),
             })
         };
         chats.entry(id.to_string()).or_insert_with(new).clone()
@@ -489,7 +497,7 @@ impl Chats {
         state.subs.iter().any(|sub| sub.viewer_id == viewer_id)
     }
 
-    #[cfg(test)]
+    /// Somebody has its chat open.
     pub(in super::super) fn is_watched(&self, id: &str) -> bool {
         self.get(id).is_some_and(|chat| lock(&chat.view).is_some())
     }
@@ -592,6 +600,35 @@ impl Receiver for Hooks {
         let Some(chat) = self.chat.upgrade() else {
             return Reply::Now;
         };
+        if let Some("PostToolUse" | "PostToolUseFailure") = note["hook_event_name"].as_str() {
+            let has_a_process = note["tool_name"].as_str().is_none_or(hook::has_a_process);
+            if let (false, Some(sessions)) = (has_a_process, self.sessions.upgrade())
+                && let Some(event) = hook::read_note(&note)
+            {
+                sessions.noted(&chat.id, self.pty_id, &event, Moment::now());
+            }
+            let asks_who = note["tool_name"] == "ListAgents";
+            let sessions = self.sessions.upgrade().filter(|_| asks_who);
+            let resting = sessions.and_then(|sessions| sessions.who_rests(&chat.id));
+            return resting.map_or(Reply::Now, Reply::With);
+        }
+        if note["hook_event_name"] == "PreToolUse" {
+            let sessions = self.sessions.upgrade();
+            let answer = sessions.and_then(|sessions| sessions.wakes(&note["tool_input"]));
+            let gone = Box::new(|| {});
+            return answer.map_or(Reply::Now, |answer| Reply::Later { answer, gone });
+        }
+        // What a person allows "for this session" only this process knows.
+        if note["hook_event_name"] == "PermissionRequest"
+            && !matches!(
+                note["tool_name"].as_str(),
+                Some("AskUserQuestion" | "ExitPlanMode")
+            )
+            && let Some(sessions) = self.sessions.upgrade()
+            && let Some(running) = sessions.running(&chat.id)
+        {
+            running.signs.only_here();
+        }
         let now_ms = Moment::now().ms as i64;
         let mut state = lock(&chat.state);
         let run = state.run.as_mut().filter(|run| run.pty_id == self.pty_id);

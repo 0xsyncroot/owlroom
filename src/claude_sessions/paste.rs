@@ -11,10 +11,11 @@ use tokio::time::Instant;
 
 use super::attachments::Prompt;
 use super::input_box::InputBox;
+use super::left_behind::EMPTY_WAIT;
 use super::manager::{ClaudeSessions, Running, lock};
 use super::message::{Fit, Message};
 use super::prompt::{
-    NOT_CONFIRMED, NOT_TAKEN, POLL, SOMEONE_IS_TYPING, WAITING_FOR_ANSWER, ends_with_a_name,
+    ENDED, NOT_CONFIRMED, NOT_TAKEN, POLL, SOMEONE_IS_TYPING, WAITING_FOR_ANSWER, ends_with_a_name,
 };
 use super::screen::{dense, dense_text};
 use super::{Moment, NOT_FOUND, Viewer};
@@ -40,8 +41,6 @@ const REDRAW_WAIT: Duration = Duration::from_millis(300);
 const SENT_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 });
 /// The same while Claude draws nothing at all.
 const SENT_STILL_WAIT: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 30 });
-/// How long the box may go on showing a message that Claude has already.
-const EMPTY_WAIT: Duration = Duration::from_secs(30);
 const ECHO_CHARS: usize = 16;
 const ECHO_BYTES: usize = 256 * 1024;
 /// Takes a paste out again: Ctrl+U, which erases one row, more often than a
@@ -50,6 +49,8 @@ const ECHO_BYTES: usize = 256 * 1024;
 /// and leave the text while it works. Open questions ignore Ctrl+U.
 const ERASE: &[u8] = &[0x15; 10];
 const ERASE_TIMES: usize = 6;
+/// For a box with one page of text. Longer ones get more.
+const EMPTY_TIMES: usize = 4;
 /// Ctrl+S: Claude puts the text of the box aside, and back by itself after
 /// the next message. In an empty box it puts it back at once.
 const ASIDE: &[u8] = b"\x13";
@@ -119,6 +120,16 @@ impl Seen {
     }
 }
 
+/// What became of the text in the box.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Aside {
+    /// The box is empty now.
+    Put,
+    /// It is a text of Claude, and goes away when somebody types.
+    Hint,
+    No,
+}
+
 /// The keyboard, with an empty box.
 pub(super) struct EmptyLine<'a> {
     _input: tokio::sync::MutexGuard<'a, ()>,
@@ -172,9 +183,19 @@ impl ClaudeSessions {
             let is_theirs = !is_empty && !is_ours && !is_entered;
             if is_theirs && may_put_aside && asked_at.elapsed() >= ASIDE_AFTER {
                 may_put_aside = false;
-                if self.put_aside(id, running).await? {
+                let aside = self.put_aside(id, running).await?;
+                if aside == Aside::Put
+                    || aside == Aside::Hint && self.hub.forget_draft(id, DRAFT_WAIT)
+                {
                     lock(&running.left_behind).forget();
-                    return Ok(line(input, true));
+                    return Ok(line(input, aside == Aside::Put));
+                }
+                // Claude keeps one text aside, and has one already.
+                if let Some(shown) = self.hub.input_box(id)
+                    && lock(&running.left_behind).has_come_back(&shown)
+                {
+                    drop(input);
+                    continue;
                 }
             }
             // Nobody typed, and Claude has drawn nothing since: what shows is
@@ -202,20 +223,24 @@ impl ClaudeSessions {
         }
     }
 
-    /// Whether the box is empty now, and gets its text back later.
-    async fn put_aside(&self, id: &str, running: &Running) -> Result<bool, String> {
+    /// Claude keeps a text that somebody typed, and gives it back later. That
+    /// also tells such a text from Claude's own, which stays where it is.
+    async fn put_aside(&self, id: &str, running: &Running) -> Result<Aside, String> {
         if self.nothing_open(id).is_err() || !self.hub.can_go_aside(id) {
-            return Ok(false);
+            return Ok(Aside::No);
         }
-        let before = self.drawn(id)?;
+        let (before, shown) = (self.drawn(id)?, self.hub.input_box(id));
+        let may_be_hint = shown.as_ref().is_some_and(InputBox::may_be_hint);
+        let still = if may_be_hint { ECHO_WAIT } else { STILL_WAIT };
         running.pty.write(ASIDE).await?;
         let mut patience = Patience::new();
         loop {
             if self.hub.input_box(id).is_some_and(|shown| shown.is_empty()) {
-                return Ok(true);
+                return Ok(Aside::Put);
             }
-            if patience.is_over(self.drawn(id)? == before, ECHO_WAIT, STILL_WAIT) {
-                return Ok(false);
+            if patience.is_over(self.drawn(id)? == before, ECHO_WAIT, still) {
+                let is_hint = may_be_hint && self.hub.input_box(id) == shown;
+                return Ok(if is_hint { Aside::Hint } else { Aside::No });
             }
             tokio::time::sleep(POLL).await;
         }
@@ -238,7 +263,8 @@ impl ClaudeSessions {
         sent
     }
 
-    async fn paste_once_or_twice(
+    /// The same for one of several, while the keyboard stays ours.
+    pub(super) async fn paste_once_or_twice(
         &self,
         id: &str,
         running: &Running,
@@ -315,7 +341,7 @@ impl ClaudeSessions {
     /// How much Claude has written so far.
     fn drawn(&self, id: &str) -> Result<u64, String> {
         let output = self.hub.output_since(id, u64::MAX, 0);
-        Ok(output.ok_or("Claude has ended")?.0)
+        Ok(output.ok_or(ENDED)?.0)
     }
 
     /// Returns when Enter may be pressed.
@@ -349,7 +375,7 @@ impl ClaudeSessions {
                 Seen::Pieces => changed.elapsed() >= COMPLETE_AFTER,
                 Seen::NeverABox => {
                     let output = self.hub.output_since(id, before, ECHO_BYTES);
-                    contains(&output.ok_or("Claude has ended")?.1, &message.text)
+                    contains(&output.ok_or(ENDED)?.1, &message.text)
                 }
                 _ => false,
             };
@@ -453,6 +479,33 @@ impl ClaudeSessions {
         }
     }
 
+    /// Empty the box, whatever is in its `rows`. True when Claude has done so.
+    pub(super) async fn empty_box(
+        &self,
+        id: &str,
+        running: &Running,
+        rows: usize,
+    ) -> Result<bool, String> {
+        for _ in 0..EMPTY_TIMES + rows / (ERASE.len() * ERASE_TIMES) {
+            self.erase(id, running).await?;
+            let deadline = Instant::now() + REDRAW_WAIT;
+            while Instant::now() < deadline {
+                if self.hub.input_box(id).is_some_and(|shown| shown.is_empty()) {
+                    return Ok(true);
+                }
+                tokio::time::sleep(POLL).await;
+            }
+        }
+        Ok(false)
+    }
+
+    /// The text of somebody that was in the box goes back there.
+    pub(super) async fn put_back(&self, running: &Running, line: EmptyLine<'_>) {
+        if line.has_put_aside {
+            let _ = running.pty.write(ASIDE).await;
+        }
+    }
+
     /// How much Claude had written just before the last keys.
     async fn erase(&self, id: &str, running: &Running) -> Result<u64, String> {
         let mut before = 0;
@@ -505,9 +558,8 @@ impl ClaudeSessions {
             let is_late = self.hub.taken(id) > taken;
             return is_late.then_some(()).ok_or_else(|| NOT_TAKEN.to_string());
         }
-        if is_still_there(self.look(id, running, message)) {
-            lock(&running.left_behind).entered(message);
-        }
+        let is_shown = is_still_there(self.look(id, running, message));
+        lock(&running.left_behind).entered(message, is_shown);
         Ok(())
     }
 }

@@ -18,6 +18,8 @@ use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
 use tokio::time::timeout;
 
+use super::super::hook::Hook;
+
 /// Holds the session's token in Claude's environment.
 pub(super) const ENV_AUTH: &str = "OWLROOM_CHAT_HOOK_AUTH";
 /// Where the hooks of a chat arrive.
@@ -120,15 +122,30 @@ pub(in super::super) fn port() -> Option<u16> {
 const ASK_WAIT_SECS: u64 = 23 * 24 * 60 * 60;
 /// The text on the screen must not wait for us.
 const SHOW_WAIT_SECS: u64 = 2;
+/// Longer than a session that rests needs to begin again.
+const WAKE_WAIT_SECS: u64 = 60;
+const MESSAGE_TOOL: &str = "SendMessage";
 
-/// The hooks for `--settings`, by event. None when nothing would hear them.
-pub(in super::super) fn hooks() -> Vec<(&'static str, Value)> {
+/// The hooks for `--settings`. None when nothing would hear them.
+pub(in super::super) fn hooks() -> Vec<Hook> {
     let Some(port) = port() else {
         return Vec::new();
     };
+    let on = |event, secs| Hook {
+        event,
+        tools: None,
+        run: hook(port, secs),
+    };
     vec![
-        ("MessageDisplay", hook(port, SHOW_WAIT_SECS)),
-        ("PermissionRequest", hook(port, ASK_WAIT_SECS)),
+        on("MessageDisplay", SHOW_WAIT_SECS),
+        on("PermissionRequest", ASK_WAIT_SECS),
+        on("PostToolUse", SHOW_WAIT_SECS),
+        on("PostToolUseFailure", SHOW_WAIT_SECS),
+        Hook {
+            event: "PreToolUse",
+            tools: Some(MESSAGE_TOOL.to_string()),
+            run: hook(port, WAKE_WAIT_SECS),
+        },
     ]
 }
 

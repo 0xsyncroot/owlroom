@@ -530,6 +530,7 @@ export function SessionTabs({ workspaceId, show = "all", renaming, onRenaming }:
           x={contextMenu.x}
           y={contextMenu.y}
           beforeItems={contextMenuItems}
+          isOpen
           onRenameRequest={(target) => setRenamingFilePath(target.path)}
           onClose={closeContextMenu}
         />

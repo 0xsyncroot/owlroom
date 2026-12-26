@@ -36,6 +36,11 @@ const EVENTS: &[&str] = &[
     "SessionEnd",
     "Notification",
 ];
+/// These come after every tool, also of helpers. A process for each of them
+/// costs more than what Claude did.
+const AFTER_A_TOOL: &[&str] = &["PostToolUse", "PostToolUseFailure"];
+/// Tools that a person answers.
+const ASKING_TOOLS: [&str; 2] = ["AskUserQuestion", "ExitPlanMode"];
 const HOOK_TIMEOUT_SECS: u64 = 5;
 /// Give up before Claude does, so it never reports a slow hook.
 const GIVE_UP_AFTER: Duration = Duration::from_secs(3);
@@ -308,10 +313,28 @@ pub(super) fn is_in(args: &[std::ffi::OsString]) -> bool {
         .any(|arg| arg.to_string_lossy().contains(HOOK_FLAG))
 }
 
+/// Whether the notes about this tool come from a process of ours in any case.
+#[cfg(feature = "native-pty")]
+pub(super) fn has_a_process(tool: &str) -> bool {
+    ASKING_TOOLS.contains(&tool)
+}
+
+/// What a note over HTTP says. It has the same words as the input of a hook
+/// process.
+#[cfg(feature = "native-pty")]
+pub(super) fn read_note(note: &Value) -> Option<HookEvent> {
+    read_event(note)
+}
+
 /// Add the session hooks to the `--settings` JSON in `args`, next to any hook
 /// that is there. A settings file the user passes as an extra flag is left
-/// alone; the session then works without these notes.
-pub(super) fn add_to_settings(args: Vec<String>, program: Option<&Path>) -> Vec<String> {
+/// alone; the session then works without these notes. `has_http`: what comes
+/// after every tool arrives there.
+pub(super) fn add_to_settings(
+    args: Vec<String>,
+    program: Option<&Path>,
+    has_http: bool,
+) -> Vec<String> {
     let Some(program) = program.and_then(Path::to_str) else {
         return args;
     };
@@ -321,12 +344,23 @@ pub(super) fn add_to_settings(args: Vec<String>, program: Option<&Path>) -> Vec<
         "args": [HOOK_FLAG],
         "timeout": HOOK_TIMEOUT_SECS,
     });
-    let hooks: Vec<_> = EVENTS.iter().map(|event| (*event, hook.clone())).collect();
-    add_hooks(args, &hooks)
+    let hooks = EVENTS.iter().map(|event| Hook {
+        event,
+        tools: (has_http && AFTER_A_TOOL.contains(event)).then(|| ASKING_TOOLS.join("|")),
+        run: hook.clone(),
+    });
+    add_hooks(args, &hooks.collect::<Vec<_>>())
 }
 
-/// Add hooks, each with its event, to the `--settings` JSON in `args`.
-pub(super) fn add_hooks(mut args: Vec<String>, hooks: &[(&str, Value)]) -> Vec<String> {
+pub(super) struct Hook {
+    pub event: &'static str,
+    /// Only for these, as `a|b`.
+    pub tools: Option<String>,
+    pub run: Value,
+}
+
+/// Add hooks to the `--settings` JSON in `args`.
+pub(super) fn add_hooks(mut args: Vec<String>, hooks: &[Hook]) -> Vec<String> {
     if hooks.is_empty() {
         return args;
     }
@@ -342,8 +376,11 @@ pub(super) fn add_hooks(mut args: Vec<String>, hooks: &[(&str, Value)]) -> Vec<S
     if !settings["hooks"].is_object() {
         settings["hooks"] = json!({});
     }
-    for (event, hook) in hooks {
-        let hook = json!({ "hooks": [hook] });
+    for Hook { event, tools, run } in hooks {
+        let mut hook = json!({ "hooks": [run] });
+        if let Some(tools) = tools {
+            hook["matcher"] = json!(tools);
+        }
         match &mut settings["hooks"][*event] {
             Value::Array(hooks) => hooks.push(hook),
             none => *none = json!([hook]),
@@ -447,7 +484,7 @@ mod tests {
             "--x",
         ];
         let args = args.map(str::to_string).to_vec();
-        let got = add_to_settings(args, Some(Path::new("/opt/my app/owlroom")));
+        let got = add_to_settings(args, Some(Path::new("/opt/my app/owlroom")), false);
         assert_eq!(got[2], "--x");
         let settings: Value = serde_json::from_str(&got[1]).unwrap();
         assert_eq!(settings["fastMode"], true);
@@ -459,13 +496,29 @@ mod tests {
             assert!(settings["hooks"][*event].is_array(), "{event}");
         }
         assert!(settings["hooks"].get("PreToolUse").is_none());
+        assert!(settings["hooks"]["PostToolUse"][1]["matcher"].is_null());
+
+        // With a lighter way for them, not every tool starts a process.
+        let got = add_to_settings(Vec::new(), Some(Path::new("/c")), true);
+        let settings: Value = serde_json::from_str(&got[1]).unwrap();
+        for event in EVENTS {
+            let tools = &settings["hooks"][*event][0]["matcher"];
+            let few = AFTER_A_TOOL
+                .contains(event)
+                .then_some("AskUserQuestion|ExitPlanMode");
+            assert_eq!(tools.as_str(), few, "{event}");
+        }
 
         let bare = add_to_settings(
             vec!["--allowedTools".into(), "a".into()],
             Some(Path::new("/c")),
+            false,
         );
         assert_eq!(bare[2], "--settings");
         let file = vec!["--settings".to_string(), "/home/u/s.json".to_string()];
-        assert_eq!(add_to_settings(file.clone(), Some(Path::new("/c"))), file);
+        assert_eq!(
+            add_to_settings(file.clone(), Some(Path::new("/c")), true),
+            file
+        );
     }
 }

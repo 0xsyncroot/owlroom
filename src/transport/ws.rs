@@ -19,7 +19,8 @@ pub struct Timeouts {
     pub connect: Duration,
     /// Backstop on waiting for a response from a server that is alive (it
     /// answers pings) but never replies. Generous because some requests
-    /// legitimately run long (`create_workspace` runs the setup script); a
+    /// legitimately run long (`create_workspace` runs the setup script), and
+    /// none for a message, which waits until Claude can take it; a
     /// dead link is caught by `liveness` instead. On expiry the request's
     /// outcome is unknown, so callers get an error saying so and nothing is
     /// retried automatically.
@@ -376,6 +377,7 @@ pub struct AuthResult {
 impl Transport for WebSocketTransport {
     async fn send(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let is_message = request["method"] == "send_chat_message";
         let mut req = request;
         if let Some(obj) = req.as_object_mut() {
             obj.insert("id".to_string(), serde_json::json!(id));
@@ -409,7 +411,13 @@ impl Transport for WebSocketTransport {
             }
         }
 
-        match tokio::time::timeout(self.request_timeout, rx).await {
+        let answer = async {
+            match is_message {
+                true => Ok(rx.await),
+                false => tokio::time::timeout(self.request_timeout, rx).await,
+            }
+        };
+        match answer.await {
             Ok(response) => response.map_err(|_| "Response channel closed".to_string()),
             Err(_) => {
                 self.pending.lock().await.remove(&id);

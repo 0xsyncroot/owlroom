@@ -105,6 +105,7 @@
   "did_denied": "拒否しました",
   "did_turn_stopped": "Claude の作業を止めました",
   "did_session_stopped": "セッションを停止しました",
+  "did_message_taken_back": "Claude が未読のメッセージを取り消しました",
   "did_rewind": "以前の時点に戻しました",
   "did_mode": "モードを変更しました",
   "did_remote_on": "Remote をオンにしました",

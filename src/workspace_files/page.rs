@@ -12,7 +12,7 @@ pub const SCHEME: &str = "owlroom-page";
 /// As WebView2 calls it. The handler still gets the scheme.
 const WINDOWS_ORIGIN: &str = "http://owlroom-page.localhost";
 /// Below no project: a file of it always has a machine and a workspace first.
-const SCRIPT_PATH: &str = "~page_frame.js";
+pub(super) const SCRIPT_PATH: &str = "~page_frame.js";
 const SCRIPT: &str = include_str!("page_frame.js");
 
 /// One file that a page, or the app for a page, asks for.
@@ -40,16 +40,10 @@ pub fn request(uri: &str) -> Option<Request> {
         Some(rest) => rest.strip_prefix("://localhost/")?,
         None => uri.strip_prefix(WINDOWS_ORIGIN)?.strip_prefix('/')?,
     };
-    let path = rest.split(['?', '#']).next()?;
-    if path == SCRIPT_PATH {
+    let mut parts = names(rest)?.into_iter();
+    if parts.as_slice() == [SCRIPT_PATH] {
         return Some(Request::Script);
     }
-    let parts = path.split('/').map(|part| {
-        let part = percent_decode_str(part).decode_utf8().ok()?;
-        let is_name = !matches!(&*part, "" | "." | "..") && !part.contains(['/', '\\', '\0']);
-        is_name.then(|| part.into_owned())
-    });
-    let mut parts = parts.collect::<Option<Vec<_>>>()?.into_iter();
     let (key, connection, workspace) = (parts.next()?, parts.next()?, parts.next()?);
     let path = parts.collect::<Vec<_>>().join("/");
     (!path.is_empty()).then_some(Request::File(Asked {
@@ -58,6 +52,17 @@ pub fn request(uri: &str) -> Option<Request> {
         workspace,
         path,
     }))
+}
+
+/// The parts of the path of an address, none of which leads out of a folder.
+pub(super) fn names(address: &str) -> Option<Vec<String>> {
+    let path = address.split(['?', '#']).next()?;
+    let parts = path.split('/').map(|part| {
+        let part = percent_decode_str(part).decode_utf8().ok()?;
+        let is_name = !matches!(&*part, "" | "." | "..") && !part.contains(['/', '\\', '\0']);
+        is_name.then(|| part.into_owned())
+    });
+    parts.collect()
 }
 
 pub struct Answer {
@@ -72,9 +77,20 @@ pub fn script() -> Answer {
     }
 }
 
+pub(super) fn text(text: &str) -> Answer {
+    Answer {
+        content_type: "text/plain; charset=utf-8".into(),
+        body: text.into(),
+    }
+}
+
 /// The file at `path` as a browser wants it.
 pub fn file(path: &str, bytes: Vec<u8>) -> Answer {
-    let kind = kind_of(path);
+    let is_code = || !bytes.contains(&0) && std::str::from_utf8(&bytes).is_ok();
+    let kind = match kind_of(path) {
+        UNKNOWN if is_code() => "text/plain",
+        kind => kind,
+    };
     let is_page = kind == "text/html";
     // Said here, because the script moves the page's own word for it down.
     let is_text = kind.starts_with("text/") || kind == "application/json";
@@ -120,6 +136,8 @@ fn with_script(mut page: Vec<u8>) -> Vec<u8> {
     page
 }
 
+const UNKNOWN: &str = "application/octet-stream";
+
 fn kind_of(path: &str) -> &'static str {
     let ending = path.rsplit_once('.').map_or("", |(_, ending)| ending);
     match ending.to_ascii_lowercase().as_str() {
@@ -146,7 +164,8 @@ fn kind_of(path: &str) -> &'static str {
         "wav" => "audio/wav",
         "ogg" => "audio/ogg",
         "wasm" => "application/wasm",
-        _ => "application/octet-stream",
+        "pdf" => "application/pdf",
+        _ => UNKNOWN,
     }
 }
 

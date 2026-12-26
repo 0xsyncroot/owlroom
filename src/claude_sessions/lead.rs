@@ -187,7 +187,7 @@ impl ClaudeSessions {
 
     /// What other sessions call `live`. One that got no name from us has the
     /// one that Claude gave it for this run. May block.
-    fn address_of(&self, live: &LiveSession) -> Option<String> {
+    pub(super) fn address_of(&self, live: &LiveSession) -> Option<String> {
         let given = live.claude_name.clone();
         if given.is_some() && (live.is_lead || live.parent_session_id.is_some()) {
             return given;

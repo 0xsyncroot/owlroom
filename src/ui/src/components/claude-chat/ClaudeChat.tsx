@@ -25,7 +25,8 @@ import { namesOf, usePeople } from "./People";
 import { loadOlderEntries } from "./followClaudeChat";
 import { tasksOf } from "./now";
 import { RightNow } from "./RightNow";
-import { onTheWay } from "./pendingPrompts";
+import { onTheWay, type OnItsWay } from "./pendingPrompts";
+import { mayTakeBack } from "./takeBack";
 import { LiveText, Turn, WaitingMessage } from "./Turn";
 import { turnGrouper } from "./turns";
 import { useChatScroll, type PlaceKeeper } from "./useChatScroll";
@@ -41,6 +42,11 @@ interface ClaudeChatProps {
   onReload: () => void;
   /** Has Claude take what waits at once. Null while it can't. */
   onSendNow?: (() => void) | null;
+  /** Takes a message out of Claude's queue, with `edit` into the box. */
+  onTakeBack?: ((message: OnItsWay, edit: boolean) => Promise<unknown>) | null;
+  /** The message box takes an answer now, so nothing can be edited in it. */
+  asks?: boolean;
+  onOpenTerminal?: () => void;
   /** Stays at the bottom, in the same column: the message box, a question. */
   children: ReactNode;
 }
@@ -48,7 +54,7 @@ interface ClaudeChatProps {
 const NO_PENDING: never[] = [];
 
 /** A session as a conversation. Shows what Claude reports, nothing else. */
-export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow = null, children }: ClaudeChatProps) {
+export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow = null, onTakeBack = null, asks = false, onOpenTerminal, children }: ClaudeChatProps) {
   const { t } = useTranslation(["chat", "common"]);
   const session = useAppStore(selectClaudeSession(sessionId));
   const pending = useAppStore((s) => s.claudePendingPrompts[sessionId] ?? NO_PENDING);
@@ -203,6 +209,14 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
                   message={message}
                   together={together}
                   onSendNow={i === lastInQueue && working ? onSendNow : null}
+                  onTakeBack={
+                    // Claude's own queue can't be reached behind a question.
+                    onTakeBack && !(asks && message.inQueue) && mayTakeBack(message, session?.connectionId === null)
+                      ? (edit) => onTakeBack(message, edit)
+                      : null
+                  }
+                  mayEdit={!asks}
+                  onOpenTerminal={onOpenTerminal}
                 />
               ))}
               <RightNow

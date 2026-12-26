@@ -48,6 +48,7 @@ const CLAUDE_METHODS: &[&str] = &[
     "give_claude_answer",
     "answer_claude_question",
     "set_claude_permission_mode",
+    "take_back_claude_message",
     "load_claude_chat_file",
     "set_claude_session_shared",
     "get_cowork_identity",

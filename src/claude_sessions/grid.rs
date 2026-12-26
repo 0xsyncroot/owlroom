@@ -8,12 +8,15 @@
 use super::screen::Piece;
 use crate::text_fold::{JOINER, is_mark};
 
-/// A character, perhaps drawn faintly.
+/// A character, perhaps drawn faintly or marked.
 type Cell = u32;
 const BLANK: Cell = ' ' as Cell;
 /// The second half of a wide character.
 const WIDE: Cell = 0;
 const FAINT: Cell = 1 << 31;
+/// Drawn the other way round, or on a colour of its own. That is how Claude
+/// draws its cursor, and what an old Windows console makes of it.
+const MARKED: Cell = 1 << 30;
 /// The size a terminal can have here, whatever a program or a person says.
 const MAX_SIDE: usize = 1000;
 
@@ -24,6 +27,9 @@ pub(super) struct Screen {
     pub(super) rows: Vec<String>,
     /// Without what is drawn faintly, such as a hint in an empty box.
     pub(super) bright: Vec<String>,
+    /// Where a row has exactly one marked character: how many stand before it.
+    /// A marked space doesn't count.
+    pub(super) marks: Vec<Option<usize>>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -42,6 +48,9 @@ pub(super) struct Grid {
     /// The next character starts a new row.
     full: bool,
     faint: bool,
+    inverse: bool,
+    /// The background is not the usual one.
+    filled: bool,
     /// The character before joins the next one to it.
     joins: bool,
     /// The main screen while the other one shows.
@@ -50,6 +59,13 @@ pub(super) struct Grid {
     partial: Vec<u8>,
     /// The rows are without the spaces at their ends.
     packed: bool,
+}
+
+fn only_mark(row: &Row) -> Option<usize> {
+    let cells = row.iter().filter(|cell| **cell != WIDE).enumerate();
+    let mut marks = cells.filter(|(_, cell)| *cell & MARKED != 0);
+    let (at, _) = marks.next()?;
+    marks.next().is_none().then_some(at)
 }
 
 fn trim(rows: &mut [Row]) {
@@ -71,6 +87,8 @@ impl Grid {
             scrolls: (0, rows - 1),
             full: false,
             faint: false,
+            inverse: false,
+            filled: false,
             joins: false,
             main: None,
             partial: Vec::new(),
@@ -101,13 +119,16 @@ impl Grid {
         Screen {
             rows: self.lines(),
             bright: self.text_of(|cell| cell & FAINT == 0),
+            marks: self.rows.iter().map(only_mark).collect(),
         }
     }
 
     fn text_of(&self, shows: impl Fn(Cell) -> bool) -> Vec<String> {
         let line = |row: &Row| {
             let cells = row.iter().filter(|cell| **cell != WIDE && shows(**cell));
-            let text: String = cells.filter_map(|c| char::from_u32(c & !FAINT)).collect();
+            let text: String = cells
+                .filter_map(|c| char::from_u32(c & !(FAINT | MARKED)))
+                .collect();
             text.trim_end().to_string()
         };
         self.rows.iter().map(line).collect()
@@ -213,7 +234,9 @@ impl Grid {
                 let (row, col) = (self.at.row, self.at.col);
                 self.erase(row, col, col + width);
                 let faint = if self.faint { FAINT } else { 0 };
-                self.rows[row][col] = c as Cell | faint;
+                let is_marked = (self.inverse || self.filled) && c != ' ';
+                let marked = if is_marked { MARKED } else { 0 };
+                self.rows[row][col] = c as Cell | faint | marked;
                 if width == 2 && col + 1 < self.cols {
                     self.rows[row][col + 1] = WIDE;
                 }
@@ -308,10 +331,16 @@ impl Grid {
         let mut codes = params.split(|b| *b == b';');
         while let Some(code) = codes.next() {
             match code {
-                b"" | b"0" | b"22" => self.faint = false,
+                b"" | b"0" => (self.faint, self.inverse, self.filled) = (false, false, false),
+                b"22" => self.faint = false,
                 b"2" => self.faint = true,
+                b"7" => self.inverse = true,
+                b"27" => self.inverse = false,
+                b"49" => self.filled = false,
+                [b'4', b'0'..=b'7'] | [b'1', b'0', b'0'..=b'7'] => self.filled = true,
                 // A colour, with numbers of its own.
                 b"38" | b"48" | b"58" => {
+                    self.filled |= code == b"48";
                     let more = if codes.next() == Some(b"2") { 3 } else { 1 };
                     codes.by_ref().take(more).for_each(drop);
                 }
@@ -471,7 +500,26 @@ mod tests {
         let screen = grid.screen();
         assert_eq!(screen.rows, ["❯\u{a0}Press up now", "ab"]);
         assert_eq!(screen.bright, ["❯\u{a0}P now", "ab"]);
+        assert_eq!(screen.marks, [Some(2), None]);
         assert_eq!(shown(9, 1, "👨\u{200d}👩\u{200d}👧 ok"), ["👨 ok"]);
+    }
+
+    /// Claude's cursor, and what a console makes of it that knows neither faint
+    /// nor inverse text to pass on.
+    #[test]
+    fn a_single_marked_character_is_found() {
+        let marks = |output: &str| {
+            let mut grid = Grid::new(20, 1);
+            draw(&mut grid, &[output.as_bytes()]);
+            grid.screen().marks[0]
+        };
+        assert_eq!(marks("❯ \x1b[7mP\x1b[27mress"), Some(2));
+        assert_eq!(marks("❯ \x1b[30m\x1b[47mP\x1b[mress"), Some(2));
+        assert_eq!(marks("❯ \x1b[38;2;0;0;0;48;2;9;9;9mP\x1b[49mress"), Some(2));
+        assert_eq!(marks("漢字\x1b[107mP\x1b[0mress"), Some(2));
+        assert_eq!(marks("❯ typed\x1b[7m \x1b[27m"), None);
+        assert_eq!(marks("\x1b[48;5;237m❯ hello\x1b[49m"), None);
+        assert_eq!(marks("\x1b[38;5;47m❯ hello"), None);
     }
 
     #[test]

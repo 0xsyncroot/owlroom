@@ -100,6 +100,27 @@ describe("the tasks of the other sessions", () => {
     expect(asked()).toEqual(["s0", "s4"]);
   });
 
+  it("are not asked for where nothing is stored, until something may be", async () => {
+    const list = Array.from({ length: COUNT }, (_, i) => ({ ...session(i), has_turns: i === 2 }));
+    await act(async () => root.unmount());
+    vi.clearAllMocks();
+    useAppStore.setState({ sessionsByWorkspace: { w: list }, claudeSessions: { s5: {} as never } });
+    root = createRoot(document.createElement("div"));
+    await show("s0");
+    await settle();
+    expect(asked()).toEqual(["s2"]);
+    // Claude keeps its own turns; another agent stores them.
+    await change("s5", { agent_status: "Running" });
+    await change("s6", { agent_status: "Running" });
+    await settle();
+    expect(asked()).toEqual(["s2", "s6"]);
+    await change("s6", { agent_status: "Idle" });
+    await show("s1");
+    await settle();
+    expect(asked()).toEqual(["s2", "s6", "s6", "s0"]);
+    useAppStore.setState({ claudeSessions: {} });
+  });
+
   it("are asked for again after it failed", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     service.loadCompletedTurns.mockClear();

@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { TrackedTask } from "../../hooks/useTaskTracker";
 import type { ClaudeToolEntry } from "../../types/claudeChat";
+import type { ClaudeRetry } from "../../types/claudeSession";
 import { parseToolInput } from "../../utils/toolInput";
 import { parseMcpToolName } from "../chat/mcpToolName";
 import { isOver, type Turn, type WorkEntry } from "./turns";
@@ -43,6 +44,12 @@ export function stepText(t: TFunction<"chat">, step: Step | null): string {
     default:
       return t(`claude_chat_doing_${kind}`, { count: 1 });
   }
+}
+
+/** "529 Overloaded. Claude is trying again (3/10)" */
+export function retryText(t: TFunction<"chat">, { why, attempt }: ClaudeRetry): string {
+  const text = t("claude_chat_retrying", { why });
+  return attempt ? `${text} (${attempt})` : text;
 }
 
 export function stepOf(entry: ClaudeToolEntry): Step {

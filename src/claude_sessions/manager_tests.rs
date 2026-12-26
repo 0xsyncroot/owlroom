@@ -20,6 +20,11 @@ mod history_tests;
 #[path = "chat_tests.rs"]
 mod chat_tests;
 
+#[path = "rest_tests.rs"]
+mod rest_tests;
+#[path = "take_back_tests.rs"]
+mod take_back_tests;
+
 #[path = "answer_tests.rs"]
 mod answer_tests;
 
@@ -685,6 +690,42 @@ async fn a_message_that_claude_has_does_not_block_the_next_one() {
     assert_eq!(
         input(),
         "\x1b[200~do it now\x1b[201~\r\x1b[200~next\x1b[201~\r"
+    );
+    rig.sessions.stop_all().await;
+}
+
+/// Stopped before it answered at all, Claude puts the message back into its
+/// box. That must not hold up the next one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_that_came_back_does_not_block_the_next_one() {
+    // Something is aside already, so this one can't go there.
+    let back = r"printf '\033[H\033[JStashed\r\n────────\r\n❯ do it now\r\n────────'; ";
+    let whole = r"printf '\033[H\033[J────────\r\n❯ \r\n────────'; ";
+    let script = format!(
+        "take 21; {}take 1; while [ ! -e stopped ]; do sleep 0.02; done; {EMPTY}{back}take 60; \
+         {whole}take 16; {}take 1; {EMPTY}exec cat >> input",
+        draw("do it now"),
+        draw("next")
+    );
+    let rig = Rig::new(&with_a_box(&script));
+    let sender = Viewer::new(LOCAL_VIEWER, "", "");
+    let sending = {
+        let (sessions, sender) = (rig.sessions.clone(), sender.clone());
+        tokio::spawn(async move { sessions.send_prompt(ID, "do it now", sender).await })
+    };
+    let input = || String::from_utf8(read(&rig.file("input"))).unwrap();
+    until("Enter", || input().ends_with('\r')).await;
+    let pty_id = rig.sessions.list()[0].pty_id;
+    let prompt = "do it now".to_string();
+    let _ = rig.sessions.hub.prompt(ID, pty_id, prompt, Moment::now());
+    sending.await.unwrap().unwrap();
+    lock(&rig.sessions.running(ID).unwrap().left_behind).stopped();
+    std::fs::write(rig.file("stopped"), "").unwrap();
+    rig.sessions.send_prompt(ID, "next", sender).await.unwrap();
+    let erased = "\x15".repeat(60);
+    assert_eq!(
+        input(),
+        format!("\x1b[200~do it now\x1b[201~\r{erased}\x1b[200~next\x1b[201~\r")
     );
     rig.sessions.stop_all().await;
 }

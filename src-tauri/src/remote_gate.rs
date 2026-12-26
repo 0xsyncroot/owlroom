@@ -162,7 +162,8 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         | "answer_claude_ask"
         | "give_claude_answer"
         | "answer_claude_question"
-        | "set_claude_permission_mode" => Session,
+        | "set_claude_permission_mode"
+        | "take_back_claude_message" => Session,
 
         "load_attachment_data" => Attachment,
         "routine.list" => ListRoutines,

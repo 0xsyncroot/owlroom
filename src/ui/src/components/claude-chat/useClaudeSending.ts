@@ -14,6 +14,9 @@ import { callTerminal, isClaudeCommand, menuAfterMs, reasonOver } from "./sessio
 /** Claude is idle and still has no record of a message: it was swallowed. */
 const GIVE_UP_MS = 8000;
 
+/** What is in by then never waited. */
+const WAITED_MS = 1500;
+
 /** With `now` Claude takes it at once, instead of after what it is doing. */
 export type SendToClaude = (content: string, files?: StoredAttachment[], now?: boolean) => Promise<void>;
 
@@ -88,14 +91,17 @@ export function useClaudeSending(
       const store = useAppStore.getState();
       const after = store.claudeChats[sessionId]?.entries.at(-1)?.id ?? null;
       if (isClaudeCommand(content)) {
+        const began = performance.now();
         await sendClaudePrompt(sessionId, content, attachments);
-        store.setClaudeCommand(sessionId, { after, menuAfterMs: menuAfterMs(content) });
+        const waited = performance.now() - began > WAITED_MS;
+        const now = useAppStore.getState().claudeChats[sessionId]?.entries.at(-1)?.id ?? null;
+        store.setClaudeCommand(sessionId, { after: waited ? now : after, menuAfterMs: menuAfterMs(content) });
         return;
       }
       const id = crypto.randomUUID();
       const others = () => useAppStore.getState().claudePendingPrompts[sessionId] ?? [];
       if (content.trim() || attachments) {
-        const sent = { id, text: content, after, ...(attachments && { files }) };
+        const sent = { id, text: content, after, sending: true, ...(attachments && { files }) };
         store.setClaudePendingPrompts(sessionId, [...others(), sent]);
       }
       try {
@@ -104,6 +110,8 @@ export function useClaudeSending(
         store.setClaudePendingPrompts(sessionId, others().filter((p) => p.id !== id));
         throw error;
       }
+      const isIn = (p: PendingClaudePrompt) => (p.id === id ? { ...p, sending: false } : p);
+      store.setClaudePendingPrompts(sessionId, others().map(isIn));
       if (now && isWorking.current && (await waitsInQueue(sessionId, id))) stop.current();
     },
     [sessionId],
@@ -118,7 +126,7 @@ export function useClaudeSending(
       setClaudePendingPrompts(sessionId, left);
       return;
     }
-    if (working || queued.length > 0 || coming.length > 0) return;
+    if (working || queued.length > 0 || coming.length > 0 || pending.some((p) => p.sending)) return;
     const timer = setTimeout(() => setClaudePendingPrompts(sessionId, []), GIVE_UP_MS);
     return () => clearTimeout(timer);
   }, [pending, entries, queued, coming, working, sessionId]);

@@ -18,6 +18,8 @@ use super::message::Message;
 /// Claude has nothing more to read when it drew nothing for so long. Shorter
 /// than a message waits for an empty box.
 const READ_BY_THEN: Duration = Duration::from_secs(3);
+/// How long the box may go on showing a message that Claude has already.
+pub(super) const EMPTY_WAIT: Duration = Duration::from_secs(30);
 /// More than anybody sends to a Claude that doesn't move.
 const MOST: usize = 8;
 
@@ -27,7 +29,9 @@ pub(super) struct LeftBehind {
     keys: Option<Keys>,
     /// Claude has it, and its box may still show it: on a busy computer it
     /// draws the empty one much later.
-    entered: Option<Arc<Message>>,
+    entered: Option<(Arc<Message>, Instant)>,
+    /// The last one that Claude took.
+    sent: Option<Arc<Message>>,
 }
 
 /// The last keys of the app that nobody has seen an effect of.
@@ -45,14 +49,33 @@ impl LeftBehind {
         }
     }
 
-    /// Claude said that it has `message` before its box was empty.
-    pub(super) fn entered(&mut self, message: &Arc<Message>) {
-        self.entered = Some(message.clone());
+    /// Claude has `message`, and `is_shown`: its box is not empty yet.
+    pub(super) fn entered(&mut self, message: &Arc<Message>, is_shown: bool) {
+        self.sent = Some(message.clone());
+        self.entered = is_shown.then(|| (message.clone(), Instant::now()));
     }
 
-    /// Whether the box only shows what Claude has already.
+    /// Whether the box only shows what Claude has already. Not for ever: what
+    /// stands there then has come back.
     pub(super) fn is_entered(&self, shown: &InputBox) -> bool {
-        self.entered.as_ref().is_some_and(|old| shown.is_from(old))
+        let entered = self.entered.as_ref();
+        entered.is_some_and(|(old, at)| at.elapsed() < EMPTY_WAIT && shown.is_from(old))
+    }
+
+    /// Somebody stopped Claude. It puts a message that it had not answered at
+    /// all back into its box.
+    pub(super) fn stopped(&mut self) {
+        self.entered = None;
+    }
+
+    /// Whether the box has the message that Claude took last. Then it goes to
+    /// those that the app takes out.
+    pub(super) fn has_come_back(&mut self, shown: &InputBox) -> bool {
+        let back = self.sent.take_if(|sent| shown.holds(sent));
+        if let Some(message) = &back {
+            self.add(message);
+        }
+        back.is_some()
     }
 
     /// Keys went to Claude after it had drawn so much.
@@ -98,6 +121,38 @@ mod tests {
         left.typed(100);
         left.forget();
         assert!(left.is_settled(100));
+    }
+
+    #[test]
+    fn what_claude_has_may_come_back() {
+        let shown = |text: &str| {
+            let rows: Vec<String> = ["─────", &format!("❯ {text}"), "─────"]
+                .map(str::to_string)
+                .into();
+            let bright = rows.clone();
+            let marks = vec![None; rows.len()];
+            let screen = super::super::grid::Screen {
+                rows,
+                bright,
+                marks,
+            };
+            InputBox::read(&screen).unwrap()
+        };
+        let message = Arc::new(Message::new("do it now"));
+        let mut left = LeftBehind::default();
+        left.entered(&message, true);
+        assert!(left.is_entered(&shown("do it now")));
+        assert!(!left.is_entered(&shown("something else")));
+        // It has had the time to draw an empty box.
+        left.entered.as_mut().unwrap().1 -= EMPTY_WAIT;
+        assert!(!left.is_entered(&shown("do it now")));
+
+        left.entered(&message, true);
+        left.stopped();
+        assert!(!left.is_entered(&shown("do it now")));
+        assert!(!left.has_come_back(&shown("do it now, please")));
+        assert!(left.has_come_back(&shown("do it now")));
+        assert!(left.is_all_of(&shown("do it now"), true));
     }
 
     #[test]

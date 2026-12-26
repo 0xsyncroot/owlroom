@@ -11,7 +11,12 @@ export interface FileContextTarget {
 export interface FileContextMenuCallbacks {
   newFile?: () => void;
   newFileShortcut?: string;
-  open: () => void | Promise<void>;
+  /** Beside the chat, or a folder in the file manager. Left out where the
+   *  file is open already. */
+  open?: () => void | Promise<void>;
+  /** In the program that this computer has for such files. For a file of
+   *  another machine that is the browser. */
+  openInDefaultApp: () => void | Promise<void>;
   reveal: () => void | Promise<void>;
   copyPath: () => void | Promise<void>;
   copyRelativePath: () => void | Promise<void>;
@@ -41,21 +46,41 @@ export function buildFileContextMenuItems(
   lookOnly = false,
 ): ContextMenuItem[] {
   const missing = !target.exists;
-  const open: ContextMenuItem = {
-    label: target.isDirectory
-      ? i18n.t("modals:files_menu_open_folder")
-      : i18n.t("modals:files_menu_open"),
-    icon: <Icon name="open-external" size={16} />,
-    onSelect: callbacks.open,
-    disabled: missing,
-  };
+  const open: ContextMenuItem[] = callbacks.open
+    ? [
+        {
+          label: target.isDirectory
+            ? i18n.t("modals:files_menu_open_folder")
+            : i18n.t("modals:files_menu_open"),
+          icon: <Icon name={target.isDirectory ? "open-external" : "file"} size={16} />,
+          onSelect: callbacks.open,
+          disabled: missing,
+        },
+      ]
+    : [];
+  const openInDefaultApp: ContextMenuItem[] = target.isDirectory
+    ? []
+    : [
+        {
+          label: i18n.t(
+            lookOnly ? "modals:files_menu_open_browser" : "modals:files_menu_open_default",
+          ),
+          icon: <Icon name="open-external" size={16} />,
+          onSelect: callbacks.openInDefaultApp,
+          disabled: missing,
+        },
+      ];
   const copyRelativePath: ContextMenuItem = {
     label: i18n.t("modals:files_menu_copy_relative_path"),
     icon: <Icon name="copy" size={16} />,
     onSelect: callbacks.copyRelativePath,
   };
   // A folder of another machine doesn't open in this one's file manager.
-  if (lookOnly) return target.isDirectory ? [copyRelativePath] : [open, copyRelativePath];
+  if (lookOnly) {
+    return target.isDirectory
+      ? [copyRelativePath]
+      : [...open, ...openInDefaultApp, copyRelativePath];
+  }
   return [
     ...(callbacks.newFile
       ? [
@@ -69,7 +94,8 @@ export function buildFileContextMenuItems(
           { type: "separator" } satisfies ContextMenuItem,
         ]
       : []),
-    open,
+    ...open,
+    ...openInDefaultApp,
     {
       label: i18n.t("modals:files_menu_reveal"),
       icon: <Icon name="folder-open" size={16} />,

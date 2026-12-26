@@ -184,6 +184,8 @@
   "files_rename_failed": "Não foi possível renomear: {{error}}",
   "files_menu_new_file": "Novo arquivo",
   "files_menu_open": "Abrir",
+  "files_menu_open_default": "Abrir no aplicativo padrão",
+  "files_menu_open_browser": "Abrir no navegador",
   "files_menu_open_folder": "Abrir pasta",
   "files_menu_reveal": "Mostrar no gerenciador de arquivos",
   "files_menu_copy_path": "Copiar caminho",

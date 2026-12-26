@@ -514,6 +514,21 @@ fn resolve_existing_workspace_path_identifies_directories() {
 }
 
 #[test]
+fn a_path_is_shown_as_people_write_it() {
+    let shown = |absolute: &str| {
+        let resolved = super::workspace_ops::ResolvedWorkspacePath {
+            relative: String::new(),
+            absolute: absolute.into(),
+            is_directory: true,
+        };
+        resolved.shown()
+    };
+    assert_eq!(shown(r"\\?\D:\work\docs"), r"D:\work\docs");
+    assert_eq!(shown(r"\\?\UNC\srv\docs"), r"\\srv\docs");
+    assert_eq!(shown("/work/docs"), "/work/docs");
+}
+
+#[test]
 fn resolve_workspace_target_path_allows_missing_leaf() {
     let dir = tempdir().unwrap();
     std::fs::create_dir(dir.path().join("sub")).unwrap();

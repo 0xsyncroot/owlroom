@@ -42,6 +42,8 @@ pub(super) struct Row {
     pub told: Option<Told>,
     /// Where Claude was, and when.
     pub place: Option<(Place, i64)>,
+    /// What Claude got from outside, for [`QueueChange::Given`].
+    pub given: Option<String>,
 }
 
 #[derive(Debug)]
@@ -90,18 +92,31 @@ pub(super) enum QueueChange {
         raw: String,
         at_ms: i64,
     },
-    /// The one with this text, or the first.
+    /// The one with this text. Without it, the conversation tells which one:
+    /// what Claude got is the next thing in it.
     Take(Option<String>),
+    /// Claude has got this. See [`words`].
+    Given(String),
+    /// A person got this one back to edit it.
+    Back(String),
     Clear,
 }
 
-/// The messages that wait, oldest first.
+/// The messages that wait.
 #[derive(Debug, Default)]
-pub(super) struct Queue(Vec<Waiting>);
+pub(super) struct Queue {
+    /// Oldest first.
+    waiting: Vec<Waiting>,
+    /// So many were taken, and nothing said which.
+    unnamed: usize,
+    /// Taken, but not in the conversation yet.
+    taken: Vec<String>,
+}
 
 #[derive(Debug)]
 struct Waiting {
     raw: String,
+    words: String,
     at_ms: i64,
     /// `None`: Claude Code wrote it for itself.
     shown: Option<Queued>,
@@ -122,6 +137,30 @@ fn one_message(raw: &str) -> Option<(String, String)> {
     Some((names.join(", "), texts.join("\n\n")))
 }
 
+/// What is the same wherever a message is written. Around what another session
+/// wrote, Claude Code puts more while it waits than when it is taken: the way
+/// that an answer came, or how to read it.
+fn words(raw: &str) -> String {
+    match one_message(raw) {
+        Some((from, text)) => format!("{from}\n{text}"),
+        None => raw.trim().to_string(),
+    }
+}
+
+/// The [`words`] of what Claude got, unless that is what a tool answered.
+fn given(content: &Value) -> Option<String> {
+    let is_result = |block: &Value| block["type"] == "tool_result";
+    if blocks(content).iter().any(is_result) {
+        return None;
+    }
+    let text = said(content, &Value::Null).0;
+    let text = match text.is_empty() {
+        true => teammates::first_text(content),
+        false => &text,
+    };
+    Some(words(text)).filter(|words| !words.is_empty())
+}
+
 /// More than anybody would wait with.
 const MAX_QUEUED: usize = 50;
 
@@ -129,7 +168,7 @@ impl Queue {
     pub(super) fn apply(&mut self, change: QueueChange) {
         match change {
             QueueChange::Add { raw, at_ms } => {
-                if self.0.len() < MAX_QUEUED {
+                if self.waiting.len() < MAX_QUEUED {
                     let shown = match one_message(&raw) {
                         Some((from, text)) => Some(Queued {
                             text: clean_prompt(&text),
@@ -144,26 +183,58 @@ impl Queue {
                             sender: None,
                         }),
                     };
-                    self.0.push(Waiting { raw, at_ms, shown });
+                    let words = words(&raw);
+                    self.waiting.push(Waiting {
+                        raw,
+                        words,
+                        at_ms,
+                        shown,
+                    });
                 }
             }
-            QueueChange::Take(raw) => {
-                let at = match raw {
-                    Some(raw) => self.0.iter().position(|one| one.raw == raw),
-                    None => (!self.0.is_empty()).then_some(0),
-                };
+            QueueChange::Take(None) => self.unnamed += usize::from(!self.waiting.is_empty()),
+            QueueChange::Take(Some(raw)) => {
+                let words = words(&raw);
+                let at = self.waiting.iter().position(|one| one.raw == raw);
+                if let Some(at) = at.or_else(|| self.with(|one| one == words)) {
+                    self.waiting.remove(at);
+                    if self.taken.len() < MAX_QUEUED {
+                        self.taken.push(words);
+                    }
+                }
+            }
+            QueueChange::Given(words) => {
+                if let Some(at) = self.taken.iter().position(|one| *one == words) {
+                    self.taken.remove(at);
+                    return;
+                }
+                let mut at = self.with(|one| one == words);
+                if self.unnamed > 0 {
+                    self.unnamed -= 1;
+                    at = at.or_else(|| self.with(|one| !one.is_empty() && words.contains(one)));
+                    at = at.or_else(|| (!self.waiting.is_empty()).then_some(0));
+                }
                 if let Some(at) = at {
-                    self.0.remove(at);
+                    self.waiting.remove(at);
                 }
             }
-            QueueChange::Clear => self.0.clear(),
+            QueueChange::Back(raw) => {
+                if let Some(at) = self.waiting.iter().position(|one| one.raw == raw) {
+                    self.waiting.remove(at);
+                }
+            }
+            QueueChange::Clear => *self = Self::default(),
         }
+    }
+
+    fn with(&self, is_it: impl Fn(&str) -> bool) -> Option<usize> {
+        self.waiting.iter().position(|one| is_it(&one.words))
     }
 
     /// Those of a process that began at `since_ms`: an earlier one took its
     /// queue with it.
     pub(super) fn shown(&self, since_ms: i64) -> Vec<Queued> {
-        let waiting = self.0.iter().filter(|one| one.at_ms >= since_ms);
+        let waiting = self.waiting.iter().filter(|one| one.at_ms >= since_ms);
         waiting.filter_map(|one| one.shown.clone()).collect()
     }
 }
@@ -185,6 +256,9 @@ pub(super) fn parse_queue(line: &[u8]) -> Option<QueueChange> {
             at_ms: row["timestamp"].as_str().map_or(0, millis),
         }),
         "remove" | "dequeue" => Some(QueueChange::Take(raw)),
+        // One line for each message that a person gets back. Those of other
+        // sessions stay.
+        "popAll" if raw.is_some() => Some(QueueChange::Back(raw?)),
         "popAll" | "clear" => Some(QueueChange::Clear),
         _ => None,
     }
@@ -237,6 +311,12 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
         "attachment" => made.attachment(&row["attachment"]),
         _ => known = false,
     }
+    let attachment = &row["attachment"];
+    let given = match text("type")? {
+        "user" if row["isCompactSummary"] != true => given(&message["content"]),
+        "attachment" if attachment["type"] == "queued_command" => given(&attachment["prompt"]),
+        _ => None,
+    };
     let items = made.items;
     if let Some(Told::Report(report)) = &told {
         used = Some(report.used);
@@ -251,6 +331,7 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
         used,
         told,
         place: place.map(|place| (place, made.at_ms)),
+        given,
         // A compacted conversation goes on after what it was made from.
         parent: text("parentUuid")
             .or_else(|| text("logicalParentUuid"))

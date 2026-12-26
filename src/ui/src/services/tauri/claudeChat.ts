@@ -69,6 +69,17 @@ export function answerClaudeQuestion(
   );
 }
 
+/** Take a message out of Claude's queue. `not_sent`: others that waited too
+ *  and did not get back into it. */
+export function takeBackClaudeMessage(
+  sessionId: string,
+  text: string,
+): Promise<{ text: string; not_sent: string[] }> {
+  return viaSession(sessionId, "take_back_claude_message", { text }, () =>
+    invoke("take_back_claude_message", { chatSessionId: sessionId, text }),
+  );
+}
+
 /** One of Claude's own modes, such as `acceptEdits`. */
 export function setClaudePermissionMode(sessionId: string, mode: string): Promise<void> {
   return viaSession(sessionId, "set_claude_permission_mode", { mode }, () =>

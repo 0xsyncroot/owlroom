@@ -10,6 +10,7 @@ export const ACTIVITY_KINDS = [
   "denied",
   "turn_stopped",
   "session_stopped",
+  "message_taken_back",
   "rewind",
   "mode",
   "remote_on",

@@ -53,6 +53,10 @@
   white-space: nowrap;
 }
 
+.summaryText[data-retry] {
+  color: var(--diff-removed-text);
+}
+
 .chevron {
   flex-shrink: 0;
   transition: transform var(--transition-fast);

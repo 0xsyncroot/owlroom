@@ -422,6 +422,8 @@ pub(crate) mod tests {
             is_lead: false,
             claude_name: None,
             step: None,
+            retry: None,
+            resting: false,
             gist: None,
         }
     }

@@ -105,6 +105,7 @@
   "did_denied": "hat abgelehnt",
   "did_turn_stopped": "hat Claudes Arbeit angehalten",
   "did_session_stopped": "hat die Sitzung beendet",
+  "did_message_taken_back": "hat eine noch ungelesene Nachricht zurückgenommen",
   "did_rewind": "ist zu einem früheren Punkt zurückgegangen",
   "did_mode": "hat den Modus geändert",
   "did_remote_on": "hat Remote eingeschaltet",

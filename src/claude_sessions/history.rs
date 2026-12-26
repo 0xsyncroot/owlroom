@@ -51,7 +51,7 @@ pub(super) fn clean_text(raw: &str) -> String {
 /// line breaks at either end of the prompt.
 ///
 /// Reads the text twice, however many marks it has: Claude waits meanwhile.
-fn without_paste_marks(text: &str) -> String {
+pub(super) fn without_paste_marks(text: &str) -> String {
     const OPEN: &str = "<pasted_content id=\"";
     const OPEN_END: &str = "\">\n";
     const CLOSE: &str = "\n</pasted_content id=\"";

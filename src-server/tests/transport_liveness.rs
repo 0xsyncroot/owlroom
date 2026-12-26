@@ -86,6 +86,11 @@ async fn an_unanswered_request_times_out_while_the_link_stays_up() {
         .unwrap_err();
     assert!(err.contains("may still have completed"), "{err}");
 
+    // A message may wait there for as long as Claude asks something.
+    let message = serde_json::json!({"method": "send_chat_message", "params": {}});
+    let waits = tokio::time::timeout(FAST.request * 3, t.send(message)).await;
+    assert!(waits.is_err(), "{waits:?}");
+
     // Pongs keep a live-but-slow server connected past the liveness window.
     tokio::time::sleep(FAST.liveness * 3).await;
     assert!(t.is_connected());

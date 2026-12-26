@@ -7,7 +7,7 @@ use crate::claude_sessions::history::MAX_PROMPT_CHARS;
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 
-struct Claude {
+pub(super) struct Claude {
     port: u16,
     chat_token: String,
     notes: super::history_tests::Claude,
@@ -16,7 +16,9 @@ struct Claude {
 
 /// The one line of settings that a real launch would have.
 fn hooks_argument() -> String {
-    json!(crate::claude_sessions::chat::hooks()).to_string()
+    let hooks = crate::claude_sessions::chat::hooks();
+    let hooks: Vec<_> = hooks.iter().map(|hook| (hook.event, &hook.run)).collect();
+    json!(hooks).to_string()
 }
 
 fn rig(change: impl FnOnce(&mut FakeHost)) -> (Rig, String) {
@@ -30,8 +32,17 @@ fn rig(change: impl FnOnce(&mut FakeHost)) -> (Rig, String) {
     })
 }
 
+/// One whose terminal does what `script` says.
+pub(super) fn rig_of(script: &str) -> (Rig, String) {
+    rig(|host| {
+        let echoing = host.script.find(ECHOING).expect("the script");
+        host.script.replace_range(echoing.., script);
+        host.paste = false;
+    })
+}
+
 impl Claude {
-    async fn of(rig: &Rig) -> Self {
+    pub(super) async fn of(rig: &Rig) -> Self {
         let notes = super::history_tests::Claude::of(rig).await;
         let token = rig.file("chat");
         until("the token", || token.exists()).await;
@@ -47,21 +58,25 @@ impl Claude {
         }
     }
 
-    fn transcript(&self, name: &str) -> PathBuf {
+    pub(super) fn transcript(&self, name: &str) -> PathBuf {
         let dir = self.config.join("projects/-w");
         std::fs::create_dir_all(&dir).unwrap();
         dir.join(name)
     }
 
-    async fn starts(&self, transcript: &Path) {
+    pub(super) async fn starts(&self, transcript: &Path) {
         let id = transcript.file_stem().unwrap().to_str().unwrap();
         let note = json!({"event": "SessionStart", "claude_session_id": id,
                           "transcript_path": transcript});
         self.notes.note(note).await;
     }
 
+    pub(super) async fn note(&self, event: Value) {
+        self.notes.note(event).await;
+    }
+
     /// Call the HTTP hook. The connection stays open until it is dropped.
-    fn calls(&self, note: Value) -> std::net::TcpStream {
+    pub(super) fn calls(&self, note: Value) -> std::net::TcpStream {
         let mut stream = std::net::TcpStream::connect(("127.0.0.1", self.port)).unwrap();
         let (body, port, token) = (note.to_string(), self.port, &self.chat_token);
         let head = format!(
@@ -79,7 +94,7 @@ impl Claude {
         assert_eq!(reply(self.calls(note)), json!({}));
     }
 
-    fn asks(&self, tool: &str, input: Value) -> std::net::TcpStream {
+    pub(super) fn asks(&self, tool: &str, input: Value) -> std::net::TcpStream {
         self.calls(
             json!({"hook_event_name": "PermissionRequest", "tool_name": tool,
                           "tool_input": input}),
@@ -87,7 +102,7 @@ impl Claude {
     }
 }
 
-fn reply(mut stream: std::net::TcpStream) -> Value {
+pub(super) fn reply(mut stream: std::net::TcpStream) -> Value {
     let wait = Some(Duration::from_secs(10));
     stream.set_read_timeout(wait).unwrap();
     let mut text = String::new();
@@ -97,7 +112,7 @@ fn reply(mut stream: std::net::TcpStream) -> Value {
     serde_json::from_str(body).unwrap()
 }
 
-fn write_line(path: &Path, row: Value) {
+pub(super) fn write_line(path: &Path, row: Value) {
     let file = std::fs::File::options()
         .create(true)
         .append(true)
@@ -105,7 +120,7 @@ fn write_line(path: &Path, row: Value) {
     writeln!(file.unwrap(), "{row}").unwrap();
 }
 
-fn line(kind: &str, n: u32, content: Value) -> Value {
+pub(super) fn line(kind: &str, n: u32, content: Value) -> Value {
     let at = chrono::Utc::now().to_rfc3339();
     let parent = (n > 1).then(|| format!("u{}", n - 1));
     json!({"type": kind, "uuid": format!("u{n}"), "parentUuid": parent, "timestamp": at,
@@ -886,6 +901,37 @@ async fn a_session_has_started_when_its_input_box_is_there() {
     rig.sessions.write(ID, LOCAL_VIEWER, b"y").await.unwrap();
     see(&mut terminal, "shortcuts").await;
     assert!(started().await);
+    rig.sessions.stop_all().await;
+}
+
+/// What comes after every tool arrives here, without a process of its own.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_that_ran_was_allowed() {
+    let (rig, id) = rig(|_| {});
+    let (_, _terminal) = super::history_tests::enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    let waits_for = || rig.sessions.get(&id).unwrap().waiting.map(|w| w.reason);
+    let ran = |tool: &str, input: Value| {
+        let note = json!({"hook_event_name": "PostToolUse", "tool_name": tool,
+                          "tool_input": input, "tool_use_id": "c1", "tool_response": {}});
+        assert_eq!(reply(claude.calls(note)), json!({}));
+    };
+
+    let asks = json!({"event": "PermissionRequest", "reason": "confirm",
+                      "detail": "Bash: npm test"});
+    claude.notes.note(asks).await;
+    assert_eq!(waits_for(), Some(WaitReason::Confirm));
+    ran("Bash", json!({"command": "npm run build"}));
+    assert_eq!(waits_for(), Some(WaitReason::Confirm));
+    ran("Bash", json!({"command": "npm test"}));
+    assert_eq!(waits_for(), None);
+
+    // A process tells this too, and it must not count twice.
+    let asks = json!({"event": "PermissionRequest", "reason": "question", "detail": "Which?"});
+    claude.notes.note(asks).await;
+    let questions = json!({"questions": [{"question": "Which?"}]});
+    ran("AskUserQuestion", questions);
+    assert_eq!(waits_for(), Some(WaitReason::Question));
     rig.sessions.stop_all().await;
 }
 

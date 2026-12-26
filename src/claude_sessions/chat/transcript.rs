@@ -11,7 +11,7 @@ use std::io;
 use std::sync::Arc;
 
 use super::context::{ContextReport, Told};
-use super::lines::{Backward, Forward, Line, complete_end, read_at};
+use super::lines::{Backward, Forward, Line, complete_end, is_written, read_at};
 use super::row::{self, Item, QueueChange, Row, ToolResult};
 use super::{Body, ChatEntry, Place, ToolStatus};
 
@@ -20,7 +20,9 @@ const MAX_PAGE_BYTES: usize = 2 << 20;
 /// How far behind a page to look for the results of its tools.
 const MAX_LOOK_AHEAD: u64 = 32 << 20;
 /// How far to look for the next line of the chain.
-const MAX_GAP: u64 = 64 << 20;
+pub(super) const MAX_GAP: u64 = 64 << 20;
+/// Nearly always it is closer than this. If not, it may not be there at all.
+const USUAL_GAP: u64 = 1 << 20;
 
 /// Where a line is in the chain.
 pub(super) struct Link {
@@ -185,27 +187,65 @@ impl Walk {
             self.take(offset, row);
         }
         let mut lines = Backward::new(file, end);
+        // Claude Code names lines that it never writes, mostly where it
+        // compacts. The conversation then goes on from the line before.
+        let mut line_before: Option<(u64, String)> = None;
+        let mut is_there = false;
+        let mut queue_from = end;
         while wanted != Some(None) && !self.is_full() {
-            let Some(line) = lines.next()? else { break };
-            let offset = line.offset();
-            if found_at - offset > MAX_GAP {
+            let line = lines.next()?;
+            let offset = line.as_ref().map(Line::offset);
+            let gap = found_at - offset.unwrap_or(0);
+            let is_missing = match &wanted {
+                Some(Some(_)) if offset.is_none() || gap > MAX_GAP => true,
+                Some(Some(uuid)) if gap > USUAL_GAP && !is_there && line_before.is_some() => {
+                    is_there = is_written(file, found_at, MAX_GAP, uuid)?;
+                    !is_there
+                }
+                _ => false,
+            };
+            if is_missing {
+                let Some((end, uuid)) = line_before.take() else {
+                    break;
+                };
+                wanted = Some(Some(uuid));
+                (found_at, is_there) = (end, true);
+                self.held = Default::default();
+                lines = Backward::new(file, end);
+                continue;
+            }
+            let (Some(line), Some(offset)) = (line, offset) else {
+                break;
+            };
+            if gap > MAX_GAP {
                 break;
             }
             let Some(mut row) = line.row(file) else {
-                if let Line::Text(_, text) = &line {
+                if let Line::Text(_, text) = &line
+                    && offset < queue_from
+                {
+                    queue_from = offset;
                     self.page.queue.extend(row::parse_queue(text));
                 }
                 continue;
             };
+            if let Some(words) = row.given.take().filter(|_| offset < queue_from) {
+                queue_from = offset;
+                self.page.queue.push(QueueChange::Given(words));
+            }
             self.collect_results(&mut row);
+            // A notice without a parent is not a part of the talk.
+            let is_talk =
+                row.known && (row.parent.is_some() || !row.items.is_empty() || row.starts_turn);
             let on_chain = match &wanted {
-                // A notice without a parent is not a part of the talk.
-                None => {
-                    row.known && (row.parent.is_some() || !row.items.is_empty() || row.starts_turn)
-                }
+                None => is_talk,
                 Some(wanted) => wanted.as_ref() == Some(&row.uuid),
             };
+            if is_talk && !on_chain && line_before.is_none() {
+                line_before = Some((line.end(), row.uuid.clone()));
+            }
             if on_chain {
+                (line_before, is_there) = (None, false);
                 wanted = Some(row.parent.clone());
                 found_at = offset;
                 if row.message_id.is_some() {

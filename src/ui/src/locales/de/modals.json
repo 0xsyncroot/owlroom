@@ -186,6 +186,8 @@
   "files_rename_failed": "Umbenennen fehlgeschlagen: {{error}}",
   "files_menu_new_file": "Neue Datei",
   "files_menu_open": "Öffnen",
+  "files_menu_open_default": "In Standard-App öffnen",
+  "files_menu_open_browser": "Im Browser öffnen",
   "files_menu_open_folder": "Ordner öffnen",
   "files_menu_reveal": "Im Dateimanager anzeigen",
   "files_menu_copy_path": "Pfad kopieren",

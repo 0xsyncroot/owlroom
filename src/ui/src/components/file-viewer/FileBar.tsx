@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { readWorkspaceFileBytes } from "../../services/tauri";
+import { openRemoteFileInBrowser, readWorkspaceFileBytes } from "../../services/tauri";
 import { useAppStore } from "../../stores/useAppStore";
 import type { FileBufferState, FileViewerPreviewMode } from "../../stores/slices/fileTreeSlice";
 import { tooltipWithHotkey } from "../../hotkeys/display";
@@ -29,6 +29,8 @@ interface FileBarProps {
   onReload?: () => void;
   onSave?: () => void;
   saving: boolean;
+  /** It is on another machine. */
+  isRemote?: boolean;
   onRename?: (path: string) => void;
 }
 
@@ -110,6 +112,16 @@ export function FileBar(props: FileBarProps) {
             <Icon name="save" size={14} />
           </IconButton>
         )}
+        {props.isRemote && !isAgentFile && (
+          <IconButton
+            onClick={() =>
+              openRemoteFileInBrowser(workspaceId, path).catch((error) => addToast(String(error)))
+            }
+            tooltip={t("modals:files_menu_open_browser")}
+          >
+            <Icon name="open-external" size={14} />
+          </IconButton>
+        )}
         {!isAgentFile && (
           <IconButton onClick={() => void download()} tooltip={t("file_download")}>
             <Icon name="download" size={14} />
@@ -139,6 +151,7 @@ export function FileBar(props: FileBarProps) {
           target={{ path, isDirectory: false, exists: true }}
           x={menu.x}
           y={menu.y}
+          isOpen
           onRenameRequest={(target) => props.onRename?.(target.path)}
           onClose={() => setMenu(null)}
         />

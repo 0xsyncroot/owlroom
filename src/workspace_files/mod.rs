@@ -1,6 +1,7 @@
 //! The files of a workspace: what a listing looks like, and the way people at
 //! other machines look at them. They only read, and nothing here starts git.
 
+pub mod browser;
 mod folder;
 pub mod page;
 

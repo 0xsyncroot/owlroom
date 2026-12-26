@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Messages wait instead of coming back.** When Claude asks something, somebody types in the terminal or others are first, a message stays in the chat and goes in by itself, in order. Everybody sees why it waits, and its sender can edit or cancel it. This also holds for people on other computers, and when their connection breaks for a moment. A message comes back only when Claude has ended or the session is no longer shared with you.
+- **"Someone is typing in this session's terminal" when nobody was.** On some Windows computers the terminal shows the grey hints of Claude Code, such as "Press up to edit queued messages", like typed text. Owlroom took them for somebody's text and sent nothing, also no `/compact`. Now it knows them by the cursor.
+- **No message is given back because of an older one.** When somebody stopped Claude before it answered, or its service failed, Claude Code put that message back into its box. Then every new one waited 30 seconds and came back with "Your message did not reach Claude", also `/compact`, until somebody cleared the box in the terminal. Now the next message goes out at once.
+- **The chat shows when Claude's service fails.** Claude Code tries again for minutes, and only the terminal said so. Now the chat and the dashboard show the reason and the attempt, such as "529 Overloaded. Claude is trying again (3/10)". When a conversation is full, the chat says that `/compact` or `/clear` helps.
+- **Open a file in its own program.** The menu of a file has **Open in default app**: a web page opens in your browser. On another person's computer it is **Open in browser**, which opens the file in yours, with its styles and pictures, and leaves no copy on your drive. **Open** is gone from the menu of a file that is open already, where it did nothing.
+- **Idle sessions give their memory back.** Before, every Claude Code and all its MCP servers ran on until you closed the session. Now one that nobody has used for 15 minutes rests, and goes on in the same conversation when somebody opens it or writes to it, also another Claude session. One that may lose something keeps running. Change the time under **Settings → Claude → Let idle sessions rest**.
+- **No extra program after each step of Claude.** Owlroom started a small one whenever Claude had used a tool, which made computers with several sessions stutter.
+- **Edit or cancel a message that waits.** Both stand under it, and Claude Code takes it out of its queue. `↑` in the empty box brings back your last message, as in the terminal.
+- **The chat before a summary is still there.** After `/compact`, or when Claude Code summarized the conversation by itself, the older messages were missing in the chat.
+- **No message stays at "Waiting for Claude"** when Claude has read it. This happened with messages from other sessions.
+- **Windows: Copy path gives an ordinary path.** It began with `\\?\` before.
 - **Change your name and pick an emoji** in the Human Team: point at your row and click the pencil. Everybody sees it at once. Whoever shares the computer can do it for all people.
 - **A message that waits shows who sent it**, also when it was typed in the terminal. Your own says "You".
 - **See who is there in the Human Team.** A small sign at each person shows who is at the computer, who stepped away and who closed the app. The lines with the sessions they look at are gone.
@@ -9,7 +20,7 @@
 - **Menus for the folder, the computer and the branch** under the message box: show the folder, open the repository's page, copy the path, change or add a folder, open a terminal, start a session elsewhere, switch the branch. The commands go to Claude Code behind the chat.
 - **All changes beside the chat.** Click a file under **Changes**, and all changed files stand below each other: added lines green, removed lines red, changed words marked, and the unmodified lines between them one click away. Before, one file at a time took the chat's place.
 - **A file in full takes the whole width**, also the right column's, and the words in tables are no longer broken letter by letter.
-- **Less work with many sessions.** When one session started or finished, the app asked for the tasks of all sessions of the project again, also from the other computer when it was shared. Now it asks only for that one.
+- **Less work with many sessions.** When one session started or finished, the app asked for the tasks of all sessions of the project again, also from the other computer when it was shared. Now it asks only for that one, and not at all for sessions of Claude Code.
 - **Less flicker.** The app opens in its own colour instead of white. The chat stays in sight until the terminal is drawn, and rows, tabs and files change at once.
 - **Files of another computer take less memory.** They are never written to your drive unless you download them.
 

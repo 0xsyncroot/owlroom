@@ -51,6 +51,8 @@ mod message;
 pub mod mode;
 #[cfg(feature = "native-pty")]
 pub mod notes;
+#[cfg(feature = "native-pty")]
+mod outbox;
 pub mod overview;
 #[cfg(feature = "native-pty")]
 mod own_name;
@@ -63,6 +65,9 @@ mod pty;
 #[cfg(feature = "native-pty")]
 pub mod question;
 pub mod reader;
+#[cfg(feature = "native-pty")]
+pub mod rest;
+pub mod retry;
 #[cfg(feature = "native-pty")]
 mod room;
 #[cfg(feature = "native-pty")]
@@ -79,6 +84,8 @@ mod shim;
 pub mod step;
 #[cfg(feature = "native-pty")]
 mod tagging;
+#[cfg(feature = "native-pty")]
+pub mod take_back;
 #[cfg(feature = "native-pty")]
 pub mod team;
 #[cfg(feature = "native-pty")]
@@ -102,6 +109,7 @@ pub use launch::{
 };
 #[cfg(feature = "native-pty")]
 pub use manager::ClaudeSessions;
+pub use outbox::until_in_line;
 #[cfg(feature = "native-pty")]
 pub use prompt::{NOT_CONFIRMED, NOT_TAKEN, SOMEONE_IS_TYPING, STILL_STARTING, WAITING_FOR_ANSWER};
 pub use reader::spawn_reader;
@@ -466,6 +474,13 @@ pub struct LiveSession {
     /// What it does right now. `None` when it doesn't work, or only thinks
     /// and writes. It changes at most once a second.
     pub step: Option<step::ClaudeStep>,
+    /// Its model service fails, and it tries again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry: Option<retry::Retry>,
+    /// Its process was ended because nobody used it. It starts again, in the
+    /// same conversation, when somebody opens it or writes to it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub resting: bool,
     /// How Claude's last answer begins, for a notice on this machine.
     #[serde(skip)]
     pub gist: Option<String>,
@@ -736,6 +751,8 @@ mod identity_tests {
             is_lead: false,
             claude_name: None,
             step: None,
+            retry: None,
+            resting: false,
             gist: Some("Done.".into()),
         };
         let v = serde_json::to_value(&session).unwrap();

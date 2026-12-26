@@ -184,6 +184,8 @@
   "files_rename_failed": "No se pudo cambiar el nombre: {{error}}",
   "files_menu_new_file": "Nuevo archivo",
   "files_menu_open": "Abrir",
+  "files_menu_open_default": "Abrir en la aplicación predeterminada",
+  "files_menu_open_browser": "Abrir en el navegador",
   "files_menu_open_folder": "Abrir carpeta",
   "files_menu_reveal": "Mostrar en el gestor de archivos",
   "files_menu_copy_path": "Copiar ruta",

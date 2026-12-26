@@ -420,6 +420,16 @@ export const SETTINGS: readonly SettingDef[] = [
     keys: [{ key: "claude_open_mode", default: "bypass" }],
     optionLabelKeys: { bypass: "claude_open_mode_bypass", cli: "claude_open_mode_cli" },
   },
+  {
+    id: "claude-rest",
+    section: "claude",
+    labelKey: "claude_rest",
+    descKey: "claude_rest_desc",
+    keywords: ["idle", "memory", "ram", "sleep", "rest", "processes", "mcp"],
+    kind: "enum",
+    keys: [{ key: "claude_rest_after_minutes", default: "15" }],
+    optionLabelKeys: { "0": "claude_rest_never" },
+  },
   // Agents and providers
   {
     id: "default-model",

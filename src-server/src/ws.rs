@@ -10,7 +10,7 @@ use futures_util::{SinkExt, StreamExt};
 use owlroom::agent::PersistentSession;
 use owlroom::claude_help::ClaudeFlagDef;
 use owlroom::claude_sessions::team::Personal;
-use owlroom::claude_sessions::{OutSink, Viewer, out_channel};
+use owlroom::claude_sessions::{OutSink, Viewer, out_channel, until_in_line};
 use owlroom::env_provider::EnvCache;
 use owlroom::env_provider::types::EnvMap;
 use owlroom::model::Person;
@@ -690,11 +690,11 @@ async fn serve_authenticated(ctx: ConnectionContext, established: Established, a
                 ended: Arc::clone(&ended),
             };
             tokio::spawn(async move {
-                let _place = place;
                 turn.wait().await;
                 // Nobody waits for it any more, or may ask for it.
                 if !call.ended.load(Ordering::SeqCst) {
-                    call.run(id, &method, params).await;
+                    // A message may have to wait for long, in a line of its own.
+                    until_in_line((place, turn), call.run(id, &method, params)).await;
                 }
             });
         }

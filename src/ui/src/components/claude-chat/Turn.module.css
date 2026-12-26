@@ -145,8 +145,19 @@
   opacity: 1;
 }
 
-.sendNow {
+.waits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   margin-top: 8px;
+}
+
+.waits .queued {
+  margin: 0 4px 0 0;
+}
+
+.sendNow {
   padding: 4px 10px;
   border: none;
   border-radius: var(--radius-md);
@@ -292,6 +303,10 @@
 .errorText {
   color: var(--text-muted);
   white-space: pre-wrap;
+}
+
+.errorText + .errorText {
+  display: block;
 }
 
 .answers {

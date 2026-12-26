@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "../../i18n";
 import { useAppStore } from "../../stores/useAppStore";
+import type { ClaudeHeld } from "../../types/claudeChat";
 import { makeEntry } from "../claude-session/testing";
 import { EMPTY_CHAT, type ClaudeChatState } from "./chatState";
 import { ClaudeChatView } from "./ClaudeChatView";
@@ -168,7 +169,7 @@ it("shows at once what somebody else sends, and who it is", async () => {
 
   const queued = [{ text: "Use the other table", from: null, by: "c7", sender: coming[0].sender }];
   await change({ queued });
-  expect(box.querySelector("[data-pending]")?.textContent).toBe("Mai - BAUse the other tableSend now");
+  expect(box.querySelector("[data-pending]")?.textContent).toBe("Mai - BAUse the other tableSend nowEditCancel");
 });
 
 it("doesn't name the only person there is", async () => {
@@ -176,10 +177,10 @@ it("doesn't name the only person there is", async () => {
   const mine = { by: "local", text: "Go on", images: 0, files: [], sender: null };
   await show(true, { coming: [mine], queued: [{ text: "Typed", from: null, by: "local", sender: null }] });
   const shown = () => [...box.querySelectorAll("[data-pending]")].map((b) => b.textContent);
-  expect(shown()).toEqual(["TypedSend now", "Go onWaiting for Claude"]);
+  expect(shown()).toEqual(["TypedSend nowEditCancel", "Go onWaiting for Claude"]);
   // Somebody who typed in the terminal is known too.
   await change({ coming: [mine], queued: [{ text: "Typed", from: null, by: "c7", sender }] });
-  expect(shown()).toEqual(["Mai - BATypedSend now", "YouGo onWaiting for Claude"]);
+  expect(shown()).toEqual(["Mai - BATypedSend nowEditCancel", "YouGo onWaiting for Claude"]);
 });
 
 it("lets everybody write while it waits for one person", async () => {
@@ -199,4 +200,119 @@ it("lets everybody write while it waits for one person", async () => {
     "send_chat_message",
     expect.objectContaining({ sessionId: "a", content: "Go on without the table" }),
   );
+});
+
+/** `text` waits in Claude's queue, sent from this window. */
+const ownWaits = async (...texts: string[]) => {
+  useAppStore.setState({
+    claudePendingPrompts: { a: texts.map((text, i) => ({ id: `o${i}`, text, after: "p" })) },
+  });
+  await show(true, { queued: texts.map((text) => waits(text)) });
+};
+const gives = (text: string, not_sent: string[] = []) =>
+  calls.invoke.mockImplementation(async (command) =>
+    command === "take_back_claude_message" ? { text, not_sent } : [],
+  );
+const takenBack = () =>
+  calls.invoke.mock.calls.flatMap(([command, args]) => (command === "take_back_claude_message" ? [args] : []));
+const key = (name: string, more: KeyboardEventInit = {}) =>
+  act(async () => {
+    input().dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more }));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+
+it("cancels a waiting message", async () => {
+  await ownWaits("First", "Wrong one");
+  gives("Wrong one");
+  expect(button("Cancel")).toHaveLength(2);
+  await act(async () => button("Cancel")[1].click());
+  expect(takenBack()).toEqual([{ chatSessionId: "a", text: "Wrong one" }]);
+  expect(input().value).toBe("");
+  expect(useAppStore.getState().claudePendingPrompts.a.map(({ text }) => text)).toEqual(["First"]);
+});
+
+it("says why a message waits, and its sender may cancel it until it goes in", async () => {
+  const mai = { name: "Mai", role: "BA", color: 1 };
+  const one = (text: string, held?: ClaudeHeld) => ({ by: "c7", text, images: 0, files: [], sender: mai, held });
+  const all = [
+    one("a", "question"),
+    one("b", "typing"),
+    one("c", "starting"),
+    one("d", "busy"),
+    one("e", "turn"),
+    one("f"),
+  ];
+  await show(false, { coming: all });
+  const shown = () => [...box.querySelectorAll("[data-pending]")].map((b) => b.textContent);
+  expect(shown()).toEqual([
+    "Mai - BAaWaiting until Claude's question is answeredEditCancel",
+    "Mai - BAbWaiting: someone is typing in the terminalOpen terminalEditCancel",
+    "Mai - BAcWaiting until Claude has startedEditCancel",
+    "Mai - BAdWaiting: Claude is not responding yetOpen terminalEditCancel",
+    "Mai - BAeWaiting for ClaudeEditCancel",
+    // It goes in right now.
+    "Mai - BAfWaiting for Claude",
+  ]);
+  gives("b");
+  await act(async () => button("Cancel")[1].click());
+  expect(takenBack()).toEqual([{ chatSessionId: "a", text: "b" }]);
+});
+
+it("can cancel a message that waits for an answer, but not edit it in the box of the answer", async () => {
+  const mine = { by: "local", text: "Then go on", images: 0, files: [], sender: null };
+  const queued = [waits("Earlier")];
+  await show(true, { ask: { id: "a1", kind: "confirm", questions: [{ question: "Run it?", options: [{ label: "Yes" }] }] } as never, queued, coming: [{ ...mine, held: "question" }] });
+  const shown = [...box.querySelectorAll("[data-pending]")].map((b) => b.textContent);
+  expect(shown).toEqual(["EarlierWaiting for Claude", "Then go onWaiting until Claude's question is answeredCancel"]);
+});
+
+it("puts a waiting message back into the box to edit it", async () => {
+  await ownWaits("First", "Wrong one");
+  await type("Half a thought");
+  gives("Wrong one", ["First"]);
+  await act(async () => button("Edit")[1].click());
+  // Another one that Claude did not take again is not lost either.
+  expect(input().value).toBe("First\n\nWrong one\n\nHalf a thought");
+});
+
+it("says why a message can't be taken back, and leaves it", async () => {
+  await ownWaits("Quick");
+  const addToast = vi.fn();
+  useAppStore.setState({ addToast });
+  calls.invoke.mockImplementation((command) =>
+    command === "take_back_claude_message" ? Promise.reject("Claude has this message already.") : Promise.resolve([]),
+  );
+  await act(async () => button("Edit")[0].click());
+  expect(addToast).toHaveBeenCalledWith("Claude has this message already.");
+  expect(input().value).toBe("");
+  expect(useAppStore.getState().claudePendingPrompts.a).toHaveLength(1);
+});
+
+it("takes the newest waiting message back with Up in an empty box", async () => {
+  await ownWaits("First", "Wrong one");
+  gives("Wrong one");
+  await type("x");
+  await key("ArrowUp", { ctrlKey: true });
+  expect(takenBack()).toHaveLength(0);
+  await type("");
+  await key("ArrowUp");
+  expect(takenBack()).toEqual([{ chatSessionId: "a", text: "Wrong one" }]);
+  expect(input().value).toBe("Wrong one");
+});
+
+it("goes through sent messages with Up and Down, and gives the draft back", async () => {
+  await show(false, { entries: [prompt("p", "One"), text("a", "Ok"), prompt("q", "Two\nlines"), text("b", "Ok")] });
+  await type("Draft");
+  await key("ArrowUp");
+  expect(input().value).toBe("Two\nlines");
+  await key("ArrowUp");
+  expect(input().value).toBe("One");
+  await key("ArrowDown");
+  await key("ArrowDown");
+  expect(input().value).toBe("Draft");
+  // Changed, it is a text of its own: the keys move in it.
+  await key("ArrowUp");
+  await type("Two\nlines more");
+  await key("ArrowDown");
+  expect(input().value).toBe("Two\nlines more");
 });

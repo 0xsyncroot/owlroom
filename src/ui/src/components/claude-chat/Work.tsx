@@ -1,10 +1,11 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { ClaudeRetry } from "../../types/claudeSession";
 import { useNow } from "../../hooks/useNow";
 import { Icon, WorkingSign } from "../ui";
 import { formatElapsedSeconds } from "../chat/chatHelpers";
 import { useChatSurface } from "./chatSurface";
-import { runningText, type Now } from "./now";
+import { retryText, runningText, type Now } from "./now";
 import type { WorkEntry } from "./turns";
 import { useOpened } from "./useOpened";
 import { WorkDetails, WorkRow } from "./WorkRow";
@@ -98,15 +99,17 @@ function Elapsed({ since }: { since: number }) {
 
 /** The last line while Claude works or waits for somebody: always one line
  *  high, whatever it says. */
-export function NowLine(props: { now: Now } | { waits: string; since: number | null }) {
+export function NowLine(props: { now: Now; retry?: ClaudeRetry | null } | { waits: string; since: number | null }) {
   const { t } = useTranslation("chat");
   const now = "now" in props ? props.now : null;
-  const { text, more } = "now" in props ? runningText(t, props.now.running) : { text: props.waits, more: 0 };
+  const retry = "now" in props ? props.retry : null;
+  const doing = "now" in props ? runningText(t, props.now.running) : { text: props.waits, more: 0 };
+  const { text, more } = retry ? { text: retryText(t, retry), more: 0 } : doing;
   const since = "now" in props ? props.now.since : props.since;
   const line = (
     <>
       {now ? <WorkingSign /> : <Icon name="clock" size={14} className={styles.rowGlyph} />}
-      <span className={styles.summaryText} data-cut title={text}>
+      <span className={styles.summaryText} data-cut data-retry={!!retry || undefined} title={text}>
         {text}
       </span>
       {more > 0 && <span className={styles.time}>+{more}</span>}

@@ -17,6 +17,7 @@ use super::input_box::InputBox;
 use super::mode;
 use super::question;
 use super::reader::FLUSH_INTERVAL;
+use super::retry::Retry;
 use super::screen::{Modes, Piece, Scanner, title_of, title_says_working};
 use super::scrollback::{SCROLLBACK_BYTES, Scrollback};
 use super::senders::{Keyboard, Senders};
@@ -112,10 +113,13 @@ struct Session {
     first_prompt: Option<LastPrompt>,
     waiting_for: Vec<Asked>,
     step: Option<ClaudeStep>,
+    retry: Option<Retry>,
     /// How Claude's last answer began.
     gist: Option<String>,
     /// Someone, or the app itself (`None`), told the process to end.
     stopped: Option<Option<Viewer>>,
+    /// Its process ends, and the session stays.
+    goes_to_rest: bool,
 }
 
 /// What Claude asks before it takes prompts, such as whether to trust the
@@ -133,6 +137,8 @@ struct Start {
 #[derive(Default)]
 struct State {
     sessions: HashMap<String, Session>,
+    /// Those without a process that start again when somebody needs them.
+    resting: HashMap<String, LiveSession>,
     sharing: Sharing,
     /// Who was mentioned in a session and has not looked since, see
     /// [`Viewer::person`].
@@ -244,6 +250,8 @@ impl Session {
             is_lead: false,
             claude_name: None,
             step: self.step.clone().filter(|_| self.running),
+            retry: self.retry.clone().filter(|_| self.running),
+            resting: false,
             gist: self.gist.clone(),
         }
     }
@@ -427,7 +435,13 @@ pub(super) fn usable((cols, rows): (u16, u16)) -> (u16, u16) {
 
 impl State {
     fn live(&self, id: &str, session: &Session) -> LiveSession {
-        let mut live = session.live(id, self.sharing.is_shared(id));
+        self.now(session.live(id, self.sharing.is_shared(id)))
+    }
+
+    /// With what is known elsewhere, and may change while it rests.
+    fn now(&self, mut live: LiveSession) -> LiveSession {
+        let id = &*live.chat_session_id;
+        live.shared = self.sharing.is_shared(id);
         live.tagged = self.is_tagged(id, LOCAL_VIEWER);
         if let Some(home) = self.sharing.home(id) {
             live.parent_session_id = home.parent_session_id.clone();
@@ -476,7 +490,9 @@ impl Hub {
         if let Some((prompt, sender)) = &started.asked {
             senders.sending(prompt, sender, now);
         }
-        self.lock().sessions.insert(
+        let mut state = self.lock();
+        state.resting.remove(id);
+        state.sessions.insert(
             id.to_string(),
             Session {
                 workspace_id: started.workspace_id,
@@ -509,9 +525,11 @@ impl Hub {
                 first_prompt: started.first_prompt,
                 waiting_for: Vec::new(),
                 step: None,
+                retry: None,
                 gist: None,
                 look_again: None,
                 stopped: None,
+                goes_to_rest: false,
             },
         );
     }
@@ -531,7 +549,8 @@ impl Hub {
             return Err((JoinError::NotShared, joining));
         }
         let person = joining.viewer.person();
-        let Some(session) = state.sessions.get_mut(id) else {
+        let session = state.sessions.get_mut(id);
+        let Some(session) = session.filter(|s| !s.goes_to_rest) else {
             return Err((JoinError::NotRunning, joining));
         };
         session.join(joining, now);
@@ -917,21 +936,28 @@ impl Hub {
         for (id, session) in &mut state.sessions {
             match session.running {
                 true => working.push((id.clone(), session.pty_id)),
-                false => session.step = None,
+                false => (session.step, session.retry) = (None, None),
             }
         }
         working
     }
 
     /// True when that is something else.
-    pub(super) fn set_step(&self, id: &str, pty_id: u64, step: Option<ClaudeStep>) -> bool {
+    pub(super) fn set_step(
+        &self,
+        id: &str,
+        pty_id: u64,
+        step: Option<ClaudeStep>,
+        retry: Option<Retry>,
+    ) -> bool {
         let mut state = self.lock();
         let session = state.sessions.get_mut(id);
         let Some(session) = session.filter(|session| session.pty_id == pty_id) else {
             return false;
         };
-        let changed = session.running && session.step != step;
-        session.step = step;
+        let is_new = session.step != step || session.retry != retry;
+        let changed = session.running && is_new;
+        (session.step, session.retry) = (step, retry);
         changed
     }
 
@@ -982,9 +1008,64 @@ impl Hub {
         self.get(id)
     }
 
+    /// One that rests is there too.
     pub fn get(&self, id: &str) -> Option<LiveSession> {
         let state = self.lock();
-        Some(state.live(id, state.sessions.get(id)?))
+        match state.sessions.get(id) {
+            Some(session) => Some(state.live(id, session)),
+            None => Some(state.now(state.resting.get(id)?.clone())),
+        }
+    }
+
+    /// Those that rest.
+    pub(super) fn resting(&self) -> Vec<LiveSession> {
+        let state = self.lock();
+        let all = state.resting.values();
+        all.map(|live| state.now(live.clone())).collect()
+    }
+
+    /// The process `pty_id` is about to end for a rest. Nobody can join it any
+    /// more. False when somebody looks at it or it works.
+    pub(super) fn goes_to_rest(&self, id: &str, pty_id: u64) -> bool {
+        let mut state = self.lock();
+        let session = state.sessions.get_mut(id).filter(|s| s.pty_id == pty_id);
+        let Some(s) = session.filter(|s| s.slots.is_empty() && !s.running) else {
+            return false;
+        };
+        s.goes_to_rest = true;
+        true
+    }
+
+    /// The process did not end.
+    pub(super) fn stays(&self, id: &str, pty_id: u64) {
+        let mut state = self.lock();
+        let session = state.sessions.get_mut(id).filter(|s| s.pty_id == pty_id);
+        if let Some(session) = session {
+            session.goes_to_rest = false;
+        }
+    }
+
+    /// They are over, instead of resting. Returns how they ended.
+    pub(super) fn end_rest(
+        &self,
+        by: Option<&Viewer>,
+        is_it: impl Fn(&LiveSession) -> bool,
+        now: Moment,
+    ) -> Vec<LiveSession> {
+        let mut state = self.lock();
+        let ids = state.resting.values().filter(|live| is_it(live));
+        let ids: Vec<_> = ids.map(|live| live.chat_session_id.clone()).collect();
+        let ended = ids.iter().filter_map(|id| state.resting.remove(id));
+        let ended: Vec<_> = ended.collect();
+        let exited = |live| LiveSession {
+            state: ActivityState::Exited,
+            waiting: None,
+            resting: false,
+            stopped_by: by.cloned(),
+            state_since_ms: now.ms,
+            ..state.now(live)
+        };
+        ended.into_iter().map(exited).collect()
     }
 
     pub fn list(&self) -> Vec<LiveSession> {
@@ -993,6 +1074,7 @@ impl Hub {
             .sessions
             .iter()
             .map(|(id, s)| state.live(id, s))
+            .chain(state.resting.values().map(|live| state.now(live.clone())))
             .collect();
         all.sort_by_key(|s| s.pty_id);
         all
@@ -1035,12 +1117,16 @@ impl Hub {
     }
 
     pub(super) fn input_box(&self, id: &str) -> Option<InputBox> {
-        let screen = self.lock().sessions.get(id)?.grid.screen();
+        let look = |s: &Session| (s.grid.screen(), s.senders.has_draft());
+        let (screen, is_typed) = self.lock().sessions.get(id).map(look)?;
         let input_box = InputBox::read(&screen)?;
         if let Some(s) = self.lock().sessions.get_mut(id) {
             s.start.had_box = true;
         }
-        Some(input_box)
+        Some(match is_typed {
+            true => input_box,
+            false => input_box.without_hint(),
+        })
     }
 
     /// The box when it is higher than the screen, see [`InputBox::higher_than`].
@@ -1213,8 +1299,18 @@ impl Hub {
             };
             undelivered.push((slot.joined.out.clone(), missed));
         }
-        session.state = ActivityState::Exited;
         session.typing.clear();
+        if s.goes_to_rest && s.stopped.is_none() {
+            // It looks as before: also what nobody has read yet stays so.
+            session.resting = true;
+            (session.step, session.retry) = (None, None);
+            state.resting.insert(id.to_string(), session.clone());
+            return Some(Ended {
+                session,
+                undelivered,
+            });
+        }
+        session.state = ActivityState::Exited;
         session.waiting = None;
         session.stopped_by = s.stopped.flatten();
         session.state_since_ms = now.ms;

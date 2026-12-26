@@ -184,6 +184,8 @@
   "files_rename_failed": "名前を変更できませんでした: {{error}}",
   "files_menu_new_file": "新しいファイル",
   "files_menu_open": "開く",
+  "files_menu_open_default": "既定のアプリで開く",
+  "files_menu_open_browser": "ブラウザーで開く",
   "files_menu_open_folder": "フォルダーを開く",
   "files_menu_reveal": "ファイルマネージャーで表示",
   "files_menu_copy_path": "パスをコピー",

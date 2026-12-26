@@ -52,6 +52,7 @@ impl ClaudeSessions {
             "give_claude_answer" => call.give_answer(),
             "set_claude_permission_mode" => call.set_mode().await,
             "answer_claude_question" => call.answer_question().await,
+            "take_back_claude_message" => call.take_back().await,
             "get_cowork_identity"
             | "set_cowork_identity"
             | "set_workspace_shared"
@@ -279,6 +280,12 @@ impl Call<'_> {
         let id = self.visible_id()?;
         self.sessions.set_mode(id, self.viewer, mode).await?;
         Ok(Value::Null)
+    }
+
+    async fn take_back(&self) -> Result<Value, String> {
+        let text = self.params["text"].as_str().ok_or("Missing text")?;
+        let id = self.visible_id()?;
+        json_of(self.sessions.take_back(id, text, self.viewer).await?)
     }
 
     async fn answer_question(&self) -> Result<Value, String> {

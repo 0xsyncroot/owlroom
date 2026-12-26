@@ -237,7 +237,7 @@ pub(crate) async fn send_prompt(
             .and_then(|content| content)
     };
     let sent = match content {
-        Ok(content) => sessions.send_with_files(id, content, sender).await,
+        Ok(content) => sessions.deliver(id, content, sender).await,
         Err(e) => Err(e),
     };
     state.claude.launches().chosen.remove(id);

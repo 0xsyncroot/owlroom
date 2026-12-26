@@ -105,6 +105,7 @@
   "did_denied": "denegó",
   "did_turn_stopped": "detuvo el trabajo de Claude",
   "did_session_stopped": "detuvo la sesión",
+  "did_message_taken_back": "retiró un mensaje que Claude no había leído",
   "did_rewind": "volvió a un punto anterior",
   "did_mode": "cambió el modo",
   "did_remote_on": "activó Remote",

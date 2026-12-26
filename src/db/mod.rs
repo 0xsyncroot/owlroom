@@ -1842,6 +1842,30 @@ mod tests {
     }
 
     #[test]
+    fn a_session_says_whether_turns_or_helpers_are_stored() {
+        let db = Database::open_in_memory().unwrap();
+        db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))
+            .unwrap();
+        db.insert_workspace(&make_workspace("w1", "r1", "ws"))
+            .unwrap();
+        let ids = [(); 3].map(|()| db.create_chat_session("w1").unwrap().id);
+        let insert = |sql: &str, id: &str| db.conn.execute(sql, [id]).unwrap();
+        insert(
+            "INSERT INTO conversation_checkpoints (id, workspace_id, chat_session_id, message_id, \
+             turn_index) VALUES ('c1', 'w1', ?1, 'm1', 0)",
+            &ids[0],
+        );
+        insert(
+            "INSERT INTO subagent_runs (session_id, observer_id, harness, run_id, updated_at, \
+             revision) VALUES (?1, 'o', 'h', 'r', '', 0)",
+            &ids[1],
+        );
+        let all = db.list_chat_sessions_for_workspace("w1", true).unwrap();
+        let has_turns = |id: &String| all.iter().find(|one| one.id == *id).unwrap().has_turns;
+        assert_eq!(ids.each_ref().map(has_turns), [true, true, false]);
+    }
+
+    #[test]
     fn test_archive_chat_session_ensuring_active_creates_replacement() {
         let db = Database::open_in_memory().unwrap();
         db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))

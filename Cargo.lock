@@ -4224,6 +4224,7 @@ dependencies = [
  "interprocess",
  "libc",
  "llm-prices",
+ "memchr",
  "minisign-verify",
  "mlua",
  "notify",

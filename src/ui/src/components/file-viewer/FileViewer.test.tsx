@@ -14,6 +14,7 @@ import { FileViewer } from "./FileViewer";
 
 const serviceMocks = vi.hoisted(() => ({
   loadDiffFiles: vi.fn(),
+  openRemoteFileInBrowser: vi.fn(),
   readAgentManagedFile: vi.fn(),
   readWorkspaceFileBytes: vi.fn(),
   readWorkspaceFileForViewer: vi.fn(),
@@ -196,6 +197,15 @@ describe("FileViewer pages", () => {
       }),
     );
     expect(buttons(container)).not.toContain("file_tooltip_save");
+  });
+
+  it("opens a file of another machine in the browser of this one", async () => {
+    const label = "modals:files_menu_open_browser";
+    serviceMocks.openRemoteFileInBrowser.mockResolvedValue(undefined);
+    const container = await open("README.md", { remote_connection_id: "conn" });
+    await act(async () => container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!.click());
+    expect(serviceMocks.openRemoteFileInBrowser).toHaveBeenCalledWith(WS, "README.md");
+    expect(buttons(await open("README.md", {}))).not.toContain(label);
   });
 });
 

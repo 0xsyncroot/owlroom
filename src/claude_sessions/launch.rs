@@ -257,24 +257,28 @@ async fn build_with(
     let args = crate::code_trust::agent::claude_args(args, trust, || {
         crate::code_trust::agent::claude_plugins(runtime, Some(resolved_env))
     })?;
-    let args = hook::add_to_settings(args, hook::own_program().as_deref());
+    #[cfg(feature = "native-pty")]
+    let reaches_us = {
+        let config_dir = claude_config_dir(runtime, Some(resolved_env));
+        let (config_dir, dir) = (config_dir.as_deref(), &p.working_dir);
+        super::chat::avoids_proxies(config_dir, dir, &claude, &args, resolved_env).await
+    };
+    #[cfg(feature = "native-pty")]
+    let http_hooks = reaches_us.then(super::chat::hooks).unwrap_or_default();
+    #[cfg(not(feature = "native-pty"))]
+    let http_hooks: Vec<hook::Hook> = Vec::new();
+    let program = hook::own_program();
+    let args = hook::add_to_settings(args, program.as_deref(), !http_hooks.is_empty());
+    #[cfg_attr(not(feature = "native-pty"), allow(unused_mut))]
+    let mut args = hook::add_hooks(args, &http_hooks);
     #[cfg_attr(not(feature = "native-pty"), allow(unused_mut))]
     let mut has_tool = false;
     #[cfg(feature = "native-pty")]
-    let args = {
-        let config_dir = claude_config_dir(runtime, Some(resolved_env));
-        let (config_dir, dir) = (config_dir.as_deref(), &p.working_dir);
-        match super::chat::avoids_proxies(config_dir, dir, &claude, &args, resolved_env).await {
-            true => {
-                let mut args = hook::add_hooks(args, &super::chat::hooks());
-                let config = p.opens_sessions.then(super::lead::mcp_config).flatten();
-                has_tool = config.is_some();
-                args.extend(config.into_iter().flat_map(|c| ["--mcp-config".into(), c]));
-                args
-            }
-            false => args,
-        }
-    };
+    if reaches_us {
+        let config = p.opens_sessions.then(super::lead::mcp_config).flatten();
+        has_tool = config.is_some();
+        args.extend(config.into_iter().flat_map(|c| ["--mcp-config".into(), c]));
+    }
     // The session flag takes one value, so the prompt can follow it.
     let session = session_args(p.session);
     let leading = claude.leading_args.into_iter();

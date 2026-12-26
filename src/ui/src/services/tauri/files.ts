@@ -220,6 +220,12 @@ export function resolveWorkspacePath(
   return invoke("resolve_workspace_path", { workspaceId, relativePath });
 }
 
+/** In the browser of this computer. The file stays on the other one. */
+export function openRemoteFileInBrowser(workspaceId: string, relativePath: string): Promise<void> {
+  const connectionId = remoteConnectionForWorkspace(workspaceId);
+  return invoke("open_remote_file_in_browser", { connectionId, workspaceId, relativePath });
+}
+
 export function openWorkspacePath(
   workspaceId: string,
   relativePath: string,

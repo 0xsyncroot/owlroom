@@ -10,6 +10,15 @@ use super::screen::dense;
 /// A line of the box is at least this long, however narrow the terminal is.
 const MIN_LINE: usize = 5;
 
+/// What Claude shows faintly in an empty box, without whitespace. A console
+/// that knows no faint text, such as that of Windows 10, shows it like any
+/// other.
+const HINTS: [&str; 3] = [
+    "Pressuptoeditqueuedmessages",
+    "Sendamessagetotryagain",
+    "Oncefixed,sendamessage",
+];
+
 /// What the box holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct InputBox {
@@ -20,6 +29,9 @@ pub(super) struct InputBox {
     hint: bool,
     /// The terminal is too small for all of it.
     cut: bool,
+    /// How much of `text` stands before the cursor, when that is on a
+    /// character.
+    before_cursor: Option<usize>,
 }
 
 impl InputBox {
@@ -36,9 +48,28 @@ impl InputBox {
             let text = dense(&rows[place.clone()].concat());
             text.strip_prefix('❯').map(str::to_string).unwrap_or(text)
         };
-        let text = text_of(&screen.bright);
+        let (shown, text) = (text_of(rows), text_of(&screen.bright));
+        let text = match is_hint(&shown) {
+            true => String::new(),
+            false => text,
+        };
+        let mut marks = place
+            .clone()
+            .filter_map(|row| Some((row, screen.marks[row]?)));
+        let cursor = marks.next().filter(|_| marks.next().is_none());
+        let before_cursor = cursor.map(|(row, count)| {
+            let begun = rows[row].chars().take(count);
+            let before: String = rows[place.start..row]
+                .iter()
+                .flat_map(|r| r.chars())
+                .collect();
+            let before = dense(&before.chars().chain(begun).collect::<String>());
+            before.strip_prefix('❯').unwrap_or(&before).len()
+        });
         Some(Self {
-            hint: text_of(rows).len() > text.len(),
+            before_cursor: before_cursor
+                .filter(|len| text.is_char_boundary(*len) && *len < text.len()),
+            hint: shown.len() > text.len(),
             cut: says_more(&rows[place.start - 1], '↑')
                 || rows.get(place.end).is_none_or(|row| says_more(row, '↓')),
             text,
@@ -54,7 +85,26 @@ impl InputBox {
             text: text.strip_prefix('❯').map(str::to_string).unwrap_or(text),
             hint: false,
             cut: true,
+            before_cursor: None,
         })
+    }
+
+    /// Nobody typed anything, so the cursor stands behind all that is there.
+    /// What it stands on is a text of Claude: how to begin, what the person
+    /// may want to say next, or what belongs behind a command. Those are
+    /// faint, but not every console shows that.
+    pub(super) fn without_hint(mut self) -> Self {
+        if let Some(len) = self.before_cursor.take() {
+            self.text.truncate(len);
+            self.hint = false;
+        }
+        self
+    }
+
+    /// The cursor stands on the first character. So does it when a person
+    /// went back to the start of a text.
+    pub(super) fn may_be_hint(&self) -> bool {
+        self.before_cursor == Some(0)
     }
 
     /// The rows below it.
@@ -125,6 +175,12 @@ impl InputBox {
     }
 }
 
+/// Also `Try "fix lint errors"`, which stands there at the start.
+fn is_hint(text: &str) -> bool {
+    let example = text.strip_prefix("Try\"");
+    HINTS.contains(&text) || example.is_some_and(|text| text.ends_with('"'))
+}
+
 /// The rows of the box, without its lines.
 fn place(rows: &[String]) -> Option<Range<usize>> {
     let first = (1..rows.len()).rev().find(|row| {
@@ -159,6 +215,7 @@ mod tests {
         let rows: Vec<_> = screen.lines().map(str::to_string).collect();
         InputBox::read(&Screen {
             bright: rows.clone(),
+            marks: vec![None; rows.len()],
             rows,
         })
     }
@@ -205,13 +262,34 @@ mod tests {
         assert!(shown.holds(&Message::new("w0 w1 w2 w3")));
     }
 
+    /// They are not always faint.
+    #[test]
+    fn a_hint_of_claude_is_no_text() {
+        let is_empty = |inside: &str| {
+            let screen = format!("───────\n❯\u{a0}{inside}\n───────");
+            read(&screen).unwrap().is_empty()
+        };
+        assert!(is_empty("Once fixed, send a message"));
+        assert!(is_empty("Send a message to try again"));
+        assert!(is_empty("Press up to edit queued messages"));
+        assert!(is_empty("Try \"how does main.rs work?\""));
+        assert!(!is_empty("Send a message to try again later"));
+        assert!(!is_empty("Try \"it\" again"));
+    }
+
     /// The cursor stands on the first character, the others are faint.
     #[test]
     fn a_hint_is_not_a_draft() {
         let shown = |all: &str, bright: &str| {
             let rows = |inside: &str| ["──────", inside, "──────"].map(str::to_string).to_vec();
             let (rows, bright) = (rows(all), rows(bright));
-            InputBox::read(&Screen { rows, bright }).unwrap()
+            let marks = vec![None; rows.len()];
+            let screen = Screen {
+                rows,
+                bright,
+                marks,
+            };
+            InputBox::read(&screen).unwrap()
         };
         assert!(shown("❯ Press up to edit queued messages", "❯ P").is_empty());
         assert!(shown("❯", "❯").is_empty());
@@ -220,6 +298,38 @@ mod tests {
         assert!(!started.is_empty());
         assert!(started.holds(&Message::new("/a")));
         assert!(!started.holds(&Message::new("/")));
+    }
+
+    /// In a console that shows faint text like any other.
+    #[test]
+    fn what_stands_from_the_cursor_on_is_a_hint() {
+        let shown = |first: &str, second: &str, marks: [Option<usize>; 2]| {
+            let rows = ["──────", first, second, "──────"].map(str::to_string);
+            let screen = Screen {
+                bright: rows.to_vec(),
+                rows: rows.to_vec(),
+                marks: vec![None, marks[0], marks[1], None],
+            };
+            InputBox::read(&screen).unwrap()
+        };
+        let suggested = shown("❯\u{a0}run the tests", "  and push", [Some(2), None]);
+        assert!(!suggested.is_empty() && suggested.may_be_hint());
+        assert!(suggested.without_hint().is_empty());
+
+        let command = shown("❯ /compact [what to keep]", "", [Some(11), None]);
+        assert!(!command.may_be_hint());
+        assert!(!command.holds(&Message::new("/compact")));
+        let command = command.without_hint();
+        assert!(command.holds(&Message::new("/compact")) && !command.is_empty());
+        let long = shown("❯ one", "  two three", [None, Some(6)]).without_hint();
+        assert!(long.holds(&Message::new("one\ntwo")));
+
+        // The cursor stands behind it, or it isn't the cursor.
+        for marks in [[None, None], [Some(2), Some(2)]] {
+            let typed = shown("❯ one", "  two", marks);
+            assert!(!typed.may_be_hint());
+            assert!(typed.without_hint().holds(&Message::new("one\ntwo")));
+        }
     }
 
     #[test]

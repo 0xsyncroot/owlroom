@@ -18,7 +18,9 @@ import { PictureNames } from "./files/PictureNames";
 import { Pictures } from "./files/Pictures";
 import { useClaudeFiles } from "./files/useClaudeFiles";
 import { useMessageMenu } from "./MessageMenu";
+import type { OnItsWay } from "./pendingPrompts";
 import { PeopleProvider, usePeopleOf } from "./People";
+import { lastWaiting, takeBack } from "./takeBack";
 import { useTeam } from "../human-team/useTeam";
 import { useAsk } from "./useAsk";
 import type { SendToClaude } from "./useClaudeSending";
@@ -113,6 +115,11 @@ export function ClaudeChatView({
       ? { kind: "wait", reason: t("claude_ask_terminal_first") }
       : { kind: "message" };
 
+  const onTakeBack = async (message: OnItsWay, edit: boolean) => {
+    const names = team.map(({ name }) => name);
+    if ((await takeBack(sessionId, message, edit, names)) && edit) composerRef.current?.focus();
+  };
+
   // The keyboard goes to the message box when the chat shows, and comes back
   // to it from an answered question. An open question takes it itself.
   const askId = open?.ask.id ?? null;
@@ -130,7 +137,7 @@ export function ClaudeChatView({
         <PictureNames sessionId={sessionId} entries={chat.entries}>
           <div ref={viewRef} className={styles.view} onContextMenu={messageMenu.onContextMenu}>
             <DropPlace target={viewRef} active={onScreen} onPaths={files.addPaths} onFiles={files.addFiles} />
-            <ClaudeChat sessionId={sessionId} workspaceId={workspaceId} chat={chat} onReload={onReload} onSendNow={ready && !open ? onStop : null}>
+            <ClaudeChat sessionId={sessionId} workspaceId={workspaceId} chat={chat} onReload={onReload} onSendNow={ready && !open ? onStop : null} onTakeBack={ready ? onTakeBack : null} asks={!!open} onOpenTerminal={onOpenTerminal}>
               {children}
               {ready && open && <AskCard open={open} onScreen={onScreen} />}
               {ready && askHidden && session && (
@@ -162,6 +169,11 @@ export function ClaudeChatView({
                   onFailed={onSendFailed}
                   onStop={onStop}
                   sent={sent}
+                  onEditWaiting={() => {
+                    const waiting = ready && !open ? lastWaiting(sessionId) : null;
+                    if (waiting) void onTakeBack(waiting, true);
+                    return waiting !== null;
+                  }}
                   files={files}
                   team={team}
                 />

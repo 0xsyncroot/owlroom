@@ -509,6 +509,7 @@ function FileViewerInner({ workspaceId, path, t, onRename }: FileViewerInnerProp
         onReload={showPage && pageKind === "html" ? () => setReloads((n) => n + 1) : undefined}
         onSave={showSaveButton ? handleSave : undefined}
         saving={saving}
+        isRemote={isRemote}
         onRename={onRename}
       />
       {hasEditor && <EditorMenubar

@@ -78,7 +78,7 @@ function isIdle(s: AppState, ws: Workspace, sessions: readonly ChatSession[]): b
 export function idleWorkspaces(s: AppState, repoId?: string): IdleWorkspace[] {
   const running = new Map<string, string[]>();
   for (const [id, live] of Object.entries(s.claudeSessions)) {
-    if (live.connectionId !== null) continue;
+    if (live.connectionId !== null || live.resting) continue;
     running.set(live.workspace_id, [...(running.get(live.workspace_id) ?? []), id]);
   }
   const found: IdleWorkspace[] = [];

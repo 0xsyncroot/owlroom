@@ -581,6 +581,60 @@ async fn two_people_read_one_chat() {
     }
 }
 
+/// They wait on the machine of the session, where everybody sees all of them.
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_of_one_person_wait_and_go_in_by_themselves() {
+    let machine = Machine::start().await;
+    let (mai, binh) = (machine.join("Mai").await, machine.join("Binh").await);
+    let (_, id) = workspace(&mai, "line").await;
+    call(&mai, "open_claude_session", of(&id)).await;
+    call(&binh, "open_claude_session", of(&id)).await;
+    call(&binh, "send_chat_message", prompt(&id, "begin")).await;
+    let keys = |data: &str| json!({ "chat_session_id": id, "data": data });
+    call(&binh, "write_claude_session", keys("half")).await;
+
+    let (mai, id) = (std::sync::Arc::new(mai), &id);
+    let send = |text: &str| {
+        let (mai, params) = (mai.clone(), prompt(id, text));
+        tokio::spawn(async move { request(&mai, "send_chat_message", params).await })
+    };
+    let first = send("one");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let (second, third) = (send("wrong"), send("three"));
+    let waits = async |wanted: &[(&str, &str)]| {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            let page = call(&binh, "open_claude_chat", of(id)).await;
+            let coming = page["coming"].as_array().cloned().unwrap_or_default();
+            let mut shown: Vec<_> = (coming.iter())
+                .filter_map(|one| Some((one["text"].as_str()?, one["held"].as_str()?)))
+                .collect();
+            shown.sort_unstable();
+            if shown == wanted {
+                let mut held = coming.iter().filter(|one| one["held"].is_string());
+                assert!(held.all(|one| one["sender"]["name"] == "Mai"), "{page}");
+                return;
+            }
+            assert!(Instant::now() < deadline, "{page}");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    waits(&[("one", "typing"), ("three", "turn"), ("wrong", "turn")]).await;
+    let wrong = json!({ "chat_session_id": id, "text": "wrong" });
+    let refused = request(&binh, "take_back_claude_message", wrong.clone()).await;
+    assert!(refused.is_err());
+    let taken = call(&mai, "take_back_claude_message", wrong).await;
+    assert_eq!(taken["text"], "wrong");
+    waits(&[("one", "typing"), ("three", "turn")]).await;
+
+    call(&binh, "write_claude_session", keys("\r")).await;
+    for sent in [first, second, third] {
+        sent.await.unwrap().unwrap();
+    }
+    let asked = std::fs::read_to_string(machine.dir.path().join("prompts")).unwrap();
+    assert_eq!(asked, "begin\nhalf\none\nthree\n");
+}
+
 fn now() -> String {
     let mut date = owlroom::process::std_command("date");
     let date = date.args(["-u", "+%Y-%m-%dT%H:%M:%SZ"]).output().unwrap();

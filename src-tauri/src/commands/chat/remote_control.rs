@@ -1469,6 +1469,7 @@ mod tests {
             parent_session_id: None,
             is_lead: false,
             claude_name: None,
+            has_turns: false,
             agent_status: AgentStatus::Idle,
             needs_attention: false,
             attention_kind: None,

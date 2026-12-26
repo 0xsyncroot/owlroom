@@ -47,6 +47,9 @@ export interface ChatSession {
   is_lead?: boolean;
   /** What its Claude is called for the others: messages go to this name. */
   claude_name?: string | null;
+  /** Turns or helpers of it are stored there. Never those of a Claude session,
+   *  which keeps its own. Missing from an older machine. */
+  has_turns?: boolean;
 }
 
 /** A persisted attachment returned from the backend (base64-encoded). */

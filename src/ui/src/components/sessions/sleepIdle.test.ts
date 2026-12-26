@@ -102,6 +102,7 @@ describe("what 'Sleep idle sessions' takes", () => {
     })],
     ["it sleeps already", () => ({ workspaces: [folder("w1", { sleeping: true })] })],
     ["Claude doesn't run", () => ({ claudeSessions: {} })],
+    ["it rests", () => s1({ resting: true })],
     ["its sessions aren't known yet", () => ({ sessionsLoadedByWorkspace: {} })],
   ];
   it.each(left)("leaves it alone when %s", (_, change) => {

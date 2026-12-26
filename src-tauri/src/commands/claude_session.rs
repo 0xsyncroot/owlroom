@@ -5,6 +5,7 @@ use owlroom::claude_sessions::activity::ActivityPage;
 use owlroom::claude_sessions::chat::{AskAnswer, CHAT_EVENT, ChatPage, OlderEntries, Picture};
 use owlroom::claude_sessions::notes::{InstructionFile, Instructions, Notes, Whose};
 use owlroom::claude_sessions::overview::Overview;
+use owlroom::claude_sessions::take_back::TakenBack;
 use owlroom::claude_sessions::{
     ClaudeSessions, LOCAL_VIEWER, LiveSession, NOT_FOUND, OpenReply, PtyOut, Viewer, clean_emoji,
     clean_identity, out_channel,
@@ -354,6 +355,20 @@ pub async fn answer_claude_question(
     state
         .claude_sessions
         .answer_question(&chat_session_id, &me, &question_id, &option)
+        .await
+}
+
+/// Take a message back that Claude has not read yet.
+#[tauri::command]
+pub async fn take_back_claude_message(
+    chat_session_id: String,
+    text: String,
+    state: State<'_, AppState>,
+) -> Result<TakenBack, String> {
+    let me = local_viewer(&state);
+    state
+        .claude_sessions
+        .take_back(&chat_session_id, &text, &me)
         .await
 }
 

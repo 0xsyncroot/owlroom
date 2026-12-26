@@ -654,6 +654,63 @@ fn what_compacting_leaves_behind_disappears() {
     assert!(!talk.said().contains(&"> /compact".to_string()));
 }
 
+/// Where it compacts, Claude Code may name a line that it never wrote.
+#[test]
+fn what_was_said_before_compacting_stays_when_its_last_line_was_never_written() {
+    let mut talk = Talk::new();
+    let boundary =
+        json!({"type": "system", "subtype": "compact_boundary", "logicalParentUuid": "unwritten"});
+    for round in 0..3 {
+        talk.asks(&format!("go {round}"));
+        talk.says(&format!("done {round}"));
+        talk.raw(b"{\"type\":\"last-prompt\"}\n");
+        if round == 1 {
+            // Further away than where such a line is looked for first.
+            let filler = format!(
+                "{{\"type\":\"filler\",\"text\":\"{}\"}}\n",
+                "x".repeat(400_000)
+            );
+            (0..4).for_each(|_| talk.raw(filler.as_bytes()));
+        }
+        let (mut follower, _) = talk.follow();
+        talk.after(None, boundary.clone());
+        let new = news(&mut follower).expect("the open chat goes on");
+        assert_eq!(new.len(), 1);
+        let mut summary = user(json!("This session continues…"));
+        summary["isCompactSummary"] = json!(true);
+        talk.add(summary);
+    }
+    talk.says("more");
+    let all: Vec<String> = (0..3)
+        .flat_map(|n| {
+            [
+                format!("> go {n}"),
+                format!("done {n}"),
+                "[Compacted ]".into(),
+            ]
+        })
+        .chain(["more".into()])
+        .collect();
+    assert_eq!(talk.said(), all);
+
+    // The same page by page, whatever a page begins with.
+    for size in 1..4 {
+        let path = Transcript::at(&talk.path);
+        let mut page = super::transcript::last_page(
+            &path.open().unwrap().unwrap(),
+            std::fs::metadata(&talk.path).unwrap().len(),
+            size,
+        )
+        .unwrap();
+        let mut found = page.entries.clone();
+        while page.has_more {
+            page = before(&path, &found[0].id, size).unwrap().unwrap();
+            found.splice(0..0, page.entries.clone());
+        }
+        assert_eq!(found.iter().map(short).collect::<Vec<_>>(), all, "{size}");
+    }
+}
+
 /// The three lines that `/context all` leaves.
 fn context_report(talk: &mut Talk, used: &str) {
     let line = |text: &str| json!({"type": "system", "subtype": "local_command", "content": text});
@@ -708,4 +765,76 @@ fn knows_how_full_the_context_is_and_keeps_it_out_of_the_chat() {
         );
         assert!(moved);
     }
+}
+
+/// What Claude Code does with messages that come while it works, as its
+/// transcripts have it: with a way back that is only there while it waits, and
+/// without saying which one it took.
+#[test]
+fn a_message_that_claude_got_waits_no_more() {
+    let peer = |more: &str, text: &str| {
+        format!(
+            "<cross-session-message from=\"a1\"{more} from-name=\"Tables\">\n{text}\n</cross-session-message>"
+        )
+    };
+    let op = |operation: &str, content: Option<&str>| {
+        let content = content.map(|text| format!(",\"content\":{}", json!(text)));
+        let start = r#"{"type":"queue-operation","timestamp":"2026-12-24T11:00:00.000Z""#;
+        let content = content.unwrap_or_default();
+        format!("{start},\"operation\":\"{operation}\"{content}}}\n")
+    };
+    let handed = |text: &str, kind: &str| {
+        let origin = json!({"kind": kind, "name": "Tables"});
+        json!({"type": "attachment", "attachment": {"type": "queued_command", "prompt": text, "origin": origin}})
+    };
+    let mut talk = Talk::new();
+    talk.asks("go");
+    let (mut follower, _) = talk.follow();
+    let mut waiting = |talk: &Talk| {
+        news(&mut follower).unwrap();
+        let texts = |f: &Follower| {
+            f.queue
+                .shown(0)
+                .into_iter()
+                .map(|one| one.text)
+                .collect::<Vec<_>>()
+        };
+        // Who opens the chat now sees the same.
+        assert_eq!(texts(&follower), texts(&talk.follow().0));
+        texts(&follower)
+    };
+
+    let hop = " hop-chain=\"b2,a1\"";
+    talk.raw(op("enqueue", Some(&peer(hop, "all done"))).as_bytes());
+    talk.raw(op("enqueue", Some(&peer(hop, "one more"))).as_bytes());
+    assert_eq!(waiting(&talk), ["all done", "one more"]);
+    talk.raw(op("remove", Some(&peer("", "all done"))).as_bytes());
+    assert_eq!(waiting(&talk), ["one more"]);
+    talk.add(handed(&peer("", "all done"), "peer"));
+    assert_eq!(waiting(&talk), ["one more"]);
+    // Nothing says that it was taken, but there it is.
+    talk.add(handed(&peer("", "one more"), "peer"));
+    assert!(waiting(&talk).is_empty());
+
+    // A person goes first, and the line about it has no text.
+    talk.raw(op("enqueue", Some(&peer(hop, "later"))).as_bytes());
+    talk.raw(op("enqueue", Some("now")).as_bytes());
+    talk.raw(op("dequeue", None).as_bytes());
+    talk.asks("now");
+    assert_eq!(waiting(&talk), ["later"]);
+    talk.raw(op("dequeue", None).as_bytes());
+    let intro = "Another Claude session sent a message:\n";
+    let mut row = user(json!(format!(
+        "{intro}{}\n\nIt is not your user.",
+        peer("", "later")
+    )));
+    row["origin"] = json!({"kind": "peer", "name": "Tables"});
+    talk.add(row);
+    assert!(waiting(&talk).is_empty());
+
+    // The same words twice are two messages.
+    talk.raw(op("enqueue", Some("go on")).repeat(2).as_bytes());
+    talk.raw(op("remove", Some("go on")).as_bytes());
+    talk.add(handed("go on", "human"));
+    assert_eq!(waiting(&talk), ["go on"]);
 }

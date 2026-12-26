@@ -216,7 +216,7 @@ pub async fn resolve_workspace_path(
 ) -> Result<String, String> {
     let worktree_path = resolve_worktree_path(&workspace_id, &state)?;
     let resolved = resolve_existing_workspace_path_blocking(worktree_path, relative_path).await?;
-    Ok(resolved.absolute.to_string_lossy().into_owned())
+    Ok(resolved.shown())
 }
 
 #[tauri::command]
@@ -227,8 +227,7 @@ pub async fn open_workspace_path(
 ) -> Result<(), String> {
     let worktree_path = resolve_worktree_path(&workspace_id, &state)?;
     let resolved = resolve_existing_workspace_path_blocking(worktree_path, relative_path).await?;
-    crate::commands::shell::opener::open(&resolved.absolute.to_string_lossy())
-        .map_err(|e| format!("open failed: {e}"))
+    crate::commands::shell::opener::open(&resolved.shown()).map_err(|e| format!("open failed: {e}"))
 }
 
 #[tauri::command]
@@ -239,7 +238,7 @@ pub async fn reveal_workspace_path(
 ) -> Result<(), String> {
     let worktree_path = resolve_worktree_path(&workspace_id, &state)?;
     let resolved = resolve_existing_workspace_path_blocking(worktree_path, relative_path).await?;
-    platform::reveal_path(&resolved.absolute)
+    platform::reveal_path(Path::new(&resolved.shown()))
 }
 
 #[tauri::command]
@@ -430,6 +429,14 @@ pub(super) struct ResolvedWorkspacePath {
     pub(super) relative: String,
     pub(super) absolute: PathBuf,
     pub(super) is_directory: bool,
+}
+
+impl ResolvedWorkspacePath {
+    /// As people write it. Windows puts `\\?\` before a resolved path, and
+    /// hardly any program takes it with that.
+    pub(super) fn shown(&self) -> String {
+        owlroom::path::plain(&self.absolute)
+    }
 }
 
 #[derive(Debug)]

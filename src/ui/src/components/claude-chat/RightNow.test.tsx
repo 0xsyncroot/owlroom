@@ -73,3 +73,21 @@ it("says what runs while Claude works, and whom it waits for after that", () => 
   );
   expect(box.textContent).toContain("Waiting for Mai - BA");
 });
+
+it("says that the model service fails, and that Claude goes on trying", () => {
+  const show = () =>
+    act(() => root.render(<RightNow sessionId="a" turn={undefined} tasks={null} working writing={false} />));
+  const retry = (attempt: string | null) =>
+    act(() =>
+      useAppStore.setState({
+        claudeSessions: { a: makeEntry({ chat_session_id: "a", retry: { why: "529 Overloaded", attempt } }) },
+      }),
+    );
+  show();
+  expect(box.textContent).toContain("Working");
+  retry("3/10");
+  expect(box.textContent).toContain("529 Overloaded. Claude is trying again (3/10)");
+  retry(null);
+  expect(box.textContent).toContain("529 Overloaded. Claude is trying again");
+  expect(box.textContent).not.toContain("(");
+});

@@ -5,6 +5,7 @@ import { PagePart, PageTitle } from "../SettingsHeading";
 import { SettingGroup } from "../SettingRow";
 import { ClaudeFlagsSettings } from "../sections/ClaudeFlagsSettings";
 import { ClaudeOpenModeSetting } from "../sections/ClaudeOpenModeSetting";
+import { ClaudeRestSetting } from "../sections/ClaudeRestSetting";
 import { SessionViewSetting } from "../sections/SessionViewSetting";
 
 export function ClaudePage() {
@@ -20,6 +21,7 @@ export function ClaudePage() {
         <SettingGroup title={t("claude_sessions_title")}>
           <SessionViewSetting />
           <ClaudeOpenModeSetting />
+          <ClaudeRestSetting />
         </SettingGroup>
       </PagePart>
       <PagePart id="claude-flags">

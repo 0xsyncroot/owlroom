@@ -34,24 +34,27 @@ export function RightNow({
   writing: boolean;
 }) {
   const waitsFor = useAppStore((s) => waitingKey(s, [sessionId]));
-  if (working) return <AtWork turn={turn} tasks={tasks} writing={writing} />;
+  if (working) return <AtWork sessionId={sessionId} turn={turn} tasks={tasks} writing={writing} />;
   return waitsFor ? <Waits sessionId={sessionId} people={waitsFor} /> : null;
 }
 
 function AtWork({
+  sessionId,
   turn,
   tasks,
   writing,
 }: {
+  sessionId: string;
   turn: Turn | undefined;
   tasks: TaskList | null;
   writing: boolean;
 }) {
+  const retry = useAppStore((s) => selectClaudeSession(sessionId)(s)?.retry);
   const now = useMemo(() => nowOf(turn, writing), [turn, writing]);
   return (
     <>
       {tasks && <TaskCard id={tasks.id} tasks={tasks.tasks} live />}
-      <NowLine now={now} />
+      <NowLine now={now} retry={retry} />
     </>
   );
 }

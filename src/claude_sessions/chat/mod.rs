@@ -21,7 +21,9 @@ mod coming;
 mod context;
 mod files;
 mod follow;
+mod given_back;
 mod http;
+mod kept;
 mod lines;
 mod live;
 mod place;
@@ -46,8 +48,11 @@ use super::overview::TaskStatus;
 use super::question::ClaudeQuestion;
 
 pub(super) use background::Background;
+pub use coming::Held;
+pub(super) use coming::{Announced, Go, Sent, has_pictures};
 pub use context::{ContextList, ContextPart, ContextReport, ContextUse};
 pub(super) use http::{LEAD_PATH, Pass, Receiver, Reply, hooks, port};
+pub(super) use kept::Kept;
 pub(super) use place::Transcript;
 pub(super) use proxy::is_avoided as avoids_proxies;
 pub use state::{ChatOut, Chats};
@@ -240,6 +245,9 @@ pub struct Coming {
     pub files: Vec<String>,
     /// `None`: it was sent on the machine that runs the session.
     pub sender: Option<Sender>,
+    /// It waits for something, and may be taken back until that is over.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held: Option<Held>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

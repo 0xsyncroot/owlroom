@@ -122,7 +122,13 @@ export interface ClaudeComing {
   files: string[];
   /** Null for a person at the machine that runs the session. */
   sender: ClaudeChatSender | null;
+  /** Why it waits. It may be taken back until that is over. Missing while it
+   *  goes in, and on an older machine. */
+  held?: ClaudeHeld;
 }
+
+/** `turn`: others go first, or it takes longer than usual. */
+export type ClaudeHeld = "turn" | "question" | "typing" | "starting" | "busy";
 
 /** The text Claude is writing right now. */
 export interface ClaudeLiveText {

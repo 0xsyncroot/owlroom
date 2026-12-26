@@ -141,6 +141,14 @@ function loadedAs({ agent_status, turn_count, status }: ChatSession): string {
   return JSON.stringify([agent_status, turn_count, status]);
 }
 
+/** Whether there is certainly nothing to ask for. A session that isn't
+ *  Claude's stores its turns, so it may have some once it worked or `wasOpen`. */
+function hasNothing(session: ChatSession, wasOpen: boolean): boolean {
+  if (session.has_turns !== false) return false;
+  const isUnused = session.agent_status === "Idle" && !wasOpen;
+  return isUnused || session.id in useAppStore.getState().claudeSessions;
+}
+
 /** The results of `load`, in the order of `items`. */
 async function loadFew<T, R>(items: readonly T[], load: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = [];
@@ -221,6 +229,8 @@ export function useWorkspaceTaskHistory(
   /** By session whose turns were asked for, what it was like then. */
   const loaded = useRef(new Map<string, string>());
   const lastLoad = useRef(0);
+  /** Those that were on screen since the list was loaded. */
+  const opened = useRef(new Set<string>());
 
   const remoteConnectionId = workspace?.remote_connection_id ?? null;
 
@@ -240,6 +250,7 @@ export function useWorkspaceTaskHistory(
     setFetched(null);
     setTurnsBySession({});
     loaded.current = new Map();
+    opened.current = new Set();
 
     if (!workspaceId || !historyEnabled || isPendingPlaceholder) {
       setLoadingSessions(false);
@@ -279,10 +290,16 @@ export function useWorkspaceTaskHistory(
     // One session starts or ends a turn: only what that one did is new. The
     // active one is followed as it works, and asked for once it no longer is.
     const known = loaded.current;
+    const wasOpen = opened.current;
+    if (activeSessionId) wasOpen.add(activeSessionId);
     const others = sessions.filter((session) => session.id !== activeSessionId);
     const ids = new Set(others.map((session) => session.id));
     for (const id of known.keys()) if (!ids.has(id)) known.delete(id);
-    const news = others.filter((session) => known.get(session.id) !== loadedAs(session));
+    const news = others.filter(
+      (session) =>
+        known.get(session.id) !== loadedAs(session) &&
+        (known.has(session.id) || !hasNothing(session, wasOpen.has(session.id))),
+    );
     if (news.length === 0) return;
     for (const session of news) known.set(session.id, loadedAs(session));
 

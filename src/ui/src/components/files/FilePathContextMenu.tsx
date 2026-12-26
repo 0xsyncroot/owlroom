@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { writeText as clipboardWriteText } from "@tauri-apps/plugin-clipboard-manager";
 import {
+  openRemoteFileInBrowser,
   openWorkspacePath,
   resolveWorkspacePath,
   revealWorkspacePath,
@@ -24,6 +25,8 @@ interface FilePathContextMenuProps {
   x: number;
   y: number;
   beforeItems?: ContextMenuItem[];
+  /** The menu is that of the open file itself. */
+  isOpen?: boolean;
   onCreateFileRequest?: (parentPath: string) => void;
   onRenameRequest: (target: FileContextTarget) => void;
   onOperationComplete?: () => void;
@@ -52,6 +55,7 @@ export function FilePathContextMenu({
   x,
   y,
   beforeItems,
+  isOpen = false,
   onCreateFileRequest,
   onRenameRequest,
   onOperationComplete,
@@ -79,6 +83,10 @@ export function FilePathContextMenu({
   const items = useMemo<ContextMenuItem[]>(() => {
     const newFileShortcut =
       getHotkeyLabel("global.new-tab", keybindings, isMacHotkeyPlatform()) ?? undefined;
+    const openOutside = () => {
+      const open = lookOnly ? openRemoteFileInBrowser : openWorkspacePath;
+      return open(workspaceId, target.path).finally(() => onOperationComplete?.());
+    };
     const fileItems = buildFileContextMenuItems(target, {
       newFile: onCreateFileRequest
         ? () => {
@@ -88,15 +96,14 @@ export function FilePathContextMenu({
           }
         : undefined,
       newFileShortcut,
-      open: () => {
-        if (target.isDirectory) {
-          return openWorkspacePath(workspaceId, target.path).finally(() =>
-            onOperationComplete?.(),
-          );
-        }
-        openFileTab(workspaceId, target.path);
-        onOperationComplete?.();
-      },
+      open: isOpen
+        ? undefined
+        : () => {
+            if (target.isDirectory) return openOutside();
+            openFileTab(workspaceId, target.path);
+            onOperationComplete?.();
+          },
+      openInDefaultApp: openOutside,
       reveal: () =>
         revealWorkspacePath(workspaceId, target.path).finally(() =>
           onOperationComplete?.(),
@@ -128,6 +135,7 @@ export function FilePathContextMenu({
   }, [
     addToast,
     beforeItems,
+    isOpen,
     keybindings,
     lookOnly,
     onClose,

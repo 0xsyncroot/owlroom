@@ -121,6 +121,35 @@ pub fn descendants(root_pid: u32) -> std::io::Result<Vec<ProcessInfo>> {
     }
 }
 
+/// Those whose parent has ended, and when they began. On Windows they still
+/// end with the console that they were started in; elsewhere they don't, and
+/// there are none here. May block.
+pub fn left_alone() -> std::io::Result<Vec<ProcessInfo>> {
+    #[cfg(windows)]
+    {
+        let all = windows::list_all()?;
+        let began: HashMap<u32, Option<u64>> = all
+            .iter()
+            .map(|p| (p.pid, windows::start_time_ms(p.pid)))
+            .collect();
+        let is_alone = |p: &ProcessInfo| match began.get(&p.ppid) {
+            // The number may belong to another one by now.
+            Some(Some(parent)) => p.started_at_ms.is_some_and(|own| own < *parent),
+            Some(None) => false,
+            None => true,
+        };
+        let known = all.iter().filter_map(|p| {
+            Some(ProcessInfo {
+                started_at_ms: Some((*began.get(&p.pid)?)?),
+                ..p.clone()
+            })
+        });
+        Ok(known.filter(is_alone).collect())
+    }
+    #[cfg(not(windows))]
+    Ok(Vec::new())
+}
+
 /// Start time of one process in milliseconds since the Unix epoch, or
 /// `None` when it is not running, not inspectable, or the OS is
 /// unsupported. Comparable with [`ProcessInfo::started_at_ms`] from

@@ -1,13 +1,13 @@
 import type { PendingClaudePrompt } from "../../stores/slices/claudeChatSlice";
 import type { StoredAttachment } from "../../types/chat";
-import type { ClaudeChatEntry, ClaudeComing, ClaudePromptEntry, ClaudeQueued } from "../../types/claudeChat";
+import type { ClaudeChatEntry, ClaudeComing, ClaudeHeld, ClaudePromptEntry, ClaudeQueued } from "../../types/claudeChat";
 
 /** Enough to know a message again: Claude's record may hold more than what
  *  was typed, like the files that went with it. */
 const KNOWN_BY = 60;
 
 /** Claude has `+Mai` where a person wrote `@Mai`. */
-const plain = (text: string) => text.replace(/\s+/g, " ").trim().replace(/(^|[^\p{L}\p{N}@+])\+(?=\p{L})/gu, "$1@");
+export const plain = (text: string) => text.replace(/\s+/g, " ").trim().replace(/(^|[^\p{L}\p{N}@+])\+(?=\p{L})/gu, "$1@");
 
 /** The messages Claude has not taken up yet, and the entries that are the
  *  others. */
@@ -51,6 +51,13 @@ export interface OnItsWay extends ClaudeQueued {
   /** What is known of the files of somebody else's. */
   images?: number;
   names?: string[];
+  /** The machine that runs the session keeps it until it can go in. */
+  held?: ClaudeHeld;
+  /** What the machine or Claude's queue has, which is not always how it looks
+   *  here. */
+  asQueued?: string;
+  /** The one of this window's own that it is. */
+  pendingId?: string;
 }
 
 const ownOf = (by: string | undefined, ownId: string | null) =>
@@ -66,17 +73,18 @@ export function onTheWay(
   ownId: string | null = null,
 ): OnItsWay[] {
   const shown: OnItsWay[] = [
-    ...queued.map((q) => ({ ...q, inQueue: true, ...ownOf(q.by, ownId) })),
+    ...queued.map((q) => ({ ...q, inQueue: true, asQueued: q.text, ...ownOf(q.by, ownId) })),
     ...coming.map(({ files, ...c }) => ({
       ...c,
       names: files,
       from: null,
       inQueue: false,
+      ...(c.held && { asQueued: c.text }),
       ...ownOf(c.by, ownId),
     })),
   ];
   const left = shown.filter((q) => q.from === null);
-  const fresh = pending.filter(({ text, files }) => {
+  const fresh = pending.filter(({ id, text, files }) => {
     const start = plain(text).slice(0, KNOWN_BY);
     const isIt = (q: OnItsWay) => plain(q.text).includes(start);
     // Somebody else may have sent the same words.
@@ -87,6 +95,7 @@ export function onTheWay(
     delete ours.by;
     delete ours.sender;
     ours.own = true;
+    ours.pendingId = id;
     if (!ours.inQueue) {
       // The session has the beginning of a long one, and no files.
       delete ours.images;

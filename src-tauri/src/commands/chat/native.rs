@@ -39,6 +39,15 @@ fn choices_count() -> bool {
     apps_own.is_ok_and(|apps_own| apps_own || remote_sender().is_none())
 }
 
+/// Whether a person at a window sends it, here or at a paired machine. They
+/// see it wait. A script or a scheduled task is told soon that it can't go in.
+fn may_wait() -> bool {
+    match CHOICES_COUNT.try_with(|apps_own| *apps_own) {
+        Ok(apps_own) => !apps_own && remote_sender().is_some(),
+        Err(_) => true,
+    }
+}
+
 /// Run `call` for someone at a paired machine: prompts it sends are shown as
 /// theirs, and need a session that is still shared.
 #[cfg_attr(not(feature = "server"), allow(dead_code))]
@@ -139,8 +148,11 @@ pub(super) async fn send(
     };
     let sent = match prompt {
         Ok(prompt) => {
-            let sessions = &state.claude_sessions;
-            sessions.send_with_files(id, prompt, sender(state)).await
+            let (sessions, sender) = (&state.claude_sessions, sender(state));
+            match may_wait() {
+                true => sessions.deliver(id, prompt, sender).await,
+                false => sessions.send_with_files(id, prompt, sender).await,
+            }
         }
         Err(e) => Err(e),
     };
@@ -219,7 +231,17 @@ mod tests {
         let sender = || SENDER.try_with(Viewer::clone).ok();
         assert_eq!(sender(), None);
         let mai = Viewer::new("c7", "Mai", "QA");
-        assert_eq!(sent_by(mai.clone(), async { sender() }).await, Some(mai));
+        assert_eq!(
+            sent_by(mai.clone(), async { sender() }).await,
+            Some(mai.clone())
+        );
+
+        // Only what a person sends waits as long as it takes.
+        let waits = async || may_wait();
+        assert!(waits().await);
+        assert!(sent_by(mai.clone(), waits()).await);
+        assert!(!with_choices(waits()).await);
+        assert!(!sent_by(mai, with_app_choices(waits())).await);
         assert_eq!(sender(), None);
     }
 }

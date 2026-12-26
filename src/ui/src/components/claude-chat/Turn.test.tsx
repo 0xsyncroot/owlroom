@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "../../i18n";
-import type { ClaudePromptEntry } from "../../types/claudeChat";
+import type { ClaudeNoteEntry, ClaudePromptEntry } from "../../types/claudeChat";
 import { ChatSurfaceContext, type ChatSurface } from "./chatSurface";
 import { prompt } from "./testing";
 import { Turn } from "./Turn";
@@ -22,7 +22,7 @@ const surface: ChatSurface = {
 };
 let box: HTMLElement;
 let root: Root;
-const show = (entry: ClaudePromptEntry) =>
+const show = (entry: ClaudePromptEntry | ClaudeNoteEntry) =>
   act(() =>
     root.render(
       <ChatSurfaceContext.Provider value={surface}>
@@ -60,4 +60,16 @@ it("doesn't put the host's name on a new message before its sender is known", ()
 it("names the host at once on an older message", () => {
   show(prompt("p", "Hi", { at_ms: 1000 }));
   expect(name()).toBe("Hung");
+});
+
+it("says what helps when a conversation is full", () => {
+  const failed = (text: string): ClaudeNoteEntry => ({
+    id: "n", at_ms: 1000, kind: "note", note: "error", text, duration_ms: null,
+  });
+  show(failed("Prompt is too long"));
+  expect(box.textContent).toContain("Prompt is too long");
+  expect(box.textContent).toContain("Send /compact");
+  show(failed("529 Overloaded"));
+  expect(box.textContent).toContain("529 Overloaded");
+  expect(box.textContent).not.toContain("/compact");
 });

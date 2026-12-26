@@ -21,6 +21,7 @@
     Object.defineProperty(window, name, { value: storage });
   }
   // Other sites open in the browser, after the app has asked.
+  if (parent === window) return; // It is in the browser already.
   addEventListener("click", (event) => {
     const link = event.target instanceof Element && event.target.closest("a[href]");
     if (!link || event.defaultPrevented || !/^https?:$/.test(link.protocol)) return;

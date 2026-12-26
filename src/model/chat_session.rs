@@ -108,6 +108,9 @@ pub struct ChatSession {
     pub is_lead: bool,
     /// What other Claude sessions call it, when it was given a name.
     pub claude_name: Option<String>,
+    /// Turns or helpers of it are stored. Claude Code keeps its own, so that
+    /// nobody has to ask for those of its sessions.
+    pub has_turns: bool,
     /// Runtime agent status — defaults to `Idle` when loaded from DB; the
     /// command layer overlays the live `AppState.agents` view on top.
     pub agent_status: AgentStatus,

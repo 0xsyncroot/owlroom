@@ -75,6 +75,18 @@ export interface LiveClaudeSession {
   /** What runs right now, null when nothing does. Missing from an older
    *  host, which doesn't say. */
   step?: ClaudeStep | null;
+  /** Its model service fails, and Claude Code tries again. */
+  retry?: ClaudeRetry | null;
+  /** Its process was ended because nobody used it. It goes on where it was as
+   *  soon as somebody opens it or writes to it. */
+  resting?: boolean;
+}
+
+export interface ClaudeRetry {
+  /** In the words of Claude Code: "529 Overloaded". */
+  why: string;
+  /** "3/10" */
+  attempt: string | null;
 }
 
 /** A call of a tool that runs. */

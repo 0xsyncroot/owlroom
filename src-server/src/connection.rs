@@ -35,6 +35,7 @@ pub(crate) fn is_claude_method(method: &str) -> bool {
             | "give_claude_answer"
             | "answer_claude_question"
             | "set_claude_permission_mode"
+            | "take_back_claude_message"
             | "get_cowork_identity"
             | "set_cowork_identity"
             | "list_team"

@@ -188,6 +188,8 @@
   "files_rename_failed": "Échec du renommage : {{error}}",
   "files_menu_new_file": "Nouveau fichier",
   "files_menu_open": "Ouvrir",
+  "files_menu_open_default": "Ouvrir dans l’application par défaut",
+  "files_menu_open_browser": "Ouvrir dans le navigateur",
   "files_menu_open_folder": "Ouvrir le dossier",
   "files_menu_reveal": "Afficher dans le gestionnaire de fichiers",
   "files_menu_copy_path": "Copier le chemin",

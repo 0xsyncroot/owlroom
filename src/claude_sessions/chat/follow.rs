@@ -6,10 +6,10 @@ use std::io;
 use std::sync::Arc;
 
 use super::context::{ContextReport, Told};
-use super::lines::{Forward, Line, complete_end, read_at};
+use super::lines::{Forward, Line, complete_end, is_written, read_at};
 use super::place::{Shown, Transcript};
-use super::row::{self, Item, Queue, Row};
-use super::transcript::{Link, Page, give_up, give_up_before, last_page, page_before};
+use super::row::{self, Item, Queue, QueueChange, Row};
+use super::transcript::{Link, MAX_GAP, Page, give_up, give_up_before, last_page, page_before};
 use super::{ChatEntry, Place};
 
 /// So many entries, or bytes of them, per look.
@@ -182,7 +182,12 @@ impl Follower {
                 continue;
             };
             if row.starts_turn && !self.leads_to_tip(row.parent.as_deref()) {
-                return Ok(News::Other);
+                // One that Claude Code never wrote takes nothing back.
+                let parent = row.parent.as_deref();
+                let is_there = |uuid| is_written(file, line.offset(), MAX_GAP, uuid);
+                if parent.map_or(Ok(true), is_there)? {
+                    return Ok(News::Other);
+                }
             }
             let known = entries.len();
             self.add(row, &mut entries);
@@ -207,7 +212,10 @@ impl Follower {
         gone
     }
 
-    fn add(&mut self, row: Row, entries: &mut Vec<ChatEntry>) {
+    fn add(&mut self, mut row: Row, entries: &mut Vec<ChatEntry>) {
+        if let Some(words) = row.given.take() {
+            self.queue.apply(QueueChange::Given(words));
+        }
         self.link(Link {
             visible: row.items.iter().any(|i| !matches!(i, Item::Result(_))),
             uuid: row.uuid,
