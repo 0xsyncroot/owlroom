@@ -322,7 +322,7 @@ async fn the_environment_is_the_users_own() {
         .filter(|k| !GATEWAY.iter().any(|(key, _)| key == k))
         .collect();
     added.sort_unstable();
-    assert_eq!(added, ["COLORTERM", "PATH", "TERM"]);
+    assert_eq!(added, ["COLORTERM", "DiffEngine_Disabled", "PATH", "TERM"]);
 
     let mut removed: Vec<_> = cmd.env_remove.iter().map(|k| k.to_str().unwrap()).collect();
     removed.sort_unstable();

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.2 - 2026-12-27
+
+- **Tests that an agent runs no longer open vim.** .NET tests that use Verify open a diff tool for each snapshot that doesn't match, and in Git Bash that was `vim.exe`, in up to five windows. Now they stay closed when Claude, Codex or Antigravity runs the tests. The tests still fail and say why. A session gets this when it starts again.
+- **The sign that Claude works turns smoothly.** The four dots beside "Running a command" and in the round button that goes to the end of the chat jumped once a second. Now they turn evenly, with 15 pictures a second instead of 60, because a computer without a graphics card has to work for each one. They stand still while the window is hidden.
+
 ## 0.3.1 - 2026-12-26
 
 - **Messages between sessions no longer look stuck.** When a session or a helper sent several messages and Claude took them all at once, only one of them went away. The others stayed at **Waiting for Claude**, though Claude had read them. Each now also stands on its own in the chat.

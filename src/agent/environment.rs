@@ -59,6 +59,22 @@ fn apply_artifact_opt_in_with(cmd: &mut Command, inherited: Option<&OsStr>) {
     }
 }
 
+/// Turns off the windows of DiffEngine, <https://github.com/VerifyTests/DiffEngine>.
+const DIFF_ENGINE_DISABLED: &str = "DiffEngine_Disabled";
+
+/// Snapshot tests of .NET (Verify) open the first diff tool that they find for
+/// each test that fails, up to five windows. In Git Bash that is its own
+/// `vim`. Nobody asked for them when an agent runs the tests, and it reads the
+/// difference in the output anyway. DiffEngine sees by itself that it runs in
+/// Claude Code only since 18.2. A value that the person has set stays.
+fn open_no_diff_tools(cmd: &mut Command) {
+    let mut set = cmd.as_std().get_envs();
+    let is_set = set.any(|(key, _)| key.eq_ignore_ascii_case(DIFF_ENGINE_DISABLED));
+    if !is_set && std::env::var_os(DIFF_ENGINE_DISABLED).is_none() {
+        cmd.env(DIFF_ENGINE_DISABLED, "true");
+    }
+}
+
 /// Point Claude Code's hook commands back at the per-session bridge. Every
 /// process the agent spawns (Bash tools included) inherits this env, so it
 /// carries only the hook credential. The full token reaches the MCP server
@@ -144,6 +160,7 @@ pub(crate) async fn build_agent_command(
     if !wrapped_in_nix_develop && let Some(env) = resolved_env {
         apply_resolved_env_to_command(&mut command, env);
     }
+    open_no_diff_tools(&mut command);
     crate::code_trust::git_guard::guard_command_env(&mut command, working_dir).await;
 
     AgentCommand {
@@ -288,6 +305,26 @@ mod tests {
     #[test]
     fn artifact_env_var_name_matches_claude_code() {
         assert_eq!(super::CLAUDE_CODE_ARTIFACT, "CLAUDE_CODE_ARTIFACT");
+    }
+
+    #[tokio::test]
+    async fn tests_that_an_agent_runs_open_no_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        let value = async |own: Option<&str>| {
+            let own = own.map(|own| ("DiffEngine_Disabled".to_string(), Some(own.to_string())));
+            let env = ResolvedEnv {
+                vars: own.into_iter().collect(),
+                sources: Vec::new(),
+            };
+            let program = OsStr::new("claude");
+            let built = build_agent_command(program, &[], dir.path(), Some(&env)).await;
+            let mut set = built.command.as_std().get_envs();
+            let (_, value) = set.find(|(key, _)| *key == "DiffEngine_Disabled")?;
+            Some(value?.to_str().unwrap().to_string())
+        };
+        assert_eq!(value(None).await.as_deref(), Some("true"));
+        // Somebody who wants to see them.
+        assert_eq!(value(Some("false")).await.as_deref(), Some("false"));
     }
 
     #[tokio::test]

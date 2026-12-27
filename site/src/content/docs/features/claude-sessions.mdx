@@ -262,7 +262,11 @@ When Claude Code is not signed in, the session shows **Sign in to Claude**: use 
 
 Unless you use an [API key saved in Owlroom](/owlroom/features/authentication/#use-an-api-key), the CLI gets your sign-in and gateway variables unchanged: `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_CUSTOM_HEADERS`, `CLAUDE_CODE_OAUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK` and `ANTHROPIC_FOUNDRY_API_KEY`. An internal gateway works the same way it does in your own terminal. See [Shell environment](/owlroom/features/shell-environment/) for how Owlroom reads your shell profile. On Windows there is no profile capture, so set these as user environment variables, not in `$PROFILE`.
 
-Owlroom adds one variable of its own: `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1`. Without it, Claude Code clones its official plugin list from GitHub when a session starts, and on a machine that can't reach GitHub every session keeps trying. Plugins and marketplaces you already have keep working. To let Claude Code fetch the list by itself, set the variable to `0` in your environment, or add it once with `/plugin marketplace add anthropics/claude-plugins-official`.
+Owlroom adds two variables of its own when you have not set them.
+
+`CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1`: without it, Claude Code clones its official plugin list from GitHub when a session starts, and on a machine that can't reach GitHub every session keeps trying. Plugins and marketplaces you already have keep working. To let Claude Code fetch the list by itself, set the variable to `0` in your environment, or add it once with `/plugin marketplace add anthropics/claude-plugins-official`.
+
+`DiffEngine_Disabled=true`: .NET tests that use [Verify](https://github.com/VerifyTests/Verify) open a diff tool for each snapshot that doesn't match. In Git Bash that is often `vim.exe`, in up to five windows. When an agent runs the tests, these windows stay closed. The tests still fail, with the difference in their output. To get the windows back, set the variable to `false`. Codex and Antigravity get this variable, too. Tests that you run yourself in a terminal are not affected.
 
 ## Commands on Windows
 

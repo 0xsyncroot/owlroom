@@ -1,5 +1,6 @@
-/* Four dots in a square. Once a second they turn by one step: corners, then
-   sides. Drawn for a line of 20px. */
+/* Four dots in a square that turns. `linear`, so that it gets enough pictures
+   a second to look smooth (utils/steppedLoops.ts). At this pace a dot goes half
+   a pixel from one to the next. Drawn for a line of 20px. */
 .sign {
   position: relative;
   display: inline-block;
@@ -7,7 +8,7 @@
   width: 16px;
   height: 16px;
   color: var(--status-running);
-  animation: workingTurn 2s step-end infinite;
+  animation: workingTurn 6s linear infinite;
 }
 
 .sign i {
@@ -24,9 +25,7 @@
 .sign i:nth-child(4) { bottom: 1px; right: 1px; }
 
 @keyframes workingTurn {
-  0% { transform: none; }
-  50% { transform: rotate(45deg); }
-  100% { transform: rotate(45deg); }
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

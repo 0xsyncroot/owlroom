@@ -11,14 +11,22 @@ import { subscribeSecond } from "../hooks/useNow";
 // loop therefore shows what it has at 0s, 1s, 2s and so on: give it a whole
 // number of seconds, and pictures that differ there. What doesn't change in a
 // step, or can't be seen, isn't touched.
+//
+// One kind needs more: a loop that goes on evenly (`linear`), such as the sign
+// that Claude works, which jerks at one picture a second. It gets as many as it
+// takes to look smooth, and no more: its dots go half a pixel from one to the
+// next. Every other loop stays at one a second.
 
 export const LOOP_STEP_MS = 1000;
+export const EVEN_PICTURES_A_SECOND = 15;
 
 interface Loop {
   delay: number;
   duration: number;
   /** Where in a round the picture changes, from 0 to 1. Null: all the time. */
   changes: number[] | null;
+  /** It goes on at the same pace all the time. */
+  even: boolean;
   /** What shows now: how many of `changes` are over. */
   shown: number | null;
 }
@@ -27,14 +35,24 @@ interface Loop {
 const loops = new WeakMap<Animation, Loop | null>();
 let steps = 0;
 let stopSeconds: (() => void) | null = null;
+/** The even loops that can be seen, as of the last second. */
+let evenLoops: [Animation, Loop][] = [];
+let evenTimer: ReturnType<typeof setInterval> | null = null;
 
 const JUMPS = /^(step-end|steps\(1(, *(jump-)?end)?\))$/;
 
+function framesOf({ effect }: Animation): ComputedKeyframe[] {
+  return (effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
+}
+
 /** The moments of an animation that jumps from picture to picture. */
-function changesOf({ effect }: Animation): number[] | null {
-  const frames = (effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
+function changesOf(frames: ComputedKeyframe[]): number[] | null {
   if (frames.length === 0 || !frames.every(({ easing }) => JUMPS.test(easing))) return null;
   return frames.map((frame) => frame.computedOffset);
+}
+
+function isEven(frames: ComputedKeyframe[]): boolean {
+  return frames.length > 0 && frames.every(({ easing }) => easing === "linear");
 }
 
 /** Not under something that covers it. An animation may hide its own element:
@@ -50,9 +68,10 @@ function loopOf(animation: Animation): Loop | null {
   if (known !== undefined) return known;
   const timing = animation.effect?.getTiming();
   const duration = Number(timing?.duration);
+  const frames = framesOf(animation);
   const loop =
     timing?.iterations === Infinity && duration > 0
-      ? { delay: timing.delay ?? 0, duration, changes: changesOf(animation), shown: null }
+      ? { delay: timing.delay ?? 0, duration, changes: changesOf(frames), even: isEven(frames), shown: null }
       : null;
   loops.set(animation, loop);
   if (loop) animation.pause();
@@ -70,6 +89,19 @@ export function loopTime(step: number, { delay, duration }: Pick<Loop, "delay" |
   return delay + round + (((active % duration) + duration) % duration);
 }
 
+function stopEven(): void {
+  if (evenTimer !== null) clearInterval(evenTimer);
+  evenTimer = null;
+}
+
+function moveEven(): void {
+  // The next second that counts starts it again.
+  if (document.visibilityState === "hidden") return stopEven();
+  // By the clock: a picture that comes late is still in the right place.
+  const step = performance.now() / LOOP_STEP_MS;
+  for (const [animation, loop] of evenLoops) animation.currentTime = loopTime(step, loop);
+}
+
 function stopClock(): void {
   stopSeconds?.();
   stopSeconds = null;
@@ -80,11 +112,16 @@ function moveLoops(): void {
   // Every look before the first change: a look after one has the browser work
   // out all styles again.
   const moves: (() => void)[] = [];
+  evenLoops = [];
   for (const animation of document.getAnimations()) {
     const loop = loopOf(animation);
     if (!loop) continue;
     looping = true;
     if (!canBeSeen(animation)) continue;
+    if (loop.even) {
+      evenLoops.push([animation, loop]);
+      continue;
+    }
     const time = loopTime(steps, loop);
     if (loop.changes) {
       const at = ((time - loop.delay) % loop.duration) / loop.duration;
@@ -97,6 +134,11 @@ function moveLoops(): void {
     });
   }
   for (const move of moves) move();
+  if (evenLoops.length === 0) stopEven();
+  else {
+    moveEven();
+    evenTimer ??= setInterval(moveEven, 1000 / EVEN_PICTURES_A_SECOND);
+  }
   if (!looping) stopClock();
 }
 

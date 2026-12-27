@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installSteppedLoops, LOOP_STEP_MS, loopTime } from "./steppedLoops";
+import { EVEN_PICTURES_A_SECOND, installSteppedLoops, LOOP_STEP_MS, loopTime } from "./steppedLoops";
 
 function animation(iterations: number, delay = 0) {
   return {
@@ -64,6 +64,65 @@ describe("installSteppedLoops", () => {
     // Two pictures in a round, two rounds.
     expect(moves.length).toBeGreaterThanOrEqual(4);
     expect(moves.length).toBeLessThanOrEqual(5);
+  });
+
+  describe("a loop that goes on evenly", () => {
+    const even = () => {
+      const loop = animation(Infinity);
+      const at: number[] = [];
+      const frame = (computedOffset: number) => ({ computedOffset, easing: "linear" });
+      Object.assign(loop.effect, { getKeyframes: () => [frame(0), frame(1)] });
+      Object.defineProperty(loop, "currentTime", { set: (time: number) => at.push(time) });
+      running = [loop];
+      document.dispatchEvent(new Event("animationstart"));
+      vi.advanceTimersByTime(0);
+      return { loop, at };
+    };
+
+    it("gets small steps of the same size", () => {
+      const { at } = even();
+      at.length = 0;
+      vi.advanceTimersByTime(LOOP_STEP_MS * 2);
+      expect(at.length).toBeGreaterThanOrEqual(2 * EVEN_PICTURES_A_SECOND - 2);
+      // The looks once a second fall on one of them.
+      expect(at.length).toBeLessThanOrEqual(2 * EVEN_PICTURES_A_SECOND + 4);
+      const steps = at.slice(1).map((time, i) => time - at[i]).filter((step) => step > 0);
+      expect(Math.max(...steps)).toBeLessThan(LOOP_STEP_MS / EVEN_PICTURES_A_SECOND + 2);
+    });
+
+    it("has no timer while the window is hidden, and goes on afterwards", () => {
+      const { at } = even();
+      show("hidden");
+      vi.advanceTimersByTime(LOOP_STEP_MS);
+      expect(vi.getTimerCount()).toBe(0);
+      at.length = 0;
+      show("visible");
+      vi.advanceTimersByTime(LOOP_STEP_MS);
+      expect(at.length).toBeGreaterThan(EVEN_PICTURES_A_SECOND / 2);
+    });
+
+    it("stops while something covers it, and when it is gone", () => {
+      const around = document.body.appendChild(document.createElement("div"));
+      around.checkVisibility = () => false;
+      const { loop, at } = even();
+      Object.assign(loop.effect, { target: around.appendChild(document.createElement("i")) });
+      vi.advanceTimersByTime(LOOP_STEP_MS);
+      at.length = 0;
+      vi.advanceTimersByTime(LOOP_STEP_MS * 2);
+      expect(at).toEqual([]);
+      around.checkVisibility = () => true;
+      vi.advanceTimersByTime(LOOP_STEP_MS * 2);
+      expect(at.length).toBeGreaterThan(EVEN_PICTURES_A_SECOND / 2);
+      running = [];
+      vi.advanceTimersByTime(LOOP_STEP_MS);
+      expect(vi.getTimerCount()).toBe(0);
+      around.remove();
+    });
+
+    it("is how the sign of work turns", () => {
+      const css = readFileSync(join(__dirname, "../components/ui/WorkingSign.module.css"), "utf8");
+      expect(css).toMatch(/animation:\s*workingTurn\s+\d+s\s+linear\s+infinite/);
+    });
   });
 
   it("leaves a loop alone while something covers it", () => {
