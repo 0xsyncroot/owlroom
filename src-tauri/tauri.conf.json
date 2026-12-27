@@ -57,7 +57,7 @@
     "targets": "all",
     "createUpdaterArtifacts": false,
     "homepage": "https://github.com/0xsyncroot/owlroom",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "copyright": "Copyright (c) 2026 0xsyncroot",
     "shortDescription": "Many Claude Code sessions in one place, shared with your team",
     "externalBin": ["binaries/owlroom"],

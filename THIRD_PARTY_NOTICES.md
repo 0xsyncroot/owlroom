@@ -1,6 +1,6 @@
 # Third-party notices
 
-Owlroom is under the [MIT License](LICENSE). It ships work from other people. This page lists that work, first of all the parts whose license is not a plain MIT, Apache-2.0, BSD, ISC, Zlib or Unicode license.
+Owlroom is under the [Apache License 2.0](LICENSE). It ships work from other people. This page lists that work, first of all the parts whose license is not a plain MIT, Apache-2.0, BSD, ISC, Zlib or Unicode license.
 
 The full list, with the version, the authors and the license text of every package, is long and changes with every update. This command writes it:
 
@@ -15,7 +15,29 @@ Every release carries this file. If you give somebody a build that you made your
 
 | Work | Author | License |
 |---|---|---|
-| [Claudette](https://github.com/utensils/Claudette) 0.30.0, code and small icons in the app | Copyright (c) 2026 Utensils | MIT, see [LICENSE](LICENSE) |
+| [Claudette](https://github.com/utensils/Claudette) 0.30.0, code and small icons in the app | Copyright (c) 2026 Utensils | MIT, text below |
+
+The license of that code:
+
+> Copyright (c) 2026 Utensils
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
 
 ## Rust crates
 
@@ -30,7 +52,7 @@ About 610 crates are linked into the app and its command line on Windows, Linux 
 | `notify` | CC0-1.0 | |
 | `aws-lc-sys`, `ring` | ISC, Apache-2.0, MIT and BSD-3-Clause parts | Cryptography that comes from BoringSSL and OpenSSL. |
 
-MPL-2.0 is a copyleft license for single files: whoever changes one of those files must publish the changed file. Owlroom changes none of them. The rest of the app stays MIT.
+MPL-2.0 is a copyleft license for single files: whoever changes one of those files must publish the changed file. Owlroom changes none of them. The rest of the app keeps its own license.
 
 Some crates bring code in other languages:
 

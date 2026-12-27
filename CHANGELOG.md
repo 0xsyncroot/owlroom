@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Owlroom is under the Apache License 2.0 from this version on.** It was under the MIT License. You may still use, change, share and sell it. New are a patent license and the rule that whoever passes on a changed copy says which files they changed. The license gives no right to the name Owlroom. Versions up to 0.3.2 stay under the MIT License.
+
 ## 0.3.2 - 2026-12-27
 
 - **Tests that an agent runs no longer open vim.** .NET tests that use Verify open a diff tool for each snapshot that doesn't match, and in Git Bash that was `vim.exe`, in up to five windows. Now they stay closed when Claude, Codex or Antigravity runs the tests. The tests still fail and say why. A session gets this when it starts again.

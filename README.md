@@ -108,6 +108,6 @@ Before 0.0.1 the app was called Coclaude. If you built it then, your sessions an
 
 ## Author and license
 
-Owlroom is made by [0xsyncroot](https://github.com/0xsyncroot) and is under the [MIT License](LICENSE). Code, libraries, fonts and icons from others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Owlroom is made by [0xsyncroot](https://github.com/0xsyncroot) and is under the [Apache License 2.0](LICENSE). Code, libraries, fonts and icons from others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Owlroom is an independent project. It is not made, endorsed or supported by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, PBC. The app starts the unmodified `claude` command, which signs in by itself.

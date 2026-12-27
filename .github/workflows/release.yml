@@ -175,6 +175,7 @@ jobs:
           cp ../../owlroom-app.exe Owlroom/Owlroom.exe
           cp "$root/src-tauri/binaries/owlroom-$TARGET.exe" Owlroom/cli/owlroom.exe
           cp "$root/LICENSE" Owlroom/LICENSE.txt
+          cp "$root/THIRD_PARTY_NOTICES.md" Owlroom/THIRD_PARTY_NOTICES.md
           Owlroom/cli/owlroom.exe --version
           if grep -qaiE 'vcruntime140|msvcp140' Owlroom/Owlroom.exe Owlroom/cli/owlroom.exe; then
             echo "::error::The app needs the Visual C++ runtime, which a fresh Windows does not have."

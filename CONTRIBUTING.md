@@ -25,7 +25,7 @@ make check-tauri   # lint and tests of the desktop app crate
    - for changes that users notice: `feat`, `fix`, `perf`
    - for the rest: `docs`, `refactor`, `style`, `test`, `build`, `ci`, `chore`, `revert`
 
-Your change is published under the [MIT License](LICENSE).
+Your change is published under the [Apache License 2.0](LICENSE).
 
 ## Start CI: the label `ci`
 

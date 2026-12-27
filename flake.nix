@@ -64,7 +64,7 @@
 
           commonMeta = {
             homepage = "https://github.com/0xsyncroot/owlroom";
-            license = lib.licenses.mit;
+            license = lib.licenses.asl20;
             platforms = [
               "x86_64-linux"
               "aarch64-linux"

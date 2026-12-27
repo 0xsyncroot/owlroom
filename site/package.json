@@ -1,7 +1,7 @@
 {
   "name": "owlroom-docs",
   "private": true,
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": "0xsyncroot",
   "homepage": "https://github.com/0xsyncroot/owlroom",
   "type": "module",
