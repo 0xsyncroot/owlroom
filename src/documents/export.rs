@@ -64,6 +64,27 @@ fn is_kit_script(tag: &Tag) -> bool {
     !module && matches!(src, Some(s) if s == KIT_BLOCKS_URL || s == KIT_BLOCKS_URL_WINDOWS)
 }
 
+/// `html` with the block kit under the address that this webview knows. The
+/// guide names one address for all systems, and a document may come from
+/// another one.
+pub(crate) fn with_kit_address(html: String, address: &str) -> String {
+    let mut found: Vec<(usize, &str)> = Vec::new();
+    tokenize_at(&html, |token, at| match token {
+        Token::Start(tag) if tag.name == "script" && is_kit_script(&tag) => {
+            let other = [KIT_BLOCKS_URL, KIT_BLOCKS_URL_WINDOWS];
+            let other = other.into_iter().filter(|url| *url != address);
+            let end = html[at..].find('>').map_or(html.len(), |p| at + p);
+            found.extend(other.filter_map(|url| Some((at + html[at..end].find(url)?, url))));
+        }
+        _ => {}
+    });
+    let mut out = html.clone();
+    for (at, url) in found.into_iter().rev() {
+        out.replace_range(at..at + url.len(), address);
+    }
+    out
+}
+
 /// `kit` made safe inside a `<script>` element: a `</script` would end it
 /// early and a `<!--` can change how the rest is tokenized. In JavaScript,
 /// `<\/` and `<\!` read the same as `</` and `<!` in strings and regular
@@ -683,5 +704,20 @@ mod tests {
         assert_eq!(file_stem("../../etc/passwd"), "etc-passwd");
         assert_eq!(file_stem("日本語"), "document");
         assert_eq!(file_stem(&"a".repeat(100)).len(), 60);
+    }
+
+    #[test]
+    fn the_kit_gets_the_address_that_this_webview_knows() {
+        let page = |url: &str| {
+            format!(
+                "<p>{KIT_BLOCKS_URL}</p><script defer src=\"{url}\"></script>\
+                 <script type=\"module\" src=\"{KIT_BLOCKS_URL}\"></script><script src='{url}'></script>"
+            )
+        };
+        let both = [KIT_BLOCKS_URL, KIT_BLOCKS_URL_WINDOWS];
+        for (from, to) in both.into_iter().zip(both.into_iter().rev()) {
+            assert_eq!(with_kit_address(page(from), to), page(to));
+            assert_eq!(with_kit_address(page(to), to), page(to));
+        }
     }
 }

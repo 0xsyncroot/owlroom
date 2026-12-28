@@ -271,7 +271,7 @@ describe("composer document pills and mentions", () => {
     await type(textarea(container), "/compact");
     await key(textarea(container), "Escape");
     expect(container.querySelector('[data-testid="doc-ref-held-note"]')?.textContent).toBe(
-      "Documents and choices aren't sent with commands. They stay here for your next message.",
+      "Artifacts and choices aren't sent with commands. They stay here for your next message.",
     );
   });
 

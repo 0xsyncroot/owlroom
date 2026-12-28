@@ -33,22 +33,19 @@ pub fn documents_enabled(db: &Database) -> bool {
     available() && documents_switched_on(db)
 }
 
-/// Whether documents can run in this process (D18): false on Windows, or
-/// after the host called [`mark_unavailable`].
+/// Whether documents can run in this process (D18): false after the host
+/// called [`mark_unavailable`].
 pub fn available() -> bool {
     unavailable_reason().is_none()
 }
 
 /// Why documents are unavailable, or `None` when they are available.
 pub fn unavailable_reason() -> Option<DocumentsUnavailableReason> {
-    if cfg!(windows) {
-        return Some(DocumentsUnavailableReason::Platform);
-    }
     runtime::get()
 }
 
-/// Mark documents unavailable for the rest of this process, e.g. when the
-/// macOS webview hardening could not be applied at setup. The latest call
+/// Mark documents unavailable for the rest of this process, when the
+/// webview could not be hardened at setup. The latest call
 /// wins; there is no way back short of a restart.
 pub fn mark_unavailable(reason: DocumentsUnavailableReason) {
     runtime::set(Some(reason));
@@ -256,7 +253,6 @@ mod tests {
         );
     }
 
-    #[cfg(not(windows))]
     #[test]
     fn enabled_only_false_turns_off() {
         let db = Database::open_in_memory().unwrap();
@@ -266,7 +262,6 @@ mod tests {
         assert!(documents_enabled(&db));
     }
 
-    #[cfg(not(windows))]
     #[test]
     fn runtime_unavailable_overrides_the_toggle() {
         let db = Database::open_in_memory().unwrap();
@@ -286,17 +281,11 @@ mod tests {
         );
     }
 
-    #[cfg(windows)]
     #[test]
-    fn unavailable_on_windows() {
+    fn on_from_the_start_on_every_system() {
         let db = Database::open_in_memory().unwrap();
-        assert!(!available());
-        assert_eq!(
-            unavailable_reason(),
-            Some(DocumentsUnavailableReason::Platform)
-        );
-        assert!(documents_switched_on(&db));
-        assert!(!documents_enabled(&db));
+        assert!(available());
+        assert!(documents_enabled(&db));
     }
 
     #[test]
@@ -382,7 +371,6 @@ mod tests {
         assert_eq!(json["claude_artifacts_mode"], "agent_chooses");
     }
 
-    #[cfg(not(windows))]
     #[test]
     fn artifact_opt_in_follows_mode_only_while_documents_are_enabled() {
         let db = Database::open_in_memory().unwrap();

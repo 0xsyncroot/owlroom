@@ -69,7 +69,7 @@ describe("ChoiceRefPill", () => {
     const { container } = await renderUi(<ChoiceRefPill choice={pick(DOC, 3)} />);
     await settle();
     const pill = container.querySelector('[data-testid="choice-ref-pill"]') as HTMLElement;
-    expect(pill.textContent).toContain("document");
+    expect(pill.textContent).toContain("artifact");
     expect(pill.textContent).toContain("v3");
     expect(pill.title).toContain("version 3");
   });

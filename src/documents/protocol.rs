@@ -18,7 +18,7 @@
 //! other path is a 404. The kit is a script, never a document: navigation to
 //! it is refused ([`navigation_allowed`] only admits document URLs).
 
-use super::csp;
+use super::csp::{self, SchemeShape};
 
 /// The URI scheme name, as registered with the webview.
 pub const SCHEME: &str = "owlroom-doc";
@@ -180,9 +180,10 @@ pub(crate) fn insert_before_body_close(html: &str, snippet: &str) -> String {
     }
 }
 
-/// Whether a webview navigation to `url` may proceed. Tauri calls this for
-/// every frame in the app webview (on macOS and Linux) but does not say
-/// which frame, so the rule is the union of what any frame may load:
+/// Whether a webview navigation to `url` may proceed. On Windows Tauri asks
+/// only for the top-level page, which is never one of a frame: those have an
+/// `http:` address there. On macOS and Linux it asks for every frame but does
+/// not say which, so the rule is the union of what any frame may load:
 ///
 /// - the app itself (`app_origins`, each `scheme://host[:port]`);
 /// - a well-formed document URL (the iframe loading a document);
@@ -197,7 +198,8 @@ pub fn navigation_allowed<S: AsRef<str>>(url: &str, app_origins: &[S]) -> bool {
     if url == "about:blank" || url == "about:srcdoc" || url.starts_with("about:blank#") {
         return true;
     }
-    if parse_document_url(url).is_some() || crate::workspace_files::page::request(url).is_some() {
+    let is_page = !url.starts_with("http") && crate::workspace_files::page::request(url).is_some();
+    if parse_document_url(url).is_some() || is_page {
         return true;
     }
     app_origins.iter().any(|origin| {
@@ -230,7 +232,7 @@ pub fn app_origins(windows: bool, dev_origin: Option<&str>) -> Vec<String> {
 }
 
 /// The script injected at document start into every frame of the app
-/// webview (macOS and Linux). See the comments in the file.
+/// webview. See the comments in the file.
 pub const FRAME_GUARD_JS: &str = include_str!("frame_guard.js");
 
 /// The content rule installed in the app webview on macOS
@@ -252,7 +254,7 @@ pub const BLOCK_PING_RULES_ID: &str = "owlroom-doc-block-ping-v1";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Unavailable {
-    /// Documents are off on this platform (Windows in v1, D18).
+    /// Documents are off on this platform.
     UnsupportedPlatform,
     /// WebRTC could not be turned off in the app webview.
     WebRtcNotDisabled,
@@ -283,6 +285,19 @@ pub struct WebviewHardening {
     pub webrtc_disabled: bool,
     /// `ping` loads are blocked in every frame.
     pub pings_blocked: bool,
+}
+
+impl WebviewHardening {
+    /// For WebView2 `version`, like `159.0.4402.78`: each document tells it
+    /// what to block ([`csp::connection_allowlist`]), if it is new enough.
+    pub fn of_webview2(version: &str) -> Self {
+        let major = version.split('.').next().and_then(|n| n.parse().ok());
+        let follows = major.is_some_and(|n: u32| n >= csp::WEBVIEW2_WITH_ALLOWLIST);
+        Self {
+            webrtc_disabled: follows,
+            pings_blocked: follows,
+        }
+    }
 }
 
 /// Whether documents may be served, given the platform and what setup
@@ -377,6 +392,11 @@ fn serve(
         policy.shape,
     ));
     headers.push(("Content-Type", "text/html; charset=utf-8".to_string()));
+    if policy.shape == SchemeShape::WebView2 {
+        let allowed = csp::connection_allowlist(&policy.cdn_hosts);
+        headers.push(("Connection-Allowlist", allowed));
+    }
+    let html = super::export::with_kit_address(html, policy.shape.kit_url());
     DocumentResponse {
         status: 200,
         headers,
@@ -744,7 +764,9 @@ mod tests {
             .collect();
         assert_eq!(
             frame_src,
-            vec![&"frame-src owlroom-doc: owlroom-page: http://owlroom-page.localhost"]
+            vec![
+                &"frame-src owlroom-doc: http://owlroom-doc.localhost owlroom-page: http://owlroom-page.localhost"
+            ]
         );
         assert!(directives.contains(&"default-src 'self'"));
     }
@@ -794,6 +816,42 @@ mod tests {
     }
 
     #[test]
+    fn webview2_blocks_what_its_document_says_if_it_is_new_enough() {
+        let decided = |version| availability(true, WebviewHardening::of_webview2(version)).is_ok();
+        assert!(decided("152.0.4100.0") && decided("159.0.4402.78"));
+        for old in ["151.0.4000.9", "", "x.1", "-152.0"] {
+            assert!(!decided(old), "{old}");
+        }
+        let shaped = |shape| {
+            let policy = ServePolicy { shape, ..policy() };
+            let url = format!("owlroom-doc://localhost/{ID}/v2");
+            serve(Ok(()), "GET", &url, &FakeSource::default(), &policy, None)
+        };
+        let answer = shaped(SchemeShape::WebView2);
+        let list = header(&answer, "Connection-Allowlist").expect("the list");
+        assert!(list.contains("webrtc=block") && !list.contains("response-origin"));
+        // The other webviews have rules of their own for it.
+        assert_eq!(
+            header(&shaped(SchemeShape::Custom), "Connection-Allowlist"),
+            None
+        );
+    }
+
+    /// There only the app itself is asked for: a frame's page is never the
+    /// top-level one.
+    #[test]
+    fn the_window_never_becomes_a_page_of_a_frame_on_windows() {
+        let origins = app_origins(true, None);
+        assert!(navigation_allowed("http://tauri.localhost/", &origins));
+        for url in [
+            format!("http://owlroom-doc.localhost/{ID}/v1"),
+            "http://owlroom-page.localhost/key/-/workspace/index.html".to_string(),
+        ] {
+            assert!(!navigation_allowed(&url, &origins), "{url}");
+        }
+    }
+
+    #[test]
     fn windows_origins_only_on_windows() {
         let unix = app_origins(false, None);
         assert_eq!(unix, vec!["tauri://localhost".to_string()]);
@@ -837,6 +895,9 @@ mod tests {
             "if(window!==window.top){",
             "Object.defineProperty(handlers,\"ipc\",{value:undefined,writable:false,configurable:false,});",
             "Object.defineProperty(window,Symbol(),{value:[w,handlers],writable:false,configurable:false,",
+            "Object.defineProperty(window.chrome,\"webview\",{value:undefined,writable:false,configurable:false,});",
+            "location.hostname===\"owlroom-doc.localhost\"",
+            "location.hostname===\"owlroom-page.localhost\"",
             "location.protocol===\"owlroom-doc:\"",
             "window.stop();",
             "location.replace(\"about:blank\");",
@@ -885,6 +946,7 @@ mod tests {
             "crate::doc_kit::kit_js",
             "macos::harden(webview.inner(),",
             "linux::harden(&webview.inner(),",
+            "windows::harden(&webview.environment())",
             "install_ping_block(controller, move |pings_blocked| {",
             "let installed = install_ping_block(",
             "addContentRuleList: list",
@@ -949,7 +1011,8 @@ mod tests {
             1,
             "document URLs built outside the frame: {hits:?}"
         );
-        assert!(hits[0].ends_with("components/documents/documentFrameMessages.ts"));
+        let hit = hits[0].replace('\\', "/");
+        assert!(hit.ends_with("components/documents/documentFrameMessages.ts"));
         let builder = repo_file("src/ui/src/components/documents/documentFrameMessages.ts");
         assert!(
             !builder.contains("location"),

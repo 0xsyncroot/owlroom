@@ -240,7 +240,7 @@ describe("DocumentPane keyboard and focus", () => {
       "Checkout got slower",
     );
 
-    await actUi(() => buttonByLabel("Close document").click());
+    await actUi(() => buttonByLabel("Close artifact").click());
     expect(pane()).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
@@ -476,7 +476,7 @@ describe("DocumentPane opened from a chat card", () => {
     });
     expect(document.activeElement).toBe(pane());
 
-    await actUi(() => buttonByLabel("Close document").click());
+    await actUi(() => buttonByLabel("Close artifact").click());
     expect(document.activeElement).toBe(card);
   });
 
@@ -488,7 +488,7 @@ describe("DocumentPane opened from a chat card", () => {
     await flush();
     card.remove();
 
-    await actUi(() => buttonByLabel("Close document").click());
+    await actUi(() => buttonByLabel("Close artifact").click());
     expect(document.activeElement).toBe(container.querySelector('[data-testid="composer"]'));
   });
 });
@@ -499,7 +499,7 @@ describe("DocumentPane focus fallback", () => {
     const trigger = await openFromTrigger(container);
     trigger.remove();
 
-    await actUi(() => buttonByLabel("Close document").click());
+    await actUi(() => buttonByLabel("Close artifact").click());
     expect(document.activeElement).toBe(container.querySelector('[data-testid="composer"]'));
   });
 
@@ -509,7 +509,7 @@ describe("DocumentPane focus fallback", () => {
     await actUi(() => useAppStore.getState().openDocumentPane(ID));
     await flush();
 
-    await actUi(() => buttonByLabel("Close document").click());
+    await actUi(() => buttonByLabel("Close artifact").click());
     expect(document.activeElement).toBe(container.querySelector('[data-testid="composer"]'));
   });
 });
@@ -632,7 +632,7 @@ describe("DocumentPane layout", () => {
     expect(wrapper.dataset.layout).toBe("full");
     const center = container.querySelector('[data-testid="center"]')!;
     expect(center.hasAttribute("inert")).toBe(true);
-    expect(document.querySelector('button[aria-label="Close document"]')).toBeNull();
+    expect(document.querySelector('button[aria-label="Close artifact"]')).toBeNull();
 
     const back = [...pane()!.querySelectorAll("button")].find(
       (b) => b.textContent === "Back to chat",
@@ -741,7 +741,7 @@ describe("DocumentPane accept guards and refresh", () => {
     await actUi(() => acceptButton()!.click());
     await flush();
     expect(useAppStore.getState().toasts.map((t) => t.message)).toEqual([
-      "Couldn't mark this document accepted.",
+      "Couldn't mark this artifact accepted.",
     ]);
     expect(useAppStore.getState().documentPane?.version).toBeNull();
   });

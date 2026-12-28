@@ -10,7 +10,7 @@ describe("documents locale namespace", () => {
     expect(i18n.t(key, { lng: "en" })).toBe("Open this link?");
     expect(i18n.t(key, { lng: "fr" })).toBe("Ouvrir ce lien ?");
     expect(i18n.t(key, { lng: "ja" })).toBe("Open this link?");
-    expect(i18n.t("documents:count", { lng: "en", count: 1 })).toBe("1 document");
-    expect(i18n.t("documents:count", { lng: "fr", count: 2 })).toBe("2 documents");
+    expect(i18n.t("documents:count", { lng: "en", count: 1 })).toBe("1 artifact");
+    expect(i18n.t("documents:count", { lng: "fr", count: 2 })).toBe("2 artefacts");
   });
 });

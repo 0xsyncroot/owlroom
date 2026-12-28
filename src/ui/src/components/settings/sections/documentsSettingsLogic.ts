@@ -1,4 +1,5 @@
 import type { DocumentsUnavailableReason } from "../../../services/tauri";
+import { getHotkeyPlatform } from "../../../hotkeys/platform";
 
 /** The core's rule (`documents::settings::is_valid_host`): `^[a-z0-9.-]+\.[a-z]{2,}$`. */
 const HOST_RE = /^[a-z0-9.-]+\.[a-z]{2,}$/;
@@ -24,8 +25,9 @@ export function checkCdnHost(input: string, existing: readonly string[]): HostCh
 /** `settings` key for the one-line reason documents are unavailable. */
 export function unavailableReasonKey(
   reason: DocumentsUnavailableReason | null,
-): "documents_unavailable_webview" | "documents_unavailable_platform" {
-  return reason === "webview_hardening"
-    ? "documents_unavailable_webview"
-    : "documents_unavailable_platform";
+  platform = getHotkeyPlatform(),
+): "documents_unavailable_webview" | "documents_unavailable_webview2" | "documents_unavailable_platform" {
+  if (reason !== "webview_hardening") return "documents_unavailable_platform";
+  // On Windows it only takes a newer one: `WebviewHardening::of_webview2`.
+  return platform === "windows" ? "documents_unavailable_webview2" : "documents_unavailable_webview";
 }

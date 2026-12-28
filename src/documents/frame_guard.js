@@ -4,8 +4,10 @@
 // app's own top-level page holds.
 //
 // - In a child frame (a document, or anything a document creates), it
-//   removes `webkit.messageHandlers.ipc`, so the frame has no handle on the
-//   channel Tauri's IPC uses. The app never runs IPC from a child frame.
+//   removes `webkit.messageHandlers.ipc`, or `chrome.webview` on Windows, so
+//   the frame has no handle on the channel Tauri's IPC uses. The app never
+//   runs IPC from a child frame. On Windows Tauri's own scripts, with the key,
+//   run in child frames, too.
 // - In the top-level frame, a document must never load: it would get the
 //   app's own init scripts. If one does, loading stops before any of its
 //   scripts run.
@@ -31,12 +33,20 @@
           enumerable: false,
         });
       }
+      if (window.chrome && window.chrome.webview) {
+        Object.defineProperty(window.chrome, "webview", {
+          value: undefined,
+          writable: false,
+          configurable: false,
+        });
+      }
       return;
     }
     if (
       location.protocol === "owlroom-doc:" ||
       location.hostname === "owlroom-doc.localhost" ||
-      location.protocol === "owlroom-page:"
+      location.protocol === "owlroom-page:" ||
+      location.hostname === "owlroom-page.localhost"
     ) {
       window.stop();
       location.replace("about:blank");

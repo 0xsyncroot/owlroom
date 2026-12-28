@@ -548,9 +548,9 @@ impl ClaudeArtifactsMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DocumentsUnavailableReason {
-    /// Not supported on this platform yet (Windows in v1).
+    /// Not supported on this platform. Older copies said so on Windows.
     Platform,
-    /// The app webview could not be hardened (macOS WebRTC switch-off).
+    /// The app webview could not be hardened, or WebView2 is too old for it.
     WebviewHardening,
 }
 

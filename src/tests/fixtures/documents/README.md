@@ -73,6 +73,22 @@ Delete the built `src/ui/dist` afterwards.
 DNS prefetch to a hostname cannot be seen with these loggers; it is covered
 only by the content rule being in place.
 
+## Windows
+
+WebView2 has no content rules. There each document brings a
+`Connection-Allowlist` header (`csp::connection_allowlist`), so publish the
+probes with `owlroom doc publish` and mount
+`http://owlroom-doc.localhost/<id>/v1` in a frame with the attributes of
+`probe_raw.py`. What differs from macOS:
+
+- `RTCPeerConnection` exists and makes an offer, but finds no candidates and
+  nothing reaches `udp.log`.
+- `chrome.webview` is `undefined` in place of `webkit.messageHandlers.ipc`.
+- A frame that navigates away ends on the browser's own "blocked" page.
+
+Measured on 2026-12-28 with WebView2 159. Without the header, `preconnect`,
+`dns-prefetch` and WebRTC all leave the frame.
+
 ## Linux
 
 `linux/` holds a standalone WebKitGTK check (not the app) for the content

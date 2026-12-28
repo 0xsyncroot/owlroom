@@ -41,8 +41,8 @@ pub async fn call(
 
 /// A call to a doc tool this child did not list: the same
 /// `documents_disabled` error the parent returns, without a round trip.
-/// The child knows only the platform part of why (D18); a webview-hardening
-/// failure in the app reads here as switched off.
+/// The child does not know why (D18): a webview-hardening failure in the app
+/// reads here as switched off.
 pub fn disabled(id: Value) -> JsonRpcResponse {
     let e = DocumentError::Disabled {
         reason: crate::documents::settings::unavailable_reason(),

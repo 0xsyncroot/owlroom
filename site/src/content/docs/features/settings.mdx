@@ -134,9 +134,9 @@ For Codex, Antigravity and other agents. Claude sessions use Claude Code's own s
 |---------|-------------|---------|
 | Owlroom MCP | Let agents other than Claude interact with you through Owlroom's own UI: ask questions, request approval or feedback on a plan or decision, and present a conclusion of completed work, each shown as an interactive card in chat. Not used in Claude sessions. | Off |
 | Attachments from agents | Lets agents put images, PDFs and files into the chat. | On |
-| Let agents publish documents | Adds the document tools and a short note to agents other than Claude. Claude sessions do not get them. Turning it off removes both from new sessions, and running agents get a `documents_disabled` error from the tools; documents you already have stay as they are and stay searchable and restorable in the library. | On |
+| Let agents publish artifacts | Adds the artifact tools and a short note to agents other than Claude. Claude sessions do not get them. Turning it off removes both from new sessions, and running agents get a `documents_disabled` error from the tools; artifacts you already have stay as they are and stay searchable and restorable in the library. | On |
 
-[Documents](/owlroom/features/documents/) are self-contained HTML pages you can reopen, search and ask agents to revise. Not available on Windows yet; the toggle is disabled there with the reason. Turning documents on applies to sessions you start afterwards. Turning them off also stops running agents from using the document tools.
+[Artifacts](/owlroom/features/documents/) are self-contained HTML pages you can reopen, search and ask agents to revise. On Windows they need Microsoft Edge WebView2 152 or newer; with an older one the toggle is disabled and says so. Turning artifacts on applies to sessions you start afterwards. Turning them off also stops running agents from using the artifact tools.
 
 ### File checkpoints
 
@@ -236,7 +236,7 @@ The same modal is reachable from the project page's **Archived sessions** tab an
 | Interface font | Sans-serif font for the UI. Pick a detected system font or **Custom…** to enter a font family name. | System default |
 | Monospace font | Monospace font for code, diffs, and the editor. Pick a detected system font or **Custom…**. | System default |
 
-When the theme is light or dark (including a custom theme's `color-scheme`), Owlroom also sets the native window theme to match, so window chrome, native dialogs and sandboxed documents follow the app theme rather than the OS. With **Follow system** on, the override is cleared and the OS setting applies.
+When the theme is light or dark (including a custom theme's `color-scheme`), Owlroom also sets the native window theme to match, so window chrome, native dialogs and sandboxed artifacts follow the app theme rather than the OS. With **Follow system** on, the override is cleared and the OS setting applies.
 
 See [Theming](/owlroom/features/theming/) for details on built-in themes and creating custom themes.
 
@@ -384,13 +384,13 @@ App-level recipe templates for [factories](/owlroom/features/factories/): who do
 | Edit | Opens a template in the editor. Saving under a different name adds a template and keeps the original. | — |
 | Delete | Removes a template after a confirming second click. | — |
 
-### Document CDNs
+### Artifact CDNs
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Allowed CDNs | Hosts a document's scripts, styles, fonts and images may load from. Add a bare lowercase host name such as `cdn.example.com` (no `https://`, port or path); an invalid host is refused with a message and nothing is saved. Remove a chip to stop allowing that host. Reset restores the three defaults. | `cdn.jsdelivr.net`, `cdnjs.cloudflare.com`, `unpkg.com` |
+| Allowed CDNs | Hosts an artifact's scripts, styles, fonts and images may load from. Add a bare lowercase host name such as `cdn.example.com` (no `https://`, port or path); an invalid host is refused with a message and nothing is saved. Remove a chip to stop allowing that host. Reset restores the three defaults. | `cdn.jsdelivr.net`, `cdnjs.cloudflare.com`, `unpkg.com` |
 
-A change applies the next time a document is opened.
+A change applies the next time an artifact is opened.
 
 ### Tray icon
 

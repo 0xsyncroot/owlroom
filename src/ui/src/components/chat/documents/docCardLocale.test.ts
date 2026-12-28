@@ -14,8 +14,8 @@ describe("document card strings", () => {
   });
 
   it("translates and falls back", () => {
-    expect(i18n.t("documents:chat.writing", { lng: "fr" })).toBe("Rédaction d'un document");
-    expect(i18n.t("documents:chat.writing", { lng: "de" })).toBe("Writing a document");
+    expect(i18n.t("documents:chat.writing", { lng: "fr" })).toBe("Rédaction d'un artefact");
+    expect(i18n.t("documents:chat.writing", { lng: "de" })).toBe("Writing an artifact");
     expect(i18n.t("documents:chat.row_search_hits", { lng: "en", count: 1 })).toBe("1 hit");
     expect(i18n.t("documents:chat.row_search_hits", { lng: "fr", count: 3 })).toBe("3 résultats");
   });

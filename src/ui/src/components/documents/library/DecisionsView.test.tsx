@@ -99,7 +99,7 @@ describe("Decisions view", () => {
     mocks.listDocumentDecisions.mockResolvedValue([decision("a"), decision("b"), decision("c")]);
     await mount();
     const heads = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(heads).toEqual(["Decision", "Status", "Document", "Written by", "Date", "Superseded by"]);
+    expect(heads).toEqual(["Decision", "Status", "Artifact", "Written by", "Date", "Superseded by"]);
     const rows = [...document.querySelectorAll("tbody tr")];
     expect(rows.map((r) => r.querySelector("th button")?.textContent)).toEqual([
       "Decided a",
@@ -270,7 +270,7 @@ describe("Decisions view", () => {
     mocks.listDocumentDecisions.mockResolvedValue([decision("a")]);
     await mount();
     const radios = [...document.querySelectorAll<HTMLElement>('[role="radio"]')];
-    const docs = radios.find((r) => r.textContent === "Documents")!;
+    const docs = radios.find((r) => r.textContent === "Artifacts")!;
     expect(radios.find((r) => r.textContent === "Decisions")!.getAttribute("aria-checked")).toBe("true");
     await actUi(() => docs.click());
     expect(useAppStore.getState().documentsLibraryTab).toBe("documents");

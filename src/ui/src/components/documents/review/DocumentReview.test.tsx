@@ -347,7 +347,7 @@ describe("DocumentReview: history and selection", () => {
     show(2);
     await mount();
     rememberLibraryScroll(DOC, 240);
-    await actUi(() => button("Back to documents").click());
+    await actUi(() => button("Back to artifacts").click());
     expect(takeLibraryReturn()).toEqual({ documentId: DOC, top: 240 });
     expect(takeLibraryReturn()).toBeNull();
   });
@@ -911,13 +911,13 @@ describe("DocumentReview: tags, actions and events", () => {
     mocks.getDocument.mockRejectedValue(new Error(`No document with id ${DOC}.`));
     show();
     await mount();
-    expect(document.body.textContent).toContain("This document no longer exists.");
+    expect(document.body.textContent).toContain("This artifact no longer exists.");
   });
 
   it("Back returns to the library", async () => {
     show(2);
     await mount();
-    await actUi(() => button("Back to documents").click());
+    await actUi(() => button("Back to artifacts").click());
     expect(useAppStore.getState().openDocument).toBeNull();
   });
 });

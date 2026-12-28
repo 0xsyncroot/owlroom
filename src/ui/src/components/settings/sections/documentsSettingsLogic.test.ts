@@ -30,7 +30,8 @@ describe("checkCdnHost", () => {
 describe("unavailableReasonKey", () => {
   it("maps each reason to its own string", () => {
     expect(unavailableReasonKey("platform")).toBe("documents_unavailable_platform");
-    expect(unavailableReasonKey("webview_hardening")).toBe("documents_unavailable_webview");
+    expect(unavailableReasonKey("webview_hardening", "mac")).toBe("documents_unavailable_webview");
+    expect(unavailableReasonKey("webview_hardening", "windows")).toBe("documents_unavailable_webview2");
     expect(unavailableReasonKey(null)).toBe("documents_unavailable_platform");
   });
 });

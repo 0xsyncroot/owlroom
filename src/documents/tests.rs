@@ -1014,7 +1014,6 @@ fn agent_writes_are_refused_when_switched_off() {
     assert_eq!(numbers(&store, &id), vec![1]);
 }
 
-#[cfg(not(windows))]
 #[test]
 fn agent_writes_are_refused_when_marked_unavailable() {
     use crate::model::DocumentsUnavailableReason;
@@ -1043,21 +1042,6 @@ fn agent_writes_are_refused_when_marked_unavailable() {
     ));
     // A restore is the user's action, not an agent's: not gated.
     assert_eq!(store.restore(&id, 1, 2).unwrap().version.number, 3);
-}
-
-#[cfg(windows)]
-#[test]
-fn agent_writes_are_refused_on_windows() {
-    use crate::model::DocumentsUnavailableReason;
-    let db = setup_db_with_workspace();
-    let dir = tempfile::tempdir().unwrap();
-    let store = DocumentStore::new(&db, dir.path().to_path_buf());
-    assert!(matches!(
-        store.create(&new_doc("T", "<p>x</p>"), &agent()),
-        Err(DocumentError::Disabled {
-            reason: Some(DocumentsUnavailableReason::Platform)
-        })
-    ));
 }
 
 /// Generous bound for one pass over a ~1 MB pathological input. Linear code

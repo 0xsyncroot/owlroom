@@ -148,8 +148,8 @@ describe("DocumentsLibrary", () => {
       q.limit === undefined ? 24 : 2,
     );
     const { container } = await renderUi(<DocumentsLibrary />);
-    expect(container.querySelector("h2")?.textContent).toBe("Documents");
-    expect(container.textContent).toContain("24 documents");
+    expect(container.querySelector("h2")?.textContent).toBe("Artifacts");
+    expect(container.textContent).toContain("24 artifacts");
     expect(container.textContent).toContain("3 pinned");
   });
 

@@ -297,17 +297,16 @@ impl Rig {
     }
 
     fn drive(mut self, launch: Launch) {
-        // Documents are on by default everywhere but Windows (D18); never
-        // let a wrong gate skip the tool calls below unnoticed.
-        assert_eq!(self.documents, cfg!(not(windows)), "documents gate");
+        // Documents are on by default; never let a wrong gate skip the tool
+        // calls below unnoticed.
+        assert!(self.documents, "documents gate");
         let exe = std::env::current_exe().unwrap();
         assert_eq!(launch.command, exe.to_string_lossy());
         assert_eq!(launch.args, vec!["--agent-mcp".to_string()]);
         assert_eq!(launch.env[ENV_SOCKET_ADDR], self.handle.socket_addr);
         assert_eq!(launch.env[ENV_TOKEN], self.handle.token);
         assert_eq!(launch.env[ENV_INTERACTION_ENABLED], "false");
-        let gate = if self.documents { "true" } else { "false" };
-        assert_eq!(launch.env[ENV_DOCUMENTS_ENABLED], gate);
+        assert_eq!(launch.env[ENV_DOCUMENTS_ENABLED], "true");
 
         let mut child = Mcp::spawn(&launch);
         let init = child.request(
@@ -320,12 +319,6 @@ impl Rig {
         let list = child.request("tools/list", json!({}));
         let tools = list["result"]["tools"].as_array().unwrap();
         let listed: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-        if !self.documents {
-            // Windows (D18): the tools are not listed at all.
-            assert!(DOC_TOOLS.iter().all(|t| !listed.contains(t)), "{listed:?}");
-            child.finish();
-            return;
-        }
         for t in DOC_TOOLS {
             assert!(listed.contains(&t), "{t} missing from {listed:?}");
         }

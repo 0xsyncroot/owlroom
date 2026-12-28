@@ -267,7 +267,6 @@ async fn the_parent_refuses_every_tool_once_documents_are_turned_off() {
     assert!(f.kinds().is_empty());
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn every_tool_round_trips_to_a_real_database() {
     let f = Fixture::new().await;
@@ -378,7 +377,6 @@ async fn every_tool_round_trips_to_a_real_database() {
     );
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn a_stale_base_returns_the_conflict_and_saves_nothing() {
     let f = Fixture::new().await;
@@ -420,7 +418,6 @@ async fn a_stale_base_returns_the_conflict_and_saves_nothing() {
     assert_eq!(versions["current_version"], 2);
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn a_failed_edit_names_the_index_and_match_count_and_saves_nothing() {
     let f = Fixture::new().await;
@@ -445,7 +442,6 @@ async fn a_failed_edit_names_the_index_and_match_count_and_saves_nothing() {
     assert_eq!(f.kinds(), vec![DocumentChangeKind::Created]);
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn a_five_megabyte_document_crosses_the_bridge_both_ways() {
     let f = Fixture::new().await;
@@ -500,7 +496,6 @@ async fn html_over_the_limit_is_refused_before_the_bridge() {
     assert_eq!(f.sink.calls.load(Ordering::SeqCst), 0);
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn doc_get_pages_on_character_boundaries() {
     let f = Fixture::new().await;
@@ -546,7 +541,6 @@ async fn doc_get_pages_on_character_boundaries() {
     assert_eq!(body["field"], "offset");
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn arguments_cannot_set_harness_workspace_session_or_chat_link() {
     let f = Fixture::new().await;
@@ -599,7 +593,6 @@ async fn arguments_cannot_set_harness_workspace_session_or_chat_link() {
     assert_eq!(p.chat_message_id.as_deref(), Some("m1"));
 }
 
-#[cfg(not(windows))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_edits_on_one_base_through_the_bridge_exactly_one_wins() {
     let f = Fixture::new().await;
@@ -625,18 +618,6 @@ async fn two_edits_on_one_base_through_the_bridge_exactly_one_wins() {
     assert_eq!(wins, 1);
     assert_eq!(errors, vec!["version_conflict"]);
     assert_eq!(f.kinds().len(), 2, "one create, one edit");
-}
-
-#[cfg(windows)]
-#[tokio::test]
-async fn documents_are_refused_on_windows() {
-    let f = Fixture::new().await;
-    let mut c = f.client(true).await;
-    let body = c
-        .err(DOC_CREATE, json!({ "title": "T", "html": "<p>x</p>" }))
-        .await;
-    assert_eq!(body["error"], "documents_disabled");
-    assert_eq!(body["reason"], "platform");
 }
 
 /// The schemas use only keywords every harness keeps: Codex's converter
@@ -770,7 +751,6 @@ fn doc_search_kind_crosses_the_bridge() {
 
 /// Every page of a paged read comes from one version, even when another
 /// session writes between pages; an unpinned follow-up page is refused.
-#[cfg(not(windows))]
 #[tokio::test]
 async fn paged_reads_stay_on_one_version() {
     let f = Fixture::new().await;
@@ -811,7 +791,6 @@ async fn paged_reads_stay_on_one_version() {
 }
 
 /// Each scope returns exactly the documents written there.
-#[cfg(not(windows))]
 #[tokio::test]
 async fn search_scopes_select_by_where_the_document_was_written() {
     use crate::documents::store::DocumentStore;
@@ -889,7 +868,6 @@ async fn search_scopes_select_by_where_the_document_was_written() {
 
 /// A metadata call with nothing to change is refused: no event, and
 /// `updated_at` stays put.
-#[cfg(not(windows))]
 #[tokio::test]
 async fn an_empty_metadata_update_changes_nothing() {
     let f = Fixture::new().await;
@@ -907,7 +885,6 @@ async fn an_empty_metadata_update_changes_nothing() {
 
 /// An agent asking for `accepted` over MCP gets a proposal, not an accept,
 /// and a message saying only the user can accept; `superseded` is refused.
-#[cfg(not(windows))]
 #[tokio::test]
 async fn an_agent_cannot_accept_over_mcp() {
     let f = Fixture::new().await;
@@ -946,7 +923,6 @@ async fn an_agent_cannot_accept_over_mcp() {
 /// `doc_update_meta` takes and returns the metadata; `doc_get` and
 /// `doc_search` carry it; `doc_guide` lists the blocks, kit and statuses;
 /// an edit after the user's accept says it returned to review.
-#[cfg(not(windows))]
 #[tokio::test]
 async fn metadata_and_status_reach_every_read() {
     let f = Fixture::new().await;
@@ -1039,7 +1015,6 @@ impl std::io::Write for LogBuffer {
     }
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn a_secret_is_refused_through_the_bridge_and_never_echoed() {
     use crate::secrets::SecretKind;
@@ -1078,7 +1053,6 @@ async fn a_secret_is_refused_through_the_bridge_and_never_echoed() {
     );
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn write_replies_carry_the_publish_warnings() {
     let f = Fixture::new().await;
@@ -1106,7 +1080,6 @@ async fn write_replies_carry_the_publish_warnings() {
     );
 }
 
-#[cfg(not(windows))]
 #[test]
 fn a_refused_secret_is_never_logged() {
     use crate::agent_mcp::protocol::BridgePayload;
@@ -1167,7 +1140,6 @@ fn a_refused_secret_is_never_logged() {
 
 /// `doc_search` without `kind`, or with `kind: "documents"`, replies byte
 /// for byte as it did before decisions were searchable (#1221).
-#[cfg(not(windows))]
 #[tokio::test]
 async fn doc_search_default_reply_is_byte_for_byte_unchanged() {
     let f = Fixture::new().await;
@@ -1200,7 +1172,6 @@ async fn doc_search_default_reply_is_byte_for_byte_unchanged() {
 
 /// `doc_search` with `kind: "decisions"` returns decision rows under the
 /// same scopes as a document search (default repo).
-#[cfg(not(windows))]
 #[tokio::test]
 async fn doc_search_finds_decisions_by_scope() {
     use crate::documents::store::DocumentStore;

@@ -91,7 +91,7 @@ describe("SidebarNav", () => {
     expect(nav.getAttribute("aria-label")).toBe("Pages");
     expect(Array.from(nav.querySelectorAll("button")).map((b) => b.textContent)).toEqual([
       "Dashboard",
-      "Documents",
+      "Artifacts",
       "Scheduled",
     ]);
   });
@@ -102,9 +102,9 @@ describe("SidebarNav", () => {
       ["a project page", { selectedRepositoryId: "r1" }, []],
       ["a workspace", { selectedWorkspaceId: "w1" }, []],
       ["a factory page", { factoryPortfolioRepoId: "r1" }, []],
-      ["Documents", { documentsOpen: true }, ["Documents"]],
+      ["Artifacts", { documentsOpen: true }, ["Artifacts"]],
       ["Scheduled", { schedulerOpen: true }, ["Scheduled"]],
-      ["Documents over a workspace", { selectedWorkspaceId: "w1", documentsOpen: true }, ["Documents"]],
+      ["Artifacts over a workspace", { selectedWorkspaceId: "w1", documentsOpen: true }, ["Artifacts"]],
     ])("on %s", async (_name, state, expected) => {
       useAppStore.setState(state);
       await mount();
@@ -131,32 +131,32 @@ describe("SidebarNav", () => {
       expect(useAppStore.getState().schedulerOpen).toBe(false);
     });
 
-    it("Documents opens the library, then closes it", async () => {
+    it("Artifacts opens the library, then closes it", async () => {
       await mount();
-      await actUi(() => row("Documents")!.click());
+      await actUi(() => row("Artifacts")!.click());
       expect(useAppStore.getState().documentsOpen).toBe(true);
-      await actUi(() => row("Documents")!.click());
+      await actUi(() => row("Artifacts")!.click());
       expect(useAppStore.getState().documentsOpen).toBe(false);
     });
 
-    it("Documents lands on the library, not the last document", async () => {
+    it("Artifacts lands on the library, not the last document", async () => {
       useAppStore.setState({ openDocument: { documentId: "d1", version: 2, compareTo: null } });
       await mount();
-      await actUi(() => row("Documents")!.click());
+      await actUi(() => row("Artifacts")!.click());
       expect(useAppStore.getState().openDocument).toBeNull();
       expect(useAppStore.getState().documentsOpen).toBe(true);
     });
   });
 
-  describe("Documents count", () => {
+  describe("Artifacts count", () => {
     it.each([
-      [0, "Documents", "Documents"],
-      [4, "Documents4", "Documents, 4 documents"],
-      [100, "Documents99+", "Documents, 100 documents"],
+      [0, "Artifacts", "Artifacts"],
+      [4, "Artifacts4", "Artifacts, 4 artifacts"],
+      [100, "Artifacts99+", "Artifacts, 100 artifacts"],
     ])("at %i", async (total, text, name) => {
       useAppStore.setState({ documentsTotalCount: total });
       await mount();
-      const documents = row("Documents")!;
+      const documents = row("Artifacts")!;
       expect(documents.textContent).toBe(text);
       expect(documents.getAttribute("aria-label")).toBe(name);
     });
@@ -167,7 +167,7 @@ describe("SidebarNav", () => {
         documentsTotalCount: 4,
       });
       await mount();
-      expect(row("Documents")).toBeUndefined();
+      expect(row("Artifacts")).toBeUndefined();
     });
   });
 

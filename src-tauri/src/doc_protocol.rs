@@ -10,8 +10,8 @@
 //! for a document.
 //!
 //! The handler fails closed. Until setup has turned WebRTC off and blocked
-//! `ping` loads in the main webview (see [`init_availability`]), and always
-//! on Windows (D18), every request gets the 404 with `default-src 'none'`.
+//! `ping` loads in the main webview (see [`init_availability`]), every request
+//! gets the 404 with `default-src 'none'`.
 //!
 //! [`isolation_plugin`] adds a navigation guard and an all-frames script
 //! around the sandbox.
@@ -93,7 +93,9 @@ fn to_http(response: DocumentResponse) -> Response<Vec<u8>> {
 /// - a navigation guard ([`protocol::navigation_allowed`]): the app may only
 ///   be at its own origin, and a document frame only at a document URL,
 ///   `about:blank` or `about:srcdoc`. wry gives the guard no frame
-///   information, so one allow-list covers both.
+///   information, so one allow-list covers both. On Windows it is only asked
+///   for the top-level page; what keeps a frame at its document there is the
+///   app's `frame-src` and the document's `Connection-Allowlist`.
 ///
 /// The host cannot refuse a document loaded as the top-level page, because
 /// it cannot tell one from a frame load. wry passes the navigation guard
@@ -104,7 +106,6 @@ fn to_http(response: DocumentResponse) -> Response<Vec<u8>> {
 /// stops a top-level document in the page, and a core test
 /// (`only_the_frame_builds_document_urls_in_the_ui`) pins that only the
 /// frame's `src` builder makes document URLs in the UI.
-#[cfg(not(windows))]
 fn isolation_plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("owlroom-doc-isolation")
         .js_init_script_on_all_frames(protocol::FRAME_GUARD_JS)
@@ -140,9 +141,6 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>, db_path: PathBuf) -> tau
     #[cfg(not(debug_assertions))]
     let source = store;
 
-    // Not on Windows: documents are off there (D18), and the guard would
-    // only change the app's own navigation, unverified on WebView2.
-    #[cfg(not(windows))]
     let builder = builder.plugin(isolation_plugin());
 
     builder
@@ -199,52 +197,54 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>, db_path: PathBuf) -> tau
 ///   0.54 never sets it (`wry/src/webkitgtk/mod.rs` has no
 ///   `set_enable_webrtc` call); it is read back here. `ping` loads via a
 ///   `WebKitUserContentFilter` with the same rule.
-/// - Windows: documents are off in v1 (D18), so every request is refused.
+/// - Windows: WebView2 has no such rules for a whole webview. Each document
+///   brings a `Connection-Allowlist` that blocks both, so all it takes is a
+///   WebView2 that follows it.
 ///
 /// Nothing here touches a device or permission, so it cannot prompt.
 pub fn init_availability<R: Runtime>(app: &tauri::AppHandle<R>) {
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    {
-        let Some(window) = app.get_webview_window(MAIN_WEBVIEW) else {
-            record(app, Err(Unavailable::WebRtcNotDisabled));
-            return;
-        };
-        #[cfg(target_os = "linux")]
-        let Ok(filter_dir) = app
-            .path()
-            .app_cache_dir()
-            .map(|dir| dir.join("content-filters"))
-        else {
-            record(app, Err(Unavailable::PingNotBlocked));
-            return;
-        };
-        let handle = app.clone();
-        let dispatched = window.with_webview(move |webview| {
-            #[cfg(target_os = "macos")]
-            macos::harden(webview.inner(), move |hardening| {
-                record(
-                    &handle,
-                    protocol::availability(settings::available(), hardening),
-                );
-            });
-            #[cfg(target_os = "linux")]
-            linux::harden(&webview.inner(), &filter_dir, move |hardening| {
-                record(
-                    &handle,
-                    protocol::availability(settings::available(), hardening),
-                );
-            });
+    let Some(window) = app.get_webview_window(MAIN_WEBVIEW) else {
+        record(app, Err(Unavailable::WebRtcNotDisabled));
+        return;
+    };
+    #[cfg(target_os = "linux")]
+    let Ok(filter_dir) = app
+        .path()
+        .app_cache_dir()
+        .map(|dir| dir.join("content-filters"))
+    else {
+        record(app, Err(Unavailable::PingNotBlocked));
+        return;
+    };
+    let handle = app.clone();
+    let dispatched = window.with_webview(move |webview| {
+        #[cfg(target_os = "macos")]
+        macos::harden(webview.inner(), move |hardening| {
+            record(
+                &handle,
+                protocol::availability(settings::available(), hardening),
+            );
         });
-        if let Err(e) = dispatched {
-            tracing::warn!(target: "owlroom::documents", error = %e, "could not reach the webview to harden it");
-            record(app, Err(Unavailable::WebRtcNotDisabled));
-        }
+        #[cfg(target_os = "linux")]
+        linux::harden(&webview.inner(), &filter_dir, move |hardening| {
+            record(
+                &handle,
+                protocol::availability(settings::available(), hardening),
+            );
+        });
+        #[cfg(windows)]
+        record(
+            &handle,
+            protocol::availability(
+                settings::available(),
+                windows::harden(&webview.environment()),
+            ),
+        );
+    });
+    if let Err(e) = dispatched {
+        tracing::warn!(target: "owlroom::documents", error = %e, "could not reach the webview to harden it");
+        record(app, Err(Unavailable::WebRtcNotDisabled));
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    record(
-        app,
-        protocol::availability(settings::available(), WebviewHardening::default()),
-    );
 }
 
 /// Stores the decision (first one wins) and reports a refusal.
@@ -398,6 +398,29 @@ mod macos {
                 completionHandler: &*handler];
             let _: () = msg_send![identifier, release];
             let _: () = msg_send![rules, release];
+        }
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    use super::WebviewHardening;
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment;
+
+    pub(super) fn harden(environment: &ICoreWebView2Environment) -> WebviewHardening {
+        let mut version = ::windows::core::PWSTR::null();
+        // SAFETY: a COM call on the thread that owns the webview, where
+        // `with_webview` runs its closure. `take_pwstr` frees the text.
+        let version = unsafe {
+            let read = environment.BrowserVersionString(&mut version);
+            read.map(|()| webview2_com::take_pwstr(version))
+        };
+        match version {
+            Ok(version) => {
+                tracing::info!(target: "owlroom::documents", version, "WebView2");
+                WebviewHardening::of_webview2(&version)
+            }
+            Err(_) => WebviewHardening::default(),
         }
     }
 }

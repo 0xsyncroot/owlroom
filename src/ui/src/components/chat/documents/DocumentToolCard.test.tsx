@@ -139,7 +139,7 @@ describe("writing card", () => {
     );
     const card = container.querySelector('[data-testid="document-card"]');
     expect(card?.getAttribute("data-state")).toBe("writing");
-    expect(card?.textContent).toContain("Writing a document");
+    expect(card?.textContent).toContain("Writing an artifact");
     expect(card?.textContent).toContain("Nightly flake report");
     expect(card?.textContent).toMatch(/\d+ B so far/);
 
@@ -156,7 +156,7 @@ describe("writing card", () => {
     const { container } = await renderUi(
       <ToolActivityRow activity={activity} sessionId={SESSION_A} searchQuery="" live />,
     );
-    expect(container.textContent).toContain("Writing a document");
+    expect(container.textContent).toContain("Writing an artifact");
     expect(container.textContent).not.toContain("so far");
   });
 
@@ -238,7 +238,7 @@ describe("published card", () => {
     );
     await flush();
     expect(container.querySelectorAll('[data-testid="document-card"]')).toHaveLength(2);
-    expect(container.textContent).toContain("This document is no longer available.");
+    expect(container.textContent).toContain("This artifact is no longer available.");
     expect(container.querySelector("button")).toBeNull();
     expect(container.textContent).not.toMatch(/error/i);
     await rerender(

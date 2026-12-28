@@ -180,6 +180,27 @@ pub fn meta_policy<S: AsRef<str>>(cdn_hosts: &[S]) -> String {
     fetch_directives(&cdn_sources(cdn_hosts), None).join("; ")
 }
 
+/// The first WebView2 that follows [`connection_allowlist`]: Chromium has it
+/// since version 152. An older one ignores the header, so it shows no
+/// documents.
+pub const WEBVIEW2_WITH_ALLOWLIST: u32 = 152;
+
+/// The `Connection-Allowlist` header of a document in WebView2, which has no
+/// content rules: the only addresses the frame may reach in any way. It
+/// covers what the policy cannot: `<link rel=preconnect>`, `dns-prefetch`,
+/// WebRTC and navigations. A redirect goes on only to where the policy allows.
+pub fn connection_allowlist<S: AsRef<str>>(cdn_hosts: &[S]) -> String {
+    let fonts = ["https://fonts.googleapis.com", "https://fonts.gstatic.com"];
+    let mut hosts = cdn_sources(cdn_hosts);
+    hosts.extend(fonts.map(str::to_string));
+    let hosts: Vec<_> = hosts.iter().map(|host| format!("\"{host}/*\"")).collect();
+    format!(
+        "(\"{}\" {});webrtc=block;redirects=allow",
+        SchemeShape::WebView2.kit_url(),
+        hosts.join(" ")
+    )
+}
+
 /// The security headers every `owlroom-doc://` response carries, given its
 /// policy. Content-Type is set by the caller.
 pub fn security_headers(policy: &str) -> Vec<(&'static str, String)> {
@@ -221,6 +242,17 @@ mod tests {
                 (name, words.collect())
             })
             .collect()
+    }
+
+    #[test]
+    fn webview2_gets_a_list_of_all_it_may_reach() {
+        let list = connection_allowlist(&["cdn.jsdelivr.net", "evil.com/* https://x"]);
+        assert_eq!(
+            list,
+            "(\"http://owlroom-doc.localhost/kit/blocks.js\" \"https://cdn.jsdelivr.net/*\" \
+             \"https://fonts.googleapis.com/*\" \"https://fonts.gstatic.com/*\")\
+             ;webrtc=block;redirects=allow"
+        );
     }
 
     /// The kit adds exactly one source, to `script-src`, and nothing else
