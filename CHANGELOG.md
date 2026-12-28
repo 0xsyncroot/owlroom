@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **With a saved Anthropic API key, a session opens with the model version that the list shows.** "Opus" could be another version than the one beside its name, because Owlroom took Anthropic's own address for that of a gateway.
+
 ## 0.3.3 - 2026-12-28
 
 - **Owlroom is under the Apache License 2.0 from this version on.** It was under the MIT License. You may still use, change, share and sell it. New are a patent license and the rule that whoever passes on a changed copy says which files they changed. The license gives no right to the name Owlroom. Versions up to 0.3.2 stay under the MIT License.

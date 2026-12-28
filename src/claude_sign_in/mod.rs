@@ -20,6 +20,7 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+pub(crate) use address::ANTHROPIC;
 pub use check::Check;
 pub use session::{KeyInUse, SignIn, is_signed_in_here};
 

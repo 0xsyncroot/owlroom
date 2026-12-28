@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 
 use tokio::process::Command;
 
+use crate::claude_sign_in::ANTHROPIC;
+
 /// Nickname override variable and the concrete id it pins.
 pub const PINNED_MODEL_ALIASES: &[(&str, &str)] = &[
     ("ANTHROPIC_DEFAULT_OPUS_MODEL", "claude-opus-5-6"),
@@ -90,7 +92,13 @@ fn skip_pinning(values_of: impl Fn(&str) -> Vec<OsString>) -> bool {
         .any(|key| values_of(key).iter().any(|v| is_enabled(Some(v))))
         || values_of(BASE_URL)
             .iter()
-            .any(|v| !v.to_string_lossy().trim().is_empty())
+            .any(|v| leads_elsewhere(&v.to_string_lossy()))
+}
+
+/// A session with a saved key names Anthropic's own address, too.
+fn leads_elsewhere(base_url: &str) -> bool {
+    let address = base_url.trim().trim_end_matches('/');
+    !address.is_empty() && address != ANTHROPIC
 }
 
 /// The settings files whose `env` block Claude Code applies: managed ones, the
@@ -278,6 +286,18 @@ mod tests {
                 Some("claude-opus-5-6"),
                 "CLAUDE_CODE_USE_BEDROCK={value:?}"
             );
+        }
+    }
+
+    #[test]
+    fn pins_with_the_address_of_anthropic() {
+        for address in ["https://api.anthropic.com", "https://api.anthropic.com/"] {
+            let mut cmd = command();
+            cmd.env(BASE_URL, address);
+            apply_pinned_model_aliases(&mut cmd, false);
+            for (key, model) in PINNED_MODEL_ALIASES {
+                assert_eq!(env_of(&cmd, key).as_deref(), Some(*model), "{address}");
+            }
         }
     }
 

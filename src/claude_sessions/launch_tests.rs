@@ -678,7 +678,9 @@ async fn a_gateway_keeps_its_own_model_names() {
         p.sign_in = saved_key(address);
         env(&build(p).await, "ANTHROPIC_DEFAULT_OPUS_MODEL").is_some()
     };
-    let mut p = params(dir.path(), &[]);
+    // Not the address that the shell of whoever runs this has.
+    let anthropic = [("ANTHROPIC_BASE_URL", "https://api.anthropic.com")];
+    let mut p = params(dir.path(), &anthropic);
     p.settings.model = Some("opus".into());
     let without = env(&build(p).await, "ANTHROPIC_DEFAULT_OPUS_MODEL").is_some();
     assert_eq!(pinned("https://api.anthropic.com").await, without);

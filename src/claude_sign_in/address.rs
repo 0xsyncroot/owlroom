@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use url::Url;
 
 /// Where Claude Code goes without a base URL.
-pub(super) const ANTHROPIC: &str = "https://api.anthropic.com";
+pub(crate) const ANTHROPIC: &str = "https://api.anthropic.com";
 
 /// Why something is no base URL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
