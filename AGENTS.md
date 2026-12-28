@@ -161,9 +161,10 @@ No check or build runs by itself on a push or an ordinary pull request. Run the 
 
 - **CI** (`.github/workflows/ci.yml`) starts when a pull request gets the label `ci`, or by hand. It runs `make check`, then `make check-tauri`. A later push does not start it again: take the label off and put it back.
 - **Releases** (`.github/workflows/release.yml`) start only by hand on `main`, when a tag `vX.Y.Z` is pushed, or when a pull request with the label `release` is merged. For the last one, `release-on-merge.yml` looks up the label after each push to `main`, and CI has to pass before there is a draft. A tag must match the version in the `Cargo.toml` files, and `CHANGELOG.md` must have a section `## X.Y.Z`. The workflow builds Linux, Windows and macOS and makes a draft release that the owner publishes. The steps are in `CONTRIBUTING.md`.
-- Never add one of the two labels, start a workflow or push a tag unless the user asks for it.
+- **Issues** (`.github/workflows/issue-agent.yml`): Claude or Codex analyses a new issue, or one with the label `claude` or `codex`. After the label `develop` it builds what the analysis says, as a draft pull request. A job that runs an agent has no token that writes, and a job that writes runs no agent and no code of the change. Keep it that way. `.github/scripts/issue-agent.sh` has the logic, `.github/agent/` the prompts.
+- Never add one of these labels, start a workflow or push a tag unless the user asks for it.
 - Start a workflow only from something that needs write access: a label, a tag or a click. Never from words in a title, a commit or a comment, because everybody can write those. Jobs on `pull_request` get no secrets and a token that only reads. Don't use `pull_request_target`.
-- Both workflows use the Rust version of `mise.toml`. Change it in all three places.
+- The workflows use the Rust version of `mise.toml`. Change it there and in `ci.yml`, `release.yml` and `issue-agent.yml`. Clippy of an older Rust finds less: use this version before you say that lint passes.
 
 CI does not cover:
 

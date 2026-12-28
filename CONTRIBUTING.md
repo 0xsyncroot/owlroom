@@ -34,7 +34,7 @@ Your change is published under the [Apache License 2.0](LICENSE).
 A push or a new pull request starts nothing, to save build time. When a pull request is ready to be merged, a maintainer adds the label **`ci`**. That runs `make check` and `make check-tauri` once on Linux.
 
 - After more commits, take the label off and put it on again to run it again. A new run stops the older one of the same pull request.
-- Other labels start nothing.
+- Only the labels on this page start something.
 - Maintainers can also start it by hand: **Actions → CI → Run workflow**.
 - You don't have to wait for a maintainer. Turn on **Actions** in your fork and start **CI** there on your branch, in the same way.
 
@@ -43,10 +43,25 @@ A push or a new pull request starts nothing, to save build time. When a pull req
 | | Everybody | Maintainers |
 |---|---|---|
 | Open issues and pull requests, run CI in their own fork | yes | yes |
-| Add the labels `ci` and `release`, start a workflow here | no | yes |
+| Add the labels `ci`, `release`, `claude`, `codex` and `develop`, start a workflow here | no | yes |
 | Merge, push a tag, publish a release | no | yes |
 
-A maintainer is somebody with write access. Checks of a pull request get a token that can only read, and the repository has no secrets, so they also run for a fork. Read a change to `.github/`, `Makefile`, `scripts/` or a `build.rs` before you add the label: CI runs it.
+A maintainer is somebody with write access. Checks of a pull request get a token that can only read and no secrets, so they also run for a fork. Read a change to `.github/`, `Makefile`, `scripts/` or a `build.rs` before you add the label: CI runs it.
+
+## Let Claude or Codex work on an issue
+
+1. **Analysis.** Claude or Codex reads the code and writes into the issue what it found and what it would change. This starts by itself for a new issue, or when a maintainer adds the label **`claude`** or **`codex`**. It can only read.
+2. **Decision.** A maintainer reads the analysis and comments what should be different. The label **`develop`** says yes.
+3. **Development.** The same agent builds what the newest analysis and the maintainers' comments after it say, and opens a draft pull request. It never sees the issue itself, only what the maintainer has read. It can't change `.github/`, and nobody has checked its work yet: add `ci`, read it and merge it like any other pull request.
+
+To try a step again, take the label off and put it on again. After 10 new issues in 24 hours, new ones wait for a label, because each analysis costs money.
+
+It is off until the owner sets it up, under **Settings → Secrets and variables → Actions**:
+
+- **Claude:** the secret `ANTHROPIC_API_KEY`, or `CLAUDE_CODE_OAUTH_TOKEN` with the output of `claude setup-token`, which uses the limits of a Claude subscription. An analysis stops at about 2 US dollars, a development at about 15.
+- **Codex:** the secret `OPENAI_API_KEY`. Set a limit for its project at OpenAI, because the workflow has none. Under **Actions → General**, also allow `openai/codex-action@*`.
+- **Analyse new issues by themselves:** the variable `ISSUE_AGENT` with the value `claude` or `codex`. Without it, only the labels start something.
+- **Open the pull request by itself:** **Actions → General → Allow GitHub Actions to create and approve pull requests**. Without it, the agent pushes a branch and leaves a link in the issue.
 
 ## Make a release
 
