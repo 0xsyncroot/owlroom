@@ -135,13 +135,20 @@ impl Machine {
 
     /// What Claude was asked, once it was asked something.
     async fn asked(&self) -> String {
+        self.asked_times(1).await
+    }
+
+    /// The same once it was asked `count` times. It writes that down a moment
+    /// after a message counts as sent.
+    async fn asked_times(&self, count: usize) -> String {
         let deadline = Instant::now() + Duration::from_secs(15);
         loop {
             let prompts = std::fs::read_to_string(self.dir.path().join("prompts"));
-            if let Some(prompts) = prompts.ok().filter(|all| all.ends_with('\n')) {
+            let prompts = prompts.unwrap_or_default();
+            if prompts.ends_with('\n') && prompts.lines().count() >= count {
                 return prompts;
             }
-            assert!(Instant::now() < deadline, "no prompt");
+            assert!(Instant::now() < deadline, "only {prompts:?}");
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     }
@@ -688,8 +695,7 @@ async fn messages_of_one_person_wait_and_go_in_by_themselves() {
     for sent in [first, second, third] {
         sent.await.unwrap().unwrap();
     }
-    let asked = std::fs::read_to_string(machine.dir.path().join("prompts")).unwrap();
-    assert_eq!(asked, "begin\nhalf\none\nthree\n");
+    assert_eq!(machine.asked_times(4).await, "begin\nhalf\none\nthree\n");
 }
 
 /// The log says where the time of a message went, and not what it says.
