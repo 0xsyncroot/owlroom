@@ -71,10 +71,12 @@ pub(crate) enum MethodRule {
     /// Archives a workspace, and may delete what was said in it. All its
     /// sessions must be visible.
     ArchivesWorkspace,
-    /// Looks at the files of a workspace. One of its sessions must be visible.
+    /// Looks at the files of a workspace, or which of them changed. One of its
+    /// sessions must be visible.
     LooksIntoWorkspace,
     /// Reads the changes of a file in `worktree_path`, which must be the folder
-    /// of a workspace: git shows files of any folder it is given.
+    /// of a workspace with a visible session: git shows files of any folder it
+    /// is given.
     ReadsChanges,
     /// Only for the person at this machine.
     HostOnly,
@@ -90,7 +92,6 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         | "restore_workspace"
         | "allow_workspace_code"
         | "workspace_code_head"
-        | "load_diff_files"
         | "read_plan_file"
         | "plugin.list"
         | "plugin.invoke"
@@ -121,9 +122,10 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         "create_chat_session" | "create_workspace" | "create_review_workspace" => Opens,
         "archive_chat_session" => Replaces,
         "archive_workspace" => ArchivesWorkspace,
-        "list_workspace_files" | "read_workspace_file" | "read_workspace_file_bytes" => {
-            LooksIntoWorkspace
-        }
+        "load_diff_files"
+        | "list_workspace_files"
+        | "read_workspace_file"
+        | "read_workspace_file_bytes" => LooksIntoWorkspace,
 
         "get_chat_session"
         | "get_chat_snapshot"
@@ -398,7 +400,8 @@ impl Gate<'_> {
             }
             MethodRule::ReadsChanges => {
                 let folder = text("worktree_path").unwrap_or_default();
-                if !self.db.is_workspace_folder(folder).unwrap_or(false) {
+                let there = self.db.workspaces_in_folder(folder);
+                if !there.is_ok_and(|all| all.iter().any(|id| self.is_any_visible(id))) {
                     return Err(NOT_FOUND.into());
                 }
             }

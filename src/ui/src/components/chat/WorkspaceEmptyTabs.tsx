@@ -127,11 +127,16 @@ export const WorkspaceEmptyTabs = memo(function WorkspaceEmptyTabs({
   return (
     <div className={styles.welcome}>
       <Surface level={2} className={styles.card}>
-        <Mascot pose="idle" size={64} />
+        {/* On somebody else's computer nothing is shared here (any more). */}
+        <Mascot pose={mayOpen ? "idle" : "offline"} size={64} />
         <div className={styles.header}>
-          <h1 className={styles.title}>{t("empty_tabs_title", { name: sessionName(null, workspace, null) })}</h1>
+          <h1 className={styles.title}>
+            {mayOpen
+              ? t("empty_tabs_title", { name: sessionName(null, workspace, null) })
+              : t("claude_unshared_title")}
+          </h1>
           <p className={styles.subtitle}>
-            {t("empty_tabs_subtitle")}
+            {mayOpen ? t("empty_tabs_subtitle") : t("claude_unshared_hint")}
           </p>
         </div>
 
@@ -228,54 +233,56 @@ export const WorkspaceEmptyTabs = memo(function WorkspaceEmptyTabs({
           </section>
         )}
 
-        <section className={styles.section}>
-          <h2 className={styles.sectionLabel}>{t("empty_tabs_tips")}</h2>
-          <ul className={styles.tips}>
-            <li>
-              <Icon name="shortcut" size={14} className={styles.tipIcon} />
-              <span>
-                <SafeTrans
-                  i18nKey="empty_tabs_tip_new_tab"
-                  ns="chat"
-                  values={{ shortcut: newTabLabel }}
-                  components={{ kbd: <kbd className={styles.kbd} /> }}
-                />
-              </span>
-            </li>
-            <li>
-              <Icon name="close" size={14} className={styles.tipIcon} />
-              <span>
-                <SafeTrans
-                  i18nKey="empty_tabs_tip_close_tab"
-                  ns="chat"
-                  values={{ shortcut: closeTabLabel }}
-                  components={{ kbd: <kbd className={styles.kbd} /> }}
-                />
-              </span>
-            </li>
-            <li>
-              <Icon name="repository" size={14} className={styles.tipIcon} />
-              <span>
-                <Trans
-                  i18nKey="empty_tabs_tip_plus"
-                  ns="chat"
-                  components={{ strong: <strong /> }}
-                />
-              </span>
-            </li>
-            <li>
-              <Icon name="clock" size={14} className={styles.tipIcon} />
-              <span>
-                <SafeTrans
-                  i18nKey="empty_tabs_tip_fuzzy_finder"
-                  ns="chat"
-                  values={{ shortcut: fuzzyFinderLabel }}
-                  components={{ kbd: <kbd className={styles.kbd} /> }}
-                />
-              </span>
-            </li>
-          </ul>
-        </section>
+        {mayOpen && (
+          <section className={styles.section}>
+            <h2 className={styles.sectionLabel}>{t("empty_tabs_tips")}</h2>
+            <ul className={styles.tips}>
+              <li>
+                <Icon name="shortcut" size={14} className={styles.tipIcon} />
+                <span>
+                  <SafeTrans
+                    i18nKey="empty_tabs_tip_new_tab"
+                    ns="chat"
+                    values={{ shortcut: newTabLabel }}
+                    components={{ kbd: <kbd className={styles.kbd} /> }}
+                  />
+                </span>
+              </li>
+              <li>
+                <Icon name="close" size={14} className={styles.tipIcon} />
+                <span>
+                  <SafeTrans
+                    i18nKey="empty_tabs_tip_close_tab"
+                    ns="chat"
+                    values={{ shortcut: closeTabLabel }}
+                    components={{ kbd: <kbd className={styles.kbd} /> }}
+                  />
+                </span>
+              </li>
+              <li>
+                <Icon name="repository" size={14} className={styles.tipIcon} />
+                <span>
+                  <Trans
+                    i18nKey="empty_tabs_tip_plus"
+                    ns="chat"
+                    components={{ strong: <strong /> }}
+                  />
+                </span>
+              </li>
+              <li>
+                <Icon name="clock" size={14} className={styles.tipIcon} />
+                <span>
+                  <SafeTrans
+                    i18nKey="empty_tabs_tip_fuzzy_finder"
+                    ns="chat"
+                    values={{ shortcut: fuzzyFinderLabel }}
+                    components={{ kbd: <kbd className={styles.kbd} /> }}
+                  />
+                </span>
+              </li>
+            </ul>
+          </section>
+        )}
       </Surface>
     </div>
   );

@@ -206,13 +206,17 @@ impl Share {
     }
 }
 
-/// What a request says about the session it reads from, for a second look.
+/// What a request says about the session or the folder it reads from, for a
+/// second look.
 fn names_in(rule: MethodRule, params: &Value) -> Option<Value> {
-    if !matches!(rule, MethodRule::Session | MethodRule::Attachment) {
-        return None;
-    }
+    let place: &[&str] = match rule {
+        MethodRule::Session | MethodRule::Attachment => &[],
+        MethodRule::LooksIntoWorkspace => &["workspace_id"],
+        MethodRule::ReadsChanges => &["worktree_path"],
+        _ => return None,
+    };
     let mut named = serde_json::Map::new();
-    for key in SESSION_KEYS.iter().chain(&ATTACHMENT_KEYS) {
+    for key in SESSION_KEYS.iter().chain(&ATTACHMENT_KEYS).chain(place) {
         if let Some(id) = params.get(key).filter(|id| id.is_string()) {
             named.insert(key.to_string(), id.clone());
         }
@@ -358,7 +362,11 @@ mod tests {
         let w = world();
         let read = |method: &'static str, answer: Value| {
             w.share.sessions.set_shared(&w.shared, true);
-            let params = json!({ "chat_session_id": w.shared, "content": "x" });
+            let params = match method {
+                "load_file_diff" => json!({ "worktree_path": "/tmp/w1", "file_path": "x" }),
+                "load_diff_files" | "read_workspace_file" => json!({ "workspace_id": "w1" }),
+                _ => json!({ "chat_session_id": w.shared, "content": "x" }),
+            };
             let w = &w;
             async move {
                 let served = w.share.serve(method, params, |_| async {
@@ -370,6 +378,13 @@ mod tests {
         };
         let answer = read("load_chat_history", json!(["secret"])).await;
         assert_eq!(answer, Err(NOT_FOUND.into()));
+        // Of the folder, when that was its last shared session.
+        w.db.set_app_setting(&format!("model_provider:{}", w.codex), "anthropic")
+            .unwrap();
+        for method in ["load_file_diff", "load_diff_files", "read_workspace_file"] {
+            let answer = read(method, json!({"text": "secret"})).await;
+            assert_eq!(answer, Err(NOT_FOUND.into()), "{method}");
+        }
         // What was done was done, and this tells nothing.
         assert_eq!(read("stop_agent", Value::Null).await, Ok(Value::Null));
     }

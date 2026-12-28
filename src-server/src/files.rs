@@ -11,13 +11,24 @@ use serde_json::Value;
 use crate::ws::ServerState;
 
 /// As the desktop app: only where one of its sessions is shared.
+fn is_shown(state: &Arc<ServerState>, db: &Database, workspace_id: &str) -> bool {
+    let claude = crate::claude_host::sessions(state);
+    let sessions = db.list_chat_sessions_for_workspace(workspace_id, false);
+    sessions.is_ok_and(|all| all.iter().any(|s| claude.is_shared(&s.id)))
+}
+
+/// Before the files of a workspace, or which of them changed, are shown.
+pub fn check_is_shown(state: &Arc<ServerState>, workspace_id: &str) -> Result<(), String> {
+    let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
+    let shown = is_shown(state, &db, workspace_id);
+    shown.then_some(()).ok_or_else(|| NOT_FOUND.into())
+}
+
 pub async fn look(state: &Arc<ServerState>, method: &str, params: &Value) -> Result<Value, String> {
     let id = params["workspace_id"].as_str().unwrap_or_default();
     let folder = {
         let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-        let claude = crate::claude_host::sessions(state);
-        let sessions = db.list_chat_sessions_for_workspace(id, false);
-        if !sessions.is_ok_and(|all| all.iter().any(|s| claude.is_shared(&s.id))) {
+        if !is_shown(state, &db, id) {
             return Err(NOT_FOUND.into());
         }
         let all = db.list_workspaces().map_err(|e| e.to_string())?;
@@ -29,14 +40,13 @@ pub async fn look(state: &Arc<ServerState>, method: &str, params: &Value) -> Res
 }
 
 /// Before the changes of a file in `folder` are read, which the client names.
-/// Git shows files of any folder, so it must be the one of a workspace.
-pub fn check_is_a_workspaces(state: &ServerState, folder: &str) -> Result<(), String> {
+/// Git shows files of any folder, so it must be the one of a workspace that
+/// [`is_shown`].
+pub fn check_is_a_workspaces(state: &Arc<ServerState>, folder: &str) -> Result<(), String> {
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    match db.is_workspace_folder(folder) {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(NOT_FOUND.into()),
-        Err(e) => Err(e.to_string()),
-    }
+    let there = db.workspaces_in_folder(folder).map_err(|e| e.to_string())?;
+    let shown = there.iter().any(|id| is_shown(state, &db, id));
+    shown.then_some(()).ok_or_else(|| NOT_FOUND.into())
 }
 
 #[cfg(test)]
@@ -95,6 +105,8 @@ mod tests {
             code_trust: CodeTrust::Trusted,
         })
         .unwrap();
+        let sessions = db.list_chat_sessions_for_workspace("w1", false).unwrap();
+        assert!(!sessions.is_empty());
         let state = Arc::new(ServerState::new(db_path, dir.path().join("worktrees")));
 
         let look = |method: &'static str, folder: String| {
@@ -116,5 +128,16 @@ mod tests {
                 assert_eq!(refused, Err(NOT_FOUND.into()), "{method} {folder}");
             }
         }
+
+        // Nor once none of its sessions is shared.
+        for session in sessions {
+            crate::claude_host::sessions(&state).set_shared(&session.id, false);
+        }
+        for method in ["load_file_diff", "load_commit_file_diff"] {
+            assert_eq!(look(method, text(&ours)).await, Err(NOT_FOUND.into()));
+        }
+        let changes = json!({ "workspace_id": "w1" });
+        let changes = crate::handler::dispatch(&state, "load_diff_files", changes).await;
+        assert_eq!(changes, Err(NOT_FOUND.into()));
     }
 }

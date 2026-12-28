@@ -173,6 +173,16 @@ describe("WorkspaceEmptyTabs", () => {
     }
   });
 
+  it("tells whoever was connected that sharing ended, and offers nothing that is refused", async () => {
+    useAppStore.setState({ closedToNewSessions: ["conn-1"] });
+    const container = await renderEmptyTabs({ workspace: makeWorkspace({ remote_connection_id: "conn-1" }) });
+    useAppStore.setState({ closedToNewSessions: [] });
+    expect(container.querySelector("h1")?.textContent).toBe("Remote is off for this session");
+    expect(container.textContent).toContain("Ask its owner to turn on Remote");
+    expect(container.textContent).not.toContain("Start a new session");
+    expect(container.querySelector("kbd")).toBeNull();
+  });
+
   it("renders the workspace name in the empty-tabs title", async () => {
     const container = await renderEmptyTabs({
       workspace: makeWorkspace({ name: "Polish Sidebar" }),

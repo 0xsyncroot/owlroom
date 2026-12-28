@@ -156,13 +156,12 @@ impl Database {
             .optional()
     }
 
-    /// Whether a workspace works in `folder`, written as [`Workspace`] has it.
-    pub fn is_workspace_folder(&self, folder: &str) -> Result<bool, rusqlite::Error> {
-        self.conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM workspaces WHERE worktree_path = ?1)",
-            [folder],
-            |r| r.get(0),
-        )
+    /// The workspaces that work in `folder`, written as [`Workspace`] has it.
+    pub fn workspaces_in_folder(&self, folder: &str) -> Result<Vec<String>, rusqlite::Error> {
+        self.conn
+            .prepare("SELECT id FROM workspaces WHERE worktree_path = ?1")?
+            .query_map([folder], |r| r.get(0))?
+            .collect()
     }
 
     pub fn list_workspaces(&self) -> Result<Vec<Workspace>, rusqlite::Error> {
@@ -983,7 +982,8 @@ mod tests {
         gone.worktree_path = None;
         db.insert_workspace(&gone).unwrap();
 
-        assert!(db.is_workspace_folder("/tmp/copies/fix-bug").unwrap());
+        let found = db.workspaces_in_folder("/tmp/copies/fix-bug").unwrap();
+        assert_eq!(found, ["w1"]);
         for other in [
             "",
             "/",
@@ -994,7 +994,10 @@ mod tests {
             "/tmp/copies/%",
             "/tmp/repo1",
         ] {
-            assert!(!db.is_workspace_folder(other).unwrap(), "{other}");
+            assert!(
+                db.workspaces_in_folder(other).unwrap().is_empty(),
+                "{other}"
+            );
         }
     }
 

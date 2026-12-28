@@ -358,6 +358,7 @@ pub async fn dispatch_as(
         }
         "load_diff_files" => {
             let workspace_id = param_str(&params, "workspace_id");
+            crate::files::check_is_shown(state, &workspace_id)?;
             handle_load_diff_files(state, &workspace_id).await
         }
         "load_file_diff" => {

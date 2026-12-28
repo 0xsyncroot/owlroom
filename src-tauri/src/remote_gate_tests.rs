@@ -239,7 +239,8 @@ fn files_of_this_computer_are_not_read_for_others() {
 fn files_are_shown_where_a_session_is_shared() {
     let w = world();
     w.db.insert_workspace(&make_workspace("w2", "r1")).unwrap();
-    for method in owlroom::workspace_files::METHODS {
+    let methods = owlroom::workspace_files::METHODS.iter();
+    for method in methods.chain(&["load_diff_files"]) {
         let look = |id: &str| w.admit(method, json!({ "workspace_id": id }));
         assert!(look("w1").is_ok(), "{method}");
         for hidden in ["w2", "nowhere", ""] {
@@ -253,11 +254,23 @@ fn files_are_shown_where_a_session_is_shared() {
 #[test]
 fn changes_are_only_read_in_the_folder_of_a_workspace() {
     let w = world();
+    // Of one without a shared session, as when sharing ended.
+    let mut quiet = make_workspace("w2", "r1");
+    quiet.worktree_path = Some("/tmp/w2".into());
+    w.db.insert_workspace(&quiet).unwrap();
     for method in ["load_file_diff", "load_commit_file_diff"] {
         let look = |params: Value| w.admit(method, params);
         // As `make_workspace` has it.
         assert!(look(json!({ "worktree_path": "/tmp/w1" })).is_ok());
-        for other in ["/etc", "/", "/tmp", "/tmp/w1/..", "/tmp/w1/src", ""] {
+        for other in [
+            "/tmp/w2",
+            "/etc",
+            "/",
+            "/tmp",
+            "/tmp/w1/..",
+            "/tmp/w1/src",
+            "",
+        ] {
             assert_eq!(
                 look(json!({ "worktree_path": other, "file_path": "passwd" })),
                 Err(NOT_FOUND.into()),
