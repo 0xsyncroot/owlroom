@@ -37,6 +37,9 @@ export interface FileDiff {
   path: string;
   hunks: DiffHunk[];
   is_binary: boolean;
+  /** The change is very large, and these are its first lines. Missing from a
+   *  machine with an older version. */
+  truncated?: boolean;
 }
 
 export interface DiffHunk {

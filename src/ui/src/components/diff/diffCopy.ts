@@ -1,7 +1,7 @@
 import type { FileDiff } from "../../types";
 
 export function oldSideTextFromDiff(diff: FileDiff | null): string | null {
-  if (!diff || diff.is_binary) return null;
+  if (!diff || diff.is_binary || diff.truncated) return null;
   const lines: string[] = [];
   for (const hunk of diff.hunks) {
     for (const line of hunk.lines) {

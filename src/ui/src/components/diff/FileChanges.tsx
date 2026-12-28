@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { readWorkspaceFileForViewer } from "../../services/tauri";
 import type { FileContent } from "../../services/tauri";
-import type { DiffViewMode } from "../../types";
+import type { DiffHunk, DiffViewMode, FileDiff } from "../../types/diff";
 import { getFileIconName } from "../../utils/fileIcons";
 import { formatBytes } from "../../utils/formatBytes";
 import { MINUS } from "../../utils/format";
@@ -13,9 +13,10 @@ import { splitChangePath } from "../right-sidebar/changesSummaryModel";
 import { CopyButton } from "../shared/CopyButton";
 import { IconButton } from "../shared/IconButton";
 import { Button, Icon } from "../ui";
-import { ChangedLines } from "./ChangedLines";
+import { ChangedLines, FIRST_LINES } from "./ChangedLines";
 import {
   changeKey,
+  countChanged,
   endsOnDisk,
   gapAfter,
   gapsBefore,
@@ -26,6 +27,7 @@ import {
   type Gap,
 } from "./changesModel";
 import { oldSideTextFromDiff } from "./diffCopy";
+import { useNearby } from "./nearby";
 import { useFileDiff, type DiffPlace } from "./useFileDiff";
 import styles from "./ChangesView.module.css";
 
@@ -35,47 +37,108 @@ const MANY_LINES = 1500;
 /** How many unchanged lines come with one press. */
 const MORE_LINES = 200;
 const LINE_HEIGHT = 20;
+const HEAD_HEIGHT = 39;
+const GAP_HEIGHT = 34;
 
-interface FileChangesProps {
+const countOf = ({ additions, deletions }: Change["file"]) => (additions ?? 0) + (deletions ?? 0);
+/** Room for lines that are not read yet. */
+const roomFor = (lines: number) => Math.min(Math.max(lines, 1) + 6, 200) * LINE_HEIGHT;
+
+/** What somebody chose for one file. */
+interface Choices {
+  folded: boolean | null;
+  allWanted: boolean;
+  rendered: boolean;
+  /** Of each gap, how many lines next to the change below it are shown. The
+   *  last one is what follows the file's last change. */
+  opened: Readonly<Record<number, number>>;
+}
+
+interface FileProps {
   change: Change;
   place: DiffPlace;
   mode: DiffViewMode;
-  /** Close enough to be looked at soon. */
-  near: boolean;
   /** Somebody asked for this one. */
   asked: boolean;
-  /** The list it is in, see `useFileDiff`. */
-  seen: unknown;
   grammarsReady: boolean;
   onOpenFile: (path: string) => void;
 }
 
-/** One changed file: its name, and the lines that changed. */
-export const FileChanges = memo(function FileChanges({
+/** The list of files, see `useFileDiff`. Only the files that are drawn hear of
+ *  a new one: as a property, all of them would be drawn again each time. */
+export const SeenContext = createContext<unknown>(null);
+
+interface FileSectionProps extends FileProps {
+  isFirst: boolean;
+}
+
+const heights = new WeakMap<object, number>();
+
+/** One changed file. While nobody can see it, only as high as it was: the
+ *  choices stay here, everything else goes. */
+export const FileSection = memo(function FileSection({ isFirst, ...file }: FileSectionProps) {
+  const [choices, setChoices] = useState<Choices>({
+    folded: null,
+    allWanted: false,
+    rendered: false,
+    opened: {},
+  });
+  const [own] = useState(() => ({}));
+  const { ref, near, height } = useNearby<HTMLElement>(heights, own);
+  const { change, asked } = file;
+  const key = changeKey(change);
+  if (near ?? (isFirst || asked)) {
+    return (
+      <section ref={ref} className={styles.file} data-change-key={key}>
+        <FileChanges
+          {...file}
+          near={near === true}
+          choices={choices}
+          setChoices={setChoices}
+        />
+      </section>
+    );
+  }
+  const lines = countOf(change.file);
+  const isClosed = change.file.status === "Deleted" || lines > MANY_LINES;
+  const guess = HEAD_HEIGHT + (isClosed ? 0 : roomFor(lines));
+  return <section ref={ref} data-change-key={key} style={{ height: height ?? guess }} />;
+});
+
+interface FileChangesProps extends FileProps {
+  /** Close enough to be looked at soon. */
+  near: boolean;
+  choices: Choices;
+  setChoices: (next: SetStateAction<Choices>) => void;
+}
+
+/** Its name, and the lines that changed. */
+const FileChanges = memo(function FileChanges({
   change,
   place,
   mode,
   near,
   asked,
-  seen,
   grammarsReady,
   onOpenFile,
+  choices: { folded, allWanted, rendered, opened },
+  setChoices,
 }: FileChangesProps) {
   const { t } = useTranslation("chat");
   const { t: tCommon } = useTranslation("common");
+  const seen = useContext(SeenContext);
   const { file, layer, commit } = change;
   const { path, status } = file;
   const { name, dir } = splitChangePath(path);
-  const changedLines = (file.additions ?? 0) + (file.deletions ?? 0);
-  const isMuch = changedLines > MANY_LINES;
+  const known = countOf(file);
   const isDeleted = status === "Deleted";
-  const [folded, setFolded] = useState<boolean | null>(null);
-  const [allWanted, setAllWanted] = useState(false);
-  const [rendered, setRendered] = useState(false);
   const isOpen = folded === null ? asked || !isDeleted : !folded;
-  const shows = isOpen && (!isMuch || allWanted);
-  const loaded = useFileDiff(change, place, near && shows && !rendered, seen);
+  const isWanted = isOpen && !rendered && (known <= MANY_LINES || allWanted);
+  const loaded = useFileDiff(change, place, near && isWanted, seen);
   const diff = loaded?.diff ?? null;
+  // Git doesn't count the lines of a file that it doesn't know yet.
+  const changedLines = useMemo(() => known || countChanged(diff?.hunks ?? []), [known, diff]);
+  const choose = (next: Partial<Choices>) => setChoices((now) => ({ ...now, ...next }));
   const language = useMemo(
     () => languageForFile(path),
     // A plugin's languages are known a little later.
@@ -107,7 +170,7 @@ export const FileChanges = memo(function FileChanges({
           className={styles.fold}
           aria-expanded={isOpen}
           title={path}
-          onClick={() => setFolded(isOpen)}
+          onClick={() => choose({ folded: isOpen })}
         >
           <Icon name={isOpen ? "chevron-down" : "chevron-right"} size={14} />
           <Icon name={getFileIconName(path)} size={14} />
@@ -120,10 +183,7 @@ export const FileChanges = memo(function FileChanges({
         {!!file.deletions && <span className={styles.removed}>{MINUS}{file.deletions}</span>}
         {MARKDOWN.test(path) && canOpen && !commit && (
           <IconButton
-            onClick={() => {
-              setRendered(!rendered);
-              setFolded(false);
-            }}
+            onClick={() => choose({ rendered: !rendered, folded: false })}
             tooltip={t(rendered ? "diff_tooltip_diff_view" : "diff_tooltip_preview")}
           >
             <Icon name={rendered ? "compare" : "show"} size={14} aria-hidden="true" />
@@ -145,36 +205,49 @@ export const FileChanges = memo(function FileChanges({
       </header>
       {!isOpen ? null : rendered ? (
         <Rendered workspaceId={place.workspaceId} path={path} />
-      ) : isMuch && !allWanted ? (
+      ) : changedLines > MANY_LINES && !allWanted ? (
         <div className={styles.note}>
-          <Button size="sm" variant="ghost" onClick={() => setAllWanted(true)}>
+          <Button size="sm" variant="ghost" onClick={() => choose({ allWanted: true })}>
             {t("changes_show_many", { count: changedLines })}
           </Button>
         </div>
       ) : loaded?.error ? (
         <div className={styles.note}>{t("diff_preview_failed", { error: loaded.error })}</div>
       ) : !diff ? (
-        <div
-          className={styles.waits}
-          style={{ height: Math.min(Math.max(changedLines, 1) + 6, 200) * LINE_HEIGHT }}
-        />
+        <div className={styles.waits} style={{ height: roomFor(changedLines) }} />
       ) : diff.is_binary ? (
         <div className={styles.note}>{t("diff_binary_changed")}</div>
       ) : diff.hunks.length === 0 ? (
         <div className={styles.note}>{t("diff_no_changes")}</div>
       ) : (
         <Hunks
-          key={changeKey(change)}
           change={change}
           diff={diff}
           workspaceId={place.workspaceId}
           language={language}
           mode={mode}
+          opened={opened}
+          onOpenGap={(gap) =>
+            setChoices((now) => ({
+              ...now,
+              opened: { ...now.opened, [gap]: (now.opened[gap] ?? 0) + MORE_LINES },
+            }))
+          }
         />
       )}
     </>
   );
 });
+
+const hunkHeights = new WeakMap<object, number>();
+
+/** One of the places that changed, once it comes near: a file may have
+ *  thousands of them. */
+function Place({ hunk, isFirst, children }: { hunk: DiffHunk; isFirst: boolean; children: ReactNode }) {
+  const { ref, near, height } = useNearby<HTMLDivElement>(hunkHeights, hunk);
+  if (near ?? isFirst) return <div ref={ref}>{children}</div>;
+  return <div ref={ref} style={{ height: height ?? GAP_HEIGHT + hunk.lines.length * LINE_HEIGHT }} />;
+}
 
 function Hunks({
   change,
@@ -182,21 +255,23 @@ function Hunks({
   workspaceId,
   language,
   mode,
+  opened,
+  onOpenGap,
 }: {
   change: Change;
-  diff: NonNullable<ReturnType<typeof useFileDiff>>["diff"] & object;
+  diff: FileDiff;
   workspaceId: string;
   language: string | null;
   mode: DiffViewMode;
+  opened: Choices["opened"];
+  onOpenGap: (gap: number) => void;
 }) {
   const { t } = useTranslation("chat");
   const { hunks } = diff;
   const plain = isNew(change);
   const gaps = useMemo(() => gapsBefore(hunks), [hunks]);
+  const above = useMemo(() => linesAbove(hunks), [hunks]);
   const canRead = endsOnDisk(change) && !plain;
-  // Of each gap, how many lines next to the change below it are shown. The
-  // last one is what follows the file's last change.
-  const [opened, setOpened] = useState<Record<number, number>>({});
   const [text, setText] = useState<{ of: typeof diff; lines: string[] } | null>(null);
   const wanted = Object.keys(opened).length > 0;
   const { path } = change.file;
@@ -220,44 +295,62 @@ function Hunks({
   }, [wanted, workspaceId, path, diff]);
 
   const known = text?.of === diff ? text.lines : null;
-  const more = (gap: number) => setOpened((now) => ({ ...now, [gap]: (now[gap] ?? 0) + MORE_LINES }));
   const linesOf = ({ toOld }: Gap, from: number, to: number) =>
     known?.slice(from - 1, to).map((content, i) => unchanged(content, from + i, toOld)) ?? [];
 
-  const after = known && !plain ? gapAfter(hunks, known.length) : null;
+  // Behind the part that was read there are more changes.
+  const isWhole = !diff.truncated;
+  const after = known && !plain && isWhole ? gapAfter(hunks, known.length) : null;
   const tail = after ? Math.min(opened[hunks.length] ?? 0, after.count) : 0;
 
   return (
     <div className={styles.lines}>
+      {!isWhole && <p className={styles.part}>{t("changes_only_beginning")}</p>}
       {hunks.map((hunk, i) => {
         const gap = gaps[i];
         const shown = known ? Math.min(opened[i] ?? 0, gap.count) : 0;
         const end = gap.from + gap.count;
         return (
-          <div key={i}>
+          <Place key={i} hunk={hunk} isFirst={above[i] < FIRST_LINES}>
             {gap.count - shown > 0 && (
               <GapRow
                 label={t("changes_unmodified", { count: gap.count - shown })}
                 place={placeOf(hunk.header)}
                 icon={i === 0 ? "chevron-up" : "unfold"}
-                onOpen={canRead ? () => more(i) : undefined}
+                onOpen={canRead ? () => onOpenGap(i) : undefined}
               />
             )}
             {shown > 0 && (
               <ChangedLines lines={linesOf(gap, end - shown, end - 1)} language={language} mode={mode} />
             )}
-            <ChangedLines lines={hunk.lines} language={language} mode={mode} plain={plain} />
-          </div>
+            <ChangedLines
+              lines={hunk.lines}
+              language={language}
+              mode={mode}
+              plain={plain}
+              above={above[i]}
+            />
+          </Place>
         );
       })}
       {after && tail > 0 && (
         <ChangedLines lines={linesOf(after, after.from, after.from + tail - 1)} language={language} mode={mode} />
       )}
-      {canRead && (!after || after.count > tail) && (
-        <GapRow label={t("changes_more_lines")} icon="chevron-down" onOpen={() => more(hunks.length)} />
+      {canRead && isWhole && (!after || after.count > tail) && (
+        <GapRow label={t("changes_more_lines")} icon="chevron-down" onOpen={() => onOpenGap(hunks.length)} />
       )}
     </div>
   );
+}
+
+/** How many lines of the file are shown above each hunk. */
+function linesAbove(hunks: DiffHunk[]): number[] {
+  let sum = 0;
+  return hunks.map(({ lines }) => {
+    const above = sum;
+    sum += lines.length;
+    return above;
+  });
 }
 
 function GapRow({

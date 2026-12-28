@@ -3,6 +3,7 @@ import type {
   ClaudeChatChanged,
   ClaudeChatPage,
   ClaudeDeliveryEntry,
+  ClaudeIdleEntry,
   ClaudeNoteEntry,
   ClaudePeerEntry,
   ClaudePromptEntry,
@@ -49,6 +50,10 @@ export const delivery = (
   session = "web",
   text = "",
 ): ClaudeDeliveryEntry => ({ id, at_ms: 1000, kind: "delivery", state, session, text });
+
+export const idle = (id: string, more: Partial<ClaudeIdleEntry> = {}): ClaudeIdleEntry => ({
+  id, at_ms: 1000, kind: "idle", session: "web", done: true, text: "", ...more,
+});
 
 const now = { live: null, ask: null, queued: [], started: true, model: null, effort: null };
 export const page = (more: Partial<ClaudeChatPage> = {}): ClaudeChatPage => ({

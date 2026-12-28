@@ -9,7 +9,7 @@ import { formatTime } from "../scheduler/calendarFormat";
 import { Icon } from "../ui";
 import { ClaudeProse } from "./ClaudeProse";
 import { useChatSurface, useHolderName } from "./chatSurface";
-import { DeliveryNote } from "./DeliveryNote";
+import { DeliveryNote, IdleNote } from "./DeliveryNote";
 import { MessageFiles, NamedFiles, SentFiles } from "./files/MessageFiles";
 import { PersonText } from "./files/PictureNames";
 import { MessageMore } from "./MessageMenu";
@@ -91,6 +91,8 @@ const Block = memo(function Block({ block, live, by }: { block: TurnBlock; live:
       return <Note entry={block.entry} by={by} />;
     case "delivery":
       return <DeliveryNote entry={block.entry} />;
+    case "idle":
+      return <IdleNote entry={block.entry} />;
   }
 });
 

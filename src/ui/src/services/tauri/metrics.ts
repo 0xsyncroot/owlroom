@@ -53,7 +53,7 @@ export function getWorkspaceUsageTotals(
 /**
  * Drill-down for one dashboard metric. Omitting `range` means all time (not
  * the dashboard's fixed windows); omitting `splitBy` leaves the daily series
- * unsplit. `cost` and `tokens` currently reject with a "not available" error.
+ * unsplit.
  */
 export function getMetricDetail(
   metric: MetricKind,

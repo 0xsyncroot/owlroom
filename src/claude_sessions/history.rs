@@ -98,11 +98,19 @@ pub(super) fn without_paste_marks(text: &str) -> String {
     clean
 }
 
-/// Claude tells itself about finished background work and about its messages to
-/// other sessions in the same way, and hands on what those write.
+/// Begins the notice that another session is done, see `chat/idle.rs`.
+pub(super) const IDLE_NOTICE: &str = "[Cross-session idle notice]";
+
+/// Claude tells itself about finished background work, about its messages to
+/// other sessions and when those are done in the same way, and hands on what
+/// they write.
 pub(super) fn is_from_a_person(prompt: &str) -> bool {
     let nothing = prompt.trim().is_empty();
-    let own = ["<task-notification>", "[Cross-session delivery notice]"];
+    let own = [
+        "<task-notification>",
+        "[Cross-session delivery notice]",
+        IDLE_NOTICE,
+    ];
     let own = own.iter().any(|by| prompt.trim_start().starts_with(by));
     let of_claude = peer_message(prompt).is_some()
         || agent_message(prompt).is_some()
@@ -479,6 +487,9 @@ mod tests {
         assert!(is_from_a_person("what is a <task-notification>?"));
         let of_delivery = "[Cross-session delivery notice] Your message to another session was";
         assert!(!is_from_a_person(of_delivery));
+        let of_idle = "[Cross-session idle notice] \"web\", which you asked to be notified about,";
+        assert!(!is_from_a_person(of_idle));
+        assert!(is_from_a_person("what is a [Cross-session idle notice]?"));
     }
 
     /// As 2.1.358 sends it on Windows.

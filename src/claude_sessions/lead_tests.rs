@@ -310,6 +310,7 @@ async fn a_private_lead_has_no_name_on_other_machines() {
         "entries": [
             {"kind": "peer", "from": "Lead", "session_id": lead, "text": "hi"},
             {"kind": "delivery", "state": "held", "session": "Lead", "text": ""},
+            {"kind": "idle", "done": true, "session": "Lead", "text": "What nobody sent here."},
         ],
         "queued": [{"from": "Lead", "text": "and"}, {"from": "Analysis", "text": "done"}],
     });
@@ -318,6 +319,8 @@ async fn a_private_lead_has_no_name_on_other_machines() {
     let nobody = json!({"kind": "peer", "from": "", "session_id": null, "text": "hi"});
     assert_eq!(hidden["entries"][0], nobody);
     assert_eq!(hidden["entries"][1]["session"], "");
+    let nobody = json!({"kind": "idle", "done": true, "session": "", "text": ""});
+    assert_eq!(hidden["entries"][2], nobody);
     assert_eq!(hidden["queued"][0]["from"], "");
     assert_eq!(hidden["queued"][1], chat["queued"][1]);
     // Once the lead is shared, everybody may know it.

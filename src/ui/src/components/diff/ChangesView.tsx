@@ -20,12 +20,13 @@ import {
   type ChangeLists,
   type ChangeRange,
 } from "./changesModel";
-import { FileChanges } from "./FileChanges";
+import { FileSection, SeenContext } from "./FileChanges";
+import { createNearby, NearbyContext } from "./nearby";
 import type { DiffPlace } from "./useFileDiff";
 import styles from "./ChangesView.module.css";
 
-/** Files this far below or above what is seen are loaded, too. */
-const NEAR = "600px";
+/** So many files are there with the list, not a moment later. */
+const FIRST_FILES = 40;
 const RANGES: Exclude<ChangeRange, "commit">[] = ["all", "uncommitted", "committed"];
 
 /** All changed files below each other, at the one that was asked for. */
@@ -65,7 +66,8 @@ export function ChangesView({ workspaceId }: { workspaceId: string }) {
     [workspaceId, folder, mergeBase],
   );
   const openFile = useCallback((file: string) => openFileTab(workspaceId, file), [openFileTab, workspaceId]);
-  const { listRef, near } = useNear(changes);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [nearby] = useState(createNearby);
   useAskedInSight(listRef, asked, useAppStore((s) => s.diffAsked), changes);
 
   const show = (change: Change | undefined) => {
@@ -94,10 +96,11 @@ export function ChangesView({ workspaceId }: { workspaceId: string }) {
       onSelect: () => show(own[0]),
     };
   });
-  const fileItems: ContextMenuItem[] = changes.map((change) => {
-    const { name, dir } = splitChangePath(change.file.path);
-    return { label: name, description: dir || undefined, onSelect: () => show(change) };
-  });
+  const fileItems = (): ContextMenuItem[] =>
+    changes.map((change) => {
+      const { name, dir } = splitChangePath(change.file.path);
+      return { label: name, description: dir || undefined, onSelect: () => show(change) };
+    });
   const openMenu = (of: "range" | "files") => (e: React.MouseEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     setMenu(menu?.of === of ? null : { of, x: box.left, y: box.bottom + 4 });
@@ -151,27 +154,29 @@ export function ChangesView({ workspaceId }: { workspaceId: string }) {
           </IconButton>
         </div>
       </div>
-      <div className={styles.list} ref={listRef} tabIndex={-1}>
+      <div className={styles.list} ref={listRef} tabIndex={-1} data-nearby-root>
         {!place || changes.length === 0 ? (
           <div className={styles.empty}>{t(isLoading ? "diff_loading" : "diff_no_changes")}</div>
         ) : (
-          changes.map((change) => {
-            const key = changeKey(change);
-            return (
-              <section key={key} className={styles.file} data-change-key={key}>
-                <FileChanges
-                  change={change}
-                  place={place}
-                  mode={mode}
-                  near={near.has(key)}
-                  asked={key === asked}
-                  seen={near.has(key) ? files : null}
-                  grammarsReady={grammarsReady}
-                  onOpenFile={openFile}
-                />
-              </section>
-            );
-          })
+          <SeenContext value={files}>
+            <NearbyContext value={nearby}>
+              {changes.map((change, i) => {
+                const key = changeKey(change);
+                return (
+                  <FileSection
+                    key={key}
+                    change={change}
+                    place={place}
+                    mode={mode}
+                    isFirst={i < FIRST_FILES}
+                    asked={key === asked}
+                    grammarsReady={grammarsReady}
+                    onOpenFile={openFile}
+                  />
+                );
+              })}
+            </NearbyContext>
+          </SeenContext>
         )}
       </div>
       {menu && (
@@ -179,7 +184,7 @@ export function ChangesView({ workspaceId }: { workspaceId: string }) {
           x={menu.x}
           y={menu.y}
           label={t(menu.of === "range" ? "changes_range" : "changes_go_to_file")}
-          items={menu.of === "range" ? rangeItems : fileItems}
+          items={menu.of === "range" ? rangeItems : fileItems()}
           onClose={() => setMenu(null)}
         />
       )}
@@ -229,32 +234,6 @@ function useGrammars(): boolean {
   return ready;
 }
 
-/** Which files are in sight, or will be soon. */
-function useNear(changes: Change[]) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) =>
-        setNear((now) => {
-          const next = new Set(now);
-          for (const { target, isIntersecting } of entries) {
-            const key = (target as HTMLElement).dataset.changeKey ?? "";
-            if (isIntersecting) next.add(key);
-            else next.delete(key);
-          }
-          return next;
-        }),
-      { root: list, rootMargin: `${NEAR} 0px` },
-    );
-    for (const file of list.children) observer.observe(file);
-    return () => observer.disconnect();
-  }, [changes]);
-  return { listRef, near };
-}
-
 /** Brings the file that was asked for to the top, and keeps it there while
  *  the ones above it get their lines, until the person scrolls. */
 function useAskedInSight(
@@ -270,7 +249,7 @@ function useAskedInSight(
       list && [...list.children].find((el) => (el as HTMLElement).dataset.changeKey === asked);
     if (!isThere || !list || !(file instanceof HTMLElement)) return;
     const align = () => {
-      list.scrollTop = file.offsetTop - list.offsetTop;
+      list.scrollTop += file.getBoundingClientRect().top - list.getBoundingClientRect().top;
     };
     align();
     if (typeof ResizeObserver === "undefined") return;

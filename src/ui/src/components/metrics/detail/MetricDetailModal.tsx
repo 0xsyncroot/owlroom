@@ -8,7 +8,6 @@ import { metricDetailLoader } from "./metricLoaders";
 import { openDetailChat } from "./openDetailChat";
 import {
   DETAIL_RANGES,
-  EMPTY_DETAIL,
   METRIC_KEYS,
   type DetailRange,
   type DetailRow,
@@ -25,9 +24,6 @@ function readRange(value: unknown): DetailRange | null {
   return DETAIL_RANGES.find((r) => r === value) ?? null;
 }
 
-/** For a metric with no loader yet: an empty chart and table. */
-const placeholderLoad: MetricDetailLoader = () => Promise.resolve(EMPTY_DETAIL);
-
 /** A dashboard tile's detail modal: the shared frame with that tile's
  *  title, split choices, columns and current number. */
 export function MetricDetailModal({ load }: { load?: MetricDetailLoader } = {}) {
@@ -41,7 +37,7 @@ export function MetricDetailModal({ load }: { load?: MetricDetailLoader } = {}) 
   // Stable per metric and language, so the frame refetches only on range
   // or split changes.
   const resolvedLoad = useMemo(
-    () => load ?? (metric && metricDetailLoader(metric, t, i18n.language)) ?? placeholderLoad,
+    () => load ?? (metric ? metricDetailLoader(metric, t, i18n.language) : null),
     [load, metric, t, i18n.language],
   );
   // Fixed at open: the modal's own range moves independently afterwards.
@@ -68,7 +64,7 @@ export function MetricDetailModal({ load }: { load?: MetricDetailLoader } = {}) 
     [closeModal],
   );
 
-  if (!metric) return null;
+  if (!metric || !resolvedLoad) return null;
   const config = METRIC_DETAIL_CONFIGS[metric];
   const headline = metricHeadline(metric, metrics, t);
   const title = t(config.titleKey);

@@ -25,6 +25,7 @@ import type {
   DashboardMetrics,
   FailedSessionRow,
   SuccessDetail,
+  TokensDetail,
   UsageSessionRow,
 } from "../../../types/metrics";
 import { actUi, cleanupUi, renderUi } from "../../ui/test-render";
@@ -62,6 +63,7 @@ function failed(over: Partial<FailedSessionRow> = {}): FailedSessionRow {
     endedAt: "2026-12-01T12:22:00Z",
     turnCount: 14,
     completedOk: false,
+    sessionName: null,
     endReason: null,
     ...over,
   };
@@ -112,8 +114,9 @@ function success(over: Partial<SuccessDetail> = {}): SuccessDetail {
 
 function usage(over: Partial<UsageSessionRow> = {}): UsageSessionRow {
   return {
-    agentSessionId: "u1",
+    id: "u1",
     chatSessionId: "c1",
+    sessionName: null,
     workspaceId: "w1",
     workspaceName: "Lead: Checkout revamp",
     workspaceDeleted: false,
@@ -124,7 +127,11 @@ function usage(over: Partial<UsageSessionRow> = {}): UsageSessionRow {
     costSource: "reported",
     costUsd: 612.4,
     totalTokens: 1000,
-    day: "2026-12-02",
+    inputTokens: 900,
+    outputTokens: 100,
+    cacheReadTokens: 98_100,
+    cacheCreationTokens: 1000,
+    days: ["2026-12-02"],
     ...over,
   };
 }
@@ -149,7 +156,7 @@ function cost(over: Partial<CostDetail> = {}): CostDetail {
       rows: [
         usage(),
         usage({
-          agentSessionId: "u2",
+          id: "u2",
           chatSessionId: "c2",
           workspaceId: "w2",
           workspaceName: "Rich data blocks",
@@ -157,10 +164,11 @@ function cost(over: Partial<CostDetail> = {}): CostDetail {
           models: ["Opus 5.5", "Haiku 5.5"],
           costSource: "estimated",
           costUsd: 344.18,
-          day: "2026-12-03",
+          // On two days.
+          days: ["2026-12-02", "2026-12-03"],
         }),
         usage({
-          agentSessionId: "u3",
+          id: "u3",
           chatSessionId: null,
           workspaceId: null,
           workspaceName: null,
@@ -168,7 +176,7 @@ function cost(over: Partial<CostDetail> = {}): CostDetail {
           models: [],
           costSource: "none",
           costUsd: 20,
-          day: null,
+          days: [],
         }),
       ],
       total: 3,
@@ -186,7 +194,7 @@ const radio = (label: string) =>
   [...document.querySelectorAll<HTMLButtonElement>("[role=radio]")].find((b) => b.textContent === label)!;
 const settle = () => actUi(() => undefined);
 
-async function open(metric: "success" | "cost", range = "30d") {
+async function open(metric: "success" | "cost" | "tokens", range = "30d") {
   useAppStore.setState({ activeModal: METRIC_DETAIL_MODAL, modalData: { metric, range } });
   await renderUi(<MetricDetailModal />);
   await settle();
@@ -474,24 +482,13 @@ describe("success detail", () => {
 // ---- Cost ------------------------------------------------------------------
 
 describe("cost detail", () => {
-  it("shows an unavailable state, and the tile's number, while cost isn't served", async () => {
-    getMetricDetail.mockImplementation(() => Promise.reject("metric detail not available yet for 'cost'"));
-    await open("cost");
-    expect(getMetricDetail).toHaveBeenCalledWith("cost", "30d", "model");
-    expect(dialogText()).toContain("No cost per session yet.");
-    expect(document.querySelector("[data-testid=detail-value]")?.textContent).toBe("$63.50");
-    expect(document.querySelector("table")).toBeNull();
-    expect(document.querySelector("section[aria-labelledby]")?.hasAttribute("hidden")).toBe(true);
-    expect(document.querySelector("li[data-series], [data-day]")).toBeNull();
-    expect(dialogText()).not.toContain("Most expensive sessions");
-    expect(dialogText()).not.toContain("Couldn't load these numbers.");
-  });
-
-  it("keeps the generic error for other failures", async () => {
+  it("says so when it can't be loaded", async () => {
     getMetricDetail.mockImplementation(() => Promise.reject("database is locked"));
     await open("cost");
+    expect(getMetricDetail).toHaveBeenCalledWith("cost", "30d", "model");
     expect(dialogText()).toContain("Couldn't load these numbers.");
-    expect(dialogText()).not.toContain("No cost per session yet.");
+    expect(document.querySelector("[data-testid=detail-value]")?.textContent).toBe("$63.50");
+    expect(document.querySelector("table")).toBeNull();
   });
 
   describe("with data", () => {
@@ -530,6 +527,37 @@ describe("cost detail", () => {
       expect(bodyRows()).toHaveLength(3);
     });
 
+    it("lists a session on each day that it used something", async () => {
+      await open("cost");
+      await actUi(() =>
+        document.querySelector('[data-day="2026-12-02"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+      );
+      expect(bodyRows().map((r) => r.getAttribute("data-row-id"))).toEqual(["u1", "u2"]);
+    });
+
+    it("calls a closed session by its title", async () => {
+      const topSessions = { rows: [usage({ sessionName: "Refund rules" })], total: 1 };
+      getMetricDetail.mockImplementation(() => Promise.resolve({ metric: "cost", ...cost({ topSessions }) }));
+      await open("cost");
+      expect(bodyRows()[0].textContent).toContain("Refund rules");
+      expect(bodyRows()[0].textContent).not.toContain("Lead: Checkout revamp");
+    });
+
+    it("names the providers, and pools the smallest models into one", async () => {
+      const value = 21;
+      const models = { a: 6, b: 5, c: 4, d: 3, e: 2, f: 1 };
+      const answer = (splits: Record<string, number>) => () =>
+        Promise.resolve({ metric: "cost", ...cost({ noModelUsd: 0, daily: [{ date: "2026-12-02", value, splits }] }) });
+      getMetricDetail.mockImplementation(answer(models));
+      await open("cost");
+      const legend = () => [...document.querySelectorAll("li[data-series]")].map((li) => li.textContent);
+      expect(legend()).toEqual(["a$6.00", "b$5.00", "c$4.00", "d$3.00", "Other$3.00"]);
+      getMetricDetail.mockImplementation(answer({ anthropic: 20, codex_native: 1 }));
+      await actUi(() => radio("Provider").click());
+      await settle();
+      expect(legend()).toEqual(["Claude$20.00", "Codex$1.00"]);
+    });
+
     it("shows the filtered-empty state for a day with no listed sessions", async () => {
       await open("cost");
       await actUi(() =>
@@ -557,7 +585,7 @@ describe("cost detail", () => {
       await actUi(() => radio("Provider").click());
       await settle();
       expect(getMetricDetail).toHaveBeenLastCalledWith("cost", "30d", "backend_kind");
-      expect(document.querySelector(`li[data-series="__unsplit__"]`)?.textContent).toContain("Not recorded");
+      expect(document.querySelector(`li[data-series="__unplaced__"]`)?.textContent).toContain("Not recorded");
       await actUi(() => radio("Effort").click());
       await settle();
       expect(getMetricDetail).toHaveBeenLastCalledWith("cost", "30d", "effort");
@@ -577,8 +605,8 @@ describe("cost detail", () => {
       );
       await open("cost");
       expect(document.querySelector("[data-testid=detail-value]")?.textContent).toBe("$0.12");
-      expect(document.querySelector('li[data-series="__unsplit__"]')?.textContent).toBe("No model recorded$0.12");
-      expect(document.querySelectorAll('rect[data-series="__unsplit__"]')).toHaveLength(30);
+      expect(document.querySelector('li[data-series="__unplaced__"]')?.textContent).toBe("No model recorded$0.12");
+      expect(document.querySelectorAll('rect[data-series="__unplaced__"]')).toHaveLength(30);
       expect(document.querySelector("[data-testid=cost-note]")?.textContent).toContain("$0.12 is from older turns");
     });
 
@@ -652,5 +680,49 @@ describe("detail section styles", () => {
     const css = readFileSync(join(__dirname, "DetailSections.module.css"), "utf8");
     expect(css).toMatch(/background:\s*var\(--data-base\)/);
     expect(css).not.toMatch(/--accent-primary|--data-highlight|--accent-text/);
+  });
+});
+
+// ---- Tokens ----------------------------------------------------------------
+
+describe("tokens detail", () => {
+  const { totalUsd: _total, noModelUsd: _noModel, ...shared } = cost();
+  const tokens = (over: Partial<TokensDetail> = {}): TokensDetail => ({
+    ...shared,
+    totalTokens: 1000,
+    inputTokens: 900,
+    outputTokens: 100,
+    cacheReadTokens: 98_100,
+    cacheCreationTokens: 1000,
+    noModelTokens: 300,
+    ...over,
+  });
+
+  it("shows the total of the tile, its days and the sessions with the most", async () => {
+    getMetricDetail.mockImplementation(() => Promise.resolve({ metric: "tokens", ...tokens() }));
+    await open("tokens");
+    expect(getMetricDetail).toHaveBeenCalledWith("tokens", "30d", "model");
+    expect(document.querySelector("[data-testid=detail-value]")?.textContent).toBe("1.0k");
+    expect(dialogText()).toContain("900 in · 100 out · 98% cached");
+    expect(dialogText()).toContain("333 / day average");
+    const legend = [...document.querySelectorAll("li[data-series]")].map((li) => li.textContent);
+    expect(legend).toEqual(["Opus 5.5600", "Haiku 5.5100", "No model recorded300"]);
+    expect(dialogText()).toContain("Sessions with the most tokens");
+    expect(headers()).toEqual(["Session", "Project", "Input", "Output", "Cached"]);
+    expect(bodyRows()).toHaveLength(3);
+    expect(bodyRows()[0].textContent).toContain("90010098%");
+    const note = document.querySelector("[data-testid=tokens-note]")!;
+    expect(note.textContent).toContain("98k read from the cache and 1.0k written to it are not in it.");
+    expect(note.textContent).toContain("300 is from before");
+  });
+
+  it("has nothing to say about a cache that nobody used", async () => {
+    const none = { cacheReadTokens: 0, cacheCreationTokens: 0, inputTokens: 0, outputTokens: 0 };
+    const empty = { totalTokens: 0, noModelTokens: 0, daily: [], repositories: [], topSessions: { rows: [], total: 0 } };
+    getMetricDetail.mockImplementation(() => Promise.resolve({ metric: "tokens", ...tokens({ ...none, ...empty }) }));
+    await open("tokens");
+    expect(document.querySelector("[data-testid=tokens-note]")).toBeNull();
+    expect(dialogText()).not.toContain("cached");
+    expect(dialogText()).toContain("Nothing recorded for this range yet.");
   });
 });

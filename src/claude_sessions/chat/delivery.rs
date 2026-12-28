@@ -23,7 +23,7 @@ fn between<'a>(text: &'a str, from: &str, to: &str) -> Option<&'a str> {
 }
 
 /// The name of a session, not the address that stands there without one.
-fn name(of: Option<&str>) -> String {
+pub(super) fn name(of: Option<&str>) -> String {
     let name = of.map(|name| name.trim().trim_start_matches('@'));
     let name = name.filter(|name| !name.contains([':', '/', '\\']));
     clean_identity(name.unwrap_or_default())

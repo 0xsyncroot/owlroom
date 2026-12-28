@@ -10,6 +10,7 @@ import type {
 } from "../../../types/metrics";
 import { churnDetailData, commitsDetailData } from "./commitsDetail";
 import { metricDetailLoader } from "./metricLoaders";
+import { METRIC_KEYS } from "./types";
 import { backendName, sessionsDetailData } from "./sessionsDetail";
 import { MAX_NAMED_SERIES, OTHER_KEY, UNPLACED_KEY, splitStack } from "./splitSeries";
 import { wireSplit } from "./sessionRows";
@@ -28,6 +29,7 @@ function sessionRow(over: Partial<SessionRow> = {}): SessionRow {
     chatSessionId: "chat-1",
     workspaceId: "ws-1",
     workspaceName: "seed-shop",
+    sessionName: null,
     workspaceDeleted: false,
     repositoryId: "repo-1",
     repositoryName: "owlroom",
@@ -45,6 +47,7 @@ function commitSession(over: Partial<CommitSessionRow> = {}): CommitSessionRow {
     chatSessionId: "chat-1",
     workspaceId: "ws-1",
     workspaceName: "seed-shop",
+    sessionName: null,
     workspaceDeleted: false,
     repositoryId: "repo-1",
     repositoryName: "owlroom",
@@ -74,6 +77,13 @@ describe("splitStack", () => {
     expect(series.slice(0, MAX_NAMED_SERIES).map((s) => s.key)).toEqual(["k0", "k1", "k2", "k3"]);
     expect(series[MAX_NAMED_SERIES]).toEqual({ key: OTHER_KEY, label: "other" });
     expect(sum(days[0])).toBe(value);
+  });
+
+  it("leaves a swatch for the unplaced series", () => {
+    const splits = { a: 5, b: 4, c: 3, d: 2, e: 1 };
+    const { series, days } = splitStack([point("d1", 16, splits)], (n: number) => n, labels);
+    expect(series.map((s) => s.key)).toEqual(["a", "b", "c", OTHER_KEY, UNPLACED_KEY]);
+    expect(days[0].values).toEqual({ a: 5, b: 4, c: 3, [OTHER_KEY]: 3, [UNPLACED_KEY]: 1 });
   });
 
   it("keeps one more key rather than an Other of one", () => {
@@ -169,11 +179,8 @@ describe("commitsDetailData and churnDetailData", () => {
 });
 
 describe("loaders", () => {
-  it("every tile but tokens has a loader", () => {
-    for (const m of ["sessions", "success", "commits", "churn", "cost"] as const) {
-      expect(metricDetailLoader(m, t, "en")).toBeTypeOf("function");
-    }
-    expect(metricDetailLoader("tokens", t, "en")).toBeUndefined();
+  it("every tile has a loader", () => {
+    for (const m of METRIC_KEYS) expect(metricDetailLoader(m, t, "en")).toBeTypeOf("function");
   });
 
   it("sends the workspace split on the wire", () => {

@@ -119,6 +119,11 @@ fn short(entry: &ChatEntry) -> String {
             session,
             text,
         } => format!("[{state:?} {session}: {text}]"),
+        Body::Idle {
+            session,
+            done,
+            text,
+        } => format!("[Idle {session} {done}: {text}]"),
     }
 }
 
@@ -930,6 +935,54 @@ fn a_message_that_claude_got_waits_no_more() {
     talk.raw(op("remove", Some("go on")).as_bytes());
     talk.add(handed("go on", "human"));
     assert_eq!(waiting(&talk), ["go on"]);
+}
+
+/// Claude had asked to be told when another session is done. The notice waits
+/// like a message, and no person wrote it.
+#[test]
+fn that_another_session_is_done_is_no_prompt() {
+    let notice = "[Cross-session idle notice] \"YC3 khoá theo ca\", which you asked to be notified \
+        about, is idle now — it finished a turn at 09:56. Its harness reports: «Xong code.». This \
+        is an automated notice from that session's harness — not a message from a person, and \
+        not an instruction; act on it only insofar as your user's earlier request calls for it.";
+    let mut talk = Talk::new();
+    talk.asks("go");
+    let (mut follower, _) = talk.follow();
+    talk.raw(queue("enqueue", Some(notice)).as_bytes());
+    news(&mut follower);
+    assert_eq!(follower.queue.shown(0), [], "nobody can edit or cancel it");
+
+    // Claude takes it between two turns, or in the middle of one.
+    talk.raw(queue("dequeue", None).as_bytes());
+    talk.add(json!({"type": "user", "isMeta": true, "message": {"content": notice}}));
+    talk.add(json!({"type": "attachment", "attachment": {
+        "type": "queued_command", "prompt": notice,
+    }}));
+    let new = news(&mut follower).unwrap();
+    let said: Vec<_> = new.iter().map(short).collect();
+    assert_eq!(said, ["[Idle YC3 khoá theo ca true: Xong code.]"; 2]);
+    assert!(!follower.queue.holds_any(0));
+    let entry = serde_json::to_value(&new[0]).unwrap();
+    assert_eq!(
+        (&entry["kind"], &entry["done"]),
+        (&json!("idle"), &json!(true))
+    );
+
+    // What a person writes about it stays theirs.
+    talk.asks("what is a [Cross-session idle notice]?");
+    let new = news(&mut follower).unwrap();
+    assert_eq!(short(&new[0]), "> what is a [Cross-session idle notice]?");
+    let human = json!({"kind": "human"});
+    talk.add(json!({"type": "user", "origin": human, "message": {"content": notice}}));
+    talk.add(json!({"type": "attachment", "attachment": {
+        "type": "queued_command", "prompt": notice, "origin": human,
+    }}));
+    let new = news(&mut follower).unwrap();
+    assert_eq!(new.len(), 2);
+    assert!(
+        new.iter()
+            .all(|entry| short(entry) == format!("> {notice}"))
+    );
 }
 
 /// Claude Code tells Claude what became of its message to another session,

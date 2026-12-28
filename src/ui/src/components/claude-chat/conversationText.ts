@@ -12,6 +12,7 @@ function blockText(block: TurnBlock): string {
     case "work":
     case "tasks":
     case "delivery":
+    case "idle":
       return "";
   }
 }

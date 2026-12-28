@@ -154,6 +154,8 @@ pub struct SessionRow {
     pub ended_at: Option<String>,
     pub turn_count: u64,
     pub completed_ok: bool,
+    /// Its title, when somebody or Claude gave it one.
+    pub session_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -258,6 +260,8 @@ pub struct CommitSessionRow {
     pub deletions: u64,
     /// RFC3339 UTC time of the group's newest commit.
     pub last_committed_at: String,
+    /// The title of its session, when somebody or Claude gave it one.
+    pub session_name: Option<String>,
 }
 
 /// A workspace split key's name. `name` is `None` when neither the live
@@ -326,18 +330,17 @@ pub enum CostSource {
     None,
 }
 
-/// A session in the cost or tokens top list.
+/// A conversation in the cost or tokens top list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageSessionRow {
-    /// The agent backend's session id (`agent_sessions.id`).
-    pub agent_session_id: String,
+    /// The conversation, also when it no longer exists.
+    pub id: String,
     /// The conversation (`chat_sessions.id`) to open for this row, or `None`
-    /// when it cannot be resolved. Resolved through the chat's current agent
-    /// session id, the only stored link, so it is `None` when the workspace or
-    /// chat was deleted, or when the chat has since moved to a new agent
-    /// session (cleared, rolled back or switched harness).
+    /// when it was deleted.
     pub chat_session_id: Option<String>,
+    /// Its title, when somebody or Claude gave it one.
+    pub session_name: Option<String>,
     pub workspace_id: Option<String>,
     pub workspace_name: Option<String>,
     pub workspace_deleted: bool,
@@ -345,16 +348,25 @@ pub struct UsageSessionRow {
     pub repository_name: Option<String>,
     /// Models the session's turns used; empty when none was recorded.
     pub models: Vec<String>,
+    /// Local `YYYY-MM-DD` of each day it used something, bucketed like
+    /// `daily`, the first one first.
+    pub days: Vec<String>,
     pub turn_count: u64,
     pub cost_source: CostSource,
     pub cost_usd: f64,
+    /// Input plus output.
     pub total_tokens: u64,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_creation_tokens: u64,
 }
 
-/// Cost drill-down. Defined ahead of its query, which needs per-turn usage.
+/// Cost drill-down.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CostDetail {
+    /// Matches the dashboard's `cost_30d_usd`.
     pub total_usd: f64,
     /// Share of `total_usd` the agent reported, in `[0, 1]`.
     pub reported_share: f64,
@@ -362,8 +374,8 @@ pub struct CostDetail {
     pub estimated_share: f64,
     /// Cost with no model recorded (the series' no-model bucket).
     pub no_model_usd: f64,
-    /// Local date of the first turn with per-turn usage; earlier days have
-    /// only per-message totals and cannot be split.
+    /// Local date of the first turn with per-turn usage, when there are
+    /// earlier days: those have only per-message totals and cannot be split.
     pub first_turn_usage_date: Option<String>,
     /// Stacked by the requested split.
     pub daily: Vec<DailyPoint<f64>>,
@@ -372,10 +384,12 @@ pub struct CostDetail {
     pub top_sessions: RowList<UsageSessionRow>,
 }
 
-/// Token drill-down. Defined ahead of its query, which needs per-turn usage.
+/// Token drill-down.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokensDetail {
+    /// Input plus output; matches the dashboard's
+    /// `total_input_tokens_30d` + `total_output_tokens_30d`.
     pub total_tokens: u64,
     pub input_tokens: u64,
     pub output_tokens: u64,
@@ -441,6 +455,7 @@ mod tests {
                 ended_at: None,
                 turn_count: 0,
                 completed_ok: false,
+                session_name: None,
             },
             end_reason: None,
         };

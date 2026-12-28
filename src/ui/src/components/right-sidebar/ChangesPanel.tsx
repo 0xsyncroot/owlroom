@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactElement, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
 import type {
@@ -8,6 +8,7 @@ import type {
   StagedDiffFiles,
 } from "../../types/diff";
 import type { DiscardableLayer } from "./DiscardChangesConfirm";
+import { useWindowedRows } from "../../hooks/useWindowedRows";
 import { useAppStore, selectActiveSessionId } from "../../stores/useAppStore";
 import { Button, Icon } from "../ui";
 import { changesBaseLabel, changesChurn, splitChangePath } from "./changesSummaryModel";
@@ -16,6 +17,32 @@ import styles from "./ChangesPanel.module.css";
 
 function isDiscardableLayer(layer: DiffLayer | undefined): layer is DiscardableLayer {
   return layer === "unstaged" || layer === "untracked";
+}
+
+/** Height of a row until one was measured. */
+const ROW_HEIGHT = 28;
+const pathOf = (file: DiffFile) => file.path;
+const hashOf = (commit: CommitEntry) => commit.hash;
+
+/** Only the rows in sight exist: a branch may change thousands of files. */
+function Rows<T>({
+  items,
+  keyOf,
+  rowsAbove,
+  children,
+}: {
+  items: readonly T[];
+  keyOf: (item: T) => string;
+  rowsAbove?: number;
+  /** Returns one element with the item's key. */
+  children: (item: T) => ReactElement;
+}) {
+  const rows = useWindowedRows({ items, keyOf, estimate: ROW_HEIGHT, rowsAbove, spaceAs: "div" });
+  return (
+    <div ref={rows.ref as RefObject<HTMLDivElement | null>} onFocus={rows.onFocus}>
+      {rows.children(children)}
+    </div>
+  );
 }
 
 export interface ChangesPanelProps {
@@ -266,6 +293,7 @@ export function ChangesPanel({
           <FileGroup
             label={t("rs_group_unstaged")}
             files={diffStagedFiles!.unstaged}
+            rowsAbove={diffStagedFiles!.staged.length}
             layer="unstaged"
             accentColor="var(--accent-warning)"
             renderFileRow={renderFileRow}
@@ -284,6 +312,7 @@ export function ChangesPanel({
           <FileGroup
             label={t("rs_group_untracked")}
             files={diffStagedFiles!.untracked}
+            rowsAbove={diffStagedFiles!.staged.length + diffStagedFiles!.unstaged.length}
             layer="untracked"
             accentColor="var(--text-dim)"
             renderFileRow={renderFileRow}
@@ -312,7 +341,9 @@ export function ChangesPanel({
         </Fragment>
       ) : (
         // Fallback: flat list (remote server without staged_files)
-        diffFiles.map((file) => renderFileRow(file))
+        <Rows items={diffFiles} keyOf={pathOf}>
+          {(file) => renderFileRow(file)}
+        </Rows>
       )}
     </div>
   );
@@ -394,6 +425,7 @@ function ChangesSummary({
 function FileGroup({
   label,
   files,
+  rowsAbove,
   layer,
   accentColor,
   renderFileRow,
@@ -404,6 +436,7 @@ function FileGroup({
 }: {
   label: string;
   files: DiffFile[];
+  rowsAbove?: number;
   layer: DiffLayer;
   accentColor: string;
   renderFileRow: (file: DiffFile, layer?: DiffLayer) => React.ReactElement;
@@ -478,7 +511,11 @@ function FileGroup({
           </span>
         )}
       </div>
-      {!collapsed && files.map((file) => renderFileRow(file, layer))}
+      {!collapsed && (
+        <Rows items={files} keyOf={pathOf} rowsAbove={rowsAbove}>
+          {(file) => renderFileRow(file, layer)}
+        </Rows>
+      )}
     </div>
   );
 }
@@ -535,93 +572,98 @@ function CommitGroup({
         <span className={styles.groupLabel}>{t("rs_commits")}</span>
         <span className={styles.groupCount}>{commits.length}</span>
       </button>
-      {!collapsed &&
-        commits.map((commit) => (
-          <div key={commit.hash} className={styles.commitItem}>
-            <button
-              className={`${styles.commitRow} ${selectedCommitHash === commit.hash && expandedHashes[commit.hash] ? styles.commitRowActive : ""}`}
-              onClick={() => toggleCommit(commit.hash)}
-            >
-              <Icon name="chevron-right"
-                size={14}
-                className={`${styles.commitChevron} ${expandedHashes[commit.hash] ? styles.groupChevronOpen : ""}`}
-              />
-              <span className={styles.commitHash}>{commit.short_hash}</span>
-              <span className={styles.commitSubject}>{commit.subject}</span>
-              <span className={styles.commitDate}>{formatRelativeDate(commit.date)}</span>
-            </button>
-            {expandedHashes[commit.hash] && (
-              <div className={styles.commitFiles}>
-                {commit.files.length === 0 ? (
-                  <div className={styles.commitNoFiles}>{t("rs_no_file_changes")}</div>
-                ) : (
-                  commit.files.map((file) => {
-                    const isSelected =
-                      selectedFile === file.path &&
-                      selectedCommitHash === commit.hash;
-                    const canOpen = canOpenFiles && file.status !== "Deleted";
-                    return (
-                      <div
-                        key={file.path}
-                        className={`${styles.file} ${styles.commitFileRow} ${isSelected ? styles.fileSelected : ""}`}
-                        onClick={() => onFileClick(file, commit.hash)}
-                      >
-                        <span
-                          className={styles.status}
-                          style={{
-                            color:
-                              typeof file.status === "string"
-                                ? file.status === "Added"
-                                  ? "var(--diff-added-text)"
-                                  : file.status === "Modified"
-                                    ? "var(--accent-warning)"
-                                    : "var(--diff-removed-text)"
-                                : "var(--diff-hunk-header)",
-                          }}
-                        >
-                          {typeof file.status === "string"
-                            ? file.status === "Added"
-                              ? "A"
-                              : file.status === "Modified"
-                                ? "M"
-                                : "D"
-                            : "R"}
-                        </span>
-                        <span className={styles.path}>{file.path}</span>
-                        {(file.additions != null || file.deletions != null) && (
-                          <span className={styles.stats}>
-                            {file.additions != null && (
-                              <span className={styles.additions}>+{file.additions}</span>
-                            )}
-                            {file.deletions != null && (
-                              <span className={styles.deletions}>{MINUS}{file.deletions}</span>
-                            )}
-                          </span>
-                        )}
-                        <span className={styles.rowActions}>
-                          {canOpen && (
-                            <button
-                              type="button"
-                              className={styles.rowAction}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onOpenFile(file.path);
+      {!collapsed && (
+        <Rows items={commits} keyOf={hashOf}>
+          {(commit) => (
+            <div key={commit.hash} className={styles.commitItem}>
+              <button
+                className={`${styles.commitRow} ${selectedCommitHash === commit.hash && expandedHashes[commit.hash] ? styles.commitRowActive : ""}`}
+                onClick={() => toggleCommit(commit.hash)}
+              >
+                <Icon name="chevron-right"
+                  size={14}
+                  className={`${styles.commitChevron} ${expandedHashes[commit.hash] ? styles.groupChevronOpen : ""}`}
+                />
+                <span className={styles.commitHash}>{commit.short_hash}</span>
+                <span className={styles.commitSubject}>{commit.subject}</span>
+                <span className={styles.commitDate}>{formatRelativeDate(commit.date)}</span>
+              </button>
+              {expandedHashes[commit.hash] && (
+                <div className={styles.commitFiles}>
+                  {commit.files.length === 0 ? (
+                    <div className={styles.commitNoFiles}>{t("rs_no_file_changes")}</div>
+                  ) : (
+                    <Rows items={commit.files} keyOf={pathOf}>
+                      {(file) => {
+                        const isSelected =
+                          selectedFile === file.path &&
+                          selectedCommitHash === commit.hash;
+                        const canOpen = canOpenFiles && file.status !== "Deleted";
+                        return (
+                          <div
+                            key={file.path}
+                            className={`${styles.file} ${styles.commitFileRow} ${isSelected ? styles.fileSelected : ""}`}
+                            onClick={() => onFileClick(file, commit.hash)}
+                          >
+                            <span
+                              className={styles.status}
+                              style={{
+                                color:
+                                  typeof file.status === "string"
+                                    ? file.status === "Added"
+                                      ? "var(--diff-added-text)"
+                                      : file.status === "Modified"
+                                        ? "var(--accent-warning)"
+                                        : "var(--diff-removed-text)"
+                                    : "var(--diff-hunk-header)",
                               }}
-                              title={t("rs_open_in_editor")}
-                              aria-label={t("rs_open_in_editor")}
                             >
-                              <Icon name="file-edit" size={14} />
-                            </button>
-                          )}
-                        </span>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
-        ))}
+                              {typeof file.status === "string"
+                                ? file.status === "Added"
+                                  ? "A"
+                                  : file.status === "Modified"
+                                    ? "M"
+                                    : "D"
+                                : "R"}
+                            </span>
+                            <span className={styles.path}>{file.path}</span>
+                            {(file.additions != null || file.deletions != null) && (
+                              <span className={styles.stats}>
+                                {file.additions != null && (
+                                  <span className={styles.additions}>+{file.additions}</span>
+                                )}
+                                {file.deletions != null && (
+                                  <span className={styles.deletions}>{MINUS}{file.deletions}</span>
+                                )}
+                              </span>
+                            )}
+                            <span className={styles.rowActions}>
+                              {canOpen && (
+                                <button
+                                  type="button"
+                                  className={styles.rowAction}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenFile(file.path);
+                                  }}
+                                  title={t("rs_open_in_editor")}
+                                  aria-label={t("rs_open_in_editor")}
+                                >
+                                  <Icon name="file-edit" size={14} />
+                                </button>
+                              )}
+                            </span>
+                          </div>
+                        );
+                      }}
+                    </Rows>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </Rows>
+      )}
     </div>
   );
 }

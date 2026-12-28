@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { delivery, note, peer, prompt, task, text, thinking, tool } from "./testing";
+import { delivery, idle, note, peer, prompt, task, text, thinking, tool } from "./testing";
 import type { ClaudeChatEntry } from "../../types/claudeChat";
 import { agentsOfTurns, answeredQuestions, groupTurns, turnGrouper, type Turn } from "./turns";
 
@@ -72,6 +72,12 @@ describe("groupTurns", () => {
       "delivery:r",
       "delivery:l",
     ]);
+  });
+
+  it("shows between Claude's texts that another session is done", () => {
+    const [turn, ...others] = groupTurns([prompt("p"), text("a"), idle("i"), tool("t", "Read"), text("b")]);
+    expect(others).toEqual([]);
+    expect(shape(turn)).toEqual(["text:a", "idle:i", "work:t", "text:b"]);
   });
 
   it("keeps one card of tasks for a turn, with the newest state", () => {

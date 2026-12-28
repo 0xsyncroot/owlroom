@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+## 0.3.3 - 2026-12-28
+
 - **Owlroom is under the Apache License 2.0 from this version on.** It was under the MIT License. You may still use, change, share and sell it. New are a patent license and the rule that whoever passes on a changed copy says which files they changed. The license gives no right to the name Owlroom. Versions up to 0.3.2 stay under the MIT License.
 - **Another machine sees changes only in the folders of your workspaces.** To show the changes of a file, a paired machine names the folder. Your computer took any folder, and could show a file that belongs to no workspace. Now it refuses every other folder. It also refuses a made-up commit to compare with, which could make git write over a file.
 - **On Windows, a file name with a drive no longer leads out of its folder.** A name such as `C:notes.txt` could point past the workspace in the list of changes, and past its own folder in a community plugin or theme. Both are refused now.
+- **Changes opens large projects without a crash.** A click on **Changes** drew every changed file, and a click on a file drew all of its lines. With thousands of files, or one file of a megabyte in a single line, the app took gigabytes of memory, stood still or closed. Now it loads and draws only what is near the part you look at. Very long lines and changes over 2 MB show their beginning and say so, and new files with very many lines wait for a click, too.
+- **A file you click in Changes stands at the top.** It stood a little too low, below the end of the file before it.
+- **Changes shows files with accents in their names.** A name such as `tài liệu.md` stood there as numbers, and its changes stayed empty.
+- **The chat says when another session has finished.** Claude can ask to be told about it. The notice stood in the chat like a message from you, in English for Claude, with **Send now**, **Edit** and **Cancel**. Now it is a short line that names the other session and says that it is done.
+- **Cost and Tokens on the dashboard open with their numbers.** A click on either opened a window without a chart or a list. Now both show each day by model, provider or project, and the sessions that took the most. The totals are those on the tiles.
+- **The lists behind the dashboard's numbers call a session by its name.** They named only its folder, so all sessions of a project looked the same.
 
 ## 0.3.2 - 2026-12-27
 

@@ -56,6 +56,8 @@ pub struct FileDiff {
     pub path: String,
     pub hunks: Vec<DiffHunk>,
     pub is_binary: bool,
+    /// The change is very large, and these are its first lines.
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

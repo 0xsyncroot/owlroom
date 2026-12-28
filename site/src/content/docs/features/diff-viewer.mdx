@@ -14,6 +14,14 @@ Open the **Changes** tab in the right column and click a file, or **Review diff*
 - **Unmodified lines** are left out. Click **… unmodified lines** to see those above a change, or **Show more lines** for those after the last one. This works for changes that reach up to the files on the disk.
 - **The name of a file** folds and unfolds it. It stays at the top while its lines pass. Deleted files are folded at first, and very long changes wait for a click.
 
+### Many files and very large ones
+
+Only what is near the part you look at is loaded and drawn. The files below it follow while you scroll, so a project with thousands of changed files opens as fast as a small one.
+
+- **More than 1,500 changed lines** in one file wait for a click.
+- **A line of more than 2,000 characters** shows its beginning, and says how many characters follow. Such lines are common in minified scripts and generated JSON.
+- **A change of more than 2 MB**, such as a new database dump, shows its beginning. Open the file to see the rest.
+
 The buttons beside a file's name show a Markdown file as it looks, copy the file's contents, and open the file.
 
 The bar at the top has:

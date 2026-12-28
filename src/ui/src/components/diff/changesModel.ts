@@ -112,6 +112,33 @@ export const unchanged = (content: string, line: number, toOld: number): DiffLin
   new_line_number: line,
 });
 
+/** Letters of a line that are shown. One line may be a whole file: a script
+ *  that was made small, or a picture written as text. */
+const LONG_LINE = 2000;
+
+/** A line as it is shown. */
+export interface ShownLine extends DiffLine {
+  /** So many letters were left out at its end. */
+  more?: number;
+}
+
+export function shownLine(line: DiffLine): ShownLine {
+  const { length } = line.content;
+  if (length <= LONG_LINE) return line;
+  // Not through the middle of an emoji.
+  const isPair = /[\uD800-\uDBFF]/.test(line.content[LONG_LINE - 1]);
+  const end = isPair ? LONG_LINE - 1 : LONG_LINE;
+  return { ...line, content: line.content.slice(0, end), more: length - end };
+}
+
+/** How many lines a change adds and removes, for one that git doesn't count:
+ *  a new file. */
+export const countChanged = (hunks: DiffHunk[]) =>
+  hunks.reduce(
+    (sum, { lines }) => sum + lines.filter(({ line_type }) => line_type !== "Context").length,
+    0,
+  );
+
 export type Span = [start: number, end: number];
 
 const WORD = /[\p{L}\p{N}_]+|\s+|./gu;
@@ -184,15 +211,15 @@ export function markHtml(html: string, [start, end]: Span): string {
 }
 
 export interface SideBySideRow {
-  left: DiffLine | null;
-  right: DiffLine | null;
+  left: ShownLine | null;
+  right: ShownLine | null;
   leftSpan?: Span;
   rightSpan?: Span;
 }
 
 /** Pairs the lines of a hunk: removed ones beside those that took their
  *  place, unchanged ones on both sides. */
-export function sideBySide(lines: DiffLine[], spans: ReadonlyMap<number, Span>): SideBySideRow[] {
+export function sideBySide(lines: ShownLine[], spans: ReadonlyMap<number, Span>): SideBySideRow[] {
   const rows: SideBySideRow[] = [];
   let removed: number[] = [];
   const flush = () => {

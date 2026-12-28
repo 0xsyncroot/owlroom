@@ -15,7 +15,7 @@ export function visibleColumns(
 
 /** Rows for the chart's selected day, or all rows when none is selected. */
 export function rowsForDay(rows: readonly DetailRow[], day: string | null): readonly DetailRow[] {
-  return day ? rows.filter((r) => r.date === day) : rows;
+  return day ? rows.filter((r) => r.date === day || r.days?.includes(day)) : rows;
 }
 
 /** Rows matching a filter chip's value, or all rows when none is picked. */

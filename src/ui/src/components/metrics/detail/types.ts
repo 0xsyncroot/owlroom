@@ -20,6 +20,8 @@ export interface DetailRow {
   workspaceId: string;
   sessionId: string;
   date?: string;
+  /** In place of `date` for a row that counts on several days. */
+  days?: readonly string[];
   cells: Readonly<Record<string, CellValue>>;
   /** `false` when the row's session can't be opened (deleted workspace or
    *  chat): shown, but not clickable. Defaults to openable. */
@@ -81,9 +83,6 @@ export interface MetricDetailData {
   /** Extra sections between the chart and the list, and after the list. */
   beforeTable?: ReactNode;
   afterTable?: ReactNode;
-  /** Set when the metric has no data source yet: the chart slot shows this
-   *  message and no list is drawn. */
-  unavailable?: ReactNode;
 }
 
 export interface DetailFilters {
@@ -95,8 +94,6 @@ export interface DetailFilters {
 }
 
 export type MetricDetailLoader = (query: MetricDetailQuery) => Promise<MetricDetailData>;
-
-export const EMPTY_DETAIL: MetricDetailData = { series: [], days: [], rows: [] };
 
 /** The `activeModal` name for a tile's detail modal (see ModalRouter). */
 export const METRIC_DETAIL_MODAL = "metricDetail";

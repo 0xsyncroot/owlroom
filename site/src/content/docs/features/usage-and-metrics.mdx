@@ -85,22 +85,20 @@ Each tile opens a detail view: click it, or focus it and press **Enter** or **Sp
 - the tile's number, with a line or two of context;
 - its own range picker (**Today**, **7 days**, **30 days** or **All**), which starts at the dashboard's range. Changing it inside the detail view leaves the dashboard's range alone;
 - a **Split by** control (model, provider, project and so on, depending on the tile) and a daily chart stacked by that split, with a legend of totals. Click a day to filter the list below it;
-- a list of sessions. Click a row to open that session. Columns that have no values for any session are left out;
+- a list of sessions, each by its own name. Click a row to open that session. Columns that have no values for any session are left out;
 - **Copy CSV**, which copies the rows shown in the list.
 
 Press **Escape** or the close button to return to the tile you opened it from. A row whose workspace or chat no longer exists stays in the list but can't be opened; it says why under its name. If a row's chat was archived, opening it restores the chat first. Lists show at most 200 sessions; when more match, the count shows the full total and a note says the day and reason filters cover only the sessions listed.
 
 **Success** shows the share of ended sessions that finished cleanly, with how many ended and how many are still running (running sessions aren't counted). The chart shows each day's rate, with the range's average as a dashed line; split by **Project**, each project's part of the bar is its share of that day's clean finishes. A day where sessions ended but none finished cleanly gets a short mark on the baseline, so it doesn't look like a day with no sessions. Below the chart are the sessions that didn't finish cleanly, with when each started and ended (clicking a day lists the sessions that started that day), and each repository's rate. Repositories that have since been removed are counted together as one "Removed project", in the chart and the list. Once Owlroom records why a session ended, a **Why** column, reason filters and a "Why sessions didn't finish" breakdown appear; until then they are left out rather than shown empty.
 
-**Cost** will show spend per day split by model, provider, project or effort, the most expensive sessions, each project's share, and a note on how much was reported by the backend or estimated. It needs the model and cost of each turn, which Owlroom doesn't record yet, so for now the Cost detail view shows the tile's number and says the breakdown isn't available. Once it is, spend from before per-turn recording started (or from deleted workspaces) appears as **No model recorded**, with a dashed line on the chart where per-turn recording begins.
+**Cost** shows spend per day split by model, provider, project or effort, the most expensive sessions, each project's share, and a note on how much was reported by the provider or estimated. **Tokens** shows the same for input plus output, by model, provider or project, and lists for each session its input, its output and how much of its prompts came from the cache. Tokens read from the cache or written to it are not in the total; a note gives their number. A session's row covers the whole range; clicking a day lists the sessions that used something on that day. Owlroom knows no model for deleted sessions and for turns from before it recorded one: these appear as **No model recorded**, with a dashed line on the chart where the recording begins. Split by effort, Claude sessions appear as **Not recorded**, because Claude Code's transcripts don't say which effort was used.
 
 **Sessions** shows sessions started per day, split by **Project**, **Provider** or **Model**, and lists them newest first with their turn counts. Split by provider or model, each session counts once, under the provider or model its turns used most. Sessions Owlroom can't tie to their turns appear as **Unattributed**: sessions from before per-turn usage was recorded, sessions from deleted workspaces, and sessions whose chat has since moved to a new agent session (cleared, rolled back or switched harness).
 
 **Commits** shows commits per day and **Churn** shows lines changed per day, each split by **Project** or **Workspace**. Unsplit, Churn stacks lines added over lines removed. Both list the sessions that made the commits, one row per session and day, with its commits and lines added and removed. Commits lists the newest first and Churn the largest first.
 
-In these three views, when a split has more than five parts, the four largest keep their own color and the rest are counted together as **Other**.
-
-The Tokens detail view still shows the tile's number with an empty chart and list.
+In all these views except Success, when a split has more than five parts, the largest keep their own color and the rest are counted together as **Other**.
 
 ### Factories tile
 

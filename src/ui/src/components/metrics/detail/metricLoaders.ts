@@ -2,10 +2,11 @@ import type { TFunction } from "i18next";
 import { getMetricDetail } from "../../../services/tauri/metrics";
 import { churnDetailData, commitsDetailData } from "./commitsDetail";
 import { costDetailData } from "./costDetail";
-import { isNotAvailable, wireRange, wireSplit } from "./sessionRows";
+import { wireRange, wireSplit } from "./sessionRows";
 import { sessionsDetailData } from "./sessionsDetail";
 import { successDetailData } from "./successDetail";
-import { EMPTY_DETAIL, type MetricDetailLoader, type MetricKey } from "./types";
+import { tokensDetailData } from "./tokensDetail";
+import type { MetricDetailLoader, MetricKey } from "./types";
 
 function monthDay(lang: string) {
   const fmt = new Intl.DateTimeFormat(lang, { month: "short", day: "numeric" });
@@ -27,17 +28,13 @@ function unexpected(metric: string): never {
   throw new Error(`get_metric_detail answered a different metric than '${metric}'`);
 }
 
-/**
- * The loader for a tile's detail modal, or undefined while that metric's
- * modal has no data source of its own (tokens). Cost answers "not available" until
- * per-turn usage is recorded: it then shows an unavailable state, never
- * made-up numbers. Other failures still reject, so the frame shows its error.
- */
+/** The loader for a tile's detail modal. A failure rejects, so the frame shows
+ *  its error. */
 export function metricDetailLoader(
   metric: MetricKey,
   t: TFunction<"dashboard">,
   lang: string,
-): MetricDetailLoader | undefined {
+): MetricDetailLoader {
   const dates = monthDay(lang);
   switch (metric) {
     case "sessions":
@@ -62,15 +59,13 @@ export function metricDetailLoader(
       };
     case "cost":
       return async ({ range, split }) => {
-        try {
-          const d = await getMetricDetail("cost", wireRange(range), wireSplit(split));
-          return d.metric === "cost" ? costDetailData(d, split, t, dates.date) : unexpected(metric);
-        } catch (e) {
-          if (isNotAvailable(e)) return { ...EMPTY_DETAIL, unavailable: t("detail_cost_unavailable") };
-          throw e;
-        }
+        const d = await getMetricDetail("cost", wireRange(range), wireSplit(split));
+        return d.metric === "cost" ? costDetailData(d, split, t, dates.date) : unexpected(metric);
       };
-    default:
-      return undefined;
+    case "tokens":
+      return async ({ range, split }) => {
+        const d = await getMetricDetail("tokens", wireRange(range), wireSplit(split));
+        return d.metric === "tokens" ? tokensDetailData(d, split, t, dates.date) : unexpected(metric);
+      };
   }
 }

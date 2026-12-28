@@ -3,13 +3,13 @@ use crate::db::Database;
 use crate::metrics::dashboard_metrics_in_range;
 use crate::model::{ChurnDetail, CommitsDetail, SessionsDetail, SuccessDetail};
 
-const RANGES: [(MetricsRange, i64); 3] = [
+pub(super) const RANGES: [(MetricsRange, i64); 3] = [
     (MetricsRange::Today, 0),
     (MetricsRange::SevenDays, 6),
     (MetricsRange::ThirtyDays, 29),
 ];
 
-fn setup_db() -> (tempfile::TempDir, std::path::PathBuf) {
+pub(super) fn setup_db() -> (tempfile::TempDir, std::path::PathBuf) {
     crate::metrics::tests::assert_holds_local_tz_lock();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("owlroom.db");
@@ -17,11 +17,11 @@ fn setup_db() -> (tempfile::TempDir, std::path::PathBuf) {
     (dir, path)
 }
 
-fn exec(conn: &Connection, sql: &str) {
+pub(super) fn exec(conn: &Connection, sql: &str) {
     conn.execute_batch(sql).unwrap();
 }
 
-fn insert_repo(conn: &Connection, id: &str) {
+pub(super) fn insert_repo(conn: &Connection, id: &str) {
     conn.execute(
         "INSERT INTO repositories (id, path, name, path_slug) VALUES (?1, ?2, ?3, ?3)",
         [id, &format!("/tmp/{id}"), &format!("{id}-name")],
@@ -29,7 +29,7 @@ fn insert_repo(conn: &Connection, id: &str) {
     .unwrap();
 }
 
-fn insert_workspace(conn: &Connection, ws_id: &str, repo_id: &str) {
+pub(super) fn insert_workspace(conn: &Connection, ws_id: &str, repo_id: &str) {
     conn.execute(
         "INSERT INTO workspaces (id, repository_id, name, branch_name) VALUES (?1, ?2, ?1, ?1)",
         [ws_id, repo_id],
@@ -99,10 +99,11 @@ fn churn(path: &Path, range: Option<MetricsRange>, split: Option<MetricSplit>) -
     }
 }
 
-fn start_of(back: i64) -> String {
+pub(super) fn start_of(back: i64) -> String {
     format!("datetime('now','localtime','start of day','-{back} days','utc')")
 }
-const END_OF_TODAY: &str = "datetime('now','localtime','start of day','+1 day','-1 seconds','utc')";
+pub(super) const END_OF_TODAY: &str =
+    "datetime('now','localtime','start of day','+1 day','-1 seconds','utc')";
 const START_OF_TOMORROW: &str = "datetime('now','localtime','start of day','+1 day','utc')";
 
 /// Rows exactly at the window's first local second (in), one second before
@@ -745,44 +746,30 @@ fn all_time_series_is_empty_when_every_row_is_after_today() {
     assert!(churn(&path, None, None).daily.is_empty());
 }
 
-#[test]
-fn cost_and_tokens_are_not_available_yet() {
-    let _tz_lock = crate::metrics::tests::local_tz_lock();
-    let (_dir, path) = setup_db();
-    for m in [MetricKind::Cost, MetricKind::Tokens] {
-        for split in [
-            None,
-            Some(MetricSplit::Model),
-            Some(MetricSplit::Repository),
-        ] {
-            let err = metric_detail(&path, m, Some(MetricsRange::Today), split).unwrap_err();
-            assert!(
-                matches!(err, MetricDetailError::NotAvailable(k) if k == m),
-                "{err:?}"
-            );
-            assert!(err.to_string().contains("not available"), "{err}");
-        }
-    }
-}
-
 /// Which splits each metric accepts: every metric takes none and
 /// repository; sessions add model and backend kind; commits and churn add
-/// workspace. Everything else is rejected, effort included.
+/// workspace; cost and tokens add model, backend kind and effort. Everything
+/// else is rejected.
 #[test]
 fn metrics_accept_only_their_own_splits() {
     let _tz_lock = crate::metrics::tests::local_tz_lock();
     let (_dir, path) = setup_db();
     let accepts = |m: MetricKind, split: MetricSplit| match split {
         MetricSplit::None | MetricSplit::Repository => true,
-        MetricSplit::Model | MetricSplit::BackendKind => m == MetricKind::Sessions,
+        MetricSplit::Model | MetricSplit::BackendKind => matches!(
+            m,
+            MetricKind::Sessions | MetricKind::Cost | MetricKind::Tokens
+        ),
         MetricSplit::Workspace => matches!(m, MetricKind::Commits | MetricKind::Churn),
-        MetricSplit::Effort => false,
+        MetricSplit::Effort => matches!(m, MetricKind::Cost | MetricKind::Tokens),
     };
     for m in [
         MetricKind::Sessions,
         MetricKind::Success,
         MetricKind::Commits,
         MetricKind::Churn,
+        MetricKind::Cost,
+        MetricKind::Tokens,
     ] {
         for split in [
             MetricSplit::None,

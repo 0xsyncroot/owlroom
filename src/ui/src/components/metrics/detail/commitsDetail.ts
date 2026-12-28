@@ -10,7 +10,7 @@ import type {
 } from "../../../types/metrics";
 import { formatChurn, formatCount } from "../../../utils/format";
 import type { StackDay, StackSeries } from "../primitives/stackedDaily";
-import { repoSeriesKey, rowTarget } from "./sessionRows";
+import { repoSeriesKey, rowTarget, sessionRowName } from "./sessionRows";
 import { splitStack, totalStack } from "./splitSeries";
 import type { DetailRow, MetricDetailData } from "./types";
 
@@ -25,7 +25,7 @@ function sessionRow(r: CommitSessionRow, t: TFunction<"dashboard">): DetailRow {
     ...rowTarget(r, { deleted: t("detail_hint_deleted"), unlinked: t("detail_hint_unlinked") }),
     date: r.day,
     cells: {
-      session: r.workspaceName ?? t("detail_workspace_deleted"),
+      session: sessionRowName(r) ?? t("detail_workspace_deleted"),
       repository: r.repositoryName ?? t("detail_repo_removed"),
       commits: r.commits,
       added: r.additions,

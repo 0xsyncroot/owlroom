@@ -24,6 +24,7 @@ mod files;
 mod follow;
 mod given_back;
 mod http;
+mod idle;
 mod kept;
 mod lines;
 mod live;
@@ -206,6 +207,15 @@ pub enum Body {
         /// begins that [`Asks`](DeliveryState::Asks).
         text: String,
     },
+    /// Claude had asked to be told when another session is done.
+    Idle {
+        /// As in [`Body::Delivery`].
+        session: String,
+        /// False when it ended before, or nobody can tell.
+        done: bool,
+        /// How the last answer there begins, if it is known.
+        text: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -234,7 +244,9 @@ impl ChatEntry {
             Body::Text { text } | Body::Thinking { text } | Body::Note { text, .. } => text.len(),
             Body::Peer { from, text, .. } => from.len() + text.len(),
             Body::Task { title, .. } => title.len(),
-            Body::Delivery { session, text, .. } => session.len() + text.len(),
+            Body::Delivery { session, text, .. } | Body::Idle { session, text, .. } => {
+                session.len() + text.len()
+            }
             Body::Tool {
                 name,
                 title,

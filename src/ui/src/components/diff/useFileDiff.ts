@@ -34,13 +34,20 @@ async function inTurn<T>(job: () => Promise<T>): Promise<T> {
 
 /** What was shown lately, so that coming back shows it at once. */
 const KEPT = 60;
+const KEPT_LINES = 60_000;
 const kept = new Map<string, Loaded>();
+
+const linesIn = ({ diff }: Loaded) =>
+  diff?.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0) ?? 0;
 
 function keep(key: string, loaded: Loaded): void {
   kept.delete(key);
   kept.set(key, loaded);
-  for (const oldest of kept.keys()) {
-    if (kept.size <= KEPT) return;
+  let lines = 0;
+  for (const one of kept.values()) lines += linesIn(one);
+  for (const [oldest, one] of kept) {
+    if (oldest === key || (kept.size <= KEPT && lines <= KEPT_LINES)) return;
+    lines -= linesIn(one);
     kept.delete(oldest);
   }
 }

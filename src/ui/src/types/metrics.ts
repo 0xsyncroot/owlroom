@@ -137,6 +137,8 @@ export interface SessionRow {
   endedAt: string | null;
   turnCount: number;
   completedOk: boolean;
+  /** Its title, when somebody or Claude gave it one. */
+  sessionName: string | null;
 }
 
 export interface SessionsDetail {
@@ -213,6 +215,8 @@ export interface CommitSessionRow {
   additions: number;
   deletions: number;
   lastCommittedAt: string;
+  /** The title of its session, when somebody or Claude gave it one. */
+  sessionName: string | null;
 }
 
 /** A workspace split key's name; `name` is null when none was kept. */
@@ -253,16 +257,14 @@ export interface ChurnDetail {
 
 export type CostSource = "reported" | "estimated" | "mixed" | "none";
 
+/** A conversation with all that it used in the range. */
 export interface UsageSessionRow {
-  /** The agent backend's session id (`agent_sessions.id`); not a chat id. */
-  agentSessionId: string;
-  /**
-   * The conversation to open (`chat_sessions.id`), or null when it cannot be
-   * resolved: the workspace or chat was deleted, or the chat has since moved
-   * to a new agent session (cleared, rolled back or switched harness).
-   * Never pass `agentSessionId` where a chat id is expected.
-   */
+  /** The conversation, also when it no longer exists. */
+  id: string;
+  /** The conversation to open, or null when it was deleted. */
   chatSessionId: string | null;
+  /** Its title, when somebody or Claude gave it one. */
+  sessionName: string | null;
   workspaceId: string | null;
   workspaceName: string | null;
   workspaceDeleted: boolean;
@@ -273,15 +275,14 @@ export interface UsageSessionRow {
   costSource: CostSource;
   costUsd: number;
   totalTokens: number;
-  /**
-   * Local `YYYY-MM-DD` of the session, bucketed like `daily`, so a chart day
-   * can filter the list. Optional: not serialised by Rust yet (task 3b adds
-   * it with `turn_usage`); rows without it never match a day filter.
-   */
-  day?: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+  /** Local `YYYY-MM-DD` of each day it used something, bucketed like `daily`. */
+  days: string[];
 }
 
-/** Not served yet: requesting `cost` returns a "not available" error. */
 export interface CostDetail {
   totalUsd: number;
   reportedShare: number;
@@ -293,7 +294,6 @@ export interface CostDetail {
   topSessions: RowList<UsageSessionRow>;
 }
 
-/** Not served yet: requesting `tokens` returns a "not available" error. */
 export interface TokensDetail {
   totalTokens: number;
   inputTokens: number;

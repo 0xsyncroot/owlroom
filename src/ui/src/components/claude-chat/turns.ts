@@ -4,6 +4,7 @@ import { parseToolInput } from "../../utils/toolInput";
 import type {
   ClaudeChatEntry,
   ClaudeDeliveryEntry,
+  ClaudeIdleEntry,
   ClaudeNoteEntry,
   ClaudePeerEntry,
   ClaudePromptEntry,
@@ -30,7 +31,8 @@ export type TurnBlock =
   /** What a person answered to Claude's questions. */
   | { type: "answers"; id: string; answers: AnsweredQuestion[] }
   | { type: "note"; id: string; entry: ClaudeNoteEntry }
-  | { type: "delivery"; id: string; entry: ClaudeDeliveryEntry };
+  | { type: "delivery"; id: string; entry: ClaudeDeliveryEntry }
+  | { type: "idle"; id: string; entry: ClaudeIdleEntry };
 
 /** What a person or another session sent and everything Claude did about it. */
 export interface Turn {
@@ -174,6 +176,9 @@ function buildTurn(entries: ClaudeChatEntry[], tasks: TaskList): Turn {
       const held = turn.blocks.findIndex((block) => block.type === "delivery" && isOverWith(block.entry, entry));
       if (held >= 0) turn.blocks.splice(held, 1);
       turn.blocks.push({ type: "delivery", id: entry.id, entry });
+    } else if (entry.kind === "idle") {
+      work = null;
+      turn.blocks.push({ type: "idle", id: entry.id, entry });
     } else if (entry.kind === "tool") {
       if (QUIET_TOOLS.has(entry.name)) continue;
       const answers = answeredQuestions(entry);

@@ -7,7 +7,10 @@ use crate::model::diff::{
     GitStatusEntry, StagedDiffFiles,
 };
 
+mod printed;
 pub mod shared;
+
+pub use printed::Printed;
 
 #[derive(Debug, Clone)]
 pub enum DiffError {
@@ -80,8 +83,11 @@ async fn git_in(dir: &str) -> Result<tokio::process::Command, DiffError> {
         .map_err(|e| DiffError::CommandFailed(e.to_string()))
 }
 
-async fn run_git(path: &str, args: &[&str]) -> Result<String, DiffError> {
+/// Git with the arguments that every command here gets.
+async fn git_for(path: &str, args: &[&str]) -> Result<tokio::process::Command, DiffError> {
     let mut cmd = git_in(path).await?;
+    // Names as they are: git writes `à` as `\303\240`, and no file is called that.
+    cmd.args(["-c", "core.quotePath=false"]);
     // The parsers here need git's own format, not an external diff tool's.
     let args = match args.split_first() {
         Some((&"diff", rest)) => {
@@ -94,8 +100,13 @@ async fn run_git(path: &str, args: &[&str]) -> Result<String, DiffError> {
         }
         _ => args,
     };
-    let output = cmd
-        .args(args)
+    cmd.args(args);
+    Ok(cmd)
+}
+
+async fn run_git(path: &str, args: &[&str]) -> Result<String, DiffError> {
+    let output = git_for(path, args)
+        .await?
         .output()
         .await
         .map_err(|e| DiffError::CommandFailed(e.to_string()))?;
@@ -106,6 +117,29 @@ async fn run_git(path: &str, args: &[&str]) -> Result<String, DiffError> {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         Err(DiffError::CommandFailed(stderr))
     }
+}
+
+/// The same for the changes of one file, which may be very large.
+async fn print_change(path: &str, args: &[&str]) -> Result<Printed, DiffError> {
+    let answer = printed::read(git_for(path, args).await?)
+        .await
+        .map_err(|e| DiffError::CommandFailed(e.to_string()))?;
+    // `--no-index` ends with 1 when there is a difference.
+    let is_answer = answer.status.success()
+        || answer.printed.cut
+        || (args.contains(&"--no-index") && !answer.printed.trim().is_empty());
+    match is_answer {
+        true => Ok(answer.printed),
+        false => Err(DiffError::CommandFailed(answer.errors)),
+    }
+}
+
+/// All of a file that git doesn't track.
+async fn print_new_file(worktree_path: &str, file_path: &str) -> Result<Printed, DiffError> {
+    let full_path = Path::new(worktree_path).join(file_path);
+    let file = full_path.to_str().unwrap_or(file_path);
+    let args = ["diff", "--no-index", "--", "/dev/null", file];
+    print_change(worktree_path, &args).await
 }
 
 /// The lines each file gained between two commits, as `(first, count)`
@@ -724,7 +758,7 @@ pub async fn file_diff(
     worktree_path: &str,
     merge_base: &str,
     file_path: &str,
-) -> Result<String, DiffError> {
+) -> Result<Printed, DiffError> {
     validate_file_path(file_path)?;
     validate_base(merge_base)?;
 
@@ -742,33 +776,11 @@ pub async fn file_diff(
     .await?;
 
     if !ls_output.trim().is_empty() {
-        // Untracked file — diff against /dev/null
-        let full_path = Path::new(worktree_path).join(file_path);
-        let output = git_in(worktree_path)
-            .await?
-            .args([
-                "diff",
-                "--no-ext-diff",
-                "--no-index",
-                "--",
-                "/dev/null",
-                full_path.to_str().unwrap_or(file_path),
-            ])
-            .output()
-            .await
-            .map_err(|e| DiffError::CommandFailed(e.to_string()))?;
-
-        // git diff --no-index exits with 1 when files differ, which is expected
-        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-        if stdout.trim().is_empty() && !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-            return Err(DiffError::CommandFailed(stderr));
-        }
-        return Ok(stdout);
+        return print_new_file(worktree_path, file_path).await;
     }
 
     // Tracked file — diff against merge base
-    run_git(worktree_path, &["diff", merge_base, "--", file_path]).await
+    print_change(worktree_path, &["diff", merge_base, "--", file_path]).await
 }
 
 /// Get the unified diff for a specific file within a particular git layer.
@@ -784,41 +796,18 @@ pub async fn file_diff_for_layer(
     merge_base: &str,
     file_path: &str,
     layer: Option<&str>,
-) -> Result<String, DiffError> {
+) -> Result<Printed, DiffError> {
     validate_file_path(file_path)?;
     validate_base(merge_base)?;
 
     match layer {
         Some("committed") => {
             let range = format!("{merge_base}..HEAD");
-            run_git(worktree_path, &["diff", &range, "--", file_path]).await
+            print_change(worktree_path, &["diff", &range, "--", file_path]).await
         }
-        Some("staged") => run_git(worktree_path, &["diff", "--cached", "--", file_path]).await,
-        Some("unstaged") => run_git(worktree_path, &["diff", "--", file_path]).await,
-        Some("untracked") => {
-            // Diff against /dev/null for untracked files
-            let full_path = Path::new(worktree_path).join(file_path);
-            let output = git_in(worktree_path)
-                .await?
-                .args([
-                    "diff",
-                    "--no-ext-diff",
-                    "--no-index",
-                    "--",
-                    "/dev/null",
-                    full_path.to_str().unwrap_or(file_path),
-                ])
-                .output()
-                .await
-                .map_err(|e| DiffError::CommandFailed(e.to_string()))?;
-
-            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-            if stdout.trim().is_empty() && !output.status.success() {
-                let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-                return Err(DiffError::CommandFailed(stderr));
-            }
-            Ok(stdout)
-        }
+        Some("staged") => print_change(worktree_path, &["diff", "--cached", "--", file_path]).await,
+        Some("unstaged") => print_change(worktree_path, &["diff", "--", file_path]).await,
+        Some("untracked") => print_new_file(worktree_path, file_path).await,
         _ => {
             // Default: full diff from merge-base to working tree (existing behavior)
             file_diff(worktree_path, merge_base, file_path).await
@@ -968,7 +957,7 @@ pub async fn commit_file_diff(
     worktree_path: &str,
     commit_hash: &str,
     file_path: &str,
-) -> Result<String, DiffError> {
+) -> Result<Printed, DiffError> {
     validate_file_path(file_path)?;
     if commit_hash.is_empty()
         || commit_hash.len() > 40
@@ -977,7 +966,7 @@ pub async fn commit_file_diff(
         return Err(DiffError::CommandFailed("Invalid commit hash".into()));
     }
     // --format= suppresses the commit header so only the patch is returned.
-    run_git(
+    print_change(
         worktree_path,
         &[
             "show",
@@ -1070,6 +1059,7 @@ pub fn parse_unified_diff(raw: &str, path: &str) -> FileDiff {
             path: path.to_string(),
             hunks: Vec::new(),
             is_binary: true,
+            truncated: false,
         };
     }
 
@@ -1156,6 +1146,7 @@ pub fn parse_unified_diff(raw: &str, path: &str) -> FileDiff {
         path: path.to_string(),
         hunks,
         is_binary: false,
+        truncated: false,
     }
 }
 
@@ -2286,6 +2277,31 @@ mod integration_tests {
             .unwrap();
         let parsed = parse_unified_diff(&raw, "file.txt");
         assert!(!parsed.hunks.is_empty(), "unstaged layer should have diff");
+    }
+
+    /// Git would write such a name in numbers, and find no file for it later.
+    #[tokio::test]
+    async fn test_a_name_with_accents_is_listed_and_shown_as_it_is() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        setup_test_repo(dir);
+        let path = dir.to_str().unwrap();
+        for name in ["tài liệu.md", "ghi chú.md"] {
+            std::fs::write(dir.join(name), "một\n").unwrap();
+        }
+        run_git(path, &["add", "ghi chú.md"]).await.unwrap();
+        let files = staged_changed_files(path, "HEAD").await.unwrap();
+        assert_eq!(files.untracked[0].path, "tài liệu.md");
+        assert_eq!(files.staged[0].path, "ghi chú.md");
+        assert_eq!(files.staged[0].additions, Some(1));
+        for (file, layer) in [
+            (&files.untracked[0], "untracked"),
+            (&files.staged[0], "staged"),
+        ] {
+            let shown = file_diff_for_layer(path, "HEAD", &file.path, Some(layer));
+            let shown = parse_unified_diff(&shown.await.unwrap(), &file.path);
+            assert_eq!(shown.hunks[0].lines[0].content, "một", "{layer}");
+        }
     }
 
     #[tokio::test]

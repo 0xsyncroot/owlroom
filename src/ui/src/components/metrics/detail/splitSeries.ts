@@ -8,8 +8,12 @@ export const UNPLACED_KEY = "__unplaced__";
 /** The series every key past the largest few is pooled into. */
 export const OTHER_KEY = "__other__";
 /** Most named series before the rest are pooled into "Other": with "Other"
- *  that fills the chart's five swatches without reusing one. */
+ *  that fills the chart's five swatches without reusing one. One fewer when
+ *  there is an "unplaced" series, too. */
 export const MAX_NAMED_SERIES = 4;
+
+/** Noise of adding up costs (0.3 - 0.1 - 0.2) is no value of its own. */
+const EPSILON = 1e-6;
 
 export interface SplitLabels {
   /** A series key's name. */
@@ -23,7 +27,7 @@ export interface SplitLabels {
 /**
  * A summed metric's stacked days, split by the keys in each day's
  * `splits`. `keyOf` folds raw keys together first (every removed
- * repository into one). The largest `MAX_NAMED_SERIES` keys get their own
+ * repository into one). The largest keys (`MAX_NAMED_SERIES`) get their own
  * series and the rest pool into "Other". A blank key, and whatever the
  * splits leave of a day's value, goes to one "unplaced" series, so every
  * day's stack adds up to its value.
@@ -35,7 +39,11 @@ export function splitStack<T>(
   keyOf: (key: string) => string = (key) => key,
 ): { series: StackSeries[]; days: StackDay[] } {
   const ranked = splitKeysByTotal(daily, size, (raw) => (raw === "" ? "" : keyOf(raw))).filter((k) => k !== "");
-  const named = new Set(ranked.length > MAX_NAMED_SERIES + 1 ? ranked.slice(0, MAX_NAMED_SERIES) : ranked);
+  const placedOn = (p: DailyPoint<T>) =>
+    Object.entries(p.splits).reduce((sum, [raw, v]) => sum + (raw === "" ? 0 : Math.max(0, size(v) || 0)), 0);
+  const hasUnplaced = daily.some((p) => size(p.value) - placedOn(p) > EPSILON);
+  const most = MAX_NAMED_SERIES - (hasUnplaced ? 1 : 0);
+  const named = new Set(ranked.length > most + 1 ? ranked.slice(0, most) : ranked);
   const seriesKey = (raw: string) => {
     if (raw === "") return UNPLACED_KEY;
     const key = keyOf(raw);
@@ -43,10 +51,8 @@ export function splitStack<T>(
   };
 
   let otherSeen = false;
-  let unplacedSeen = false;
   const days: StackDay[] = daily.map((p) => {
     const values: Record<string, number> = {};
-    let placed = 0;
     for (const [raw, v] of Object.entries(p.splits)) {
       const n = size(v);
       if (!(n > 0)) continue;
@@ -54,19 +60,15 @@ export function splitStack<T>(
       if (key === UNPLACED_KEY) continue;
       if (key === OTHER_KEY) otherSeen = true;
       values[key] = (values[key] ?? 0) + n;
-      placed += n;
     }
-    const rest = size(p.value) - placed;
-    if (rest > 0) {
-      values[UNPLACED_KEY] = rest;
-      unplacedSeen = true;
-    }
+    const rest = size(p.value) - placedOn(p);
+    if (rest > EPSILON) values[UNPLACED_KEY] = rest;
     return { date: p.date, values };
   });
 
   const series: StackSeries[] = [...named].map((key) => ({ key, label: labels.label(key) }));
   if (otherSeen) series.push({ key: OTHER_KEY, label: labels.other });
-  if (unplacedSeen) series.push({ key: UNPLACED_KEY, label: labels.unplaced });
+  if (hasUnplaced) series.push({ key: UNPLACED_KEY, label: labels.unplaced });
   return { series, days };
 }
 

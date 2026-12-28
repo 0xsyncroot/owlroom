@@ -53,7 +53,7 @@ pub async fn file(
         .get(worktree_path, &what, async {
             super::file_diff_for_layer(worktree_path, merge_base, file_path, layer)
                 .await
-                .map(|raw| super::parse_unified_diff(&raw, file_path))
+                .map(|printed| lines_of(&printed, file_path))
         })
         .await
 }
@@ -68,9 +68,16 @@ pub async fn commit_file(
         .get(worktree_path, &[commit_hash, file_path], async {
             super::commit_file_diff(worktree_path, commit_hash, file_path)
                 .await
-                .map(|raw| super::parse_unified_diff(&raw, file_path))
+                .map(|printed| lines_of(&printed, file_path))
         })
         .await
+}
+
+fn lines_of(printed: &super::Printed, file_path: &str) -> FileDiff {
+    FileDiff {
+        truncated: printed.cut,
+        ..super::parse_unified_diff(printed, file_path)
+    }
 }
 
 static FILES: LazyLock<Answers<FileDiff>> = LazyLock::new(Answers::default);
@@ -239,5 +246,16 @@ mod tests {
         assert_eq!(layers().await, (1, 0));
         let lines = file(path, "HEAD", "a.txt", Some("staged")).await.unwrap();
         assert_eq!(lines.hunks[0].lines[0].content, "one");
+        assert!(!lines.truncated);
+
+        // A file that git doesn't track is all new, however large it is.
+        let dump = "INSERT INTO orders VALUES (1);\n".repeat(100_000);
+        std::fs::write(folder.path().join("dump.sql"), &dump).unwrap();
+        for layer in [None, Some("untracked")] {
+            let lines = file(path, "HEAD", "dump.sql", layer).await.unwrap();
+            assert!(lines.truncated && !lines.is_binary);
+            let shown = lines.hunks[0].lines.len();
+            assert!((50_000..100_000).contains(&shown), "{shown} lines");
+        }
     }
 }

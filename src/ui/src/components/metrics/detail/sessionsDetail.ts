@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import type { SessionRow, SessionsDetail } from "../../../types/metrics";
 import { formatCount } from "../../../utils/format";
-import { localDate, repoSeriesKey, rowTarget } from "./sessionRows";
+import { localDate, repoSeriesKey, rowTarget, sessionRowName } from "./sessionRows";
 import { splitStack, totalStack } from "./splitSeries";
 import type { DetailRow, MetricDetailData } from "./types";
 
@@ -31,7 +31,7 @@ function sessionRow(r: SessionRow, t: TFunction<"dashboard">, formatInstant: (is
     ...rowTarget(r, { deleted: t("detail_hint_deleted"), unlinked: t("detail_hint_unlinked") }),
     date: localDate(r.startedAt),
     cells: {
-      session: r.workspaceName ?? t("detail_workspace_deleted"),
+      session: sessionRowName(r) ?? t("detail_workspace_deleted"),
       repository: r.repositoryName ?? t("detail_repo_removed"),
       turns: r.turnCount,
       started: formatInstant(r.startedAt),

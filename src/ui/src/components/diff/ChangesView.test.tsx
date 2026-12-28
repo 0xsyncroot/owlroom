@@ -8,6 +8,11 @@ import type { FileDiff } from "../../types/diff";
 import type { Workspace } from "../../types/workspace";
 import { ChangesView } from "./ChangesView";
 
+// As in the app's window. React looks for it when it is loaded, and then compares
+// the properties of all that it draws again.
+vi.hoisted(() => {
+  console.timeStamp ??= () => {};
+});
 const mocks = vi.hoisted(() => ({
   loadFileDiff: vi.fn(),
   loadCommitFileDiff: vi.fn(),
@@ -54,18 +59,28 @@ class Near {
   observe(element: Element) {
     this.seen.push(element);
   }
+  unobserve(element: Element) {
+    this.seen = this.seen.filter((el) => el !== element);
+  }
   disconnect() {
     this.seen = [];
   }
-  come(path: string) {
-    const target = this.seen.find((el) =>
+  /** What it stands for is near what is seen now, or far from it. */
+  say(target: Element | undefined, isIntersecting: boolean, height = 500) {
+    if (!target) return;
+    const entry = { target, isIntersecting, boundingClientRect: { height } };
+    this.tell([entry as unknown as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+  }
+  fileOf(path: string) {
+    return this.seen.find((el) =>
       (el as HTMLElement).dataset.changeKey?.startsWith(`${path}\n`),
     );
-    if (!target) return;
-    const entry = { target, isIntersecting: true } as unknown as IntersectionObserverEntry;
-    this.tell([entry], this as unknown as IntersectionObserver);
   }
 }
+const goes = (target: () => Element | undefined, isNear: boolean, height?: number) =>
+  act(async () => Near.all.at(-1)?.say(target(), isNear, height));
+const leave = (path: string, height?: number) =>
+  goes(() => Near.all.at(-1)?.fileOf(path), false, height);
 
 // Another one each time: what was shown of a workspace is kept.
 let WS = "";
@@ -108,7 +123,7 @@ const rows = (within: Element) =>
 beforeEach(() => {
   Near.all = [];
   vi.stubGlobal("IntersectionObserver", Near);
-  come = (path) => act(async () => Near.all.at(-1)?.come(path));
+  come = (path) => goes(() => Near.all.at(-1)?.fileOf(path), true);
   WS = `w${++made}`;
   mocks.loadFileDiff.mockReset().mockImplementation(async (_f, _b, path: string) => diffOf(path, "next"));
   mocks.loadCommitFileDiff.mockReset().mockImplementation(async (_f, _h, path: string) => diffOf(path, "then"));
@@ -293,5 +308,138 @@ describe("ChangesView", () => {
     await show();
     await come("src/a.ts");
     expect(card("a.ts").textContent).toContain("diff_preview_failed no such commit");
+  });
+
+  /** A new file with so many lines, which git doesn't count. */
+  const newFile = (path: string, lines: string[], more: Partial<FileDiff> = {}) => {
+    useAppStore.setState({ diffFiles: [{ path, status: "Added" }], diffSelectedFile: path });
+    mocks.loadFileDiff.mockResolvedValue({
+      path,
+      is_binary: false,
+      hunks: [
+        {
+          old_start: 0,
+          new_start: 1,
+          header: `@@ -0,0 +1,${lines.length} @@`,
+          lines: lines.map((content, i) => ({
+            line_type: "Added", content, old_line_number: null, new_line_number: i + 1,
+          })),
+        },
+      ],
+      ...more,
+    } satisfies FileDiff);
+  };
+  const linesShown = () => container.querySelectorAll("code").length;
+  const numbered = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`);
+
+  it("draws only the first of thousands of files, the one asked for, and those that come near", async () => {
+    const diffFiles = Array.from({ length: 3000 }, (_, i) => ({ path: `f${i}.ts`, status: "Added" as const }));
+    useAppStore.setState({ diffFiles, diffSelectedFile: "f2000.ts" });
+    await show();
+    expect(cards()).toHaveLength(3000);
+    expect(container.querySelectorAll("header")).toHaveLength(41);
+    expect(container.querySelectorAll("*").length).toBeLessThan(5000);
+    expect(card("f2000.ts").querySelector("header")).toBeTruthy();
+    expect(mocks.loadFileDiff).not.toHaveBeenCalled();
+
+    await come("f1500.ts");
+    expect(card("f1500.ts").querySelector("code")).toBeTruthy();
+    await leave("f1500.ts", 321);
+    const gone = cards()[1500];
+    expect([gone.childElementCount, gone.style.height]).toEqual([0, "321px"]);
+  });
+
+  it("looks at each file only a few times when git looks again, however many there are", async () => {
+    let reads = 0;
+    const list = () =>
+      Array.from({ length: 1000 }, (_, i) => ({
+        get path() {
+          reads++;
+          return `f${i}.ts`;
+        },
+        status: "Added" as const,
+      }));
+    useAppStore.setState({ diffFiles: list(), diffSelectedFile: "f900.ts" });
+    await show();
+    await come("f900.ts");
+    reads = 0;
+    mocks.loadFileDiff.mockClear();
+    await act(async () => useAppStore.setState({ diffFiles: list() }));
+    expect(mocks.loadFileDiff).toHaveBeenCalledTimes(1);
+    expect(reads / 1000).toBeLessThan(50);
+  });
+
+  it("keeps what somebody chose for a file that was out of sight", async () => {
+    await show();
+    await come("src/a.ts");
+    await press(button(card("a.ts"), "changes_unmodified"));
+    const before = rows(card("a.ts"));
+    await come("docs/b.md");
+    await press(button(card("b.md"), "b.md"));
+    for (const path of ["src/a.ts", "docs/b.md"]) await leave(path);
+    expect(linesShown()).toBe(0);
+    for (const path of ["src/a.ts", "docs/b.md"]) await come(path);
+    expect(rows(card("a.ts"))).toEqual(before);
+    expect(button(card("b.md"), "b.md").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("leaves a file alone in which somebody selects text, until they let go", async () => {
+    await show();
+    await come("src/a.ts");
+    document.getSelection()!.selectAllChildren(card("a.ts").querySelector("code")!);
+    await leave("src/a.ts");
+    expect(card("a.ts").textContent).toContain("let a = next;");
+    const own = card("a.ts");
+    own.getBoundingClientRect = () => ({ height: 77 }) as DOMRect;
+    document.getSelection()!.removeAllRanges();
+    await come("docs/b.md");
+    expect([own.childElementCount, own.style.height]).toEqual([0, "77px"]);
+  });
+
+  it("doesn't take a hidden page for one that is far", async () => {
+    await show();
+    await come("src/a.ts");
+    await leave("src/a.ts", 0);
+    expect(card("a.ts").textContent).toContain("let a = next;");
+  });
+
+  it("asks before it shows very many lines that git doesn't count", async () => {
+    newFile("dump.sql", numbered(4000));
+    await show();
+    await come("dump.sql");
+    expect(linesShown()).toBe(0);
+    await press(button(card("dump.sql"), "changes_show_many 4000"));
+    // Only what is near: the rest is as high as its lines.
+    expect(linesShown()).toBe(100);
+    const third = (Near.all.at(-1)!.seen as HTMLElement[]).find((el) => el.style.height === "1000px")!;
+    await goes(() => third, true);
+    expect(third.textContent).toContain("line 101");
+    expect(linesShown()).toBe(150);
+    await goes(() => third, false, 1040);
+    expect(linesShown()).toBe(100);
+    expect(third.style.height).toBe("1040px");
+  });
+
+  it("shows the beginning of a line that is a whole file", async () => {
+    newFile("data.json", ["x".repeat(1_100_000), "short"]);
+    await show();
+    await come("data.json");
+    expect(container.textContent).toContain("changes_line_cut 1098000");
+    expect(container.textContent!.length).toBeLessThan(3000);
+    expect(container.textContent).toContain("short");
+  });
+
+  it("says that there is more when only the beginning was read", async () => {
+    newFile("a.sql", ["one"], { truncated: true });
+    await show();
+    await come("a.sql");
+    expect(card("a.sql").textContent).toContain("changes_only_beginning");
+    // What follows is not unchanged, only unread.
+    useAppStore.setState({ diffFiles: [{ path: "b.sql", status: "Modified", additions: 1, deletions: 1 }] });
+    mocks.loadFileDiff.mockResolvedValue({ ...diffOf("b.sql", "next"), truncated: true });
+    await act(async () => {});
+    await come("b.sql");
+    expect(button(card("b.sql"), "changes_unmodified").disabled).toBe(false);
+    expect(button(card("b.sql"), "changes_more_lines")).toBeUndefined();
   });
 });

@@ -15,6 +15,7 @@
 //!   Matches `commits_today` and `additions_7d` / `deletions_7d`. Like the
 //!   dashboard, summary-only deleted workspaces (no row-level commits) add
 //!   nothing here.
+//! - **cost / tokens**: [`spent`].
 //!
 //! What deleted data can contribute: summary rows count toward headlines,
 //! daily series and per-repository splits, but they hold no per-session
@@ -30,6 +31,8 @@
 //! clock skew) and all-time history older than the series count in the
 //! headline and split but have no daily point. Lists are capped at
 //! [`LIST_LIMIT`] rows for every range, all time included.
+
+mod spent;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -53,8 +56,6 @@ pub const MAX_ALL_SERIES_DAYS: i64 = 3660;
 
 #[derive(Debug)]
 pub enum MetricDetailError {
-    /// The metric's detail query does not exist yet.
-    NotAvailable(MetricKind),
     /// The metric cannot be split this way.
     UnsupportedSplit {
         metric: MetricKind,
@@ -66,9 +67,6 @@ pub enum MetricDetailError {
 impl fmt::Display for MetricDetailError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotAvailable(metric) => {
-                write!(f, "metric detail not available yet for '{metric}'")
-            }
             Self::UnsupportedSplit { metric, split } => {
                 write!(f, "metric '{metric}' cannot be split by '{split}'")
             }
@@ -108,6 +106,10 @@ enum SeriesSplit {
     Model,
     /// Sessions: each session's dominant backend kind.
     BackendKind,
+    /// Cost and tokens: what the row itself says.
+    RowModel,
+    RowBackendKind,
+    RowEffort,
 }
 
 impl SeriesSplit {
@@ -121,6 +123,9 @@ impl SeriesSplit {
             Self::Workspace => Some("COALESCE(x.workspace_id, '')".to_string()),
             Self::Model => Some(session_turn_key("model")),
             Self::BackendKind => Some(session_turn_key("backend_kind")),
+            Self::RowModel => Some("x.model".to_string()),
+            Self::RowBackendKind => Some("x.backend_kind".to_string()),
+            Self::RowEffort => Some("x.effort".to_string()),
         }
     }
 }
@@ -131,15 +136,15 @@ fn validate_split(
     split_by: Option<MetricSplit>,
 ) -> Result<SeriesSplit, MetricDetailError> {
     use MetricKind as K;
-    if matches!(metric, K::Cost | K::Tokens) {
-        return Err(MetricDetailError::NotAvailable(metric));
-    }
     match (metric, split_by) {
         (_, None | Some(MetricSplit::None)) => Ok(SeriesSplit::None),
         (_, Some(MetricSplit::Repository)) => Ok(SeriesSplit::Repository),
         (K::Commits | K::Churn, Some(MetricSplit::Workspace)) => Ok(SeriesSplit::Workspace),
         (K::Sessions, Some(MetricSplit::Model)) => Ok(SeriesSplit::Model),
         (K::Sessions, Some(MetricSplit::BackendKind)) => Ok(SeriesSplit::BackendKind),
+        (K::Cost | K::Tokens, Some(MetricSplit::Model)) => Ok(SeriesSplit::RowModel),
+        (K::Cost | K::Tokens, Some(MetricSplit::BackendKind)) => Ok(SeriesSplit::RowBackendKind),
+        (K::Cost | K::Tokens, Some(MetricSplit::Effort)) => Ok(SeriesSplit::RowEffort),
         (_, Some(split)) => Err(MetricDetailError::UnsupportedSplit { metric, split }),
     }
 }
@@ -155,9 +160,8 @@ fn metric_detail_with(
         MetricKind::Success => MetricDetail::Success(success_detail(conn, range, split)?),
         MetricKind::Commits => MetricDetail::Commits(commits_detail(conn, range, split)?),
         MetricKind::Churn => MetricDetail::Churn(churn_detail(conn, range, split)?),
-        MetricKind::Cost | MetricKind::Tokens => {
-            return Err(MetricDetailError::NotAvailable(metric));
-        }
+        MetricKind::Cost => MetricDetail::Cost(spent::cost_detail(conn, range, split)?),
+        MetricKind::Tokens => MetricDetail::Tokens(spent::tokens_detail(conn, range, split)?),
     })
 }
 
@@ -234,6 +238,15 @@ impl Accum for u64 {
     }
     fn weight(&self) -> f64 {
         *self as f64
+    }
+}
+
+impl Accum for f64 {
+    fn add(&mut self, other: Self) {
+        *self += other;
+    }
+    fn weight(&self) -> f64 {
+        *self
     }
 }
 
@@ -540,14 +553,12 @@ fn session_turn_key(column: &str) -> String {
 
 /// Columns of a [`SessionRow`], read from `x` (a filtered `merged_sessions`)
 /// joined with [`WORKSPACE_NAME_JOINS`].
-const SESSION_ROW_COLUMNS: &str = "
+fn session_row_columns() -> String {
+    let (id, name) = chat_of("x.source = 'live'", "x.id");
+    format!(
+        "
     x.id,
-    (SELECT cs.id FROM chat_sessions cs
-     WHERE x.source = 'live'
-       AND cs.workspace_id = x.workspace_id
-       AND cs.session_id = x.id
-     ORDER BY cs.status = 'active' DESC, cs.sort_order, cs.id
-     LIMIT 1),
+    {id},
     x.workspace_id,
     COALESCE(w.name, dw.workspace_name),
     x.source = 'deleted',
@@ -556,8 +567,30 @@ const SESSION_ROW_COLUMNS: &str = "
     strftime('%Y-%m-%dT%H:%M:%SZ', x.started_at),
     strftime('%Y-%m-%dT%H:%M:%SZ', x.ended_at),
     x.turn_count,
-    x.completed_ok
-";
+    x.completed_ok,
+    {name}
+"
+    )
+}
+
+/// SQL for the conversation whose current agent session is `session`, and for
+/// its name.
+fn chat_of(live: &str, session: &str) -> (String, String) {
+    let of = |column: &str| {
+        format!(
+            "(SELECT {column} FROM chat_sessions cs
+              WHERE {live}
+                AND cs.workspace_id = x.workspace_id
+                AND cs.session_id = {session}
+              ORDER BY cs.status = 'active' DESC, cs.sort_order, cs.id
+              LIMIT 1)"
+        )
+    };
+    (of("cs.id"), of(CHAT_NAME))
+}
+
+/// The title of `chat_sessions cs`, unless nobody gave it one.
+const CHAT_NAME: &str = "NULLIF(cs.name, 'New chat')";
 
 fn session_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRow> {
     Ok(SessionRow {
@@ -572,6 +605,7 @@ fn session_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRow> {
         ended_at: row.get(8)?,
         turn_count: row.get::<_, i64>(9)?.max(0) as u64,
         completed_ok: row.get::<_, i64>(10)? != 0,
+        session_name: row.get(11)?,
     })
 }
 
@@ -590,11 +624,12 @@ fn session_list<T>(
     )?;
     let sql = format!(
         "{MERGED_SESSIONS_CTE}
-         SELECT {SESSION_ROW_COLUMNS}
+         SELECT {}
          FROM ({scope}) x
          {WORKSPACE_NAME_JOINS}
          ORDER BY {order}, x.id DESC
-         LIMIT {LIST_LIMIT}"
+         LIMIT {LIST_LIMIT}",
+        session_row_columns()
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt
@@ -769,20 +804,14 @@ fn commit_session_list(
         conn,
         &format!("{MERGED_COMMITS_CTE} SELECT COUNT(*) FROM ({grouped})"),
     )?;
+    let (chat_id, chat_name) = chat_of("x.deleted = 0", "x.session_id");
     let sql = format!(
         "{MERGED_COMMITS_CTE}
-         SELECT x.session_id,
-                (SELECT cs.id FROM chat_sessions cs
-                 WHERE x.deleted = 0
-                   AND cs.workspace_id = x.workspace_id
-                   AND cs.session_id = x.session_id
-                 ORDER BY cs.status = 'active' DESC, cs.sort_order, cs.id
-                 LIMIT 1),
-                x.workspace_id,
+         SELECT x.session_id, {chat_id}, x.workspace_id,
                 COALESCE(w.name, dw.workspace_name), x.deleted,
                 x.repository_id, r.name, x.day,
                 x.commits, x.additions, x.deletions,
-                strftime('%Y-%m-%dT%H:%M:%SZ', x.last_at)
+                strftime('%Y-%m-%dT%H:%M:%SZ', x.last_at), {chat_name}
          FROM ({grouped}) x
          {WORKSPACE_NAME_JOINS}
          ORDER BY {order}, x.workspace_id, x.session_id, x.day
@@ -804,6 +833,7 @@ fn commit_session_list(
                 additions: read_u64(row, 9)?,
                 deletions: read_u64(row, 10)?,
                 last_committed_at: row.get(11)?,
+                session_name: row.get(12)?,
             })
         })?
         .collect::<Result<_, _>>()?;

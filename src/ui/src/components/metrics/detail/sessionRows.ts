@@ -1,5 +1,7 @@
 import type { DailyPoint, MetricsRange, RepoSplit } from "../../../types/metrics";
 import type { MetricSplit } from "../../../types/metrics";
+import { useAppStore } from "../../../stores/useAppStore";
+import { sessionNameIn } from "../../sessions/sessionName";
 import type { DetailRange } from "./types";
 
 /** Local `YYYY-MM-DD` of an RFC3339 timestamp: the backend buckets days by
@@ -33,6 +35,19 @@ export function rowTarget(
     openable: false,
     hint: row.workspaceDeleted || !row.workspaceId ? hints.deleted : hints.unlinked,
   };
+}
+
+/** What a row is called: the session's name as everywhere else, for a closed
+ *  one its title, else the workspace's name. */
+export function sessionRowName(
+  row: OpenableRow & { sessionName: string | null; workspaceName: string | null },
+): string | null {
+  const store = useAppStore.getState();
+  const { chatSessionId: id, workspaceId } = row;
+  if (id && workspaceId && store.sessionsByWorkspace[workspaceId]?.some((s) => s.id === id)) {
+    return sessionNameIn(store, workspaceId, id);
+  }
+  return row.sessionName ?? row.workspaceName;
 }
 
 /** The modal's range on the wire: "all" is an omitted range (all time). */
@@ -71,13 +86,6 @@ export function splitKeysByTotal<T>(
     }
   }
   return [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([key]) => key);
-}
-
-/** Whether a not-available rejection from `get_metric_detail` (a plain
- *  string from the Rust error's Display). */
-export function isNotAvailable(error: unknown): boolean {
-  const text = typeof error === "string" ? error : error instanceof Error ? error.message : "";
-  return /not available/i.test(text);
 }
 
 /** The one series key every removed repository shares. Repository keys

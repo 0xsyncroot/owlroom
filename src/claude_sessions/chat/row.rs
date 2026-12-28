@@ -18,7 +18,7 @@ use super::text::{
     without_escapes,
 };
 use super::{
-    Body, ChatEntry, ChatFile, Limit, NoteKind, Place, Queued, ToolStatus, delivery, files,
+    Body, ChatEntry, ChatFile, Limit, NoteKind, Place, Queued, ToolStatus, delivery, files, idle,
 };
 
 /// Longest text of one entry, in bytes.
@@ -450,6 +450,11 @@ struct Made<'a> {
     items: Vec<Item>,
 }
 
+/// Claude Code's own notice, which a person sends to ask about it.
+fn is_pasted(from: Option<&str>, text: &str) -> bool {
+    from == Some("human") && text.trim_start().starts_with("[Cross-session ")
+}
+
 impl Made<'_> {
     fn entry(&self, body: Body) -> ChatEntry {
         ChatEntry {
@@ -564,6 +569,12 @@ impl Made<'_> {
             self.helpers(reports);
             return true;
         }
+        if from != Some("human")
+            && let Some(done) = idle::read(teammates::first_text(content))
+        {
+            self.push(done);
+            return true;
+        }
         if from == Some("peer") {
             self.peer(origin, &said(content, &Value::Null).0);
             return true;
@@ -619,7 +630,7 @@ impl Made<'_> {
         let by_harness = from.is_some_and(|kind| kind != "human")
             || start.starts_with("<system-reminder>")
             || start.starts_with("<local-command-");
-        if by_harness || (sent.is_empty() && !is_from_a_person(&text)) {
+        if by_harness || (sent.is_empty() && !is_from_a_person(&text) && !is_pasted(from, &text)) {
             return false;
         }
         self.prompt(&text, sent);
@@ -737,10 +748,19 @@ impl Made<'_> {
             return self.helpers(reports);
         }
         let (text, sent) = said(&attachment["prompt"], &attachment["imagePasteIds"]);
+        if origin["kind"] != "human"
+            && let Some(done) = idle::read(&text)
+        {
+            return self.push(done);
+        }
         match origin["kind"].as_str() {
             Some("peer") => self.peer(origin, &text),
             Some("task-notification") => self.task(&text),
-            None | Some("human") if !sent.is_empty() || is_from_a_person(&text) => {
+            None | Some("human")
+                if !sent.is_empty()
+                    || is_from_a_person(&text)
+                    || is_pasted(origin["kind"].as_str(), &text) =>
+            {
                 self.prompt(&text, sent);
             }
             _ => {}

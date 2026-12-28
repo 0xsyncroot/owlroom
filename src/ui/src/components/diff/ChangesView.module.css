@@ -180,11 +180,6 @@
   line-height: 20px;
 }
 
-/* Lines out of sight are not laid out or painted. */
-.chunk {
-  content-visibility: auto;
-}
-
 .line {
   display: flex;
   min-height: 20px;
@@ -233,6 +228,26 @@
   overflow-wrap: anywhere;
   tab-size: 4;
   white-space: pre-wrap;
+}
+
+.part {
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+/* A line that is shown as far as anybody reads it. */
+.cut {
+  flex: 1;
+  min-width: 0;
+}
+
+.leftOut {
+  padding: 0 12px 0 1ch;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
 }
 
 .code mark {

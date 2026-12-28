@@ -3,7 +3,7 @@ import type { FailedSessionRow, SuccessCounts, SuccessDetail } from "../../../ty
 import { formatCount, formatElapsedCompact } from "../../../utils/format";
 import type { StackDay, StackSeries } from "../primitives/stackedDaily";
 import { ShareList } from "./DetailSections";
-import { localDate, mergeRemovedRepos, repoSeriesKey, rowTarget, splitKeysByTotal } from "./sessionRows";
+import { localDate, mergeRemovedRepos, repoSeriesKey, rowTarget, sessionRowName, splitKeysByTotal } from "./sessionRows";
 import type { DetailRow, MetricDetailData } from "./types";
 
 const RATE_KEY = "rate";
@@ -62,7 +62,7 @@ function failedRow(
     date: localDate(r.startedAt),
     filter: withReasons && r.endReason ? r.endReason : undefined,
     cells: {
-      session: r.workspaceName ?? t("detail_success_workspace_deleted"),
+      session: sessionRowName(r) ?? t("detail_success_workspace_deleted"),
       repository: r.repositoryName ?? t("detail_success_repo_removed"),
       why: withReasons && r.endReason ? reasonLabel(r.endReason, t) : null,
       turns: r.turnCount,

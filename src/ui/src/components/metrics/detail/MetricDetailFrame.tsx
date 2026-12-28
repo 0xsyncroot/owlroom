@@ -146,8 +146,6 @@ export function MetricDetailFrame({
     );
   } else if (state.status === "error") {
     chart = <p className={styles.note}>{t("detail_error")}</p>;
-  } else if (state.data.unavailable) {
-    chart = <ModalMascotState pose="idle">{state.data.unavailable}</ModalMascotState>;
   } else if (state.data.days.length === 0) {
     chart = <ModalMascotState pose="idle">{t("detail_empty")}</ModalMascotState>;
   } else {
@@ -236,7 +234,7 @@ export function MetricDetailFrame({
 
       {data?.beforeTable}
 
-      <section className={styles.tableSection} aria-labelledby={tableTitleId} hidden={Boolean(data?.unavailable)}>
+      <section className={styles.tableSection} aria-labelledby={tableTitleId}>
         <div className={styles.tableHead}>
           <h4 id={tableTitleId} className={styles.tableTitle}>
             {data?.tableTitle ?? t("detail_table_title")}

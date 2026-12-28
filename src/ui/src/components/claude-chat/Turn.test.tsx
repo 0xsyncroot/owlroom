@@ -3,9 +3,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "../../i18n";
-import type { ClaudeDeliveryEntry, ClaudeNoteEntry, ClaudePromptEntry } from "../../types/claudeChat";
+import type { ClaudeDeliveryEntry, ClaudeIdleEntry, ClaudeNoteEntry, ClaudePromptEntry } from "../../types/claudeChat";
 import { ChatSurfaceContext, type ChatSurface } from "./chatSurface";
-import { delivery, prompt } from "./testing";
+import { delivery, idle, prompt } from "./testing";
 import { Turn } from "./Turn";
 import { groupTurns } from "./turns";
 
@@ -22,7 +22,7 @@ const surface: ChatSurface = {
 };
 let box: HTMLElement;
 let root: Root;
-const show = (entry: ClaudePromptEntry | ClaudeNoteEntry | ClaudeDeliveryEntry) =>
+const show = (entry: ClaudePromptEntry | ClaudeNoteEntry | ClaudeDeliveryEntry | ClaudeIdleEntry) =>
   act(() =>
     root.render(
       <ChatSurfaceContext.Provider value={surface}>
@@ -102,4 +102,13 @@ it("says what became of a message to another session, apart from what people wro
   // A state that only a newer machine knows.
   show({ ...delivery("f", "held"), state: "later" as ClaudeDeliveryEntry["state"] });
   expect(note().textContent).toContain("not delivered");
+});
+
+it("says that another session is done, which nobody here wrote", () => {
+  show(idle("i", { session: "YC3 khoá theo ca", text: "Xong code." }));
+  const note = () => box.querySelector("[role=note]")!;
+  expect(note().textContent).toMatch(/^YC3 khoá theo ca.*Has finished.*Xong code\.$/);
+  expect(note().querySelector("button")).toBeNull();
+  show(idle("j", { session: "", done: false }));
+  expect(note().textContent).toMatch(/^Another session.*will not come any more/);
 });

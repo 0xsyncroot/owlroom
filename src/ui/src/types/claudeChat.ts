@@ -104,6 +104,17 @@ export interface ClaudeDeliveryEntry extends EntryBase {
   text: string;
 }
 
+/** Another session is done with its turn, and Claude had asked to be told. */
+export interface ClaudeIdleEntry extends EntryBase {
+  kind: "idle";
+  /** The other session. Empty when it isn't known. */
+  session: string;
+  /** False when it ended, or when nobody can tell any more. */
+  done: boolean;
+  /** What it said last. */
+  text: string;
+}
+
 export type ClaudeChatEntry =
   | ClaudePromptEntry
   | ClaudePeerEntry
@@ -112,7 +123,8 @@ export type ClaudeChatEntry =
   | ClaudeThinkingEntry
   | ClaudeToolEntry
   | ClaudeNoteEntry
-  | ClaudeDeliveryEntry;
+  | ClaudeDeliveryEntry
+  | ClaudeIdleEntry;
 
 /** A message that waits until Claude takes it. */
 export interface ClaudeQueued {
