@@ -248,6 +248,26 @@ fn files_are_shown_where_a_session_is_shared() {
     }
 }
 
+/// The client names the folder whose changes it wants to see. Any other folder
+/// of this computer would show the files in it.
+#[test]
+fn changes_are_only_read_in_the_folder_of_a_workspace() {
+    let w = world();
+    for method in ["load_file_diff", "load_commit_file_diff"] {
+        let look = |params: Value| w.admit(method, params);
+        // As `make_workspace` has it.
+        assert!(look(json!({ "worktree_path": "/tmp/w1" })).is_ok());
+        for other in ["/etc", "/", "/tmp", "/tmp/w1/..", "/tmp/w1/src", ""] {
+            assert_eq!(
+                look(json!({ "worktree_path": other, "file_path": "passwd" })),
+                Err(NOT_FOUND.into()),
+                "{method} {other}"
+            );
+        }
+        assert_eq!(look(json!({})), Err(NOT_FOUND.into()), "{method}");
+    }
+}
+
 /// Whatever the method, naming a private session in any spelling is refused
 /// with the words used for a session that does not exist.
 #[test]

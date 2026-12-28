@@ -466,13 +466,8 @@ fn extract_subtree(
             return Err(InstallError::Symlink(stripped.into()));
         }
 
-        // Defense in depth: rel must be relative + not contain `..`.
-        let rel_path = Path::new(&rel);
-        if rel_path.is_absolute()
-            || rel_path
-                .components()
-                .any(|c| matches!(c, Component::ParentDir))
-        {
+        // Defense in depth: rel must stay in `out_dir`.
+        if leaves_folder(&rel, cfg!(windows)) {
             return Err(InstallError::Traversal(rel));
         }
 
@@ -519,6 +514,15 @@ fn extract_subtree(
         })?;
     }
     Ok(())
+}
+
+/// Whether `rel`, with `/` between its parts, would be written outside the folder
+/// it is joined to. `has_drives` is Windows. There `/name` is not absolute, but
+/// leads to the top of the drive all the same.
+fn leaves_folder(rel: &str, has_drives: bool) -> bool {
+    rel.starts_with('/')
+        || rel.split('/').any(|part| part == "..")
+        || (has_drives && crate::path::names_a_drive(rel))
 }
 
 fn ensure_dir(p: &Path, seen: &mut HashSet<PathBuf>) -> Result<(), InstallError> {
@@ -808,6 +812,25 @@ mod tests {
         let tmp = tempdir().unwrap();
         let err = extract_subtree(&gz_bytes, "plugins/foo", tmp.path()).unwrap_err();
         assert!(matches!(err, InstallError::Traversal(_)), "got {err:?}");
+    }
+
+    /// `Path::join` drops the staging folder for each of these, and the files
+    /// are written before their hash is checked.
+    #[test]
+    fn a_name_that_leaves_the_folder_is_refused() {
+        for rel in ["/evil.txt", "//server/share/evil.txt", "..", "a/../../evil"] {
+            assert!(leaves_folder(rel, false), "{rel}");
+            assert!(leaves_folder(rel, true), "{rel} on Windows");
+        }
+        for rel in ["C:evil.txt", "c:dir/evil.txt", "C:/evil.txt", "C:../evil"] {
+            assert!(leaves_folder(rel, true), "{rel} on Windows");
+        }
+        for rel in ["plugin.json", "grammars/foo.json", "a..b", "ab:c"] {
+            assert!(!leaves_folder(rel, false), "{rel}");
+            assert!(!leaves_folder(rel, true), "{rel} on Windows");
+        }
+        // An ordinary name where there are no drives.
+        assert!(!leaves_folder("C:notes.txt", false));
     }
 
     #[test]

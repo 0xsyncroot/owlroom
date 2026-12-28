@@ -73,6 +73,9 @@ pub(crate) enum MethodRule {
     ArchivesWorkspace,
     /// Looks at the files of a workspace. One of its sessions must be visible.
     LooksIntoWorkspace,
+    /// Reads the changes of a file in `worktree_path`, which must be the folder
+    /// of a workspace: git shows files of any folder it is given.
+    ReadsChanges,
     /// Only for the person at this machine.
     HostOnly,
 }
@@ -88,8 +91,6 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         | "allow_workspace_code"
         | "workspace_code_head"
         | "load_diff_files"
-        | "load_file_diff"
-        | "load_commit_file_diff"
         | "read_plan_file"
         | "plugin.list"
         | "plugin.invoke"
@@ -114,6 +115,7 @@ pub(crate) fn method_rule(method: &str) -> Option<MethodRule> {
         | "list_claude_tags"
         | "list_team" => Open,
 
+        "load_file_diff" | "load_commit_file_diff" => ReadsChanges,
         "load_initial_data" => InitialData,
         "list_chat_sessions" => ListSessions,
         "create_chat_session" | "create_workspace" | "create_review_workspace" => Opens,
@@ -391,6 +393,12 @@ impl Gate<'_> {
             }
             MethodRule::LooksIntoWorkspace => {
                 if !self.is_any_visible(text("workspace_id").unwrap_or_default()) {
+                    return Err(NOT_FOUND.into());
+                }
+            }
+            MethodRule::ReadsChanges => {
+                let folder = text("worktree_path").unwrap_or_default();
+                if !self.db.is_workspace_folder(folder).unwrap_or(false) {
                     return Err(NOT_FOUND.into());
                 }
             }

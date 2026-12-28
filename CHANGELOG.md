@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Owlroom is under the Apache License 2.0 from this version on.** It was under the MIT License. You may still use, change, share and sell it. New are a patent license and the rule that whoever passes on a changed copy says which files they changed. The license gives no right to the name Owlroom. Versions up to 0.3.2 stay under the MIT License.
+- **Another machine sees changes only in the folders of your workspaces.** To show the changes of a file, a paired machine names the folder. Your computer took any folder, and could show a file that belongs to no workspace. Now it refuses every other folder. It also refuses a made-up commit to compare with, which could make git write over a file.
+- **On Windows, a file name with a drive no longer leads out of its folder.** A name such as `C:notes.txt` could point past the workspace in the list of changes, and past its own folder in a community plugin or theme. Both are refused now.
 
 ## 0.3.2 - 2026-12-27
 

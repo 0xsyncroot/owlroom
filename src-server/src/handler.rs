@@ -362,6 +362,7 @@ pub async fn dispatch_as(
         }
         "load_file_diff" => {
             let worktree_path = param_str(&params, "worktree_path");
+            crate::files::check_is_a_workspaces(state, &worktree_path)?;
             let file_path = param_str(&params, "file_path");
             let merge_base = param_str(&params, "merge_base");
             let diff_layer = params
@@ -378,6 +379,7 @@ pub async fn dispatch_as(
         }
         "load_commit_file_diff" => {
             let worktree_path = param_str(&params, "worktree_path");
+            crate::files::check_is_a_workspaces(state, &worktree_path)?;
             let commit_hash = param_str(&params, "commit_hash");
             let file_path = param_str(&params, "file_path");
             handle_load_commit_file_diff(&worktree_path, &commit_hash, &file_path).await

@@ -81,6 +81,12 @@ pub fn documents_dir() -> PathBuf {
     data_dir().join("documents")
 }
 
+/// Whether a path begins with a drive, as in `C:\dir` or `C:name`. On Windows,
+/// joining either to a folder drops the folder. Elsewhere it is a plain name.
+pub fn names_a_drive(path: &str) -> bool {
+    matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
+}
+
 /// Strip the `\\?\` verbatim-path prefix when it hides a plain
 /// drive-letter path (`\\?\C:\...`). Leaves the string untouched when the
 /// prefix is absent or when stripping would change semantics — notably
@@ -93,15 +99,10 @@ pub fn strip_verbatim_prefix(s: &str) -> &str {
     let Some(rest) = s.strip_prefix(r"\\?\") else {
         return s;
     };
-    let bytes = rest.as_bytes();
     // Drive-letter form: ASCII letter followed by ':'. Reject anything
     // else (including `\\?\UNC\...` and the empty tail) so we never
     // rewrite a UNC verbatim path into a broken shorter one.
-    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
-        rest
-    } else {
-        s
-    }
+    if names_a_drive(rest) { rest } else { s }
 }
 
 /// A canonical path as people write it, and as programs take it for the

@@ -25,8 +25,15 @@ impl fmt::Display for DiffError {
 impl std::error::Error for DiffError {}
 
 /// Validate that a file path is safe for diff operations: no path traversal,
-/// no absolute paths, and no null bytes.
+/// no absolute paths, no other drive, and no null bytes.
 fn validate_file_path(file_path: &str) -> Result<(), DiffError> {
+    check_file_path(file_path, cfg!(windows))
+}
+
+/// `has_drives` is Windows, where joining `C:name` to a folder gives `C:name`:
+/// a file on that drive, in whatever folder the app happens to be in there.
+/// Elsewhere it is an ordinary name.
+fn check_file_path(file_path: &str, has_drives: bool) -> Result<(), DiffError> {
     if file_path.contains('\0') {
         return Err(DiffError::CommandFailed(
             "Invalid file path: contains null byte".into(),
@@ -44,10 +51,25 @@ fn validate_file_path(file_path: &str) -> Result<(), DiffError> {
             "Invalid file path: absolute paths are not allowed".into(),
         ));
     }
+    if has_drives && crate::path::names_a_drive(file_path) {
+        return Err(DiffError::CommandFailed(
+            "Invalid file path: a drive is not allowed".into(),
+        ));
+    }
     if file_path.split(['/', '\\']).any(|c| c == "..") {
         return Err(DiffError::CommandFailed(
             "Invalid file path: path traversal is not allowed".into(),
         ));
+    }
+    Ok(())
+}
+
+/// What to compare with stands before the `--` of a git command, where git
+/// takes a word that begins with a dash as an option: `--output=<file>` writes
+/// that file. No commit or branch begins with one.
+fn validate_base(merge_base: &str) -> Result<(), DiffError> {
+    if merge_base.starts_with('-') {
+        return Err(DiffError::CommandFailed("Invalid merge base".into()));
     }
     Ok(())
 }
@@ -704,6 +726,7 @@ pub async fn file_diff(
     file_path: &str,
 ) -> Result<String, DiffError> {
     validate_file_path(file_path)?;
+    validate_base(merge_base)?;
 
     // Check if the file is untracked
     let ls_output = run_git(
@@ -763,6 +786,7 @@ pub async fn file_diff_for_layer(
     layer: Option<&str>,
 ) -> Result<String, DiffError> {
     validate_file_path(file_path)?;
+    validate_base(merge_base)?;
 
     match layer {
         Some("committed") => {
@@ -811,6 +835,7 @@ pub async fn revert_file(
 ) -> Result<(), DiffError> {
     let _changing = shared::changing(worktree_path);
     validate_file_path(file_path)?;
+    validate_base(merge_base)?;
 
     match status {
         FileStatus::Added => {
@@ -1201,6 +1226,36 @@ mod tests {
     #[test]
     fn test_validate_file_path_rejects_null_byte() {
         assert!(validate_file_path("src/foo\0bar").is_err());
+    }
+
+    /// `Path::join` drops the folder for `C:name` on Windows, so such a path
+    /// would read or delete a file anywhere on that drive.
+    #[test]
+    fn a_path_on_a_drive_is_refused_on_windows() {
+        for path in [
+            "C:secret.txt",
+            "d:notes/a.txt",
+            "C:..\\a.txt",
+            "C:../a.txt",
+            "C:",
+            "C:\\a.txt",
+        ] {
+            assert!(check_file_path(path, true).is_err(), "{path}");
+        }
+        // A folder or a longer name in front of the colon names no drive.
+        for path in ["src/C:a.txt", "ab:c.txt", "C/a.txt", "a.txt"] {
+            assert!(check_file_path(path, true).is_ok(), "{path}");
+        }
+    }
+
+    /// Elsewhere it is a name like any other, and its changes are shown.
+    #[test]
+    fn a_colon_in_a_name_is_fine_where_there_are_no_drives() {
+        assert!(check_file_path("a:b.txt", false).is_ok());
+        assert!(check_file_path("a:../b.txt", false).is_ok());
+        for path in ["../b.txt", "/etc/passwd", "a\0b"] {
+            assert!(check_file_path(path, false).is_err(), "{path:?}");
+        }
     }
 
     #[test]
@@ -2154,6 +2209,33 @@ mod integration_tests {
                 layer: GitFileLayer::Untracked,
             })
         );
+    }
+
+    /// The base comes from the client, also from a paired machine, and stands
+    /// where git takes options: `--output=<file>` writes any file.
+    #[tokio::test]
+    async fn a_base_that_is_an_option_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        setup_test_repo(tmp.path());
+        let dir = tmp.path().to_str().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let base = format!("--output={}", outside.path().join("written").display());
+
+        let mut taken = Vec::new();
+        for layer in [None, Some("committed"), Some("staged"), Some("unstaged")] {
+            let read = file_diff_for_layer(dir, &base, "file.txt", layer).await;
+            taken.extend(read.is_ok().then_some(format!("{layer:?}")));
+        }
+        for status in [FileStatus::Modified, FileStatus::Deleted] {
+            let reverted = revert_file(dir, &base, "file.txt", &status).await;
+            taken.extend(reverted.is_ok().then_some(format!("{status:?}")));
+        }
+        let written: Vec<_> = std::fs::read_dir(outside.path())
+            .unwrap()
+            .map(|file| file.unwrap().file_name())
+            .collect();
+        assert!(written.is_empty(), "git wrote {written:?}");
+        assert_eq!(taken, Vec::<String>::new());
     }
 
     #[tokio::test]

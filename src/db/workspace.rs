@@ -156,6 +156,15 @@ impl Database {
             .optional()
     }
 
+    /// Whether a workspace works in `folder`, written as [`Workspace`] has it.
+    pub fn is_workspace_folder(&self, folder: &str) -> Result<bool, rusqlite::Error> {
+        self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM workspaces WHERE worktree_path = ?1)",
+            [folder],
+            |r| r.get(0),
+        )
+    }
+
     pub fn list_workspaces(&self) -> Result<Vec<Workspace>, rusqlite::Error> {
         let mut stmt = self.conn.prepare(
             "SELECT id, repository_id, name, branch_name, worktree_path, status, status_line, created_at, sort_order, input_values, sleeping, code_trust
@@ -960,6 +969,33 @@ mod tests {
         assert_eq!(workspaces.len(), 2);
         assert_eq!(workspaces[0].name, "fix-bug");
         assert_eq!(workspaces[0].status, WorkspaceStatus::Active);
+    }
+
+    #[test]
+    fn a_folder_is_a_workspaces_only_as_it_is_stored() {
+        let db = Database::open_in_memory().unwrap();
+        db.insert_repository(&make_repo("r1", "/tmp/repo1", "repo1"))
+            .unwrap();
+        let mut ws = make_workspace("w1", "r1", "fix-bug");
+        ws.worktree_path = Some("/tmp/copies/fix-bug".into());
+        db.insert_workspace(&ws).unwrap();
+        let mut gone = make_workspace("w2", "r1", "gone");
+        gone.worktree_path = None;
+        db.insert_workspace(&gone).unwrap();
+
+        assert!(db.is_workspace_folder("/tmp/copies/fix-bug").unwrap());
+        for other in [
+            "",
+            "/",
+            "/etc",
+            "/tmp/copies",
+            "/tmp/copies/fix-bug/..",
+            "/tmp/copies/fix-bug/src",
+            "/tmp/copies/%",
+            "/tmp/repo1",
+        ] {
+            assert!(!db.is_workspace_folder(other).unwrap(), "{other}");
+        }
     }
 
     /// Rows from before the column existed keep running their scripts.
