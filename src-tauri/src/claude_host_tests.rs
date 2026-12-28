@@ -83,11 +83,29 @@ async fn args(mut plan: Plan) -> Vec<String> {
         resume: false,
         fork_of: None,
     };
-    let command = claude_sessions::build_native_claude(plan.params(start)).await;
+    let mut params = plan.params(start);
+    params.resolved_env = Some(with_claude(dir.path()));
+    let command = claude_sessions::build_native_claude(params).await;
     let args = command.map_err(|e| e.to_string()).unwrap().args;
     args.iter()
         .map(|a| a.to_string_lossy().into_owned())
         .collect()
+}
+
+/// An environment with a `claude` in `dir`, for a machine that has none. It is
+/// only looked up, never started.
+fn with_claude(dir: &Path) -> ResolvedEnv {
+    let name = if cfg!(windows) {
+        "claude.exe"
+    } else {
+        "claude"
+    };
+    std::fs::write(dir.join(name), "").unwrap();
+    let path = dir.to_str().unwrap().to_string();
+    ResolvedEnv {
+        vars: [("PATH".to_string(), Some(path))].into_iter().collect(),
+        ..Default::default()
+    }
 }
 
 #[tokio::test]
