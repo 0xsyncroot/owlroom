@@ -2,7 +2,21 @@
 
 ## Unreleased
 
+## 0.3.4 - 2026-12-28
+
+- **A new dialog for scheduled tasks.** Pick a day in Owlroom's own calendar, or choose how often a task repeats without writing cron: every few minutes or hours, every day, Monday to Friday, or on chosen days. The dialog shows the next three runs, and asks in plain words whether a run goes on in a session or starts a new one.
+- **Templates for scheduled tasks.** Six tasks to start from, such as an overview of pull requests, a dependency check, or a lead that works through `TODO.md`. They stand on the **Scheduled** page while nothing is scheduled, and under **Templates** in the dialog.
+- **Scheduled tasks for the same time start together.** Each waited for the one before it. Now up to three start side by side. Tasks for the same session still go in one after the other.
+- **A scheduled prompt that starts with `/` runs as a command.** Owlroom put a note before every scheduled prompt, so Claude read `/review` as plain text. Now a command goes out as you wrote it, and other prompts come first, with the note after them. New sessions are named after the task, or after its prompt.
+- **Closing the window no longer cancels scheduled tasks.** While a task waits for its time, Owlroom stays in the system tray. **Quit** in the tray menu ends it.
+- **A scheduled task that worked again counts as healthy.** Its earlier failures stayed on the list as **Failing** after a good run.
+- **When you stop sharing, a project's changes are closed, too.** The chat, the terminal and the files of a session closed at once, but a paired machine could still ask which files of the project had changed. Now it needs a shared session there. Whoever was connected reads that Remote is off, instead of an offer to start a session.
+- **Artifacts work on Windows.** The library, the pages that Codex and Antigravity publish and `owlroom doc` were only there on macOS and Linux. They are on from the start. Microsoft Edge WebView2 has to be version 152 or newer, because only that can keep a page from reaching other addresses. Windows updates it by itself; with an older one, Settings says what to do.
+- **The `/` menu lists the skills and commands that Claude Code really has.** They come from plugins, subfolders, parent folders and claude.ai, too, and are up to date each time you open the menu. In a Codex session, `$` or `/` lists Codex's skills.
+- **Documents are called Artifacts.** The row in the sidebar, the library and the settings have the new name. Your documents, the `owlroom doc` commands and the agents' tools stay as they are.
+- **Owlroom no longer opens Antigravity's sign-in page by itself.** With `agy` installed and nobody signed in, reading your usage opened it in the browser, and could leave an `agy` running. Now Owlroom first asks whether somebody is signed in, which opens nothing.
 - **With a saved Anthropic API key, a session opens with the model version that the list shows.** "Opus" could be another version than the one beside its name, because Owlroom took Anthropic's own address for that of a gateway.
+- **Text and icons on orange buttons are white.** They were almost black, also the arrow of the send button. Themes with another accent colour keep theirs.
 
 ## 0.3.3 - 2026-12-28
 

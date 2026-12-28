@@ -1,6 +1,6 @@
 [package]
 name = "owlroom-cli"
-version = "0.3.3"
+version = "0.3.4"
 edition = "2024"
 authors = ["0xsyncroot"]
 license = "Apache-2.0"
