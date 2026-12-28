@@ -4,7 +4,7 @@ description: Built-in shortcuts, project-level custom commands, and how plugins 
 ---
 
 :::note
-This page is about agents other than Claude. In a [Claude session](/owlroom/features/claude-sessions/#commands-and-names), `/` lists Claude Code's own commands and your skills. Owlroom's own commands, such as `/loop`, `/schedule` and `/factory`, are not there; use the [Scheduled view](/owlroom/features/agent-scheduling/#scheduled-view) or the [`owlroom` CLI](/owlroom/features/cli-client/) instead.
+This page is about agents other than Claude. In a [Claude session](/owlroom/features/claude-sessions/#commands-and-names), `/` lists Claude Code's own commands and your skills, see [In a Claude session](#in-a-claude-session). Owlroom's own commands, such as `/loop`, `/schedule` and `/factory`, are not there; use the [Scheduled view](/owlroom/features/agent-scheduling/#scheduled-view) or the [`owlroom` CLI](/owlroom/features/cli-client/) instead.
 :::
 
 Type `/` in the message box to open the slash-command picker. Owlroom aggregates commands from four sources, deduplicates them, and ranks the picker by recency so what you used last is one keystroke away.
@@ -60,7 +60,7 @@ Drop a markdown file into one of these directories and it appears as a slash com
 | `<repo>/.claude/commands/` | `project` | Available only in this repository |
 | `~/.claude/commands/` | `user` | Available everywhere |
 
-The file's basename (without `.md`) becomes the command name. Frontmatter is optional:
+The file's basename (without `.md`) becomes the command name. A file in a subfolder has the folder in its name: `commands/fe/page.md` is `/fe:page`. Frontmatter is optional:
 
 ```markdown
 ---
@@ -88,7 +88,7 @@ A "skill" is a slash command backed by a directory rather than a single file —
 
 Project skills are listed in the picker, but loading one is up to the agent's harness: Claude Code reads `.claude/skills`, and an entry from `.agents/skills` only loads in harnesses that read that directory. A project skill never takes the name of an Owlroom built-in command (such as `/plan`, `/review` or `/config`) or one of its aliases; the built-in keeps that name. Rename the skill directory if you want it in the picker.
 
-The skill's directory name is the command name; `SKILL.md` provides the seeded prompt and frontmatter.
+The skill's directory name is the command name; `SKILL.md` provides the seeded prompt and frontmatter. A command or skill with `user-invocable: false` in its frontmatter is for the agent only and is not listed.
 
 When the agent pulls in a skill mid-turn, the chat transcript shows a **Loaded skill** marker with the skill's name (book icon) as its own entry — not bundled into the collapsible "N tool calls" group, the same way agent runs and thinking blocks stand on their own — so you can see which skills shaped a response at a glance.
 
@@ -97,6 +97,25 @@ A [factory recipe](/owlroom/features/factories/#editing-a-recipe) can name a ski
 ## Plugin-contributed commands
 
 Enabled Claude Code plugins (managed via the **Plugins** settings panel) can ship their own commands and skills. They appear in the picker tagged with their plugin's name. See the Claude Code documentation for plugin authoring; Owlroom discovers them automatically once installed.
+
+## In a Claude session
+
+`/` lists what Claude Code itself would list in the folder where the session works, under the same names. Owlroom reads it again each time you start to type a command, so a skill you just added is there.
+
+Besides the folders above, that means:
+
+- `.claude/skills` and `.claude/commands` in the folders above it, up to the top of the repository. A git worktree without these folders uses those of the main checkout.
+- The same two folders in each extra directory that the session was started with.
+- Skills and plugins that Claude Code synced from claude.ai, for the account that is signed in. Such a skill is listed as `/anthropic-skills:<name>`.
+- The skills that a plugin's marketplace adds to it.
+
+A skill is listed by the `name` in its `SKILL.md` when that name has no spaces and nothing else uses it, otherwise by its directory name. Claude Code does not read `.agents/skills`, and it refuses skills that are `"off"` under `skillOverrides` in its settings, so neither is listed.
+
+If the list misses something, you can still type its name and send it. For a session on another machine only Claude Code's own commands are listed, because your skills are not on that machine.
+
+## In a Codex session
+
+When [Codex holds the session](/owlroom/features/switch-agents/), `$` or `/` lists the skills that Codex has switched on. Pick one and Owlroom writes it as `$name`, which is how Codex runs a skill. Add what it should do, then press **Enter**. Codex's own commands are not in this list, and neither is anything for a session on another machine.
 
 ## Resolution order
 

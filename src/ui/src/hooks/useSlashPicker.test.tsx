@@ -19,6 +19,7 @@ interface HarnessProps {
   onSelectCommand: (cmd: SlashCommand, send: string) => void;
   onAutocomplete: (replacement: string) => void;
   onReady: (api: Api) => void;
+  onOpen?: () => void;
 }
 
 function Harness({
@@ -28,6 +29,7 @@ function Harness({
   onSelectCommand,
   onAutocomplete,
   onReady,
+  onOpen,
 }: HarnessProps) {
   const api = useSlashPicker({
     chatInput,
@@ -35,6 +37,7 @@ function Harness({
     slashCommands,
     onSelectCommand,
     onAutocomplete,
+    onOpen,
   });
   useEffect(() => {
     onReady(api);
@@ -332,5 +335,26 @@ describe("useSlashPicker", () => {
     );
     expect(api!.showSlashPicker).toBe(true);
     expect(api!.selectedIndex).toBe(0);
+  });
+
+  it("says when somebody starts to type a command, and not for each letter", async () => {
+    const onOpen = vi.fn();
+    const typed = (chatInput: string) => (
+      <Harness
+        chatInput={chatInput}
+        composerMode="prompt"
+        slashCommands={COMMANDS}
+        onSelectCommand={() => undefined}
+        onAutocomplete={() => undefined}
+        onReady={() => undefined}
+        onOpen={() => onOpen()}
+      />
+    );
+    await render(typed(""));
+    expect(onOpen).not.toHaveBeenCalled();
+    for (const text of ["/", "/p", "/pl", "/plan", "/plan it"]) await rerender(typed(text));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    for (const text of ["", "a", "/"]) await rerender(typed(text));
+    expect(onOpen).toHaveBeenCalledTimes(2);
   });
 });

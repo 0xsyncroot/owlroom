@@ -2,14 +2,14 @@
 //! typed into its terminal, so this list only helps to find them. One that is
 //! missing here is still sent.
 
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use super::{
-    PROJECT_SKILL_DIRS, SlashCommand, collect_commands_from_dir, collect_plugin_prompts,
-    collect_plugin_skills, collect_skills_from_dir,
-};
+use super::files::{self, Found};
+use super::{SlashCommand, plugin_files, synced};
+use crate::plugin::{ClaudeSettings, EnabledPlugin};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -120,66 +120,211 @@ const OWN: &[(&str, bool, &str)] = &[
     ("workflows", PANEL, "Browse running and completed workflows"),
 ];
 
+/// Those of [`OWN`] that are skills, so that the settings can switch them off.
+const OWN_SKILLS: &[&str] = &[
+    "auto-mode-setup",
+    "batch",
+    "claude-api",
+    "code-review",
+    "dataviz",
+    "debug",
+    "deep-research",
+    "doctor",
+    "fewer-permission-prompts",
+    "init",
+    "insights",
+    "loop",
+    "plugin-authoring",
+    "run",
+    "run-skill-generator",
+    "security-review",
+    "simplify",
+    "team-onboarding",
+    "update-config",
+    "verify",
+    "workflow-authoring",
+];
+
+/// Where a session works, and what else its Claude Code reads.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Place<'a> {
+    pub folder: Option<&'a Path>,
+    /// The folders that it got with `--add-dir`.
+    pub more: &'a [PathBuf],
+    /// The config folder of the account it runs with, if somebody chose one.
+    pub account_dir: Option<&'a Path>,
+}
+
+/// Only what every Claude Code has.
+pub fn own_commands() -> Vec<ListedCommand> {
+    let one = |(name, terminal, description): &(&str, bool, &str)| ListedCommand {
+        command: SlashCommand::file_based(name.to_string(), description.to_string(), "builtin"),
+        group: Some(Group::Command),
+        terminal: *terminal,
+    };
+    OWN.iter().map(one).collect()
+}
+
 /// Claude Code's own, then those of the project, the user and the plugins.
-pub fn claude_commands(project: Option<&Path>) -> Vec<ListedCommand> {
-    let plugins = crate::plugin::enabled_plugin_install_paths(project);
-    claude_commands_in(&crate::plugin::claude_config_dir(), &plugins, project)
+pub fn claude_commands(place: Place) -> Vec<ListedCommand> {
+    let config_dir = crate::plugin::claude_config_dir();
+    let settings = ClaudeSettings::read(place.folder);
+    let mut plugins = crate::plugin::enabled_plugins(place.folder, &settings);
+    let account = synced::state_file(place.account_dir);
+    let account = account.and_then(|state| synced::folder_of(&state));
+    let mut synced_skills = Vec::new();
+    if let Some(account) = account {
+        synced_skills = synced::skills(&config_dir, &account);
+        plugins.extend(synced::plugins(&config_dir, &account, &settings));
+    }
+    let sources = Sources {
+        config_dir: &config_dir,
+        home: dirs::home_dir(),
+        folder: place.folder,
+        more: place.more,
+        settings,
+        plugins,
+        synced_skills,
+    };
+    sources.list()
 }
 
-fn claude_commands_in(
-    config_dir: &Path,
-    plugins: &[std::path::PathBuf],
-    project: Option<&Path>,
-) -> Vec<ListedCommand> {
-    let own = OWN
-        .iter()
-        .map(|(name, terminal, description)| ListedCommand {
-            command: SlashCommand::file_based(name.to_string(), description.to_string(), "builtin"),
-            group: Some(Group::Command),
-            terminal: *terminal,
+/// Files with commands or skills.
+struct Part {
+    group: Group,
+    source: &'static str,
+    /// Its place in the list. The order of the parts is another: from two with
+    /// the same name Claude Code takes the one of the first.
+    row: usize,
+    found: Vec<Found>,
+}
+
+struct Sources<'a> {
+    config_dir: &'a Path,
+    home: Option<PathBuf>,
+    folder: Option<&'a Path>,
+    more: &'a [PathBuf],
+    settings: ClaudeSettings,
+    plugins: Vec<EnabledPlugin>,
+    synced_skills: Vec<Found>,
+}
+
+impl Sources<'_> {
+    fn list(self) -> Vec<ListedCommand> {
+        let is_off = |id: &str| self.settings.is_skill_off(id);
+        let mut all = own_commands();
+        all.retain(|ListedCommand { command, .. }| {
+            !(OWN_SKILLS.contains(&command.name.as_str()) && is_off(&command.name))
         });
-    let mut all: Vec<ListedCommand> = own.collect();
-    if let Some(project) = project {
-        add(&mut all, Group::Command, |found| {
-            collect_commands_from_dir(&project.join(".claude/commands"), "project", found);
-        });
-        add(&mut all, Group::Skill, |found| {
-            for dir in PROJECT_SKILL_DIRS {
-                collect_skills_from_dir(&project.join(dir), "project", found);
+
+        let mut parts = self.parts();
+        let mut ids: HashSet<String> = OWN.iter().map(|(name, ..)| name.to_string()).collect();
+        for part in &mut parts {
+            part.found.retain(|one| ids.insert(one.id.clone()));
+        }
+        // What a skill calls itself is free unless it starts another one.
+        let mut names = ids;
+        let mut more = Vec::new();
+        for part in parts {
+            for one in part.found {
+                if one.hidden || (part.source != "plugin" && is_off(&one.id)) {
+                    continue;
+                }
+                let called = one.called.filter(|name| names.insert(name.clone()));
+                let name = called.unwrap_or(one.id);
+                let command = SlashCommand::file_based(name, one.description, part.source);
+                let listed = ListedCommand {
+                    command,
+                    group: Some(part.group),
+                    terminal: false,
+                };
+                more.push((part.row, listed));
             }
+        }
+        more.sort_by(|(row, a), (other, b)| {
+            row.cmp(other)
+                .then_with(|| a.command.name.cmp(&b.command.name))
         });
+        all.extend(more.into_iter().map(|(_, one)| one));
+        all
     }
-    add(&mut all, Group::Command, |found| {
-        collect_commands_from_dir(&config_dir.join("commands"), "user", found);
-    });
-    add(&mut all, Group::Skill, |found| {
-        collect_skills_from_dir(&config_dir.join("skills"), "user", found);
-    });
-    for path in plugins {
-        add(&mut all, Group::Command, |found| {
-            collect_plugin_prompts(path, found);
-        });
-        add(&mut all, Group::Skill, |found| {
-            collect_plugin_skills(path, found);
-        });
-    }
-    all
-}
 
-/// By name, and without those that are there already.
-fn add(all: &mut Vec<ListedCommand>, group: Group, collect: impl FnOnce(&mut Vec<SlashCommand>)) {
-    let mut found = Vec::new();
-    collect(&mut found);
-    found.retain(|new| {
-        let is_same = |old: &ListedCommand| old.command.name.eq_ignore_ascii_case(&new.name);
-        !all.iter().any(is_same)
-    });
-    found.sort_by(|a, b| a.name.cmp(&b.name));
-    all.extend(found.into_iter().map(|command| ListedCommand {
-        command,
-        group: Some(group),
-        terminal: false,
-    }));
+    fn parts(&self) -> Vec<Part> {
+        let user_skills = self.config_dir.join("skills");
+        let skill_dirs = self.project_dirs("skills");
+        let skills = skill_dirs.iter().flat_map(|dir| files::skills_in(dir));
+        let command_dirs = self.project_dirs("commands");
+        let commands = command_dirs.iter().flat_map(|dir| files::commands_in(dir));
+        let user_commands = files::commands_in(&self.config_dir.join("commands"));
+        // Only skills and the commands of plugins can call themselves something.
+        let by_file = |found: Vec<Found>| {
+            let one = |one| Found {
+                called: None,
+                ..one
+            };
+            found.into_iter().map(one).collect()
+        };
+        let part = |group, source, row, found| Part {
+            group,
+            source,
+            row,
+            found,
+        };
+        let mut parts = vec![
+            part(Group::Skill, "user", 3, files::skills_in(&user_skills)),
+            part(Group::Skill, "project", 1, skills.collect()),
+            part(Group::Command, "project", 0, by_file(commands.collect())),
+            part(Group::Command, "user", 2, by_file(user_commands)),
+            part(Group::Skill, "plugin", 4, self.synced_skills.clone()),
+        ];
+        let own_dir = self.folder.map(|folder| folder.join(".claude/skills"));
+        let as_plugins = [Some(user_skills), own_dir].into_iter().flatten();
+        let as_plugins = as_plugins.flat_map(|dir| plugin_files::among_skills(&dir));
+        let as_plugins: Vec<_> = as_plugins.collect();
+        for plugin in as_plugins.iter().chain(&self.plugins) {
+            let row = parts.len();
+            parts.push(part(
+                Group::Command,
+                "plugin",
+                row,
+                plugin_files::commands(plugin),
+            ));
+            parts.push(part(
+                Group::Skill,
+                "plugin",
+                row + 1,
+                plugin_files::skills(plugin),
+            ));
+        }
+        parts
+    }
+
+    /// The folders with the project's `kind`, `skills` or `commands`: from
+    /// where the session works up to the top of the repository, the nearest
+    /// first, and those of the folders that it got besides.
+    fn project_dirs(&self, kind: &str) -> Vec<PathBuf> {
+        let in_claude = |folder: &Path| folder.join(".claude").join(kind);
+        let mut dirs = Vec::new();
+        for up in self.folder.into_iter().flat_map(Path::ancestors) {
+            if self.home.as_deref() == Some(up) {
+                break;
+            }
+            let dir = in_claude(up);
+            let is_top = up.join(".git").exists();
+            // They are often not in git. A worktree without them has those of
+            // the main checkout.
+            let main = (is_top && !dir.is_dir()).then(|| crate::git::main_checkout(up));
+            dirs.push(match main.flatten() {
+                Some(main) => in_claude(Path::new(&crate::path::plain(&main))),
+                None => dir,
+            });
+            if is_top {
+                break;
+            }
+        }
+        dirs.extend(self.more.iter().map(|folder| in_claude(folder)));
+        dirs
+    }
 }
 
 /// The most used first, the others as they were.
@@ -192,6 +337,10 @@ pub fn most_used_first(
 }
 
 #[cfg(test)]
+#[path = "claude_tests.rs"]
+mod whole_home_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -200,6 +349,24 @@ mod tests {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let text = format!("---\ndescription: {description}\n---\nDo it");
         std::fs::write(path, text).unwrap();
+    }
+
+    fn claude_commands_in(
+        config_dir: &Path,
+        plugins: &[PathBuf],
+        project: Option<&Path>,
+    ) -> Vec<ListedCommand> {
+        let plugins = plugins.iter().cloned().map(EnabledPlugin::in_folder);
+        let sources = Sources {
+            config_dir,
+            home: None,
+            folder: project,
+            more: &[],
+            settings: ClaudeSettings::default(),
+            plugins: plugins.collect(),
+            synced_skills: Vec::new(),
+        };
+        sources.list()
     }
 
     #[test]

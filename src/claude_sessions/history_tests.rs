@@ -265,6 +265,8 @@ async fn a_name_at_the_end_does_not_swallow_enter() {
         ("@Hieu", " "),
         ("see (@src/a.ts", " "),
         ("see @\"my notes/a", " "),
+        ("$draw", " "),
+        ("$draw a cat", ""),
         ("ask @Hieu now", ""),
         ("ask @Hieu ", ""),
         ("ask\n@Hieu\n", ""),
@@ -279,7 +281,7 @@ async fn a_name_at_the_end_does_not_swallow_enter() {
     until("all prompts", || read(&input).len() >= typed.len()).await;
     let shown = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
     assert_eq!(shown(&read(&input)), shown(&typed));
-    let prompts = stored(&rig, &id, 8).await;
+    let prompts = stored(&rig, &id, 10).await;
     assert!(prompts.iter().all(|p| p.name == "Lan"));
     assert_eq!(prompts[0].text, "ask @Hieu");
     rig.sessions.stop_all().await;

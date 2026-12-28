@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SlashCommand } from "../services/tauri";
 import { describeSlashQuery } from "../components/chat/nativeSlashCommands";
 import { filterSlashCommands } from "../components/chat/SlashCommandPicker";
@@ -23,6 +23,14 @@ interface UseSlashPickerOptions {
    * the input. The hook dismisses itself afterwards.
    */
   onAutocomplete: (replacement: string) => void;
+  /**
+   * What the agent wants before a name. Codex only runs `$name`: for it the
+   * list opens with "$" as well as "/". Enter then puts the name into the
+   * input, since most of its skills need to be told what to do.
+   */
+  sign?: "/" | "$";
+  /** Called each time that somebody starts to type a command. */
+  onOpen?: () => void;
 }
 
 interface UseSlashPickerResult {
@@ -61,18 +69,32 @@ export function useSlashPicker({
   slashCommands,
   onSelectCommand,
   onAutocomplete,
+  sign = "/",
+  onOpen,
 }: UseSlashPickerOptions): UseSlashPickerResult {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
 
-  const slashQuery = composerMode === "prompt" ? describeSlashQuery(chatInput) : null;
+  const asCommand = chatInput.startsWith(sign) ? "/" + chatInput.slice(1) : chatInput;
+  const slashQuery = composerMode === "prompt" ? describeSlashQuery(asCommand) : null;
   const slashQueryToken = slashQuery?.token ?? null;
   const slashHasArgs = slashQuery?.hasArgs ?? false;
 
-  const slashResults = useMemo(
-    () => (slashQueryToken === null ? [] : filterSlashCommands(slashCommands, slashQueryToken)),
-    [slashCommands, slashQueryToken],
-  );
+  const slashResults = useMemo(() => {
+    if (slashQueryToken === null) return [];
+    // "$ 5 more" is no skill. Enter has to send it.
+    if (sign === "$" && slashHasArgs) return slashCommands.filter((c) => c.name === slashQueryToken);
+    return filterSlashCommands(slashCommands, slashQueryToken);
+  }, [slashCommands, slashQueryToken, slashHasArgs, sign]);
+
+  const isAsking = slashQueryToken !== null;
+  const latestOnOpen = useRef(onOpen);
+  useEffect(() => {
+    latestOnOpen.current = onOpen;
+  });
+  useEffect(() => {
+    if (isAsking) latestOnOpen.current?.();
+  }, [isAsking, sign]);
 
   const showSlashPicker =
     slashQueryToken !== null && slashResults.length > 0 && !dismissed;
@@ -87,12 +109,16 @@ export function useSlashPicker({
 
   const selectCommand = useCallback(
     (cmd: SlashCommand) => {
+      if (sign === "$" && !slashHasArgs) {
+        onAutocomplete(`$${cmd.name} `);
+        return;
+      }
       // If the user has already typed arguments after the command name,
       // keep what they typed; otherwise substitute the canonical name.
-      const send = slashHasArgs ? chatInput : "/" + cmd.name;
+      const send = slashHasArgs ? sign + chatInput.slice(1) : "/" + cmd.name;
       onSelectCommand(cmd, send);
     },
-    [chatInput, slashHasArgs, onSelectCommand],
+    [chatInput, slashHasArgs, onSelectCommand, onAutocomplete, sign],
   );
 
   const handleKeyDown = useCallback(
@@ -115,7 +141,7 @@ export function useSlashPicker({
       if (e.key === "Tab" && !e.shiftKey) {
         const cmd = slashResults[selectedIndex];
         if (cmd) {
-          onAutocomplete("/" + cmd.name + " ");
+          onAutocomplete(sign + cmd.name + " ");
           setDismissed(true);
         }
         return true;
@@ -126,7 +152,7 @@ export function useSlashPicker({
       }
       return false;
     },
-    [showSlashPicker, slashResults, selectedIndex, selectCommand, onAutocomplete],
+    [showSlashPicker, slashResults, selectedIndex, selectCommand, onAutocomplete, sign],
   );
 
   return {

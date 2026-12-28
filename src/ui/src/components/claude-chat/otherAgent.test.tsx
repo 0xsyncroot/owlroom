@@ -30,6 +30,7 @@ const talk: ClaudeChatEntry[] = [
   prompt("p2", "Then remove the other"),
   text("a2", "Done."),
 ];
+const onSend = vi.fn(async () => {});
 const box = () => document.querySelector<HTMLTextAreaElement>("[data-chat-input]")!;
 const rows = () =>
   [...document.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent ?? "");
@@ -50,7 +51,7 @@ async function show(agent: SessionAgent, entries = talk) {
       ready
       working={false}
       onReload={() => {}}
-      onSend={async () => {}}
+      onSend={onSend}
       onSendFailed={() => {}}
       onStop={() => {}}
       onOpenTerminal={() => {}}
@@ -77,6 +78,7 @@ const type = (value: string) =>
   });
 
 beforeEach(() => {
+  onSend.mockClear();
   host.invoke.mockReset().mockImplementation(async (command) =>
     command === "get_session_agents"
       ? null
@@ -111,7 +113,7 @@ describe("while another agent holds the session", () => {
     expect(rows()).toEqual(["Add files or photosCtrl+U"]);
   });
 
-  it("offers no list of commands", async () => {
+  it("offers none of Claude Code's commands", async () => {
     await show("codex");
     await type("/");
     expect(document.querySelector('[role="listbox"]')).toBeNull();
@@ -119,6 +121,72 @@ describe("while another agent holds the session", () => {
     await show("claude");
     await type("/");
     expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+  });
+
+  describe("the skills of Codex", () => {
+    const skill = (name: string) => ({
+      name,
+      description: `About ${name}`,
+      source: "codex",
+      group: "skill",
+    });
+    const asked = () =>
+      host.invoke.mock.calls.filter(([command]) => command === "list_slash_commands").length;
+    const offered = () =>
+      [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+    const press = (key: string) =>
+      act(async () => {
+        box().dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+        );
+      });
+
+    beforeEach(() => {
+      host.invoke.mockImplementation(async (command) =>
+        command === "get_session_agents"
+          ? null
+          : command === "list_slash_commands"
+            ? [skill("draw"), skill("review-api")]
+            : [],
+      );
+    });
+
+    it.each(["$", "/"])("are listed after %s", async (sign) => {
+      await show("codex");
+      // Codex has to be started for them.
+      expect(asked()).toBe(0);
+      await type(sign);
+      expect(offered()).toEqual(["draw", "review-api"]);
+      await type(`${sign}dr`);
+      expect(offered()).toEqual(["draw"]);
+      expect(asked()).toBe(1);
+    });
+
+    it("go into the message the way Codex runs them", async () => {
+      await show("codex");
+      await type("/dr");
+      await press("Enter");
+      expect(box().value).toBe("$draw ");
+      expect(onSend).not.toHaveBeenCalled();
+      await type("$draw a cat");
+      await press("Enter");
+      expect(onSend).toHaveBeenCalledWith("$draw a cat", expect.anything());
+    });
+
+    it("don't get in the way of a price", async () => {
+      await show("codex");
+      await type("$ 5 is too much");
+      expect(offered()).toEqual([]);
+      await press("Enter");
+      expect(onSend).toHaveBeenCalledWith("$ 5 is too much", expect.anything());
+    });
+
+    it("stay out of a session of Antigravity", async () => {
+      await show("antigravity");
+      await type("/");
+      expect(offered()).toEqual([]);
+      expect(asked()).toBe(0);
+    });
   });
 
   it("can't go back to an earlier message", async () => {

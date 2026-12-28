@@ -4,7 +4,15 @@ use std::path::Path;
 use serde::Deserialize;
 use serde::Serialize;
 
+use crate::plugin::EnabledPlugin;
+
 pub mod claude;
+mod files;
+mod plugin_files;
+pub mod session;
+mod synced;
+
+use files::{Found, commands_in, skills_in};
 
 /// Kind of native slash command. Only set for entries produced by the native
 /// registry; file-based commands (user/project/plugin) leave this as `None`.
@@ -44,7 +52,7 @@ pub struct SlashCommand {
 }
 
 impl SlashCommand {
-    fn file_based(name: String, description: String, source: &str) -> Self {
+    pub(crate) fn file_based(name: String, description: String, source: &str) -> Self {
         SlashCommand {
             name,
             description,
@@ -356,23 +364,23 @@ pub fn discover_slash_commands(project_path: Option<&Path>) -> Vec<SlashCommand>
         Some(h) => h,
         None => return Vec::new(),
     };
-    let plugin_paths = crate::plugin::enabled_plugin_install_paths(project_path);
-    discover_slash_commands_in(&home.join(".claude"), &plugin_paths, project_path)
+    let settings = crate::plugin::ClaudeSettings::read(project_path);
+    let plugins = crate::plugin::enabled_plugins(project_path, &settings);
+    discover_with(&home.join(".claude"), &plugins, project_path)
 }
 
 /// [`discover_slash_commands`] with the user's `~/.claude` directory and the
-/// enabled plugins' install paths supplied, so tests need not touch the real
-/// home directory.
-fn discover_slash_commands_in(
+/// enabled plugins supplied, so tests need not touch the real home directory.
+fn discover_with(
     claude_dir: &Path,
-    plugin_paths: &[std::path::PathBuf],
+    plugins: &[EnabledPlugin],
     project_path: Option<&Path>,
 ) -> Vec<SlashCommand> {
     let mut commands: Vec<SlashCommand> = Vec::new();
 
     // Plugin commands and skills (lowest priority — collected first, deduped later).
-    for install_path in plugin_paths {
-        collect_plugin_commands(install_path, &mut commands);
+    for plugin in plugins {
+        collect_from_plugin(plugin, &mut commands);
     }
 
     // User-level commands and skills (medium priority).
@@ -402,25 +410,6 @@ fn discover_slash_commands_in(
     // Sort by name for consistent ordering.
     commands.sort_by(|a, b| a.name.cmp(&b.name));
     commands
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PluginManifestFile {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    commands: Option<serde_json::Value>,
-    #[serde(default)]
-    skills: Option<serde_json::Value>,
-}
-
-#[derive(Debug)]
-struct PluginCommandSpec {
-    base_dir: std::path::PathBuf,
-    path: std::path::PathBuf,
-    explicit_name: Option<String>,
-    explicit_description: Option<String>,
 }
 
 /// Native command names that always win against file-based commands.
@@ -463,348 +452,32 @@ fn collect_native_commands(commands: &mut Vec<SlashCommand>) {
     }
 }
 
-/// Scan a directory of `*.md` command files.
+/// Scan a directory of `*.md` command files, and the folders in it.
 fn collect_commands_from_dir(dir: &Path, source: &str, commands: &mut Vec<SlashCommand>) {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(e) => e,
-        Err(_) => return,
-    };
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().is_some_and(|e| e == "md")
-            && let Some(cmd) = parse_command_file(&path, source)
-        {
-            upsert_command(commands, cmd);
-        }
-    }
+    collect(commands_in(dir), source, commands);
 }
 
 /// Scan a directory of skill subdirectories, each containing `SKILL.md`.
 fn collect_skills_from_dir(dir: &Path, source: &str, commands: &mut Vec<SlashCommand>) {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(e) => e,
-        Err(_) => return,
-    };
-
-    for entry in entries.flatten() {
-        let skill_file = entry.path().join("SKILL.md");
-        if skill_file.is_file() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if let Ok(contents) = std::fs::read_to_string(&skill_file) {
-                let description = parse_description(&contents);
-                upsert_command(
-                    commands,
-                    SlashCommand::file_based(name, description, source),
-                );
-            }
-        }
-    }
-}
-
-fn plugin_name_of(manifest: Option<&PluginManifestFile>, install_path: &Path) -> String {
-    manifest
-        .and_then(|manifest| manifest.name.clone())
-        .filter(|name| !name.trim().is_empty())
-        .unwrap_or_else(|| {
-            install_path
-                .file_name()
-                .map(|name| name.to_string_lossy().to_string())
-                .unwrap_or_else(|| "plugin".to_string())
-        })
+    collect(skills_in(dir), source, commands);
 }
 
 /// Commands and skills.
-fn collect_plugin_commands(install_path: &Path, commands: &mut Vec<SlashCommand>) {
-    collect_plugin_prompts(install_path, commands);
-    collect_plugin_skills(install_path, commands);
+fn collect_from_plugin(plugin: &EnabledPlugin, commands: &mut Vec<SlashCommand>) {
+    // Also those that Claude Code itself leaves out: a recipe may name one.
+    collect(plugin_files::usual_commands(plugin), "plugin", commands);
+    collect(plugin_files::commands(plugin), "plugin", commands);
+    collect(plugin_files::skills(plugin), "plugin", commands);
 }
 
-fn collect_plugin_prompts(install_path: &Path, commands: &mut Vec<SlashCommand>) {
-    let manifest = load_plugin_manifest(install_path);
-    let plugin_name = plugin_name_of(manifest.as_ref(), install_path);
-
-    let mut command_specs = Vec::new();
-    let default_commands_dir = install_path.join("commands");
-    if default_commands_dir.exists() {
-        command_specs.push(PluginCommandSpec {
-            base_dir: default_commands_dir.clone(),
-            path: default_commands_dir,
-            explicit_name: None,
-            explicit_description: None,
-        });
-    }
-    if let Some(manifest) = manifest.as_ref() {
-        command_specs.extend(parse_manifest_command_specs(install_path, manifest));
-    }
-    for spec in command_specs {
-        collect_plugin_command_path(
-            &plugin_name,
-            &spec.base_dir,
-            &spec.path,
-            spec.explicit_name.as_deref(),
-            spec.explicit_description.as_deref(),
+/// Under the name of their file or folder, which a saved recipe has as well.
+fn collect(found: Vec<Found>, source: &str, commands: &mut Vec<SlashCommand>) {
+    for one in found.into_iter().filter(|one| !one.hidden) {
+        upsert_command(
             commands,
+            SlashCommand::file_based(one.id, one.description, source),
         );
     }
-}
-
-fn collect_plugin_skills(install_path: &Path, commands: &mut Vec<SlashCommand>) {
-    let manifest = load_plugin_manifest(install_path);
-    let plugin_name = plugin_name_of(manifest.as_ref(), install_path);
-    let mut skill_paths = Vec::new();
-    let default_skills_dir = install_path.join("skills");
-    if default_skills_dir.exists() {
-        skill_paths.push((default_skills_dir.clone(), default_skills_dir));
-    }
-    if let Some(manifest) = manifest.as_ref() {
-        skill_paths.extend(parse_manifest_skill_paths(install_path, manifest));
-    }
-    for (base_dir, path) in skill_paths {
-        collect_plugin_skill_path(&plugin_name, &base_dir, &path, commands);
-    }
-}
-
-fn load_plugin_manifest(install_path: &Path) -> Option<PluginManifestFile> {
-    for path in crate::plugin::plugin_manifest_candidate_paths(install_path) {
-        if let Ok(contents) = std::fs::read_to_string(&path)
-            && let Ok(manifest) = serde_json::from_str::<PluginManifestFile>(&contents)
-        {
-            return Some(manifest);
-        }
-    }
-    None
-}
-
-fn parse_manifest_command_specs(
-    install_path: &Path,
-    manifest: &PluginManifestFile,
-) -> Vec<PluginCommandSpec> {
-    match manifest.commands.as_ref() {
-        Some(serde_json::Value::String(path)) => vec![PluginCommandSpec {
-            base_dir: install_path.to_path_buf(),
-            path: resolve_plugin_relative_path(install_path, path),
-            explicit_name: None,
-            explicit_description: None,
-        }],
-        Some(serde_json::Value::Array(values)) => values
-            .iter()
-            .filter_map(serde_json::Value::as_str)
-            .map(|path| PluginCommandSpec {
-                base_dir: install_path.to_path_buf(),
-                path: resolve_plugin_relative_path(install_path, path),
-                explicit_name: None,
-                explicit_description: None,
-            })
-            .collect(),
-        Some(serde_json::Value::Object(entries)) => entries
-            .iter()
-            .filter_map(|(name, value)| {
-                let value = value.as_object()?;
-                let source = value.get("source")?.as_str()?;
-                let description = value
-                    .get("description")
-                    .and_then(serde_json::Value::as_str)
-                    .map(ToOwned::to_owned);
-                Some(PluginCommandSpec {
-                    base_dir: install_path.to_path_buf(),
-                    path: resolve_plugin_relative_path(install_path, source),
-                    explicit_name: Some(name.clone()),
-                    explicit_description: description,
-                })
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn parse_manifest_skill_paths(
-    install_path: &Path,
-    manifest: &PluginManifestFile,
-) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
-    match manifest.skills.as_ref() {
-        Some(serde_json::Value::String(path)) => vec![(
-            install_path.to_path_buf(),
-            resolve_plugin_relative_path(install_path, path),
-        )],
-        Some(serde_json::Value::Array(values)) => values
-            .iter()
-            .filter_map(serde_json::Value::as_str)
-            .map(|path| {
-                (
-                    install_path.to_path_buf(),
-                    resolve_plugin_relative_path(install_path, path),
-                )
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn resolve_plugin_relative_path(install_path: &Path, raw_path: &str) -> std::path::PathBuf {
-    let trimmed = raw_path.strip_prefix("./").unwrap_or(raw_path);
-    install_path.join(trimmed)
-}
-
-fn collect_plugin_command_path(
-    plugin_name: &str,
-    base_dir: &Path,
-    path: &Path,
-    explicit_name: Option<&str>,
-    explicit_description: Option<&str>,
-    commands: &mut Vec<SlashCommand>,
-) {
-    if path.is_file() {
-        if path.extension().is_some_and(|ext| ext == "md")
-            && let Some(mut command) = parse_command_file(path, "plugin")
-        {
-            command.name = explicit_name
-                .map(|name| format!("{plugin_name}:{name}"))
-                .unwrap_or_else(|| plugin_markdown_name(plugin_name, base_dir, path));
-            if let Some(description) = explicit_description {
-                command.description = description.to_string();
-            }
-            upsert_command(commands, command);
-        }
-        return;
-    }
-
-    if !path.is_dir() {
-        return;
-    }
-
-    let skill_file = path.join("SKILL.md");
-    if skill_file.is_file() {
-        if let Ok(contents) = std::fs::read_to_string(&skill_file) {
-            let description = explicit_description
-                .map(ToOwned::to_owned)
-                .unwrap_or_else(|| parse_description(&contents));
-            let name = explicit_name
-                .map(|name| format!("{plugin_name}:{name}"))
-                .unwrap_or_else(|| plugin_skill_name(plugin_name, base_dir, path));
-            upsert_command(
-                commands,
-                SlashCommand::file_based(name, description, "plugin"),
-            );
-        }
-        return;
-    }
-
-    let entries = match std::fs::read_dir(path) {
-        Ok(entries) => entries,
-        Err(_) => return,
-    };
-
-    for entry in entries.flatten() {
-        collect_plugin_command_path(plugin_name, base_dir, &entry.path(), None, None, commands);
-    }
-}
-
-fn collect_plugin_skill_path(
-    plugin_name: &str,
-    base_dir: &Path,
-    path: &Path,
-    commands: &mut Vec<SlashCommand>,
-) {
-    if !path.exists() {
-        return;
-    }
-    collect_plugin_command_path(plugin_name, base_dir, path, None, None, commands);
-}
-
-fn plugin_markdown_name(plugin_name: &str, base_dir: &Path, file_path: &Path) -> String {
-    let relative = file_path
-        .strip_prefix(base_dir)
-        .unwrap_or(file_path)
-        .to_path_buf();
-    let mut components: Vec<String> = relative
-        .components()
-        .filter_map(|component| match component {
-            std::path::Component::Normal(part) => Some(part.to_string_lossy().to_string()),
-            _ => None,
-        })
-        .collect();
-    let filename = components
-        .pop()
-        .unwrap_or_else(|| "command.md".to_string())
-        .trim_end_matches(".md")
-        .to_string();
-    let mut parts = vec![plugin_name.to_string()];
-    parts.extend(components);
-    parts.push(filename);
-    parts.join(":")
-}
-
-fn plugin_skill_name(plugin_name: &str, base_dir: &Path, skill_dir: &Path) -> String {
-    let relative = skill_dir
-        .strip_prefix(base_dir)
-        .unwrap_or(skill_dir)
-        .to_path_buf();
-    let components: Vec<String> = relative
-        .components()
-        .filter_map(|component| match component {
-            std::path::Component::Normal(part) => Some(part.to_string_lossy().to_string()),
-            _ => None,
-        })
-        .collect();
-    let mut parts = vec![plugin_name.to_string()];
-    parts.extend(components);
-    parts.join(":")
-}
-
-/// Parse a `.md` command file into a `SlashCommand`.
-fn parse_command_file(path: &Path, source: &str) -> Option<SlashCommand> {
-    let name = path.file_stem()?.to_string_lossy().into_owned();
-    let contents = std::fs::read_to_string(path).ok()?;
-    let description = parse_description(&contents);
-    Some(SlashCommand::file_based(name, description, source))
-}
-
-/// Extract a description from file contents.
-///
-/// Checks for YAML frontmatter `description:` field first, then falls back
-/// to the first non-empty line of the body.
-fn parse_description(contents: &str) -> String {
-    if contents.starts_with("---\n") || contents.starts_with("---\r\n") {
-        // Find the closing `---`.
-        if let Some(end) = contents[3..].find("\n---") {
-            let frontmatter = &contents[3..3 + end];
-            for line in frontmatter.lines() {
-                let trimmed = line.trim();
-                if let Some(rest) = trimmed.strip_prefix("description:") {
-                    let desc = rest.trim().trim_matches('"').trim_matches('\'');
-                    if !desc.is_empty() {
-                        return desc.to_string();
-                    }
-                }
-            }
-        }
-    }
-
-    // Fallback: first non-empty line of the file body (skip frontmatter if present).
-    let body = skip_frontmatter(contents);
-    for line in body.lines() {
-        let trimmed = line.trim().trim_start_matches('#').trim();
-        if !trimmed.is_empty() {
-            return trimmed.to_string();
-        }
-    }
-
-    String::new()
-}
-
-/// Skip YAML frontmatter if present, returning the body text.
-fn skip_frontmatter(contents: &str) -> &str {
-    if (contents.starts_with("---\n") || contents.starts_with("---\r\n"))
-        && let Some(end) = contents[3..].find("\n---")
-    {
-        let after = 3 + end + 4; // skip past "\n---"
-        if after < contents.len() {
-            return &contents[after..];
-        }
-        return "";
-    }
-    contents
 }
 
 /// Re-sort commands by usage frequency (descending), with unused commands sorted alphabetically.
@@ -826,9 +499,30 @@ fn upsert_command(commands: &mut Vec<SlashCommand>, cmd: SlashCommand) {
 }
 
 #[cfg(test)]
+#[path = "slash_commands/on_disk_tests.rs"]
+mod on_disk_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
+
+    fn parse_description(text: &str) -> String {
+        files::read(String::new(), text).description
+    }
+
+    fn discover_slash_commands_in(
+        claude_dir: &Path,
+        plugin_paths: &[std::path::PathBuf],
+        project_path: Option<&Path>,
+    ) -> Vec<SlashCommand> {
+        let plugins = plugin_paths.iter().cloned().map(EnabledPlugin::in_folder);
+        discover_with(claude_dir, &plugins.collect::<Vec<_>>(), project_path)
+    }
+
+    fn collect_plugin_commands(install_path: &Path, commands: &mut Vec<SlashCommand>) {
+        collect_from_plugin(&EnabledPlugin::in_folder(install_path.into()), commands);
+    }
 
     #[test]
     fn test_parse_description_with_frontmatter() {
@@ -1364,10 +1058,13 @@ mod tests {
                 .iter()
                 .any(|command| command.name == "demo:nested:run")
         );
+        // This was the other way round. A run of the real `claude` 2.1.354 with
+        // such a plugin showed that it loads no skill from a folder in a folder
+        // of skills: `/demo:group:skill-a` was an unknown command there.
         assert!(
-            commands
+            !commands
                 .iter()
-                .any(|command| command.name == "demo:group:skill-a")
+                .any(|command| command.name.ends_with("skill-a"))
         );
     }
 

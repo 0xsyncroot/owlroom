@@ -3,11 +3,8 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::time::Duration;
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use super::super::hook::{self, HOOK_FLAG};
 use super::super::launch::{NativeClaudeParams, changed_env, mode_for_others};
@@ -26,8 +23,6 @@ pub const UNTRUSTED: &str = "AGENT_NEEDS_TRUSTED_CODE";
 const TOO_LONG: &str = "can't start here: this session's instructions are too long for a Windows command \
      line. Shorten the repository's instructions.";
 
-/// Codex answers within a second, and much later on a busy computer.
-const ANSWER_WAIT: Duration = Duration::from_secs(20);
 const HOOK_TIMEOUT_SECS: u64 = 5;
 
 /// Why another agent than Claude can't run with what the session is allowed to
@@ -47,7 +42,7 @@ pub async fn is_installed(agent: SessionAgent) -> bool {
     }
 }
 
-async fn program(agent: SessionAgent) -> Option<PathBuf> {
+pub(super) async fn program(agent: SessionAgent) -> Option<PathBuf> {
     let found = match agent {
         SessionAgent::Claude => crate::agent::resolve_claude_path().await,
         SessionAgent::Codex => resolve_codex_path().await,
@@ -251,55 +246,19 @@ struct CodexKnows {
 async fn ask_codex(start: &Start<'_>, hook: Option<&[String; 2]>) -> Result<CodexKnows, String> {
     let args = hook.into_iter().flatten().cloned();
     let args: Vec<String> = args.chain(["app-server".into()]).collect();
-    let mut cmd = start.command(&args).await;
-    cmd.stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    let cwd = start.p.working_dir.to_string_lossy().into_owned();
-    let asked = async {
-        let mut input = child.stdin.take()?;
-        let mut output = BufReader::new(child.stdout.take()?).lines();
-        let me =
-            json!({"name": "owlroom", "title": "Owlroom", "version": env!("CARGO_PKG_VERSION")});
-        let hello = json!({"clientInfo": me, "capabilities": {"experimentalApi": true}});
-        let asks = [
-            json!({"id": 1, "method": "initialize", "params": hello}),
-            json!({"method": "initialized"}),
-            json!({"id": 2, "method": "hooks/list", "params": {"cwds": [&cwd]}}),
-            json!({"id": 3, "method": "config/read", "params": {"cwd": &cwd, "includeLayers": false}}),
-        ];
-        let mut knows = CodexKnows::default();
-        let mut open = 0;
-        for ask in &asks {
-            open += usize::from(ask["id"].is_number());
-            input.write_all(format!("{ask}\n").as_bytes()).await.ok()?;
-        }
-        while open > 0 {
-            let line = output.next_line().await.ok()??;
-            let Ok(said) = serde_json::from_str::<Value>(&line) else {
-                continue;
-            };
-            match said["id"].as_u64() {
-                Some(2) => knows.trust = own_hooks(&said["result"]),
-                Some(3) => {
-                    let text = said["result"]["config"]["developer_instructions"].as_str();
-                    let text = text.filter(|text| !text.trim().is_empty());
-                    knows.instructions = text.map(str::to_string);
-                }
-                Some(1) => {}
-                _ => continue,
-            }
-            open -= 1;
-        }
-        Some(knows)
-    };
-    let knows = tokio::time::timeout(ANSWER_WAIT, asked).await;
-    let _ = child.kill().await;
-    knows
-        .map_err(|_| "no answer in time".to_string())?
-        .ok_or_else(|| "it ended".to_string())
+    let cmd = start.command(&args).await;
+    let cwd = start.p.working_dir.to_string_lossy();
+    let asks = [
+        ("hooks/list", json!({"cwds": [&cwd]})),
+        ("config/read", json!({"cwd": &cwd, "includeLayers": false})),
+    ];
+    let [hooks, settings] = super::ask::codex(cmd, asks).await?;
+    let text = settings["config"]["developer_instructions"].as_str();
+    let text = text.filter(|text| !text.trim().is_empty());
+    Ok(CodexKnows {
+        trust: own_hooks(&hooks),
+        instructions: text.map(str::to_string),
+    })
 }
 
 /// Those that came with the flags of this run, and no others.

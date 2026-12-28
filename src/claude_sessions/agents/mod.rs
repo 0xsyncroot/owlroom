@@ -16,10 +16,14 @@
 //! - [`scribe`]: follows the agent that runs, and writes the lines.
 //! - [`handover`]: what an agent is told that takes over.
 //! - [`switch`]: hands a session over.
+//! - [`ask`], [`skills`]: what Codex knows, and what a person can call by
+//!   name in it.
 
 // The hook process needs it, too, and that has no terminal.
 #[cfg_attr(not(feature = "native-pty"), allow(dead_code))]
 pub(super) mod antigravity;
+#[cfg(feature = "native-pty")]
+mod ask;
 #[cfg(feature = "native-pty")]
 mod chain;
 #[cfg(feature = "native-pty")]
@@ -38,6 +42,8 @@ pub(super) mod screen;
 pub(super) mod scribe;
 #[cfg(feature = "native-pty")]
 mod seat;
+#[cfg(feature = "native-pty")]
+pub mod skills;
 #[cfg(feature = "native-pty")]
 pub mod switch;
 #[cfg_attr(not(feature = "native-pty"), allow(dead_code))]

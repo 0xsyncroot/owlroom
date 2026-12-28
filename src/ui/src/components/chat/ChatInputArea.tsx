@@ -422,6 +422,7 @@ export function ChatInputArea({
     slashCommands,
     onSelectCommand: handleSlashSelect,
     onAutocomplete: handleSlashAutocomplete,
+    onOpen: refreshSlashCommands,
   });
 
   // --- File mention picker ---

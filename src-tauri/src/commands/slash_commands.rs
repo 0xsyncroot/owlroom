@@ -2,9 +2,11 @@ use std::path::PathBuf;
 
 use tauri::State;
 
+use owlroom::claude_sessions::agents::skills::codex_skills;
 use owlroom::db::Database;
 use owlroom::slash_commands;
-use owlroom::slash_commands::claude::{ListedCommand, claude_commands, most_used_first};
+use owlroom::slash_commands::claude::ListedCommand;
+use owlroom::slash_commands::session::{claude_commands_of, folder_of_codex};
 
 use crate::state::AppState;
 
@@ -16,15 +18,20 @@ pub async fn list_slash_commands(
     state: State<'_, AppState>,
 ) -> Result<Vec<ListedCommand>, String> {
     let path = project_path.map(PathBuf::from);
+    let codex = match &session_id {
+        Some(id) => {
+            let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
+            folder_of_codex(&db, workspace_id.as_deref(), id)?
+        }
+        None => None,
+    };
+    if let Some(folder) = codex {
+        return codex_skills(&folder).await;
+    }
     if let Some(id) = &session_id {
         let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
         if !super::agent_backends::session_runs_other_harness(&db, id) {
-            let mut commands = claude_commands(path.as_deref());
-            if let Some(id) = &workspace_id {
-                let usage = db.get_slash_command_usage(id).map_err(|e| e.to_string())?;
-                most_used_first(&mut commands, &usage);
-            }
-            return Ok(commands);
+            return claude_commands_of(&db, workspace_id.as_deref(), id, path.as_deref());
         }
     }
     let mut commands = slash_commands::discover_slash_commands(path.as_deref());

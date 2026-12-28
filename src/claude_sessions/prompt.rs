@@ -99,16 +99,16 @@ pub(super) fn shown_text(hub: &Hub, id: &str, bytes: usize) -> Option<String> {
     Some(dense_text(&screen))
 }
 
-/// Whether Claude shows its suggestions for the last word, a file or another
-/// session. Enter picks one then instead of sending. Claude takes the space
-/// that closes them off the prompt again.
+/// Whether the agent shows its suggestions for the last word: a file or another
+/// session, and in Codex a skill, as `$name`. Enter goes to them then and
+/// sends nothing. Both take the space that closes them off the prompt again.
 pub(super) fn ends_with_a_name(text: &str) -> bool {
     let line = text.rsplit('\n').next().unwrap_or_default();
     let word = line.rsplit(char::is_whitespace).next().unwrap_or_default();
     let quoted = line.rsplit_once("@\"").map(|(_, name)| name);
     // At or before the closing quote.
     let in_quotes = |name: &str| name.find('"').is_none_or(|end| end + 1 == name.len());
-    word.contains('@') || quoted.is_some_and(in_quotes)
+    word.contains(['@', '$']) || quoted.is_some_and(in_quotes)
 }
 
 /// Claude's menus mark the current choice like `❯ 1. Yes`.

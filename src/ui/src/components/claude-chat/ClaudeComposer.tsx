@@ -17,13 +17,7 @@ import { useTranslation } from "react-i18next";
 import { isMacHotkeyPlatform } from "../../hotkeys/platform";
 import { agentName, useSessionAgent } from "../claude-session/sessionAgent";
 import { useSlashPicker } from "../../hooks/useSlashPicker";
-import {
-  listSlashCommands,
-  listFileNames,
-  recordSlashCommandUsage,
-  type FileEntry,
-  type SlashCommand,
-} from "../../services/tauri";
+import { listFileNames, type FileEntry, type SlashCommand } from "../../services/tauri";
 import { useAppStore } from "../../stores/useAppStore";
 import type { TeamMember } from "../../types/claudeTeam";
 import { renderComposerHighlightContent } from "../chat/composer/ComposerHighlightOverlay";
@@ -48,6 +42,7 @@ import { opensPanel } from "./sessionView";
 import { forPeople } from "./teamTags";
 import { holdHeightWhileReplacing, revealCaret, showFullLines } from "./caret";
 import { useFreshGuard } from "./useFreshGuard";
+import { useSlashCommands } from "./useSlashCommands";
 import type { SendToClaude } from "./useClaudeSending";
 import styles from "./ClaudeComposer.module.css";
 
@@ -94,8 +89,6 @@ interface ClaudeComposerProps {
   ref?: Ref<ClaudeComposerHandle>;
 }
 
-/** Commands of this app that Claude itself doesn't have. */
-const APP_ONLY = new Set(["factory"]);
 /** The text field with one line, a little more. */
 const ONE_ROW_PX = 30;
 /** `--line` in the style sheet. */
@@ -211,7 +204,9 @@ export function ClaudeComposer({
     t,
   });
 
-  const commands = useSlashCommands(workspaceId, sessionId, projectPath);
+  const holder = useSessionAgent(sessionId);
+  const agent = agentName(holder);
+  const commands = useSlashCommands(workspaceId, sessionId, projectPath, holder);
   const docRefs = useComposerDocRefs(sessionId, { text, mode: "prompt", commands: commands.list });
   // An answer is words only. Files stay for the next message.
   const hasContent =
@@ -295,9 +290,6 @@ export function ClaudeComposer({
     }
   };
 
-  const holder = useSessionAgent(sessionId);
-  const agent = agentName(holder);
-
   // Text other parts of the app put into the message box.
   const prefill = useAppStore((s) => s.chatInputPrefill);
   const { restore } = docRefs;
@@ -313,7 +305,9 @@ export function ClaudeComposer({
   const slash = useSlashPicker({
     chatInput: text,
     composerMode: "prompt",
-    slashCommands: purpose.kind === "message" && holder === "claude" ? commands.list : NO_COMMANDS,
+    slashCommands: purpose.kind === "message" ? commands.list : NO_COMMANDS,
+    sign: holder === "codex" ? "$" : "/",
+    onOpen: purpose.kind === "message" ? commands.reload : undefined,
     onSelectCommand: (command, line) => {
       pasted.clear();
       if (!ready) {
@@ -462,7 +456,9 @@ export function ClaudeComposer({
           id={slashId}
           commands={slash.slashResults}
           query={slash.slashToken}
-          opensTerminal={(command) => command.terminal ?? opensPanel(`/${command.name}`)}
+          opensTerminal={(command) =>
+            holder === "claude" && (command.terminal ?? opensPanel(`/${command.name}`))
+          }
           selectedIndex={slash.selectedIndex}
           onSelect={slash.selectCommand}
           onHover={slash.setSelectedIndex}
@@ -559,37 +555,6 @@ export function ClaudeComposer({
       {textMenu.menu}
     </div>
   );
-}
-
-function useSlashCommands(workspaceId: string, sessionId: string, projectPath: string | undefined) {
-  const [all, setAll] = useState<SlashCommand[]>([]);
-  const refreshToken = useAppStore((s) => s.pluginRefreshToken);
-  const load = useCallback(
-    () =>
-      listSlashCommands(projectPath, workspaceId, sessionId).catch((error) => {
-        console.error("Failed to load slash commands:", error);
-        return null;
-      }),
-    [projectPath, workspaceId, sessionId],
-  );
-  useEffect(() => {
-    let cancelled = false;
-    void load().then((found) => {
-      if (found && !cancelled) setAll(found);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [load, refreshToken]);
-  const list = useMemo(() => all.filter((c) => !APP_ONLY.has(c.name)), [all]);
-  return {
-    list,
-    used: ({ name }: SlashCommand) =>
-      void recordSlashCommandUsage(workspaceId, name)
-        .then(load)
-        .then((found) => found && setAll(found))
-        .catch((error) => console.error("Failed to record slash command usage:", error)),
-  };
 }
 
 interface MentionsOptions {

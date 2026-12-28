@@ -4,6 +4,9 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod enabled;
+pub use enabled::{ClaudeSettings, EnabledPlugin, enabled_plugins};
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 pub enum PluginScope {
@@ -246,6 +249,10 @@ struct MarketplaceManifestPluginEntry {
     homepage: Option<String>,
     #[serde(default)]
     source: Option<Value>,
+    #[serde(default)]
+    commands: Option<Value>,
+    #[serde(default)]
+    skills: Option<Value>,
 }
 
 #[derive(Debug, Clone)]
@@ -602,25 +609,6 @@ pub fn cleanup_plugin_configuration_if_not_installed(plugin_id: &str) -> Result<
     write_secure_storage_object(&secure_storage)?;
 
     Ok(())
-}
-
-pub fn enabled_plugin_install_paths(project_path: Option<&Path>) -> Vec<PathBuf> {
-    let installed = load_installed_plugins_file();
-    let docs = load_settings_docs(project_path);
-    let mut roots = Vec::new();
-
-    for (plugin_id, installs) in installed.plugins {
-        if !effective_plugin_enabled(&docs, &plugin_id) {
-            continue;
-        }
-        if let Some(install) = select_installation(&installs, project_path) {
-            roots.push(PathBuf::from(&install.install_path));
-        }
-    }
-
-    roots.sort();
-    roots.dedup();
-    roots
 }
 
 fn enrich_installed_plugin(
@@ -1252,7 +1240,8 @@ fn ensure_object<'a>(map: &'a mut Map<String, Value>, key: &str) -> &'a mut Map<
 
 fn read_json_object(path: &Path) -> Result<Value, String> {
     match std::fs::read_to_string(path) {
-        Ok(contents) => serde_json::from_str::<Value>(&contents)
+        // Editors on Windows may put a mark first. Claude Code reads past it.
+        Ok(contents) => serde_json::from_str::<Value>(contents.trim_start_matches('\u{feff}'))
             .map_err(|e| format!("Failed to parse {}: {e}", path.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Value::Object(Map::new())),
         Err(e) => Err(format!("Failed to read {}: {e}", path.display())),
@@ -1421,13 +1410,6 @@ fn load_settings_docs(repo_path: Option<&Path>) -> SettingsDocs {
         project,
         local,
     }
-}
-
-fn effective_plugin_enabled(docs: &SettingsDocs, plugin_id: &str) -> bool {
-    plugin_enabled_at(&docs.local, plugin_id)
-        .or_else(|| plugin_enabled_at(&docs.project, plugin_id))
-        .or_else(|| plugin_enabled_at(&docs.user, plugin_id))
-        .unwrap_or(false)
 }
 
 fn plugin_enabled_at(doc: &Value, plugin_id: &str) -> Option<bool> {
@@ -1661,15 +1643,15 @@ mod tests {
 
     /// Serialize the few tests that override Claude-specific env vars so they
     /// never leak into one another.
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    pub(super) static ENV_LOCK: Mutex<()> = Mutex::new(());
 
-    struct ClaudeEnvGuard {
+    pub(super) struct ClaudeEnvGuard {
         claude_config_dir: Option<OsString>,
         credentials_file: Option<OsString>,
     }
 
     impl ClaudeEnvGuard {
-        fn override_with(
+        pub(super) fn override_with(
             claude_config_dir: Option<&Path>,
             credentials_file: Option<&Path>,
         ) -> Self {
@@ -1716,7 +1698,8 @@ mod tests {
             }),
         };
 
-        assert!(!effective_plugin_enabled(&docs, "plugin@market"));
+        let settings = ClaudeSettings::of(vec![docs.local, docs.project, docs.user]);
+        assert_eq!(settings.is_plugin_on("plugin@market"), Some(false));
     }
 
     #[test]
@@ -1945,7 +1928,8 @@ mod tests {
         .unwrap();
 
         let _env = ClaudeEnvGuard::override_with(Some(&claude_dir), None);
-        let paths = enabled_plugin_install_paths(None);
+        let plugins = enabled_plugins(None, &ClaudeSettings::read(None));
+        let paths: Vec<_> = plugins.into_iter().map(|plugin| plugin.root).collect();
 
         assert_eq!(paths, vec![PathBuf::from("/tmp/demo")]);
     }
