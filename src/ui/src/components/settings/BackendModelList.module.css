@@ -198,7 +198,7 @@
 .checkInput:checked + .checkBox {
   border-color: var(--accent-primary);
   background: var(--accent-primary);
-  color: var(--app-bg);
+  color: var(--on-accent);
 }
 
 .item:hover .checkInput:not(:checked):not(:disabled) + .checkBox {

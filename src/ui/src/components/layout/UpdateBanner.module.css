@@ -48,7 +48,7 @@
   composes: btn;
   background: var(--accent-primary);
   border-color: var(--accent-primary);
-  color: var(--app-bg);
+  color: var(--on-accent);
   font-weight: 500;
 }
 

@@ -19,8 +19,8 @@
  * document's primary colour.
  */
 
-/** The app's coral for one mode, as `--accent-primary`, `--accent-dim` and
- *  `--on-accent` in `styles/theme.css`. */
+/** The app's coral for one mode, as `--accent-primary` and `--accent-dim` in
+ *  `styles/theme.css`, and the text colour of a document's label on it. */
 export interface Coral {
   accent: string;
   dim: string;
@@ -181,7 +181,9 @@ export function coralFromAppTheme(appTheme: string): KitTheme["coral"] {
       if (!v || !v.startsWith("#")) throw new Error(`${name} under ${selector} is not a hex colour in the app theme`);
       return v;
     };
-    return { accent: get("--accent-primary"), dim: get("--accent-dim"), on: get("--on-accent") };
+    // The app's own buttons have white here (`--on-accent`), at 3:1. A label in
+    // a document is small text that people decide by, so it keeps 4.5:1.
+    return { accent: get("--accent-primary"), dim: get("--accent-dim"), on: get("--app-bg") };
   };
   return { dark: pick(":root"), light: pick('[data-theme="default-light"]') };
 }

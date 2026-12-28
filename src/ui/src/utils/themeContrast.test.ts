@@ -2,7 +2,7 @@
 // each theme's custom properties from theme.css with the same cascade the
 // browser applies (utils/themeCssModel.ts) and checks the WCAG ratios.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { builtinThemeIds, contrast, evalColor, over, resolveTokens } from "./themeCssModel";
@@ -84,6 +84,33 @@ describe("controls that must show in every built-in theme", () => {
   it.each(themes)("%s: a primary button is at least 3:1 on a dialog", (theme) => {
     const s = surfaces(theme);
     expect(ratio(s.c("accent-primary"), s.overlay)).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(themes)("%s: text and icons on the accent are at least 3:1", (theme) => {
+    const s = surfaces(theme);
+    expect(ratio(s.c("on-accent"), s.c("accent-primary"))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("puts white on the coral of Default Dark, and leaves user themes as they were", () => {
+    const onAccent = (theme: string, userScheme?: "dark" | "light") =>
+      evalColor("var(--on-accent)", resolveTokens(css, { theme, userScheme }));
+    expect(onAccent("default-dark")).toEqual([255, 255, 255, 1]);
+    // A user theme brings its own accent, which can be too light for white.
+    expect(onAccent("default-dark", "dark")).toEqual(onAccent("high-contrast"));
+    expect(onAccent("default-light", "light")).toEqual(onAccent("default-light"));
+  });
+
+  it("gives everything that is filled with the accent this one text colour", () => {
+    const components = join(__dirname, "../components");
+    const wrong = readdirSync(components, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".css"))
+      .flatMap((file) =>
+        [...readFileSync(join(components, file), "utf8").replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+          .filter(([, , rule]) => /background(-color)?:\s*var\(--accent-primary\)/.test(rule))
+          .filter(([, , rule]) => /(^|[\s;])color:(?!\s*var\(--on-accent\))/.test(rule))
+          .map(([, selector]) => `${file}: ${selector.trim()}`),
+      );
+    expect(wrong).toEqual([]);
   });
 
   // SegmentedControl `.selected`: 10% of --text-primary on --sidebar-bg.

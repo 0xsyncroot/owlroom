@@ -117,9 +117,10 @@
   --accent-bg:           color-mix(in srgb, var(--accent-primary) 8%, transparent);
   --accent-bg-strong:    color-mix(in srgb, var(--accent-primary) 15%, transparent);
   --accent-glow:         0 0 12px color-mix(in srgb, var(--accent-primary) 25%, transparent);
-  /* Text color to pair with an --accent-primary background. Dark text on
-     our bright/medium accents; light themes override below. */
-  --on-accent:           #1c1815;
+  /* Text and icons on an --accent-primary background: white on the coral.
+     The user chose this; it is 3:1, so nothing lighter than this coral may
+     go under it. Other themes set their own below. */
+  --on-accent:           #ffffff;
   /* Coral TEXT (links, inline coral words). --accent-primary is a fill
      colour and is too low-contrast as small text; use this instead. */
   --accent-text:         #f0956e;
@@ -577,6 +578,13 @@
   --border-subtle:   color-mix(in srgb, var(--surface-raised) 95%, var(--text-primary));
   --data-base:       color-mix(in srgb, var(--text-muted) 85%, var(--app-bg));
   --data-track:      color-mix(in srgb, var(--surface-raised) 92%, var(--text-primary));
+}
+
+/* The accents of other dark themes are yellow, cyan or pastel, where white
+   can't be read. The light themes set their own below. */
+:root:where(:not([data-theme="default-dark"])),
+:root[data-user-theme="dark"] {
+  --on-accent: #1c1815;
 }
 
 /* Document status marks for user themes, derived from their palette. The
