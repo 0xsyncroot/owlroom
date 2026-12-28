@@ -394,7 +394,9 @@ pub(super) async fn discover_antigravity_models(
 ) -> Result<Vec<AgentBackendModel>, String> {
     let agy_path = resolve_agy_path().await;
     let mut command = agy_cli_command(agy_path);
-    let output = command.arg("models").output().await.map_err(|e| {
+    // The caller stops waiting after a while; then `agy` ends, too.
+    command.arg("models").kill_on_drop(true);
+    let output = command.output().await.map_err(|e| {
         owlroom::missing_cli::map_spawn_err(&e, "agy", || {
             format!("Failed to run `agy models`: {e}")
         })

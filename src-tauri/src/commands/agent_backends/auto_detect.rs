@@ -186,7 +186,7 @@ pub(super) async fn probe_antigravity_backend(
     let detected = match tokio::time::timeout(AUTO_DETECT_TIMEOUT, async {
         let agy_path = resolve_agy_path().await;
         let mut command = agy_cli_command(agy_path);
-        command.arg("--version").output().await
+        command.arg("--version").kill_on_drop(true).output().await
     })
     .await
     {

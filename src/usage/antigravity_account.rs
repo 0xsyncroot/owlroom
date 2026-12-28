@@ -8,9 +8,10 @@
 //! - Latches a process-wide guard if stdout ever shows `num_turns > 0` or a
 //!   non-empty `conversation_id`, so an incompatible build never spends quota
 //!   twice.
-//! - Detects interactive sign-in stderr (`Authentication required`) so polling
-//!   doesn't spawn repeated browser sign-in windows.
+//! - Asks `agy models` first whether somebody is signed in, because `/usage`
+//!   opens the sign-in page in the browser when nobody is.
 
+use std::ffi::OsStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -32,6 +33,9 @@ static UNSUPPORTED_USAGE_LATCH: AtomicBool = AtomicBool::new(false);
 /// periodic polls don't pop browser tabs repeatedly. Cleared after login.
 static SIGN_IN_HOLD: AtomicBool = AtomicBool::new(false);
 
+/// The last `/usage` had an answer, so the next one needs no check first.
+static SIGNED_IN: AtomicBool = AtomicBool::new(false);
+
 pub fn clear_sign_in_hold() {
     SIGN_IN_HOLD.store(false, Ordering::SeqCst);
 }
@@ -46,14 +50,41 @@ pub async fn fetch_usage_snapshot(now_ms: i64) -> Result<Option<UsageSnapshot>, 
     }
 
     let agy_path = crate::agent::resolve_agy_path().await;
+    fetch_with(&agy_path, now_ms).await
+}
 
+/// `agy` with what every call here needs. It ends with a call that takes too
+/// long: a sign-in window would go on waiting for somebody.
+fn agy(program: &OsStr, args: &[&str]) -> tokio::process::Command {
+    let mut cmd = crate::process::command(program);
+    cmd.args(args)
+        .env("PATH", crate::env::enriched_path())
+        .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true")
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true);
+    if !crate::agent::antigravity_acp::agy_uses_api_key(dirs::home_dir().as_deref()) {
+        cmd.env_remove("GEMINI_API_KEY");
+        cmd.env_remove("GOOGLE_API_KEY");
+    }
+    cmd
+}
+
+/// Whether nobody is signed in. `agy models` says so, where `agy -p /usage`
+/// opens the sign-in page in the browser.
+async fn wants_sign_in(program: &OsStr) -> bool {
+    let asked = tokio::time::timeout(USAGE_TIMEOUT, agy(program, &["models"]).output()).await;
+    let Ok(Ok(output)) = asked else {
+        return false;
+    };
+    [&output.stdout, &output.stderr]
+        .iter()
+        .any(|text| stderr_shows_interactive_sign_in(&String::from_utf8_lossy(text)))
+}
+
+async fn fetch_with(agy_path: &OsStr, now_ms: i64) -> Result<Option<UsageSnapshot>, String> {
     // 1. Version gate: `agy --version` must be >= 1.1.11 so `/usage` is
     //    handled locally instead of spending a billed model turn.
-    let mut ver_cmd = crate::process::command(&agy_path);
-    ver_cmd
-        .arg("--version")
-        .env("PATH", crate::env::enriched_path())
-        .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true");
+    let mut ver_cmd = agy(agy_path, &["--version"]);
     let ver_out = match tokio::time::timeout(VERSION_TIMEOUT, ver_cmd.output()).await {
         Ok(Ok(out)) if out.status.success() => out,
         _ => return Ok(None),
@@ -73,23 +104,26 @@ pub async fn fetch_usage_snapshot(now_ms: i64) -> Result<Option<UsageSnapshot>, 
         return Ok(None);
     }
 
-    // 2. Run `agy -p /usage --output-format json --print-timeout 20s`.
-    //    Never pass `--disable-slash-commands`.
-    let mut cmd = crate::process::command(&agy_path);
-    cmd.args([
-        "-p",
-        "/usage",
-        "--output-format",
-        "json",
-        "--print-timeout",
-        "20s",
-    ])
-    .env("PATH", crate::env::enriched_path())
-    .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true");
-    if !crate::agent::antigravity_acp::agy_uses_api_key(dirs::home_dir().as_deref()) {
-        cmd.env_remove("GEMINI_API_KEY");
-        cmd.env_remove("GOOGLE_API_KEY");
+    // 2. Never ask for `/usage` while nobody is signed in. Once it has
+    //    answered, somebody is.
+    if !SIGNED_IN.swap(false, Ordering::SeqCst) && wants_sign_in(agy_path).await {
+        SIGN_IN_HOLD.store(true, Ordering::SeqCst);
+        return Ok(None);
     }
+
+    // 3. Run `agy -p /usage --output-format json --print-timeout 20s`.
+    //    Never pass `--disable-slash-commands`.
+    let mut cmd = agy(
+        agy_path,
+        &[
+            "-p",
+            "/usage",
+            "--output-format",
+            "json",
+            "--print-timeout",
+            "20s",
+        ],
+    );
 
     let output = match tokio::time::timeout(USAGE_TIMEOUT, cmd.output()).await {
         Ok(Ok(out)) => out,
@@ -100,6 +134,7 @@ pub async fn fetch_usage_snapshot(now_ms: i64) -> Result<Option<UsageSnapshot>, 
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     if let Some(snapshot) = parse_usage_stdout(&stdout, now_ms) {
+        SIGNED_IN.store(true, Ordering::SeqCst);
         return Ok(Some(snapshot));
     }
 
@@ -314,6 +349,48 @@ mod tests {
         assert_eq!(parse_semver_triple("1.5.15\n"), Some((1, 5, 15)));
         assert_eq!(parse_semver_triple("agy v1.1.11 (abc)"), Some((1, 1, 11)));
         assert_eq!(parse_semver_triple("unknown"), None);
+    }
+
+    /// `/usage` would open the browser, at every start of the app.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn asks_for_no_usage_while_nobody_is_signed_in() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let (program, asked) = (dir.path().join("agy"), dir.path().join("asked"));
+        let calls = || std::fs::read_to_string(&asked).unwrap_or_default();
+        let script = r#"#!/bin/sh
+here=$(dirname "$0"); echo "$1" >> "$here/asked"
+case "$1" in
+--version) echo 1.6.4 ;;
+models) [ -e "$here/signed-in" ] || { echo "Error: Please sign in to view available models." >&2; exit 1; } ;;
+-p) echo '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini","buckets":[{"id":"gemini-5h","name":"5h","window":"5h","remaining_fraction":0.5,"reset_time":"2026-11-23T20:00:00Z"}]}]}}}' ;;
+esac
+"#;
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, PermissionsExt::from_mode(0o755)).unwrap();
+        // Another test that starts a program just now can hold the new file
+        // open for a moment, and then it cannot be started.
+        while agy(program.as_os_str(), &["--version"])
+            .output()
+            .await
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::ExecutableFileBusy)
+        {
+            tokio::task::yield_now().await;
+        }
+        std::fs::remove_file(&asked).unwrap();
+
+        assert!(fetch_with(program.as_os_str(), 1).await.unwrap().is_none());
+        assert_eq!(calls(), "--version\nmodels\n");
+        assert!(SIGN_IN_HOLD.load(Ordering::SeqCst), "no poll asks again");
+        clear_sign_in_hold();
+
+        std::fs::write(dir.path().join("signed-in"), "").unwrap();
+        for _ in 0..2 {
+            std::fs::remove_file(&asked).unwrap();
+            assert!(fetch_with(program.as_os_str(), 1).await.unwrap().is_some());
+        }
+        assert_eq!(calls(), "--version\n-p\n", "no second check");
     }
 
     #[test]
