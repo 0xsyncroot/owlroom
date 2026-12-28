@@ -15,6 +15,8 @@ use tokio::sync::mpsc::Receiver;
 
 #[path = "activity_tests.rs"]
 mod activity_tests;
+#[path = "by_whom_tests.rs"]
+mod by_whom_tests;
 
 #[path = "history_tests.rs"]
 mod history_tests;

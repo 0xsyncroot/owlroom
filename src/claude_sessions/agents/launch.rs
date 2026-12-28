@@ -194,14 +194,17 @@ async fn codex(
         let run = format!(
             "{{type=\"command\",command={command},timeout={HOOK_TIMEOUT_SECS},additionalContextLimit=0}}"
         );
-        setting("hooks.SessionStart", format!("[{{hooks=[{run}]}}]"))
+        // The second one is told who sent a message, see `by_whom`.
+        ["SessionStart", "UserPromptSubmit"]
+            .map(|event| setting(&format!("hooks.{event}"), format!("[{{hooks=[{run}]}}]")))
+            .concat()
     });
-    let known = ask_codex(start, hook.as_ref()).await.unwrap_or_else(|e| {
+    let known = ask_codex(start, hook.as_deref()).await.unwrap_or_else(|e| {
         tracing::warn!(target: "owlroom::pty", "Codex did not say what it knows: {e}");
         CodexKnows::default()
     });
     let mut args: Vec<String> = Vec::new();
-    // Without its trust Codex would ask about the hook in its terminal.
+    // Without its trust Codex would ask about the hooks in its terminal.
     if let (Some(hook), false) = (hook, known.trust.is_empty()) {
         let trust = known.trust.iter().map(|(key, hash)| {
             let (key, hash) = (json!(key), json!(hash));
@@ -237,13 +240,14 @@ async fn codex(
 /// What Codex says about itself before it opens.
 #[derive(Default)]
 struct CodexKnows {
-    /// Our hook as Codex calls it, and the hash that stands for its text.
+    /// Our hooks as Codex calls them, and the hash that stands for the text
+    /// of each.
     trust: Vec<(String, String)>,
     /// What the person tells it in their settings: ours would replace it.
     instructions: Option<String>,
 }
 
-async fn ask_codex(start: &Start<'_>, hook: Option<&[String; 2]>) -> Result<CodexKnows, String> {
+async fn ask_codex(start: &Start<'_>, hook: Option<&[String]>) -> Result<CodexKnows, String> {
     let args = hook.into_iter().flatten().cloned();
     let args: Vec<String> = args.chain(["app-server".into()]).collect();
     let cmd = start.command(&args).await;
@@ -321,8 +325,7 @@ fn antigravity_folder(
 /// What the hook process gives the agent, in the form that `event` wants.
 pub(in super::super) fn context_for(agent: SessionAgent, event: &str, text: &str) -> Option<Value> {
     match agent {
-        SessionAgent::Claude => None,
-        SessionAgent::Codex => Some(json!({"hookSpecificOutput": {
+        SessionAgent::Claude | SessionAgent::Codex => Some(json!({"hookSpecificOutput": {
             "hookEventName": event, "additionalContext": text,
         }})),
         SessionAgent::Antigravity => {

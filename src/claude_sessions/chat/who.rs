@@ -1,5 +1,6 @@
-//! Who sent the prompts of a transcript. Claude never learns the names, so
-//! they come from the history that is kept next to it.
+//! Who sent the prompts of a transcript. Claude is told only in a shared
+//! session, and in words for it (see `by_whom`), so the names come from the
+//! history that is kept next to it.
 
 use super::super::ClaudeHost;
 use super::super::team::Team;
@@ -133,9 +134,8 @@ mod tests {
             prompt_id: prompt_id.map(str::to_string),
             sent_at_ms: at,
             name: name.into(),
-            role: String::new(),
-            from_host: false,
             text: text.into(),
+            ..ClaudePromptSender::default()
         }
     }
 

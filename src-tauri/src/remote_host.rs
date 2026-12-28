@@ -143,6 +143,9 @@ fn outbound_envelope(name: &str, raw_payload: &str) -> Option<Value> {
     if name == owlroom::process_watch::EVENT_NAME {
         owlroom::process_watch::redact_for_remote(&mut payload);
     }
+    if name == owlroom::claude_sessions::activity::ACTIVITY_EVENT {
+        owlroom::claude_sessions::activity::redact_for_remote(&mut payload);
+    }
     if name == crate::commands::chat::child_runs::CHILD_RUN_UPDATED_EVENT {
         owlroom::child_run::remote::redact_for_remote(&mut payload);
     }
@@ -596,6 +599,19 @@ mod tests {
         assert!(!env.to_string().contains("secret"));
         assert!(env["payload"]["processes"][0].get("argv_summary").is_none());
         assert_eq!(env["payload"]["processes"][0]["agent_cli"], "claude");
+    }
+
+    #[test]
+    fn outbound_envelope_keeps_the_pairings_of_the_history_here() {
+        let env = outbound_envelope(
+            owlroom::claude_sessions::activity::ACTIVITY_EVENT,
+            r#"{"chat_session_id":"c","entry":{"id":"m1","text":"go","pairing":"a1b2"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            env["payload"],
+            json!({"chat_session_id": "c", "entry": {"id": "m1", "text": "go"}})
+        );
     }
 
     #[test]

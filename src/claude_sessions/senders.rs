@@ -219,14 +219,8 @@ impl Senders {
 
     /// Claude received `prompt`: who sent it, and when.
     pub(super) fn take(&mut self, prompt: &str, now: Moment) -> Option<(Viewer, Moment)> {
-        self.sends
-            .retain(|send| send.by_app || in_window(send, now));
-        let cut = prompt.chars().count() >= MAX_PROMPT_CHARS;
+        let found = self.exactly(prompt, now);
         let prompt = &comparable(prompt);
-        // The newest: an older one with the same words was not a prompt, or
-        // its own hook is on the way and will find it.
-        let exact = |send: &Send| send.sent_exactly(prompt, cut);
-        let found = self.sends.iter().rposition(exact);
         let line = comparable(&String::from_utf8_lossy(&self.line.text));
         if found.is_none() && !line.is_empty() && prompt.contains(&line) {
             // It was sent in a way we did not see. Without its text it may as
@@ -237,6 +231,26 @@ impl Senders {
         let send = self.sends.remove(found)?;
         self.taken += u64::from(send.by_app);
         Some((send.viewer, send.at))
+    }
+
+    /// The same for an agent that says what it received twice: before it
+    /// begins, and once more later.
+    pub(super) fn ahead(&mut self, prompt: &str, now: Moment) -> Option<(Viewer, Moment)> {
+        let found = self.exactly(prompt, now);
+        let found = found.or_else(|| self.only_one_who_may_have_sent(&comparable(prompt)))?;
+        let send = &self.sends[found];
+        Some((send.viewer.clone(), send.at))
+    }
+
+    /// The newest: an older one with the same words was not a prompt, or its
+    /// own hook is on the way and will find it.
+    fn exactly(&mut self, prompt: &str, now: Moment) -> Option<usize> {
+        self.sends
+            .retain(|send| send.by_app || in_window(send, now));
+        let cut = prompt.chars().count() >= MAX_PROMPT_CHARS;
+        let prompt = &comparable(prompt);
+        let exact = |send: &Send| send.sent_exactly(prompt, cut);
+        self.sends.iter().rposition(exact)
     }
 
     fn only_one_who_may_have_sent(&self, prompt: &str) -> Option<usize> {

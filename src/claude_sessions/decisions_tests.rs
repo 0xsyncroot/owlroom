@@ -227,6 +227,18 @@ fn an_answer_in_the_chat_is_known_exactly() {
     assert_eq!(room.hook("Stop", |_| {}), "");
 }
 
+/// Every plan is the same call: an approved one does not say which it was.
+#[test]
+fn an_approval_is_about_the_last_plan() {
+    let mut room = Room::new();
+    room.asks("p", WaitReason::Plan, "First");
+    // Refused in the terminal, with a reason: no note comes.
+    room.press("Mai", Key::Enter);
+    room.asks("p", WaitReason::Plan, "Second");
+    room.known.answered("p", &person("host"));
+    assert_eq!(room.done("p"), "An: plan_approved Second");
+}
+
 #[test]
 fn a_mode_counts_when_somebody_changed_it() {
     let mut room = Room::new();

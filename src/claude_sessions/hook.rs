@@ -4,8 +4,9 @@
 //! look the same. Claude Code runs a hook command at both moments, so each
 //! session starts with hooks that call this program with [`HOOK_FLAG`]. That
 //! process passes a short note to the host over a local socket and ends. It
-//! never answers for the person and always exits 0. For Claude it prints
-//! nothing. Codex and Antigravity call it the same way, and it gives them what
+//! never answers for the person and always exits 0. In a shared session it
+//! prints who sent a message or decided something, see `by_whom`. Codex and
+//! Antigravity call it the same way, and it gives them what
 //! happened in a session before they took over, see [`super::agents`].
 
 use std::path::{Path, PathBuf};
@@ -118,9 +119,13 @@ impl HookEvent {
 }
 
 /// The same for a question about a tool call and for the note that this call
-/// is done. The answers are a part of the second one only.
+/// is done. The answers are a part of the second one only, and a plan of the
+/// first one only: Claude Code 2.1.358 ends an approved plan with `{}`.
 pub(super) fn call_of(tool: &str, input: &Value) -> String {
-    let mut input = input.clone();
+    let mut input = match tool {
+        "ExitPlanMode" => json!({}),
+        _ => input.clone(),
+    };
     if let Some(fields) = input.as_object_mut() {
         fields.remove("answers");
         fields.remove("annotations");
@@ -502,6 +507,24 @@ mod tests {
         let plan = json!({"plan": "# Fix login\n1. a"});
         let expected = (WaitReason::Plan, Some("Fix login".to_string()));
         assert_eq!(ask("ExitPlanMode", plan), expected);
+    }
+
+    /// As Claude Code 2.1.358 sends them.
+    #[test]
+    fn an_approved_plan_is_known_again() {
+        let event = |name: &str, tool: &str, input: Value| {
+            let input = json!({"hook_event_name": name, "tool_name": tool, "tool_input": input});
+            read_event(&input).unwrap()
+        };
+        let plan = json!({"plan": "# Fix login\n1. a", "planFilePath": "/h/.claude/plans/a.md"});
+        let asked = event("PermissionRequest", "ExitPlanMode", plan);
+        let approved = event("PostToolUse", "ExitPlanMode", json!({}));
+        assert_eq!(asked.call, approved.call);
+        assert_eq!(asked.detail.as_deref(), Some("Fix login"));
+        // Other tools say the same both times, and two of them are two calls.
+        let ls = event("PermissionRequest", "Bash", json!({"command": "ls"}));
+        let pwd = event("PostToolUse", "Bash", json!({"command": "pwd"}));
+        assert!(ls.call != pwd.call && ls.call != asked.call);
     }
 
     #[test]

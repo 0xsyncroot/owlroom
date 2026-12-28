@@ -44,6 +44,9 @@ export interface Activity {
   detail: string | null;
   /** Claude's own id of the message it belongs to. */
   prompt_id: string | null;
+  /** Through which pairing it came. Only for sessions of this computer, and
+   *  missing for the person here, for Claude and in older entries. */
+  pairing?: string;
 }
 
 export interface ActivityPage {

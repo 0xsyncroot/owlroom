@@ -10,11 +10,12 @@ use crate::model::{ClaudeSessionEvent, ClaudeSessionEventRow};
 const ENTRIES: &str = "
     SELECT 'm' || id AS entry, 0 AS source, id, chat_session_id, sent_at_ms AS at_ms,
            'message' AS kind, NULLIF(sender_name, '') AS who_name,
-           NULLIF(sender_role, '') AS who_role, from_host, text, NULL AS detail, prompt_id
+           NULLIF(sender_role, '') AS who_role, from_host, sender_pairing AS who_pairing,
+           text, NULL AS detail, prompt_id
       FROM claude_session_prompts WHERE chat_session_id IN (SELECT value FROM ids)
     UNION ALL
     SELECT 'e' || id, 1, id, chat_session_id, at_ms,
-           kind, who_name, who_role, from_host, text, detail, prompt_id
+           kind, who_name, who_role, from_host, who_pairing, text, detail, prompt_id
       FROM claude_session_events WHERE chat_session_id IN (SELECT value FROM ids)";
 
 fn read(row: &Row) -> rusqlite::Result<ClaudeSessionEventRow> {
@@ -27,6 +28,7 @@ fn read(row: &Row) -> rusqlite::Result<ClaudeSessionEventRow> {
             who_name: row.get("who_name")?,
             who_role: row.get("who_role")?,
             from_host: row.get("from_host")?,
+            pairing: row.get("who_pairing")?,
             text: row.get("text")?,
             detail: row.get("detail")?,
             prompt_id: row.get("prompt_id")?,
@@ -44,8 +46,9 @@ impl Database {
     ) -> Result<String, rusqlite::Error> {
         self.conn.execute(
             "INSERT INTO claude_session_events
-                 (chat_session_id, at_ms, kind, who_name, who_role, from_host, text, detail, prompt_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                 (chat_session_id, at_ms, kind, who_name, who_role, from_host, text, detail,
+                  prompt_id, who_pairing)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 chat_session_id,
                 event.at_ms,
@@ -55,7 +58,8 @@ impl Database {
                 event.from_host,
                 event.text,
                 event.detail,
-                event.prompt_id
+                event.prompt_id,
+                event.pairing
             ],
         )?;
         Ok(format!("e{}", self.conn.last_insert_rowid()))

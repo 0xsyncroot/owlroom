@@ -717,7 +717,10 @@ async fn nobody_is_waited_for_after_a_question_is_over() {
     let ask_id = mai.now["ask"]["id"].as_str().unwrap().to_string();
     let skip = serde_json::from_value(json!({"type": "deny", "message": null})).unwrap();
     sessions.answer_ask(&id, &hieu, &ask_id, skip).unwrap();
-    reply(question);
+    let no = reply(question)["hookSpecificOutput"]["decision"].take();
+    let why = no["message"].as_str().unwrap();
+    let by = "The user answered no.\n\nOwlroom: this answer was given by Hieu (SA) from another";
+    assert!(no["behavior"] == "deny" && why.starts_with(by), "{why}");
     assert!(!is_asked(), "skipped");
 
     claude.notes.note(ask).await;

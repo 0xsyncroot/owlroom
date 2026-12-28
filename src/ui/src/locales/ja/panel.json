@@ -93,6 +93,7 @@
   "activity_empty": "まだ何もありません。",
   "activity_here": "このコンピューターで",
   "activity_at": "{{machine}} で",
+  "activity_pairing": "ペアリング {{pairing}}。同じコードは、名前が違っても同じペアリングです。ペアリング済みのマシンには表示されません。",
   "activity_show": "チャットで表示",
   "place_gone": "その場所はもう会話にありません。",
   "did_tag": "メンションしました",

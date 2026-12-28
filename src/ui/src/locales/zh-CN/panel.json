@@ -93,6 +93,7 @@
   "activity_empty": "还没有任何记录。",
   "activity_here": "在这台电脑上",
   "activity_at": "在 {{machine}} 上",
+  "activity_pairing": "配对 {{pairing}}。代码相同就是同一次配对，无论使用什么名字。已配对设备看不到它。",
   "activity_show": "在对话中查看",
   "place_gone": "对话中已没有这个位置。",
   "did_tag": "提到了某人",

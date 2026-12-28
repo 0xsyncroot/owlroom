@@ -12,7 +12,9 @@ use tokio::sync::{Notify, OwnedMutexGuard, watch};
 
 use super::activity::Recorder;
 use super::agents::SessionAgent;
+use super::agents::launch::context_for;
 use super::agents::scribe::{self, Scribe};
+use super::by_whom;
 use super::chat::{self, Chats};
 use super::history;
 use super::hook::{self, HookEvent};
@@ -569,7 +571,7 @@ impl ClaudeSessions {
         pty_id: u64,
         event: &HookEvent,
         now: Moment,
-    ) -> Option<chat::Transcript> {
+    ) -> (Option<chat::Transcript>, Option<String>) {
         let running = self.running(id).filter(|running| running.pty_id == pty_id);
         if let (Some(running), Some(claude_id)) = (running, &event.claude_session_id) {
             running.signs.talks_in(claude_id);
@@ -579,12 +581,14 @@ impl ClaudeSessions {
             self.touched(id);
         }
         let decided = self.hub.decisions(id, |known| known.hook(event, now));
-        self.decided(id, decided.unwrap_or_default());
+        let decided = decided.unwrap_or_default();
+        let by_whom = by_whom::decided(&decided).filter(|_| self.is_shared(id));
+        self.decided(id, decided);
         let transcript = self.chats.hook(id, pty_id, event);
         if self.hub.other_agent(id).is_none() {
             self.usage_heard(id, pty_id, event);
         }
-        transcript
+        (transcript, by_whom)
     }
 
     /// The process of `id` is gone.
@@ -890,7 +894,12 @@ impl HookNotes {
             return BridgeResponse::err("no session");
         };
         let (hub, now) = (&sessions.hub, Moment::now());
-        let transcript = sessions.noted(&self.id, self.pty_id, &event, now);
+        let (transcript, mut by_whom) = sessions.noted(&self.id, self.pty_id, &event, now);
+        let name = event.event.clone();
+        let answer = |by_whom: Option<String>| BridgeResponse {
+            data: by_whom.and_then(|text| context_for(SessionAgent::Claude, &name, &text)),
+            ..BridgeResponse::message("ok")
+        };
         if let Some(prompt) = event.prompt.filter(|_| !event.subagent) {
             let prompt = history::clean_prompt(&prompt);
             if history::is_from_a_person(&prompt) {
@@ -898,8 +907,10 @@ impl HookNotes {
                 if let Some(sender) = &prompt.sender {
                     sessions.chats.came_from(&self.id, &prompt.text, sender);
                 }
+                let is_shared = sessions.is_shared(&self.id);
+                by_whom = is_shared.then(|| by_whom::sent(&prompt));
                 if sessions.is_told_again(&self.id, self.pty_id, &prompt.text) {
-                    return BridgeResponse::ok("noted");
+                    return answer(by_whom);
                 }
                 prompt.prompt_id = event.prompt_id;
                 prompt.text = sessions.tags_for_people(prompt.text);
@@ -952,7 +963,16 @@ impl HookNotes {
             // A folder that doesn't answer must not hold up Claude.
             let _ = tokio::time::timeout(SAVE_WAIT, saved).await;
         }
-        BridgeResponse::message("ok")
+        answer(by_whom)
+    }
+
+    /// Who sent `prompt` to an agent that will report it once more. `None` in
+    /// a session that is not shared.
+    pub(super) fn who_sent(&self, prompt: &str) -> Option<String> {
+        let sessions = self.sessions.upgrade()?;
+        let hub = sessions.is_shared(&self.id).then_some(&sessions.hub)?;
+        let prompt = hub.prompt_ahead(&self.id, self.pty_id, prompt.into(), Moment::now());
+        Some(by_whom::sent(&prompt))
     }
 }
 

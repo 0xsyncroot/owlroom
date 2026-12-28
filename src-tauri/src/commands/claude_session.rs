@@ -1,7 +1,7 @@
 //! Commands for native Claude sessions. Thin: the sessions live in
 //! `owlroom::claude_sessions`.
 
-use owlroom::claude_sessions::activity::ActivityPage;
+use owlroom::claude_sessions::activity::HostActivityPage;
 use owlroom::claude_sessions::chat::{
     AskAnswer, CHAT_EVENT, ChatPage, OlderEntries, Opening, Picture,
 };
@@ -195,7 +195,7 @@ pub async fn list_claude_session_prompts(
 }
 
 /// Who decided what and who was here: the newest page before the entry
-/// `before`, oldest first.
+/// `before`, oldest first. With the pairing, which paired machines don't get.
 #[tauri::command]
 pub async fn list_claude_session_activity(
     chat_session_id: String,
@@ -203,9 +203,9 @@ pub async fn list_claude_session_activity(
     before: Option<String>,
     limit: Option<u64>,
     state: State<'_, AppState>,
-) -> Result<ActivityPage, String> {
+) -> Result<HostActivityPage, String> {
     let with_children = with_children.unwrap_or_default();
-    state
+    let page = state
         .claude_sessions
         .list_activity(
             &chat_session_id,
@@ -214,7 +214,8 @@ pub async fn list_claude_session_activity(
             limit,
             false,
         )
-        .await
+        .await?;
+    Ok(page.into())
 }
 
 /// Its background tasks and the files it changed. From now on every change is

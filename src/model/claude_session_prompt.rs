@@ -40,5 +40,7 @@ pub struct ClaudePromptSender {
     pub role: String,
     /// Sent on the machine that runs the session.
     pub from_host: bool,
+    /// `Viewer::pairing`. Only for this computer.
+    pub pairing: String,
     pub text: String,
 }

@@ -16,6 +16,8 @@ pub mod activity;
 pub mod agents;
 pub mod attachments;
 #[cfg(feature = "native-pty")]
+mod by_whom;
+#[cfg(feature = "native-pty")]
 pub mod chat;
 mod command_line;
 #[cfg(feature = "native-pty")]

@@ -725,7 +725,7 @@ impl ClaudeHost for DesktopClaudeHost {
     }
 
     fn activity(&self, entry: &Activity) {
-        let _ = self.app.emit(ACTIVITY_EVENT, entry.event());
+        let _ = self.app.emit(ACTIVITY_EVENT, entry.host_event());
     }
 
     fn own_names(&self) -> Vec<String> {

@@ -89,6 +89,7 @@ pub(super) fn entry(
             .map(|viewer| viewer.role.clone())
             .filter(|role| !role.is_empty()),
         from_host: who.is_some_and(Viewer::is_local),
+        pairing: who.map_or("", Viewer::pairing).to_string(),
         text: text.to_string(),
         ..ClaudeSessionEvent::default()
     }
@@ -115,16 +116,23 @@ impl Decisions {
 
     /// The question about `call` was answered in the chat.
     pub(super) fn answered(&mut self, call: &str, viewer: &Viewer) {
-        if let Some(open) = self.open.iter_mut().find(|open| open.call == call) {
-            open.by = Some(viewer.clone());
+        if let Some(at) = self.newest(call) {
+            self.open[at].by = Some(viewer.clone());
         }
     }
 
     /// One of the questions of `call` was answered in the chat by `viewer`.
     pub(super) fn answered_one(&mut self, call: &str, question: &str, viewer: &Viewer) {
-        if let Some(open) = self.open.iter_mut().find(|open| open.call == call) {
-            open.by_question.push((question.into(), viewer.clone()));
+        if let Some(at) = self.newest(call) {
+            let by = (question.into(), viewer.clone());
+            self.open[at].by_question.push(by);
         }
+    }
+
+    /// The last question about `call`. An earlier one was refused in the
+    /// terminal, with a reason: Claude says nothing about that and asks again.
+    fn newest(&self, call: &str) -> Option<usize> {
+        self.open.iter().rposition(|open| open.call == call)
     }
 
     /// `call` was refused in the chat, for a reason that is known there.
@@ -135,7 +143,7 @@ impl Decisions {
         why: Option<&str>,
         now: Moment,
     ) -> Option<ClaudeSessionEvent> {
-        let at = self.open.iter().position(|open| open.call == call)?;
+        let at = self.newest(call)?;
         let open = self.open.remove(at);
         let mut event = entry(open.refused(), &open.about, Some(viewer), now);
         event.detail = why.map(str::to_string);
@@ -149,7 +157,6 @@ impl Decisions {
         if event.prompt_id.is_some() && !event.subagent {
             self.prompt_id = event.prompt_id.clone();
         }
-        let of_call = |open: &Open| Some(&open.call) == event.call.as_ref();
         match event.event.as_str() {
             "PermissionRequest" => {
                 if let (Some(call), Some(reason)) = (&event.call, event.reason)
@@ -167,7 +174,8 @@ impl Decisions {
                 }
             }
             "PostToolUse" | "PostToolUseFailure" => {
-                if let Some(at) = self.open.iter().position(of_call) {
+                let call = event.call.as_deref();
+                if let Some(at) = call.and_then(|call| self.newest(call)) {
                     let open = self.open.remove(at);
                     by_plan = open.reason == WaitReason::Plan;
                     self.agreed(&open, event, now, &mut decided);

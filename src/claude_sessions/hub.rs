@@ -188,6 +188,17 @@ pub struct Prompt {
     pub prompt_id: Option<String>,
 }
 
+impl Prompt {
+    fn new(text: String, sent: Option<(Viewer, Moment)>, now: Moment) -> Self {
+        Self {
+            sent_at_ms: sent.as_ref().map_or(now.ms, |(_, at)| at.ms),
+            sender: sent.map(|(viewer, _)| viewer),
+            text,
+            prompt_id: None,
+        }
+    }
+}
+
 /// Why a viewer could not join.
 #[derive(Debug, PartialEq, Eq)]
 pub enum JoinError {
@@ -455,7 +466,10 @@ impl Session {
             // Another tool may finish while the question is still open.
             "PostToolUse" | "PostToolUseFailure" => {
                 let answered = waiting.is_some_and(|w| {
-                    Some(w.reason) == event.reason && w.detail == detail.and_then(clean_detail)
+                    // An approved plan comes without its title.
+                    let same = w.reason == WaitReason::Plan && detail.is_none()
+                        || w.detail == detail.and_then(clean_detail);
+                    Some(w.reason) == event.reason && same
                 });
                 answered && self.wait_for(None, None, now)
             }
@@ -714,12 +728,15 @@ impl Hub {
         let mut state = self.lock();
         let session = state.sessions.get_mut(id).filter(|s| s.pty_id == pty_id);
         let sent = session.and_then(|s| s.senders.take(&text, now));
-        Prompt {
-            sent_at_ms: sent.as_ref().map_or(now.ms, |(_, at)| at.ms),
-            sender: sent.map(|(viewer, _)| viewer),
-            text,
-            prompt_id: None,
-        }
+        Prompt::new(text, sent, now)
+    }
+
+    /// The same for a prompt that the agent will report once more.
+    pub(super) fn prompt_ahead(&self, id: &str, pty_id: u64, text: String, now: Moment) -> Prompt {
+        let mut state = self.lock();
+        let session = state.sessions.get_mut(id).filter(|s| s.pty_id == pty_id);
+        let sent = session.and_then(|s| s.senders.ahead(&text, now));
+        Prompt::new(text, sent, now)
     }
 
     /// A prompt is in the history now; `is_work` when it is no command. True

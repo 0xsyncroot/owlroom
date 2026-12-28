@@ -8,10 +8,11 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use super::super::by_whom;
 use super::super::history::{clean_prompt, is_from_a_person};
 use super::SessionAgent;
 use super::chain::Chain;
-use super::talk::marked;
+use super::talk::{HOOK_SAID, marked};
 
 /// All of it, in bytes. About 10,000 tokens.
 const MAX_TEXT: usize = 40_000;
@@ -25,6 +26,8 @@ const MAX_RESULT: usize = 200;
 #[derive(Debug)]
 enum Piece {
     User(String),
+    /// Who sent it, or who decided something.
+    ByWhom(String),
     Agent(String),
     /// What it did, and the call it was.
     Did(String, String),
@@ -112,6 +115,7 @@ impl Unseen {
         let name = holder.name();
         match piece {
             Piece::User(text) => format!("User: {}", cut(text, MAX_MESSAGE)),
+            Piece::ByWhom(note) => format!("[{note}]"),
             Piece::Agent(text) => format!("{name}: {}", cut(text, MAX_MESSAGE)),
             Piece::Did(what, call) => {
                 let answer = match self.answers.get(call) {
@@ -188,6 +192,15 @@ fn pieces(row: &Value, to: &mut Vec<Piece>) {
         "user" if row["isMeta"] != true => found.extend(by_a_person(content)),
         "attachment" if row["attachment"]["type"] == "queued_command" => {
             found.extend(by_a_person(&row["attachment"]["prompt"]));
+        }
+        "attachment" if row["attachment"]["type"] == HOOK_SAID => {
+            let said = row["attachment"]["content"]
+                .as_array()
+                .into_iter()
+                .flatten();
+            let notes = said.filter_map(Value::as_str);
+            let notes = notes.filter(|text| by_whom::is_note(text));
+            found.extend(notes.map(|text| Piece::ByWhom(text.to_string())));
         }
         _ => {}
     }
@@ -353,6 +366,21 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(told.contains("HERON-42") && told.contains("Antigravity: Fixed."));
+    }
+
+    #[test]
+    fn who_said_what_is_handed_over_too() {
+        let mut session = Session::new();
+        session.say(prompt("Use Postgres"));
+        let note = "Owlroom: the message \"Use Postgres\" was sent by Mai (BA).";
+        session.say(Said::Note(note.into()));
+        // Of another hook of the person.
+        session.say(Said::Note("It is Monday.".into()));
+        session.say(text("Noted."));
+        let told = session.told(Codex).unwrap();
+        let said = format!("User: Use Postgres\n\n[{note}]\n\nClaude: Noted.");
+        assert!(told.contains(&said), "{told}");
+        assert!(!told.contains("Monday"));
     }
 
     #[test]

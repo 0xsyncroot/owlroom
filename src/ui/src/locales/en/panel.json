@@ -93,6 +93,7 @@
   "activity_empty": "Nothing happened yet.",
   "activity_here": "at this computer",
   "activity_at": "at {{machine}}",
+  "activity_pairing": "Pairing {{pairing}}. The same code is the same pairing, whatever name they use. Paired machines don't see it.",
   "activity_show": "Show in chat",
   "place_gone": "That place is no longer in the conversation.",
   "did_tag": "tagged someone",

@@ -6,7 +6,7 @@
 //! there: which conversation it is, and for Antigravity when a turn is over.
 //! Where the hooks don't reach us, the files and the screen have to do.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, Weak};
@@ -34,6 +34,8 @@ const STILL_LOOKS: u8 = 5;
 /// Looking for the file of a conversation that no hook has named.
 const FIND_EVERY: u8 = 4;
 const DONE_WAIT: Duration = Duration::from_secs(5);
+/// More messages than would ever wait.
+const MAX_NOTES: usize = 64;
 
 pub(in super::super) struct Scribe {
     session: String,
@@ -42,6 +44,9 @@ pub(in super::super) struct Scribe {
     began: SystemTime,
     codex_home: Option<PathBuf>,
     state: Mutex<State>,
+    /// Messages that it has and did not write down yet, each with what it was
+    /// told about who sent it.
+    by_whom: Mutex<VecDeque<(String, String)>>,
     /// It got what it had to know.
     told: AtomicBool,
     wake: Notify,
@@ -93,6 +98,7 @@ impl Scribe {
                 still: 0,
                 finds: 0,
             }),
+            by_whom: Mutex::default(),
             told: AtomicBool::new(false),
             wake: Notify::new(),
             over: AtomicBool::new(false),
@@ -156,6 +162,25 @@ impl Scribe {
                 let text = self.run.handover.as_deref();
                 let text = text.filter(|_| !self.told.swap(true, SeqCst));
                 let told = text.and_then(|text| launch::context_for(self.run.agent, &name, text));
+                return BridgeResponse {
+                    data: told,
+                    ..BridgeResponse::ok("noted")
+                };
+            }
+            // Only Codex calls it, before it writes the message down.
+            "UserPromptSubmit" => {
+                let prompt = event.prompt.unwrap_or_default();
+                let note = notes.who_sent(&prompt).filter(|_| !prompt.is_empty());
+                let told = note
+                    .as_deref()
+                    .and_then(|text| launch::context_for(self.run.agent, &event.event, text));
+                if let Some(note) = note {
+                    let mut by_whom = lock(&self.by_whom);
+                    if by_whom.len() == MAX_NOTES {
+                        by_whom.pop_front();
+                    }
+                    by_whom.push_back((prompt, note));
+                }
                 return BridgeResponse {
                     data: told,
                     ..BridgeResponse::ok("noted")
@@ -344,11 +369,30 @@ impl Scribe {
         };
         let model = state.native.as_ref().and_then(Native::model);
         talk.model = model.map(str::to_string).or(talk.model.take());
-        let rows: Vec<_> = said
-            .iter()
-            .flat_map(|line| talk.take(line.clone()))
-            .collect();
-        self.record.add(&rows)
+        let mut rows = Vec::new();
+        let mut noted = Vec::new();
+        for line in said {
+            rows.extend(talk.take(line.clone()));
+            if let Said::Prompt(text) = &line.said
+                && let Some(one) = self.note_about(text, &noted)
+            {
+                let (said, at) = (Said::Note(one.1.clone()), line.at.clone());
+                rows.extend(talk.take(Line { said, at }));
+                noted.push(one);
+            }
+        }
+        self.record.add(&rows)?;
+        // Not before: what could not be written is read once more.
+        lock(&self.by_whom).retain(|one| !noted.contains(one));
+        Ok(())
+    }
+
+    /// What the agent was told about `prompt`, unless it is one of `noted`.
+    fn note_about(&self, prompt: &str, noted: &[(String, String)]) -> Option<(String, String)> {
+        let prompt = history::clean_prompt(prompt);
+        let by_whom = lock(&self.by_whom);
+        let mut all = by_whom.iter().filter(|one| !noted.contains(one));
+        all.find(|(text, _)| *text == prompt).cloned()
     }
 
     fn tell(&self, state: &mut State, said: &[Line]) -> Vec<HookEvent> {
@@ -394,7 +438,7 @@ impl Scribe {
                 state.in_turn = false;
                 Some(self.event("StopFailure"))
             }
-            Said::Call { .. } | Said::Answer { .. } => None,
+            Said::Call { .. } | Said::Answer { .. } | Said::Note(_) => None,
         }
     }
 

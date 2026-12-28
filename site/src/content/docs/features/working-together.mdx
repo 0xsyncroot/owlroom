@@ -163,7 +163,19 @@ You can tag only people who are in the Human Team and may open the session. So t
 
 ## What Claude knows about people
 
-Claude gets the text that was typed, and nothing about who typed it. Names, roles, colours and the history are for people only. If it matters who says something, write it in the message.
+While [Remote](#2-turn-on-remote) is on for a session, Claude and Codex are told who did what:
+
+- **Each message** comes with a note: the name and role of the person who sent it, whether they sit at the host's computer or at another one, and when it was sent.
+- **Each decision** has one too: who approved a plan, who answered a question, and who answered no in the chat.
+
+So you can ask "who wanted SQLite?" or "who approved this plan?", also later in the conversation. The note stands next to the message, not in it: the chat shows only what was typed. It goes along when the conversation is compacted, when you open the session again, and when you [switch between Claude and Codex](/owlroom/features/switch-agents/).
+
+- When Owlroom can't tell who it was, for example because two people pressed Enter in the terminal at the same time, the note says so and names nobody.
+- Names and roles are what people call themselves. The note says that to the agent, too. It doesn't know who may decide what: if only one person may, tell it.
+- While Remote is off, nothing is added to what you type.
+- Antigravity isn't told who wrote a message. After a switch it reads the notes of earlier ones.
+
+Colours, tags and the history are for people only.
 
 ## History
 
@@ -172,6 +184,7 @@ Claude gets the text that was typed, and nothing about who typed it. Names, role
 - **All**, **Messages** and **Decisions** choose what you see. Decisions are answers, plans and permissions.
 - A tag says who was asked, such as "Claude asked Mai".
 - Choose one person to see what they did and what they were asked, or search for a name or for words. Older entries load when you scroll down.
+- On the host, a short code such as `a1b2c3d4` stands beside each person from another computer. It belongs to their pairing: two people with the same name have different codes, and somebody who changes their name keeps theirs. Point at it for the whole code, or search for it to see everything that came through this pairing. Whoever pairs again gets a new one. Paired machines don't see the codes, nobody can connect with one, and entries from before this version have none.
 - Click an entry to see its place in the chat.
 - For a session that opened others, **Include sessions it opened** adds what happened there.
 - `Escape` closes the list.

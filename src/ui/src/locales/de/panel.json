@@ -93,6 +93,7 @@
   "activity_empty": "Noch ist nichts passiert.",
   "activity_here": "an diesem Computer",
   "activity_at": "an {{machine}}",
+  "activity_pairing": "Kopplung {{pairing}}. Derselbe Code ist dieselbe Kopplung, egal unter welchem Namen. Gekoppelte Geräte sehen ihn nicht.",
   "activity_show": "Im Chat zeigen",
   "place_gone": "Diese Stelle ist nicht mehr in der Unterhaltung.",
   "did_tag": "hat jemanden erwähnt",

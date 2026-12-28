@@ -15,6 +15,9 @@ const MAX_TOOL_NAME: usize = 64;
 /// Claude Code reads the lines of an older one.
 const VERSION: &str = "2.1.0";
 
+/// The attachment with what a hook added to the conversation.
+pub(super) const HOOK_SAID: &str = "hook_additional_context";
+
 /// The field of our own in a line that says who goes on from there.
 pub(in super::super) const MARK: &str = "owlroom";
 
@@ -22,6 +25,8 @@ pub(in super::super) const MARK: &str = "owlroom";
 pub(super) enum Said {
     /// By a person.
     Prompt(String),
+    /// What the agent was told about it, see `by_whom`.
+    Note(String),
     Text(String),
     Call {
         id: String,
@@ -160,6 +165,7 @@ impl Talk {
         let at = line.at.as_str();
         let row = match line.said {
             Said::Prompt(text) if !text.trim().is_empty() => self.user(json!(text), at),
+            Said::Note(text) => self.note(&text, at),
             Said::Text(text) if !text.trim().is_empty() => {
                 self.assistant(json!({"type": "text", "text": text}), at)
             }
@@ -239,6 +245,20 @@ impl Talk {
     fn user(&mut self, content: Value, at: &str) -> Value {
         let mut row = self.row("user", at);
         row["message"] = json!({"role": "user", "content": content});
+        row
+    }
+
+    /// As Claude Code writes down what a hook said about a message.
+    fn note(&mut self, text: &str, at: &str) -> Value {
+        const EVENT: &str = "UserPromptSubmit";
+        let mut row = self.row("attachment", at);
+        row["attachment"] = json!({
+            "type": HOOK_SAID,
+            "content": [text],
+            "hookName": EVENT,
+            "toolUseID": format!("hook-{}", new_id()),
+            "hookEvent": EVENT,
+        });
         row
     }
 

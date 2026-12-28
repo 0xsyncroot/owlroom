@@ -93,6 +93,7 @@
   "activity_empty": "Nada aconteceu ainda.",
   "activity_here": "neste computador",
   "activity_at": "em {{machine}}",
+  "activity_pairing": "Pareamento {{pairing}}. O mesmo código é o mesmo pareamento, seja qual for o nome. As máquinas pareadas não o veem.",
   "activity_show": "Ver no chat",
   "place_gone": "Esse ponto não está mais na conversa.",
   "did_tag": "mencionou alguém",

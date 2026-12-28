@@ -10,6 +10,8 @@ pub struct ClaudeSessionEvent {
     pub who_role: Option<String>,
     /// Done on the machine that runs the session.
     pub from_host: bool,
+    /// `Viewer::pairing`. Only for this computer.
+    pub pairing: String,
     pub text: String,
     pub detail: Option<String>,
     /// Claude's id for the message it belongs to.

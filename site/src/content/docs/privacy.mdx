@@ -84,7 +84,7 @@ The optional [connection to other machines](/owlroom/features/remote-workspaces/
 - **Authenticated** with trust-on-first-use certificate pinning
 - **Your machines only** — a desktop app with **Share this machine** on, or `owlroom-server` that you run yourself. **Share this machine** stays on when you restart the app, until you click **Stop sharing**
 
-When you turn on [Remote](/owlroom/features/working-together/) for a session, paired machines can read its whole conversation, and see the name and role that each person typed. Names and roles go only to connected machines. Owlroom does not tell Claude who wrote a message. A name that somebody types, such as `+Mai` in a tag, is part of the message and does go to Claude.
+When you turn on [Remote](/owlroom/features/working-together/) for a session, paired machines can read its whole conversation, and see the name and role that each person typed. Names and roles go to connected machines. They also go to Claude or Codex, and so to Anthropic or OpenAI: while Remote is on, [each message and decision](/owlroom/features/working-together/#what-claude-knows-about-people) comes with a note about who it was from and when. The notes stay in the agent's own record of the conversation on the host. Which pairing each message and decision came through is kept on the host as well, shown only there, and sent to nobody. While Remote is off, Owlroom adds nothing to what you type.
 
 ## Open source
 

@@ -228,3 +228,26 @@ fn a_draft_survives_the_message_of_somebody_else() {
     assert!(room.senders.has_draft());
     assert_eq!(room.senders.taken, 1);
 }
+
+/// Codex says what it got before it begins, and once more later.
+#[test]
+fn who_sent_it_can_be_asked_before_it_is_taken() {
+    let mut room = Room::new();
+    room.sends("Mai", "fix the login", 0);
+    room.types("Binh", "and the tests\r", 5);
+    let ahead = |room: &mut Room, prompt: &str, ms| {
+        let now = room.at(ms);
+        let found = room.senders.ahead(prompt, now);
+        found.map(|(viewer, at)| (viewer.name, at.ms))
+    };
+    for _ in 0..2 {
+        let binh = Some(("Binh".to_string(), 5));
+        assert_eq!(ahead(&mut room, "and the tests", 6), binh);
+    }
+    assert_eq!(room.got("and the tests", 7), sent("Binh", 5));
+    assert_eq!(ahead(&mut room, "and the tests", 8), None);
+    // One that the app sent may wait for long.
+    let mai = Some(("Mai".to_string(), 0));
+    assert_eq!(ahead(&mut room, "fix the login", 60_000), mai);
+    assert_eq!(room.got("fix the login", 60_001), sent("Mai", 0));
+}

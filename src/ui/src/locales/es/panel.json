@@ -93,6 +93,7 @@
   "activity_empty": "Aún no ha pasado nada.",
   "activity_here": "en este equipo",
   "activity_at": "en {{machine}}",
+  "activity_pairing": "Emparejamiento {{pairing}}. El mismo código es el mismo emparejamiento, sea cual sea el nombre. Los equipos emparejados no lo ven.",
   "activity_show": "Ver en el chat",
   "place_gone": "Ese punto ya no está en la conversación.",
   "did_tag": "mencionó a alguien",

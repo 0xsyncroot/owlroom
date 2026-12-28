@@ -33,7 +33,7 @@ const MAIN_FIELDS: [&str; 6] = [
     "pattern",
 ];
 const SHELLS: [&str; 2] = ["Bash", "PowerShell"];
-const NO: &str = "The user answered no.";
+pub(super) const NO: &str = "The user answered no.";
 
 pub(super) struct Open {
     ask: ClaudeAsk,

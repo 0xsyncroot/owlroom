@@ -400,6 +400,15 @@ fn hooks_say_what_claude_waits_for() {
     let ran = note("PostToolUse", Some(WaitReason::Confirm), "Bash: npm test");
     assert!(send(&ran, 10));
     assert_eq!(waiting(), None);
+    // An approved plan comes back without its title.
+    send(
+        &note("PermissionRequest", Some(WaitReason::Plan), "Tax"),
+        11,
+    );
+    let mut approved = note("PostToolUse", Some(WaitReason::Plan), "");
+    approved.detail = None;
+    assert!(send(&approved, 11));
+    assert_eq!(waiting(), None);
     send(&ask, 11);
     assert!(send(&note("Interrupt", None, ""), 12));
     assert_eq!(waiting(), None);

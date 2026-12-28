@@ -268,6 +268,69 @@ async fn codex_goes_on_and_claude_reads_what_it_did() {
     }
 }
 
+/// Codex hears it from its own hook, before it writes the message down.
+#[tokio::test(flavor = "multi_thread")]
+async fn codex_hears_who_sent_a_message_and_claude_reads_it_later() {
+    let room = Room::new().await;
+    let sessions = &room.rig.sessions;
+    sessions.set_shared(&room.id, true);
+    room.stops().await;
+    room.switch(Codex, false).await.unwrap();
+    std::fs::remove_file(room.rig.file("hook")).unwrap();
+    let _seen = room.opens().await;
+    let codex = super::history_tests::Claude::of(&room.rig).await;
+    let sends = async |text: &str| {
+        let mut keys = text.as_bytes().to_vec();
+        keys.push(b'\r');
+        let typed = sessions.write(&room.id, &room.me.id, &keys).await;
+        typed.unwrap();
+        let hook = json!({"event": "UserPromptSubmit", "prompt": text});
+        let said = codex.asks(hook).await;
+        room.codex_writes(&[json!({"type": "user_message", "message": text})]);
+        until("its work", || room.live().state == ActivityState::Running).await;
+        room.codex_writes(&[
+            json!({"type": "agent_message", "message": format!("Did {text}")}),
+            json!({"type": "task_complete", "duration_ms": 5}),
+        ]);
+        until("its end", || room.live().state == ActivityState::Idle).await;
+        said
+    };
+    let said = sends("Use Postgres").await.unwrap();
+    let said = &said["hookSpecificOutput"];
+    assert_eq!(said["hookEventName"], "UserPromptSubmit");
+    let note = said["additionalContext"].as_str().unwrap();
+    let mais = "Owlroom: the message \"Use Postgres\" was sent by Mai (BA) from another computer";
+    assert!(note.starts_with(mais), "{note}");
+    // The history still has the sender, although the hook asked first.
+    let last = || room.live().last_prompt;
+    until("the history", || {
+        last().is_some_and(|p| p.preview == "Use Postgres")
+    })
+    .await;
+    assert_eq!(last().unwrap().name, "Mai");
+
+    // The chat shows the words alone, and Claude finds the note behind them.
+    let shown = room.shown().await;
+    assert!(shown.contains(&"> Use Postgres".to_string()), "{shown:?}");
+    assert!(!shown.iter().any(|line| line.contains("Owlroom")));
+    let rows = || {
+        let record = std::fs::read_to_string(room.record()).unwrap();
+        let rows = record.lines().map(|row| serde_json::from_str(row).unwrap());
+        rows.collect::<Vec<Value>>()
+    };
+    let rows = rows();
+    let at = rows
+        .iter()
+        .position(|row| row["message"]["content"] == "Use Postgres")
+        .unwrap();
+    let after = &rows[at + 1];
+    assert_eq!(after["parentUuid"], rows[at]["uuid"]);
+    assert_eq!(after["attachment"]["type"], "hook_additional_context");
+    assert_eq!(after["attachment"]["content"], json!([note]));
+    assert_eq!(rows[at + 2]["parentUuid"], after["uuid"]);
+    sessions.stop_all().await;
+}
+
 /// One step of Antigravity, as it writes it.
 fn step(n: u32, source: &str, kind: &str, more: Value) -> Value {
     let mut row = json!({"step_index": n, "source": source, "type": kind, "status": "DONE",

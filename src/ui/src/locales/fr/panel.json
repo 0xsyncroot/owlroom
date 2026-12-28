@@ -93,6 +93,7 @@
   "activity_empty": "Rien pour le moment.",
   "activity_here": "sur cet ordinateur",
   "activity_at": "sur {{machine}}",
+  "activity_pairing": "Association {{pairing}}. Le même code désigne la même association, quel que soit le nom. Les machines associées ne le voient pas.",
   "activity_show": "Voir dans le chat",
   "place_gone": "Ce passage n’est plus dans la conversation.",
   "did_tag": "a mentionné quelqu’un",

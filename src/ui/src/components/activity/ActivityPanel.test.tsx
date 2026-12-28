@@ -126,6 +126,32 @@ describe("ActivityPanel", () => {
     expect(texts[0]).toContain("Something new");
   });
 
+  it("tells two people with the same name apart by their pairing", async () => {
+    const [one, other] = ["a1b2c3d4add0", "0f9e8d7c6b5a"];
+    host.invoke.mockResolvedValue({
+      more: false,
+      entries: [entry(1, { pairing: one }), entry(2, { pairing: other }), entry(3)],
+    });
+    await show();
+    await tell({
+      chat_session_id: "lead",
+      entry: entry(4, { kind: "plan_approved", text: "Tax", pairing: one }),
+    });
+    const codes = () =>
+      rows().map((row) => row.querySelector('[title^="Pairing"]')?.textContent ?? null);
+    expect(codes()).toEqual(["a1b2c3d4", null, "0f9e8d7c", "a1b2c3d4"]);
+    expect(rows()[0].querySelector('[title^="Pairing"]')?.getAttribute("title")).toContain(one);
+
+    const found = async (query: string) => {
+      await actUi(() => useAppStore.getState().updateActivityView("lead", { query }));
+      return rows().length;
+    };
+    expect(await found("A1B2C3D4")).toBe(2);
+    expect(await found(other)).toBe(1);
+    // Parts of a code are in many others.
+    expect(await found("add")).toBe(0);
+  });
+
   it("has the sessions that a lead opened, until somebody leaves them out", async () => {
     host.invoke.mockResolvedValue({
       more: false,

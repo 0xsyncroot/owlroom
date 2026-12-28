@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Claude and Codex know who is talking.** While Remote is on for a session, each message comes with a note for the agent: who sent it, their role, whether they sit at your computer or another one, and when. The same goes for whoever approves a plan, answers a question or says no in the chat. You can ask later who decided what, also after the conversation was compacted or went from Claude to Codex and back. The chat shows only what was typed. Names and roles now go to Anthropic or OpenAI with the messages. While Remote is off, nothing is added.
+- **The history can tell two people with the same name apart.** On the host, a short code beside each person from another computer says through which pairing they came. It stays the same when they change their name, and you can search for it. Paired machines don't see it.
+- **An approved plan stands in the history as approved.** After an approval, Claude Code no longer says which plan it was about. So the history said that the plan was sent back, and Claude was not told who approved it. Both are right now.
+
 ## 0.3.4 - 2026-12-28
 
 - **A new dialog for scheduled tasks.** Pick a day in Owlroom's own calendar, or choose how often a task repeats without writing cron: every few minutes or hours, every day, Monday to Friday, or on chosen days. The dialog shows the next three runs, and asks in plain words whether a run goes on in a session or starts a new one.

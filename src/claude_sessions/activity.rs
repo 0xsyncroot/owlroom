@@ -46,12 +46,48 @@ pub struct Activity {
     pub detail: Option<String>,
     /// Claude's id for the message it belongs to.
     pub prompt_id: Option<String>,
+    /// `Viewer::pairing`. Left out for every client: only [`HostActivity`]
+    /// has it.
+    #[serde(skip)]
+    pub pairing: String,
 }
 
 impl Activity {
     /// Payload of [`ACTIVITY_EVENT`].
     pub fn event(&self) -> Value {
         json!({ "chat_session_id": self.chat_session_id, "entry": self })
+    }
+
+    /// The same for the window of this computer. Whoever passes it on to
+    /// other machines calls [`redact_for_remote`] first.
+    pub fn host_event(&self) -> Value {
+        let entry = HostActivity::from(self.clone());
+        json!({ "chat_session_id": self.chat_session_id, "entry": entry })
+    }
+}
+
+/// Take out of a [`Activity::host_event`] what only this computer may know.
+pub fn redact_for_remote(payload: &mut Value) {
+    if let Some(entry) = payload.get_mut("entry").and_then(Value::as_object_mut) {
+        entry.remove("pairing");
+    }
+}
+
+/// An entry for the person at this computer, who can tell two people with the
+/// same name apart by it.
+#[derive(Debug, Serialize)]
+pub struct HostActivity {
+    #[serde(flatten)]
+    pub entry: Activity,
+    /// Empty for the person here, for Claude and in older entries.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub pairing: String,
+}
+
+impl From<Activity> for HostActivity {
+    fn from(entry: Activity) -> Self {
+        let pairing = entry.pairing.clone();
+        Self { entry, pairing }
     }
 }
 
@@ -69,6 +105,22 @@ pub struct ActivityPage {
     pub entries: Vec<Activity>,
     /// Whether there are older ones.
     pub more: bool,
+}
+
+/// An [`ActivityPage`] for the person at this computer.
+#[derive(Debug, Serialize)]
+pub struct HostActivityPage {
+    pub entries: Vec<HostActivity>,
+    pub more: bool,
+}
+
+impl From<ActivityPage> for HostActivityPage {
+    fn from(page: ActivityPage) -> Self {
+        Self {
+            entries: page.entries.into_iter().map(HostActivity::from).collect(),
+            more: page.more,
+        }
+    }
 }
 
 enum Note {
@@ -327,6 +379,7 @@ fn shown(team: &Team, row: ClaudeSessionEventRow, session_name: String) -> Activ
         text: event.text,
         detail: event.detail,
         prompt_id: event.prompt_id,
+        pairing: event.pairing,
     }
 }
 

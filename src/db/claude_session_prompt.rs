@@ -15,8 +15,8 @@ impl Database {
         self.conn.execute(
             "INSERT INTO claude_session_prompts
                  (chat_session_id, sent_at_ms, sender_name, sender_role, text,
-                  prompt_id, from_host)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                  prompt_id, from_host, sender_pairing)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 chat_session_id,
                 prompt.sent_at_ms,
@@ -24,7 +24,8 @@ impl Database {
                 prompt.role,
                 prompt.text,
                 prompt.prompt_id,
-                prompt.from_host
+                prompt.from_host,
+                prompt.pairing
             ],
         )?;
         Ok(self.conn.last_insert_rowid())
@@ -39,7 +40,8 @@ impl Database {
         limit: u32,
     ) -> Result<Vec<ClaudePromptSender>, rusqlite::Error> {
         let mut query = self.conn.prepare(
-            "SELECT prompt_id, sent_at_ms, sender_name, sender_role, from_host, text
+            "SELECT prompt_id, sent_at_ms, sender_name, sender_role, from_host, text,
+                    sender_pairing
              FROM claude_session_prompts
              WHERE chat_session_id = ?1 AND sent_at_ms BETWEEN ?2 AND ?3
              ORDER BY id DESC LIMIT ?4",
@@ -52,6 +54,7 @@ impl Database {
                 role: row.get(3)?,
                 from_host: row.get(4)?,
                 text: row.get(5)?,
+                pairing: row.get(6)?,
             })
         })?;
         rows.collect()

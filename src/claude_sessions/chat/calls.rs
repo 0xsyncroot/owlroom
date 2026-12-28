@@ -4,6 +4,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
+use super::super::by_whom;
 use super::super::hook::HookEvent;
 use super::super::manager::ClaudeSessions;
 use super::super::prompt::shown_text;
@@ -16,7 +17,7 @@ use super::state::{Chat, ChatOut, State, Sub, View, lock};
 use super::transcript::{Page, give_up_before};
 use super::{
     ASK_OVER, AskAnswer, CHAT_CHANGED, ChatEntry, ChatEvent, ChatPage, ContextUse, Current,
-    OlderEntries, Opening, Picture, files, follow, place, ready, who,
+    OlderEntries, Opening, Picture, ask, files, follow, place, ready, who,
 };
 
 /// Events of one session are at least this far apart.
@@ -194,6 +195,15 @@ impl ClaudeSessions {
             let refused = match &answer {
                 AskAnswer::Deny { message } => Some(message.clone()),
                 _ => None,
+            };
+            let answer = match answer {
+                AskAnswer::Deny { message } if self.is_shared(id) => {
+                    let why = message.filter(|why| !why.trim().is_empty());
+                    let why = why.as_deref().unwrap_or(ask::NO);
+                    let message = Some(by_whom::refused(why, viewer, Moment::now()));
+                    AskAnswer::Deny { message }
+                }
+                answer => answer,
             };
             let ask = run.asks.answer(ask_id, answer)?;
             // Before Claude can report it.

@@ -197,9 +197,15 @@ pub(super) fn short_name(title: &str) -> Option<String> {
 /// `prompt` on one line.
 #[cfg(any(feature = "native-pty", test))]
 pub(super) fn preview(prompt: &str) -> String {
+    one_line(prompt, MAX_PREVIEW_CHARS)
+}
+
+/// The same with at most `max` characters.
+#[cfg(any(feature = "native-pty", test))]
+pub(super) fn one_line(prompt: &str, max: usize) -> String {
     let visible = printable(prompt);
     let words: Vec<&str> = visible.split_whitespace().collect();
-    shorten(&words.join(" "), MAX_PREVIEW_CHARS)
+    shorten(&words.join(" "), max)
 }
 
 /// At most `max` characters, cut between two words where there are any.
@@ -308,6 +314,8 @@ mod store {
     ) -> Result<LastPrompt, String> {
         let db = host.open_db()?;
         let from_host = prompt.sender.as_ref().is_some_and(Viewer::is_local);
+        let pairing = prompt.sender.as_ref().map_or("", Viewer::pairing);
+        let pairing = pairing.to_string();
         let (name, role) = prompt
             .sender
             .map_or_else(Default::default, |v| (v.name, v.role));
@@ -317,6 +325,7 @@ mod store {
             name,
             role,
             from_host,
+            pairing,
             text: prompt.text,
         };
         // Whole at once: the chat may look for it at any time.
@@ -336,6 +345,7 @@ mod store {
                 who_name: Some(sent.name.clone()).filter(|name| !name.is_empty()),
                 who_role: Some(sent.role.clone()).filter(|role| !role.is_empty()),
                 from_host,
+                pairing: sent.pairing.clone(),
                 text: sent.text.clone(),
                 detail: None,
                 prompt_id: sent.prompt_id,

@@ -4,6 +4,7 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import type { Activity } from "../../types/claudeActivity";
 import { PersonDot } from "../human-team/PersonDot";
 import { Icon } from "../ui";
+import { shortPairing } from "./activityLog";
 import { activityName, activityVerb } from "./activityWords";
 import styles from "./ActivityPanel.module.css";
 
@@ -43,6 +44,7 @@ export const ActivityRow = memo(function ActivityRow({
   const { who } = entry;
   const name = activityName(t, entry);
   const verb = activityVerb(t, entry);
+  const pairing = shortPairing(entry);
   const copyLabel = copied ? t("chat:message_copied") : t("chat:message_copy");
   const showOnClick =
     onShow &&
@@ -68,6 +70,14 @@ export const ActivityRow = memo(function ActivityRow({
             <span className={styles.name}>{name}</span>
             {verb && <span className={styles.verb}>{verb}</span>}
             {who?.from_host && <span className={styles.verb}>{hostPlace}</span>}
+            {pairing && (
+              <span
+                className={styles.pairing}
+                title={t("panel:activity_pairing", { pairing: entry.pairing })}
+              >
+                {pairing}
+              </span>
+            )}
           </span>
           <span className={styles.actions}>
             {onShow && (

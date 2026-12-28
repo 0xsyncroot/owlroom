@@ -90,6 +90,19 @@ function concerns(entry: Activity, person: string): boolean {
   );
 }
 
+/** How much of a pairing is enough to tell two apart. */
+const PAIRING_SHOWN = 8;
+
+/** The start of the pairing that somebody came through, or null. */
+export function shortPairing({ pairing }: Pick<Activity, "pairing">): string | null {
+  return pairing ? pairing.slice(0, PAIRING_SHOWN) : null;
+}
+
+/** Only for a whole code as a row shows it: "add" or "42" is in many. */
+function isPairing({ pairing }: Activity, words: string): boolean {
+  return words.length >= PAIRING_SHOWN && !!pairing?.startsWith(words);
+}
+
 export interface ActivityWanted {
   filter: ActivityFilter;
   /** A `personKey`, or null for everybody. */
@@ -111,6 +124,7 @@ export function wantedEntries(
       (!kinds || kinds.has(entry.kind)) &&
       (person === null || concerns(entry, person)) &&
       (!words ||
+        isPairing(entry, words) ||
         foldText([labelOf(entry), entry.text, entry.detail].filter(Boolean).join("\n")).includes(
           words,
         )),

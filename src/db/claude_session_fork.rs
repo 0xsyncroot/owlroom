@@ -43,8 +43,10 @@ impl Database {
         // Who sent what is known by these.
         self.conn.execute(
             "INSERT INTO claude_session_prompts
-                 (chat_session_id, sent_at_ms, sender_name, sender_role, text, prompt_id, from_host)
-             SELECT ?1, sent_at_ms, sender_name, sender_role, text, prompt_id, from_host
+                 (chat_session_id, sent_at_ms, sender_name, sender_role, text, prompt_id,
+                  from_host, sender_pairing)
+             SELECT ?1, sent_at_ms, sender_name, sender_role, text, prompt_id,
+                    from_host, sender_pairing
                FROM claude_session_prompts WHERE chat_session_id = ?2 ORDER BY id",
             params![id, original.id],
         )?;
@@ -111,6 +113,7 @@ mod tests {
             name: "Mai".into(),
             text: "Hi".into(),
             prompt_id: Some("p1".into()),
+            pairing: "a1b2".into(),
             ..Default::default()
         };
         db.add_claude_session_prompt(&id, &sent).unwrap();
