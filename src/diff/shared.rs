@@ -26,7 +26,9 @@ pub struct Changes {
 /// Everything that is changed since `merge_base`.
 pub async fn changes(worktree_path: &str, merge_base: &str) -> Result<Changes, DiffError> {
     static SEEN: LazyLock<Answers<Changes>> = LazyLock::new(Answers::default);
-    SEEN.get(worktree_path, &[merge_base], async {
+    // In a box: a command of the app is moved around on the main thread's stack
+    // before it runs, and this one is by far the largest here.
+    let read = Box::pin(async {
         let (files, staged_files, commits) = tokio::join!(
             super::changed_files(worktree_path, merge_base),
             super::staged_changed_files(worktree_path, merge_base),
@@ -37,8 +39,8 @@ pub async fn changes(worktree_path: &str, merge_base: &str) -> Result<Changes, D
             staged_files: staged_files.ok(),
             commits: commits.unwrap_or_default(),
         })
-    })
-    .await
+    });
+    SEEN.get(worktree_path, &[merge_base], read).await
 }
 
 /// The changed lines of a file, see [`super::file_diff_for_layer`].
@@ -176,6 +178,18 @@ mod tests {
             })
             .await
             .unwrap()
+    }
+
+    /// Windows closed the app at the first look at the changes: its main thread
+    /// ran out of stack while it handed this over (0.3.2, 31 KB at that time).
+    #[test]
+    fn what_reads_the_changes_is_small() {
+        let sizes = [
+            size_of_val(&changes("/a", "HEAD")),
+            size_of_val(&file("/a", "HEAD", "a.txt", None)),
+            size_of_val(&commit_file("/a", "HEAD", "a.txt")),
+        ];
+        assert!(sizes.iter().all(|size| *size < 8 * 1024), "{sizes:?}");
     }
 
     #[tokio::test]

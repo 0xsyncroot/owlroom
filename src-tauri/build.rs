@@ -12,11 +12,27 @@ use std::path::{Path, PathBuf};
 fn main() {
     generate_bundle_icons();
     embed_block_kit();
+    give_windows_a_larger_stack();
 
     #[cfg(target_os = "macos")]
     compile_platform_speech_swift();
 
     tauri_build::build();
+}
+
+/// The main thread gets 8 MB of stack, as on Linux and macOS. Windows gives it
+/// 1 MB, and there every command from the window passes through one very large
+/// function: the app closed without a word when somebody opened "Changes".
+fn give_windows_a_larger_stack() {
+    const BYTES: usize = 8 * 1024 * 1024;
+    let target = |what: &str| std::env::var(format!("CARGO_CFG_TARGET_{what}")).unwrap_or_default();
+    if target("OS") != "windows" {
+        return;
+    }
+    match target("ENV").as_str() {
+        "msvc" => println!("cargo:rustc-link-arg-bins=/STACK:{BYTES}"),
+        _ => println!("cargo:rustc-link-arg-bins=-Wl,--stack,{BYTES}"),
+    }
 }
 
 /// Where `bun run build:kit` writes the documents' block kit.
