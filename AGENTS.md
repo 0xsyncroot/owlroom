@@ -157,11 +157,12 @@ If a change is intentionally undocumented (a debug-only flag, an internal env va
 
 ## CI and releases
 
-Nothing runs by itself on a push or an ordinary pull request. Run the checks under "Before you commit" yourself and put their results in the PR. If you could not run one, say why.
+No check or build runs by itself on a push or an ordinary pull request. Run the checks under "Before you commit" yourself and put their results in the PR. If you could not run one, say why.
 
 - **CI** (`.github/workflows/ci.yml`) starts when a pull request gets the label `ci`, or by hand. It runs `make check`, then `make check-tauri`. A later push does not start it again: take the label off and put it back.
-- **Releases** (`.github/workflows/release.yml`) start only by hand on `main`, or when a tag `vX.Y.Z` is pushed. A tag must match the version in the `Cargo.toml` files, and `CHANGELOG.md` must have a section `## X.Y.Z`. The workflow builds Linux, Windows and macOS and makes a draft release that the owner publishes. The steps are in `CONTRIBUTING.md`.
-- Never add the label, start a workflow or push a tag unless the user asks for it.
+- **Releases** (`.github/workflows/release.yml`) start only by hand on `main`, when a tag `vX.Y.Z` is pushed, or when a pull request with the label `release` is merged. For the last one, `release-on-merge.yml` looks up the label after each push to `main`, and CI has to pass before there is a draft. A tag must match the version in the `Cargo.toml` files, and `CHANGELOG.md` must have a section `## X.Y.Z`. The workflow builds Linux, Windows and macOS and makes a draft release that the owner publishes. The steps are in `CONTRIBUTING.md`.
+- Never add one of the two labels, start a workflow or push a tag unless the user asks for it.
+- Start a workflow only from something that needs write access: a label, a tag or a click. Never from words in a title, a commit or a comment, because everybody can write those. Jobs on `pull_request` get no secrets and a token that only reads. Don't use `pull_request_target`.
 - Both workflows use the Rust version of `mise.toml`. Change it in all three places.
 
 CI does not cover:

@@ -1,0 +1,50 @@
+# Starts "Release" after a merge into `main`, but only when the pull request
+# had the label `release`. A label needs write access to this repository. Words
+# in a title or a commit start nothing, because everybody can write those.
+# See CONTRIBUTING.md.
+name: Release on merge
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  label:
+    name: Look for the label
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      release: ${{ steps.label.outputs.release }}
+    steps:
+      - name: The merged pull request has the label "release"
+        id: label
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub may need a moment to connect the commit with its pull
+          # request. A pull request inside somebody's fork does not count.
+          for pause in 0 5 10; do
+            sleep "$pause"
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" > all.json
+            jq '[.[] | select(.merged_at != null and .base.ref == "main"
+              and .base.repo.full_name == env.GITHUB_REPOSITORY)]' all.json > merged.json
+            if jq -e 'length > 0' merged.json > /dev/null; then break; fi
+          done
+          jq -r '.[] | "#\(.number): \([.labels[].name] | join(", "))"' merged.json
+          release="$(jq 'any(.[].labels[]; .name == "release")' merged.json)"
+          echo "release=$release" | tee -a "$GITHUB_OUTPUT"
+
+  release:
+    name: Release
+    needs: label
+    if: needs.label.outputs.release == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      check: true
+    permissions:
+      contents: write

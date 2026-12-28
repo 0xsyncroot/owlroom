@@ -1,12 +1,24 @@
 # Builds the app for Linux, Windows and macOS and makes a draft release, but
-# only when somebody starts it by hand on `main`, or pushes a version tag such
-# as v0.0.2. The owner publishes the draft by hand. See CONTRIBUTING.md.
+# only when somebody starts it by hand on `main`, pushes a version tag such as
+# v0.0.2, or merges a pull request with the label `release` (that one starts in
+# release-on-merge.yml). The owner publishes the draft by hand. See
+# CONTRIBUTING.md.
 name: Release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      check:
+        description: Run the checks of "CI" too, and make no draft when they fail
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      check:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,6 +95,13 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 7
+
+  # At the same time as the build. The draft waits for both.
+  check:
+    name: Checks
+    needs: prepare
+    if: inputs.check && needs.prepare.outputs.published != 'true'
+    uses: ./.github/workflows/ci.yml
 
   build:
     name: Build for ${{ matrix.name }}
@@ -206,7 +225,12 @@ jobs:
 
   release:
     name: Make the draft release
-    needs: [prepare, build]
+    needs: [prepare, check, build]
+    # The checks are skipped when nobody asked for them. That is fine; a
+    # failure is not.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.check.result == 'success' || needs.check.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
