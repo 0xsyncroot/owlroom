@@ -130,7 +130,7 @@ The entries that run a command, and the permission mode, wait until Claude is do
 ### Commands and names
 
 - `/` lists Claude Code's commands and your skills. The ones that open the terminal are marked.
-- `@` lists people first, then files and [documents](/owlroom/features/documents/). A file name tells Claude which file you mean. For a session on another machine only people are listed. A person's name [tags that person](/owlroom/features/working-together/#tag-people).
+- `@` lists people first, then files and [artifacts](/owlroom/features/documents/). A file name tells Claude which file you mean. For a session on another machine only people are listed. A person's name [tags that person](/owlroom/features/working-together/#tag-people).
 - The microphone writes what you say. See [Voice input](/owlroom/features/voice-input/).
 
 ### Under the message box
@@ -217,7 +217,7 @@ In a session on another machine you can read the project's instructions. That ma
 ## Leave, stop, close
 
 - **Leave**: go to another session and Claude goes on working.
-- **Close the window** while Claude works, while **Share this machine** is on, or while you are connected to another machine: Owlroom goes to the system tray, Claude goes on, and everybody stays connected. You still hear when somebody tags you. Start Owlroom again, or click its tray icon, to get the window back. Otherwise closing the window ends Owlroom. The conversations stay.
+- **Close the window** while Claude works, while a [scheduled task](/owlroom/features/agent-scheduling/) is waiting for its time, while **Share this machine** is on, or while you are connected to another machine: Owlroom goes to the system tray, Claude goes on, and everybody stays connected. You still hear when somebody tags you. Start Owlroom again, or click its tray icon, to get the window back. Otherwise closing the window ends Owlroom. The conversations stay.
 - **Stop Claude** in the session's menu ends Claude Code for everybody in the session. The conversation stays. **Restart Claude** continues it.
 - **Sleep** stops everything that runs for a session and keeps its files and conversation. See [Many sessions on small machines](/owlroom/features/many-sessions/#sleep).
 - **Archive** takes the session off the list and keeps its conversation, so you can restore it. The project's folder stays as it is. When the session has its own copy of the files, that goes and its branch stays, unless you turned on [**Delete branch on archive**](/owlroom/features/settings/#delete-branch-on-archive).
@@ -290,7 +290,7 @@ Owlroom also has a chat view of its own for agents such as Codex. Some of its fe
 
 - [Checkpoints](/owlroom/features/checkpoints-and-forking/) and the cost and tokens of each message. Use Claude Code's own `/rewind` and `/usage`.
 - The settings under **Settings → Other agents**, and [pinned prompt](/owlroom/features/pinned-prompts/) buttons.
-- Owlroom's own agent tools (scheduling, documents, cards and file delivery). The [MCP servers](/owlroom/features/mcp-servers/) that you turned on for the project are connected.
+- Owlroom's own agent tools (scheduling, artifacts, cards and file delivery). The [MCP servers](/owlroom/features/mcp-servers/) that you turned on for the project are connected.
 - [Factories](/owlroom/features/factories/), because they need `claude -p`. They work with other agents.
 
 Conversations with Claude from older versions stay readable: right-click the session and choose **Earlier chat**. New messages go to Claude Code.

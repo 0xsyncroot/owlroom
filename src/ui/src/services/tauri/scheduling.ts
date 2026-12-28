@@ -130,6 +130,12 @@ export function listScheduledCalendar(from: string, to: string): Promise<Schedul
   return invoke("list_scheduled_calendar", { from, to });
 }
 
+/** When a cron expression runs next (RFC3339), at most three times. Empty for
+ *  one that is wrong or never comes. */
+export function previewCronRuns(cronExpr: string): Promise<string[]> {
+  return invoke("preview_cron_runs", { cronExpr });
+}
+
 /** Schedule a one-shot wakeup. Either `delaySeconds` or `fireAt` (RFC3339)
  *  must be provided. Target the task at an existing `sessionId`, a workspace
  *  with `createNewSession: true` + `workspaceId`, OR a repository with

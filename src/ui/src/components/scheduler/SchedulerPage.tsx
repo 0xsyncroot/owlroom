@@ -51,6 +51,7 @@ import { useElementWidth, useMinuteNow, useScheduleCalendar } from "./useSchedul
 import { SchedulerWeekView } from "./SchedulerWeekView";
 import { SchedulerDayView } from "./SchedulerDayView";
 import { SchedulerAgenda } from "./SchedulerAgenda";
+import { TaskTemplates } from "./TaskTemplates";
 import styles from "./SchedulerPage.module.css";
 import calStyles from "./SchedulerCalendar.module.css";
 import { useNow } from "../../hooks/useNow";
@@ -566,6 +567,7 @@ export function SchedulerPage() {
               </p>
             </div>
           )}
+          {!hasAny && <TaskTemplates />}
 
           {view !== "list" && hasAny && (
             <div

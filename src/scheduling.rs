@@ -318,6 +318,16 @@ fn normalize_value(value: u32, range: FieldRange) -> Option<u32> {
     }
 }
 
+/// The next `count` runs, as [`next_cron_run_utc`] finds them. Empty for an
+/// expression that is wrong or that no day of the coming year matches.
+pub fn next_cron_runs_utc(expr: &str, now: DateTime<Utc>, count: usize) -> Vec<DateTime<Utc>> {
+    std::iter::successors(next_cron_run_utc(expr, now), |last| {
+        next_cron_run_utc(expr, *last)
+    })
+    .take(count)
+    .collect()
+}
+
 pub fn next_cron_run_utc(expr: &str, from: DateTime<Utc>) -> Option<DateTime<Utc>> {
     let fields = parse_cron_expression(expr)?;
     let minute = fields.minute.into_iter().collect::<BTreeSet<_>>();
@@ -428,5 +438,19 @@ mod tests {
         let from = Utc.with_ymd_and_hms(2026, 5, 17, 12, 0, 0).unwrap();
         let next = next_cron_run_utc("0 12 * * *", from).unwrap();
         assert!(next > from);
+    }
+
+    #[test]
+    fn the_next_runs_follow_each_other() {
+        let now = Utc::now();
+        let runs = next_cron_runs_utc("*/15 * * * *", now, 3);
+        assert_eq!(runs.len(), 3);
+        assert!(now < runs[0]);
+        assert!(
+            runs.windows(2)
+                .all(|w| w[1] - w[0] == Duration::minutes(15))
+        );
+        assert!(next_cron_runs_utc("0 0 31 2 *", now, 3).is_empty());
+        assert!(next_cron_runs_utc("every day", now, 3).is_empty());
     }
 }

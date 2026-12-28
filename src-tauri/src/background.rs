@@ -11,10 +11,17 @@ use crate::tray::{self, Place};
 
 const TOLD: &str = "background_told";
 
-/// Somebody needs it: people and agents here, see [`tray::is_needed`], or the
-/// team on another machine, which tags the person at this one.
+/// Somebody needs it: people and agents here, see [`tray::is_needed`], the team
+/// on another machine, which tags the person at this one, or a scheduled task,
+/// which runs only while the app does.
 pub(crate) fn is_needed(app: &AppHandle) -> bool {
-    tray::is_needed(&app.state::<AppState>()) || is_in_a_team(app)
+    tray::is_needed(&app.state::<AppState>()) || is_in_a_team(app) || has_a_task(app)
+}
+
+fn has_a_task(app: &AppHandle) -> bool {
+    Database::open(&app.state::<AppState>().db_path)
+        .and_then(|db| db.next_agent_schedule_fire_at())
+        .is_ok_and(|next| next.is_some())
 }
 
 /// Also while the other machine can't be reached: the app tries again until

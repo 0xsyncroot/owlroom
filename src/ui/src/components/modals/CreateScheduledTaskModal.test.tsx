@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actUi, cleanupUi, renderUi } from "../ui/test-render";
 import type { Repository } from "../../types/repository";
+import type { ChatSession } from "../../types/chat";
 import type { Workspace } from "../../types/workspace";
 import type { ScheduledTask } from "../../services/tauri";
 
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   listChatSessions: vi.fn(),
   listScheduledRoutines: vi.fn(),
   listScheduledTaskRuns: vi.fn(),
+  previewCronRuns: vi.fn(),
 }));
 
 vi.mock("../../services/tauri", async (importOriginal) => {
@@ -25,6 +27,7 @@ vi.mock("../../services/tauri", async (importOriginal) => {
     listChatSessions: mocks.listChatSessions,
     listScheduledRoutines: mocks.listScheduledRoutines,
     listScheduledTaskRuns: mocks.listScheduledTaskRuns,
+    previewCronRuns: mocks.previewCronRuns,
   };
 });
 
@@ -80,6 +83,33 @@ function setControlValue(el: HTMLInputElement | HTMLSelectElement | HTMLTextArea
   el.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+function makeSession(id: string, workspaceId: string): ChatSession {
+  return {
+    id,
+    workspace_id: workspaceId,
+    session_id: null,
+    name: id,
+    name_edited: true,
+    turn_count: 0,
+    sort_order: 0,
+    status: "Active",
+    created_at: "2026-01-01T00:00:00Z",
+    archived_at: null,
+  } as ChatSession;
+}
+
+/** A menu by its label. */
+function field(label: string): HTMLSelectElement {
+  const named = document.body.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`);
+  if (named) return named;
+  const owner = [...document.body.querySelectorAll("label")].find((l) => l.textContent === label);
+  return document.getElementById(owner!.htmlFor) as HTMLSelectElement;
+}
+
+function choice(name: string): HTMLElement | undefined {
+  return [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === name);
+}
+
 describe("CreateScheduledTaskModal", () => {
   beforeEach(() => {
     mocks.scheduleWakeup.mockReset().mockResolvedValue({ id: "t1" });
@@ -88,6 +118,7 @@ describe("CreateScheduledTaskModal", () => {
     mocks.listChatSessions.mockReset().mockResolvedValue([]);
     mocks.listScheduledRoutines.mockReset().mockResolvedValue([]);
     mocks.listScheduledTaskRuns.mockReset().mockResolvedValue([]);
+    mocks.previewCronRuns.mockReset().mockResolvedValue([]);
     useAppStore.setState({
       activeModal: "createScheduledTask",
       modalData: {},
@@ -109,14 +140,13 @@ describe("CreateScheduledTaskModal", () => {
 
   it("allows scheduling a one-shot wakeup with a new workspace and pinned model even when the repo has no workspaces", async () => {
     await renderUi(<CreateScheduledTaskModal />);
-    const selects = [...document.body.querySelectorAll("select")];
-    expect(selects).toHaveLength(4);
-    const [repoSelect, wsSelect, sessionSelect, modelSelect] = selects;
+    const [repoSelect, wsSelect, modelSelect] = [field("Project"), field("Session"), field("Model")];
 
     expect(repoSelect.value).toBe("repo-1");
     expect(wsSelect.disabled).toBe(false);
     expect(wsSelect.value).toBe("__new_workspace__");
-    expect(sessionSelect.disabled).toBe(true);
+    // There is no session yet that a run could go on in.
+    expect(choice("Goes on in this session")).toBeUndefined();
     expect(modelSelect.value).toBe("__default_model__");
     expect(mocks.listChatSessions).not.toHaveBeenCalled();
 
@@ -155,16 +185,18 @@ describe("CreateScheduledTaskModal", () => {
     });
 
     await renderUi(<CreateScheduledTaskModal />);
-    const [repoSelect, wsSelect, sessionSelect] = [...document.body.querySelectorAll("select")];
+    const [repoSelect, wsSelect] = [field("Project"), field("Session")];
     expect(wsSelect.value).toBe("ws-1");
+    expect(choice("Starts a new session")).toBeDefined();
 
-    // Switch type to Recurring (cron)
-    const cronRadio = document.body.querySelector<HTMLInputElement>('input[value="cron"]')!;
-    await actUi(() => cronRadio.click());
+    // Every day at nine, until something else is chosen.
+    await actUi(() => choice("Repeating")!.click());
+    expect(document.body.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe("09:00");
+    await actUi(() => setControlValue(field("How often"), "custom"));
 
     // Switch workspace to new workspace each run
     await actUi(() => setControlValue(wsSelect, "__new_workspace__"));
-    expect(sessionSelect.disabled).toBe(true);
+    expect(choice("Starts a new session")).toBeUndefined();
 
     // Switching repo preserves the explicit "new workspace each run" choice
     await actUi(() => setControlValue(repoSelect, "repo-2"));
@@ -172,6 +204,7 @@ describe("CreateScheduledTaskModal", () => {
 
     // Fill cron expression and prompt
     const cronInput = document.body.querySelector<HTMLInputElement>('input[placeholder="0 9 * * 1-5"]')!;
+    expect(cronInput.value).toBe("0 9 * * *");
     await actUi(() => setControlValue(cronInput, "0 9 * * 1-5"));
     const textarea = document.body.querySelector("textarea")!;
     await actUi(() => setControlValue(textarea, "Check dependencies"));
@@ -225,7 +258,8 @@ describe("CreateScheduledTaskModal", () => {
     });
 
     await renderUi(<CreateScheduledTaskModal />);
-    const [repoSelect, wsSelect, , modelSelect] = [...document.body.querySelectorAll("select")];
+    const [repoSelect, wsSelect, modelSelect] = [field("Project"), field("Session"), field("Model")];
+    expect(field("How often").value).toBe("weekdays");
     expect(repoSelect.value).toBe("repo-1");
     expect(wsSelect.value).toBe("__new_workspace__");
     expect(modelSelect.value).toBe("opus");
@@ -256,5 +290,82 @@ describe("CreateScheduledTaskModal", () => {
     );
     expect(mocks.createCronRoutine).not.toHaveBeenCalled();
     expect(mocks.scheduleWakeup).not.toHaveBeenCalled();
+  });
+
+  it("goes on in the session that was picked, on the chosen days", async () => {
+    useAppStore.setState({
+      workspaces: [makeWorkspace("ws-1", "repo-1", "first"), makeWorkspace("ws-2", "repo-1", "second")],
+      selectedWorkspaceId: "ws-1",
+      sessionsByWorkspace: { "ws-1": [], "ws-2": [makeSession("chat-2", "ws-2")] },
+      sessionsLoadedByWorkspace: { "ws-1": true, "ws-2": true },
+    });
+    mocks.previewCronRuns.mockResolvedValue(["2026-12-28T02:30:00Z"]);
+    await renderUi(<CreateScheduledTaskModal />);
+    await actUi(() => setControlValue(field("Session"), "ws-2"));
+    await actUi(() => choice("Repeating")!.click());
+    await actUi(() => setControlValue(field("How often"), "weekly"));
+    const day = (name: string) =>
+      [...document.body.querySelectorAll<HTMLElement>("[aria-pressed]")].find((b) => b.textContent === name)!;
+    for (const name of ["Tue", "Wed", "Thu", "Fri"]) await actUi(() => day(name).click());
+    // One day has to stay.
+    await actUi(() => day("Mon").click());
+    expect(day("Mon").getAttribute("aria-pressed")).toBe("true");
+    await actUi(() => day("Sun").click());
+    await actUi(() => setControlValue(document.body.querySelector<HTMLInputElement>('input[type="time"]')!, "09:30"));
+    await vi.waitFor(() => expect(mocks.previewCronRuns).toHaveBeenLastCalledWith("30 9 * * 0,1"));
+    await actUi(() => setControlValue(document.body.querySelector("textarea")!, "Go on"));
+    await actUi(() => [...document.body.querySelectorAll("button")].at(-1)!.click());
+    expect(mocks.createCronRoutine).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "chat-2", cronExpr: "30 9 * * 0,1", recurring: true }),
+    );
+  });
+
+  it("starts from a template, in a new session, and never over somebody's own prompt", async () => {
+    useAppStore.setState({
+      modalData: { template: "deps" },
+      workspaces: [makeWorkspace("ws-1", "repo-1", "first")],
+      selectedWorkspaceId: "ws-1",
+      sessionsByWorkspace: { "ws-1": [makeSession("chat-1", "ws-1")] },
+      sessionsLoadedByWorkspace: { "ws-1": true },
+    });
+    await renderUi(<CreateScheduledTaskModal />);
+    const textarea = document.body.querySelector("textarea")!;
+    expect(textarea.value).toContain("Do not update anything.");
+    expect(field("Start from a template").value).toBe("deps");
+    await actUi(() => setControlValue(field("Start from a template"), "lead"));
+    expect(textarea.value).toContain("TODO.md");
+    await actUi(() => [...document.body.querySelectorAll("button")].at(-1)!.click());
+    expect(mocks.createCronRoutine).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: "ws-1",
+        createNewSession: true,
+        cronExpr: "0 22 * * 1-5",
+        name: "Work through a list",
+      }),
+    );
+    await actUi(() => setControlValue(textarea, "My own words"));
+    expect(document.body.querySelector('[aria-label="Start from a template"]')).toBeNull();
+  });
+
+  it("picks a day without the system's calendar, and Escape closes only that", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("c");
+    await renderUi(<CreateScheduledTaskModal />);
+    const now = new Date();
+    const day = document.body.querySelector<HTMLElement>('[aria-haspopup="dialog"]')!;
+    await actUi(() => day.click());
+    const escape = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await actUi(escape);
+    expect(day.getAttribute("aria-expanded")).toBe("false");
+    expect(useAppStore.getState().activeModal).toBe("createScheduledTask");
+
+    await actUi(() => day.click());
+    await actUi(() => document.body.querySelector<HTMLElement>('button[aria-label="Next"]')!.click());
+    const first = [...document.body.querySelectorAll<HTMLElement>("[aria-pressed]")].find((b) => b.textContent === "1")!;
+    await actUi(() => first.click());
+    await actUi(() => setControlValue(document.body.querySelector<HTMLInputElement>('input[type="time"]')!, "08:05"));
+    await actUi(() => setControlValue(document.body.querySelector("textarea")!, "Later"));
+    await actUi(() => [...document.body.querySelectorAll("button")].at(-1)!.click());
+    const at = new Date(now.getFullYear(), now.getMonth() + 1, 1, 8, 5);
+    expect(mocks.scheduleWakeup).toHaveBeenCalledWith(expect.objectContaining({ fireAt: at.toISOString() }));
   });
 });

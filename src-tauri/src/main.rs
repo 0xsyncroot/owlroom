@@ -1397,6 +1397,7 @@ fn main() {
             commands::scheduling::create_cron_routine,
             commands::scheduling::update_scheduled_routine,
             commands::scheduling::list_scheduled_routines,
+            commands::scheduling::preview_cron_runs,
             commands::scheduling::delete_scheduled_routine,
             commands::scheduling::run_scheduled_routine,
             commands::scheduling::pause_scheduled_routine,

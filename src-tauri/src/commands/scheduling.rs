@@ -1,8 +1,10 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
+use tokio::sync::Semaphore;
 
 use owlroom::claude_sessions::{
     ClaudeSessions, NOT_TAKEN, SOMEONE_IS_TYPING, Viewer, WAITING_FOR_ANSWER,
@@ -11,7 +13,7 @@ use owlroom::db::Database;
 use owlroom::model::{ChatMessage, ChatRole};
 use owlroom::scheduling::{
     RemoteSender, ScheduleTarget, ScheduledTask, ScheduledTaskKind, ScheduledTaskRun,
-    ScheduledTaskUpdate, cron_to_human, resume_fire_time,
+    ScheduledTaskUpdate, cron_to_human, next_cron_runs_utc, resume_fire_time,
 };
 
 use owlroom::scheduling_calendar::{ScheduleCalendar, build_calendar, parse_range};
@@ -460,6 +462,17 @@ pub async fn list_scheduled_calendar(
     Ok(build_calendar(&tasks, runs, from, to, Utc::now()))
 }
 
+/// When a cron expression runs next, on the clock of this machine. Empty when
+/// it is wrong or never comes.
+#[tauri::command]
+pub async fn preview_cron_runs(cron_expr: String) -> Vec<String> {
+    const SHOWN: usize = 3;
+    next_cron_runs_utc(&cron_expr, Utc::now(), SHOWN)
+        .iter()
+        .map(DateTime::to_rfc3339)
+        .collect()
+}
+
 #[tauri::command]
 pub async fn run_scheduled_routine(
     id: String,
@@ -484,10 +497,15 @@ pub async fn run_scheduled_routine(
     Ok(serde_json::json!({ "ok": true }))
 }
 
+/// How many sessions are started side by side for tasks that are due together.
+/// Each is a Claude Code of its own, and a slow computer has to carry them.
+const STARTS_AT_ONCE: usize = 3;
+
 pub fn start_scheduler(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
+        let starts = Arc::new(Semaphore::new(STARTS_AT_ONCE));
         loop {
-            let wait = run_due_tasks_once(app.clone()).await;
+            let wait = run_due_tasks_once(&app, &starts).await;
             let notify = app.state::<AppState>().scheduler_notify.clone();
             tokio::select! {
                 _ = notify.notified() => {}
@@ -497,7 +515,7 @@ pub fn start_scheduler(app: AppHandle) {
     });
 }
 
-async fn run_due_tasks_once(app: AppHandle) -> Duration {
+async fn run_due_tasks_once(app: &AppHandle, starts: &Arc<Semaphore>) -> Duration {
     let state = app.state::<AppState>();
     let now = Utc::now();
     let due = {
@@ -537,10 +555,23 @@ async fn run_due_tasks_once(app: AppHandle) -> Duration {
         due
     };
 
-    for task in due {
-        if let Err(err) = mark_and_dispatch_due_task(app.clone(), task, now).await {
-            tracing::warn!(target: "owlroom::scheduling", error = %err, "failed to fire scheduled task");
-        }
+    for lane in lanes(due) {
+        // Marked only when its turn comes: whoever quits the app before that
+        // finds the task due at the next start.
+        let Ok(turn) = starts.clone().acquire_owned().await else {
+            break;
+        };
+        let lane: Vec<_> = lane.into_iter().filter(|t| mark(app, t, now)).collect();
+        let app = app.clone();
+        // One that waits for a slow start, or for a person, holds up no other.
+        tauri::async_runtime::spawn(async move {
+            for task in lane {
+                if let Err(err) = dispatch_due_task(&app, task, now).await {
+                    tracing::warn!(target: "owlroom::scheduling", error = %err, "failed to fire scheduled task");
+                }
+            }
+            drop(turn);
+        });
     }
 
     let next_fire = Database::open(&state.db_path)
@@ -555,21 +586,38 @@ async fn run_due_tasks_once(app: AppHandle) -> Duration {
         .clamp(Duration::from_millis(250), Duration::from_secs(60))
 }
 
-async fn mark_and_dispatch_due_task(
-    app: AppHandle,
+/// Tasks for the same session go one after the other, the rest side by side.
+fn lanes(due: Vec<ScheduledTask>) -> Vec<Vec<ScheduledTask>> {
+    let mut lanes: Vec<Vec<ScheduledTask>> = Vec::new();
+    for task in due {
+        let known = task.chat_session_id.is_some();
+        let same = lanes
+            .iter_mut()
+            .find(|lane| known && lane[0].chat_session_id == task.chat_session_id);
+        match same {
+            Some(lane) => lane.push(task),
+            None => lanes.push(vec![task]),
+        }
+    }
+    lanes
+}
+
+/// False when it is no longer due, or can't be marked: it would fire again.
+fn mark(app: &AppHandle, task: &ScheduledTask, now: DateTime<Utc>) -> bool {
+    let marked = Database::open(&app.state::<AppState>().db_path)
+        .and_then(|db| db.mark_agent_scheduled_task_fired(task, now));
+    marked
+        .inspect_err(|err| {
+            tracing::warn!(target: "owlroom::scheduling", task_id = %task.id, error = %err, "failed to mark scheduled task");
+        })
+        .is_ok_and(|rows| rows > 0)
+}
+
+async fn dispatch_due_task(
+    app: &AppHandle,
     task: ScheduledTask,
     now: DateTime<Utc>,
 ) -> Result<(), String> {
-    {
-        let state = app.state::<AppState>();
-        let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-        let updated = db
-            .mark_agent_scheduled_task_fired(&task, now)
-            .map_err(|e| e.to_string())?;
-        if updated == 0 {
-            return Ok(());
-        }
-    }
     let fired = fire(app.clone(), task.clone(), "scheduled").await;
     if let Err(err) = &fired.2
         && waits_for_a_person(&task, err)
@@ -579,7 +627,7 @@ async fn mark_and_dispatch_due_task(
         let _ = app.emit(SCHEDULED_TASKS_CHANGED_EVENT, ());
         return Ok(());
     }
-    record_run(&app, &task.id, "scheduled", &fired);
+    record_run(app, &task.id, "scheduled", &fired);
     let result = match fired.2 {
         Ok(()) => Ok(()),
         Err(err) => {
@@ -667,7 +715,9 @@ fn check_still_shared(
     }
 }
 
-/// Fire a task as whoever it is from.
+/// Fire a task as whoever it is from. Opening a session and sending to it are
+/// large futures: they are boxed on the way, because a thread of the runtime has
+/// a stack of 2 MB and a build without optimizations ran out of it.
 async fn fire(app: AppHandle, task: ScheduledTask, source: &str) -> Fired {
     let state = app.state::<AppState>();
     let is_shared = state.local_server.read().await.is_some();
@@ -680,13 +730,10 @@ async fn fire(app: AppHandle, task: ScheduledTask, source: &str) -> Fired {
     match task.remote_sender.clone() {
         Some(RemoteSender { name, role, .. }) => {
             let sender = Viewer::new("scheduled", &name, &role);
-            native::sent_by(
-                sender,
-                dispatch_task_prompt_inner(app.clone(), task, source),
-            )
-            .await
+            let sent = Box::pin(dispatch_task_prompt_inner(app.clone(), task, source));
+            native::sent_by(sender, sent).await
         }
-        None => dispatch_task_prompt_inner(app.clone(), task, source).await,
+        None => Box::pin(dispatch_task_prompt_inner(app.clone(), task, source)).await,
     }
 }
 
@@ -696,6 +743,20 @@ fn share_new_session(state: &AppState, session_id: &str) {
     if native::remote_sender().is_some() {
         state.claude_sessions.set_shared(session_id, true);
     }
+}
+
+/// A session that a task opens has the task's name, until Claude finds a title.
+/// Without one it is named after the prompt, like any other.
+fn name_new_session(
+    db: &Database,
+    task: &ScheduledTask,
+    session_id: &str,
+) -> Option<owlroom::model::ChatSession> {
+    let name = task.name.as_deref().map(str::trim).unwrap_or_default();
+    if !name.is_empty() {
+        let _ = db.name_new_chat_session(session_id, name);
+    }
+    db.get_chat_session(session_id).ok().flatten()
 }
 
 /// Fire a task and report which workspace and session took the prompt (`None`
@@ -722,7 +783,7 @@ async fn dispatch_task_prompt_inner(app: AppHandle, task: ScheduledTask, source:
         };
         let slug = owlroom::names::NameGenerator::new().generate().slug();
         let input_values = default_repository_inputs(&repo);
-        let created = match crate::commands::workspace::create_workspace_inner(
+        let created = match Box::pin(crate::commands::workspace::create_workspace_inner(
             &task.repository_id,
             &slug,
             false,
@@ -735,7 +796,7 @@ async fn dispatch_task_prompt_inner(app: AppHandle, task: ScheduledTask, source:
             None,
             &app,
             &state,
-        )
+        ))
         .await
         {
             Ok(created) => created,
@@ -746,7 +807,7 @@ async fn dispatch_task_prompt_inner(app: AppHandle, task: ScheduledTask, source:
         share_new_session(&state, &session_id);
         let session = Database::open(&state.db_path)
             .ok()
-            .and_then(|db| db.get_chat_session(&session_id).ok().flatten());
+            .and_then(|db| name_new_session(&db, &task, &session_id));
         let result = dispatch_prompt_to_session_inner(
             app.clone(),
             session_id.clone(),
@@ -784,9 +845,10 @@ async fn dispatch_task_prompt_inner(app: AppHandle, task: ScheduledTask, source:
             );
         };
         let state = app.state::<AppState>();
-        let session = match Database::open(&state.db_path)
-            .and_then(|db| db.create_chat_session(&workspace_id))
-        {
+        let session = match Database::open(&state.db_path).and_then(|db| {
+            let session = db.create_chat_session(&workspace_id)?;
+            Ok(name_new_session(&db, &task, &session.id).unwrap_or(session))
+        }) {
             Ok(session) => session,
             Err(err) => return (Some(workspace_id), None, Err(err.to_string())),
         };
@@ -950,7 +1012,8 @@ pub(crate) async fn dispatch_prompt_with(
             state,
         ),
     );
-    let result = native::with_app_choices(result).await;
+    // On the heap: the send is too big for the stack of a debug build.
+    let result = native::with_app_choices(Box::pin(result)).await;
 
     if result.is_ok() {
         if let Some(session) = announce_session {
@@ -1041,24 +1104,29 @@ fn post_creation_note(
     }
 }
 
+/// What the session gets: the prompt as it was written, then why it comes now.
+/// The first line names a new session, and a command such as `/review` is one
+/// only at the very start and takes what follows as its own.
 fn build_dispatch_prompt(task: &ScheduledTask, source: &str) -> String {
+    let prompt = task.prompt.trim();
+    if prompt.starts_with('/') {
+        return prompt.to_string();
+    }
     let label = match task.kind {
         ScheduledTaskKind::Wakeup => "Scheduled wakeup fired",
         ScheduledTaskKind::Cron => "Scheduled routine fired",
     };
-    let mut prompt = format!("{label} ({source}).");
+    let mut text = format!("{prompt}\n\n{label} ({source}).");
     if let Some(name) = task.name.as_deref().filter(|s| !s.trim().is_empty()) {
-        prompt.push_str(&format!("\nName: {name}"));
+        text.push_str(&format!("\nName: {name}"));
     }
     if let Some(reason) = task.reason.as_deref().filter(|s| !s.trim().is_empty()) {
-        prompt.push_str(&format!("\nReason: {reason}"));
+        text.push_str(&format!("\nReason: {reason}"));
     }
     if let Some(cron) = task.cron_expr.as_deref() {
-        prompt.push_str(&format!("\nSchedule: {cron} ({})", cron_to_human(cron)));
+        text.push_str(&format!("\nSchedule: {cron} ({})", cron_to_human(cron)));
     }
-    prompt.push_str("\n\n");
-    prompt.push_str(&task.prompt);
-    prompt
+    text
 }
 
 fn is_terminal_scheduled_task_error(error: &str) -> bool {
@@ -1196,7 +1264,56 @@ mod tests {
         assert!(prompt.contains("Scheduled routine fired"));
         assert!(prompt.contains("Name: morning"));
         assert!(prompt.contains("Reason: daily review"));
-        assert!(prompt.contains("Check the PR"));
+        assert!(prompt.starts_with("Check the PR\n"), "it names the session");
+    }
+
+    #[test]
+    fn a_command_reaches_claude_as_it_was_written() {
+        let mut task = task(ScheduledTaskKind::Wakeup);
+        task.prompt = " /review the open changes".into();
+        let prompt = build_dispatch_prompt(&task, "scheduled");
+        assert_eq!(prompt, "/review the open changes");
+    }
+
+    #[test]
+    fn only_tasks_for_the_same_session_wait_for_each_other() {
+        let due = [Some("a"), None, Some("b"), Some("a"), None].map(|session| {
+            let mut task = task(ScheduledTaskKind::Wakeup);
+            task.chat_session_id = session.map(str::to_string);
+            task
+        });
+        let sizes: Vec<_> = lanes(due.into()).iter().map(Vec::len).collect();
+        assert_eq!(sizes, [2, 1, 1, 1]);
+    }
+
+    #[test]
+    fn a_new_session_has_the_name_of_its_task() {
+        use crate::ipc::tests::{make_repo, make_workspace};
+        let db = Database::open_in_memory().unwrap();
+        db.insert_repository(&make_repo("r1")).unwrap();
+        db.insert_workspace(&make_workspace("w1", "r1")).unwrap();
+        let mut task = task(ScheduledTaskKind::Cron);
+        let mut named = || {
+            let id = db.create_chat_session("w1").unwrap().id;
+            let name = name_new_session(&db, &task, &id).unwrap().name;
+            task.name = None;
+            name
+        };
+        assert_eq!(named(), "morning");
+        assert_eq!(named(), "New chat", "the prompt names it");
+    }
+
+    /// See [`fire`]: a build for tests is one without optimizations.
+    #[test]
+    fn a_due_task_fits_on_the_stack_of_a_thread() {
+        fn size<A, B, C, F: Future>(_: fn(A, B, C) -> F) -> usize {
+            size_of::<F>()
+        }
+        assert!(size(fire) < 4096, "{} bytes", size(fire));
+        let sending = size(|app, session: String, opts| {
+            dispatch_prompt_with(app, session, String::new(), opts)
+        });
+        assert!(sending < 8192, "{sending} bytes");
     }
 
     #[test]

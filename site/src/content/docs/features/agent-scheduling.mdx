@@ -66,7 +66,7 @@ owlroom routine delete weekday-prs
 
 You can drive the same scheduling backend from the GUI without the agent involved.
 
-Click **Scheduled** at the top of the sidebar, under **Dashboard** and **Documents**, to open the view. The row stays highlighted while the view is open. Like the Dashboard, it keeps the sidebar and header (panel toggles) in place — click **Scheduled** again, **Dashboard**, or a workspace to leave it.
+Click **Scheduled** at the top of the sidebar, under **Dashboard** and **Artifacts**, to open the view. The row stays highlighted while the view is open. Like the Dashboard, it keeps the sidebar and header (panel toggles) in place — click **Scheduled** again, **Dashboard**, or a workspace to leave it.
 
 The view is a live monitor for everything scheduled across every workspace and backend (Claude and Codex), whether you created it, an agent did, or the CLI did. It updates on its own as tasks are created, fire, fail, or change — no refresh needed.
 
@@ -119,20 +119,36 @@ The **Scheduled** row in the sidebar says how things stand at its right edge, sh
 
 ### Creating and editing a task from the GUI
 
-The **New scheduled task** button at the top of the page opens a dialog with two modes:
+The **New scheduled task** button at the top of the page opens a dialog. It asks for the prompt, when it runs, and where.
 
-- **One time** — pick a target, optional model, date/time, and prompt.
-- **Recurring (cron)** — pick a target, optional model, standard 5-field cron expression (e.g. `0 9 * * 1-5`), optional routine name, recurring or one-time mode, and prompt.
+**Templates.** While nothing is scheduled, the page offers six tasks to start from: an overview of pull requests, issue triage, a dependency check, flaky tests, a draft of release notes, and a lead that works through the tasks in `TODO.md`. In the dialog they are under **Templates**, below the prompt. A template fills in the prompt, the time and the name, and each run starts a new session. Change what you like before you click **Schedule**. The first two and the one for flaky tests need the GitHub CLI `gh`, signed in.
 
-**Choosing a target.** The dialog has a cascading picker: select a **Project**, then either an existing **workspace** in it *or* **✦ New session each run**. When targeting an existing workspace, pick an existing **session** *or* **✦ New session each run**. New-session tasks create a brand-new chat session in the workspace every time they fire — so a recurring loop gets a clean session per run instead of piling onto one. New-workspace tasks create a brand-new workspace and default chat session in the project's folder each time they fire, and work even when the repository has no active workspaces yet. (The cascade can target any repository or workspace, not just the one you currently have open.)
+**When.** Choose between:
 
-**Choosing a model.** Leave **Model** on **Default model** to inherit your configured default provider and model at fire time, or pick any enabled provider's model (Claude, Codex, Antigravity, Ollama, etc.) to pin it on the task.
+- **One time**: pick the day in a calendar and type the time, or click **In 15 minutes**, **In 1 hour** or **Tomorrow at 9:00**. The line below says when it runs and how long that is from now.
+- **Repeating**: every few minutes, every few hours, every day, Monday to Friday, or on the days you choose. **Custom (cron)** takes a standard 5-field cron expression such as `0 9 * * 1-5`. The line below shows the next three runs.
+
+Times are those of this computer's clock. When its time zone changes, a repeating task keeps its hour of the day.
+
+**Where.** Pick a **Project** and a **Session** of it. **Goes on in this session** sends each run there. **Starts a new session** opens a fresh one in the project's folder for each run, named after the task, or after its prompt when the task has no name. The dialog can target any project, not just the one you have open.
+
+**Choosing a model.** Leave the menu below the prompt on **Default model** to inherit your configured default provider and model at fire time, or pick any enabled provider's model (Claude, Codex, Antigravity, Ollama, etc.) to pin it on the task.
 
 **Editing before first run.** Any scheduled task or loop that has not yet fired (neither on schedule nor via **Run now**) exposes an **Edit** button on its List row and calendar card, reopening the dialog prefilled with its current type, target, model, schedule, and prompt. Once a task has run, it can no longer be edited.
 
 ### Seeing what fired
 
 When a task fires, the triggering prompt renders in the target chat as a normal user message, tagged with a **Scheduled** badge so it's clear the agent's work was kicked off by the scheduler and not typed by you. In a Claude session the prompt is sent like a message that was typed there.
+
+Your prompt comes first in that message. A short note after it tells the agent that a schedule sent it. A prompt that starts with `/`, such as `/review`, goes out exactly as you wrote it, so the agent runs it as a command.
+
+### When it runs, and when not
+
+- **Owlroom has to be running.** Closing the window is fine: while a task is armed, Owlroom stays in the system tray. **Quit** in the tray menu ends it.
+- **The computer was asleep, or Owlroom was closed.** The task runs once when it is back, within about a minute after the computer wakes up. A repeating task does not make up for each missed time.
+- **Several tasks at the same time.** Up to three start side by side, and the next ones as soon as one of them has started. Tasks for the same session go in one after the other.
+- **Claude is busy or asks something.** A one-time task is tried again for an hour. A repeating task skips that time and comes back at its next one.
+- **A task can start a team.** Use **Starts a new session** and a prompt for a [lead session](/owlroom/features/lead-sessions/). Every session it opens is a Claude of its own and takes memory of its own. Leave enough time between the runs, because a new run does not wait for the last one to finish.
 
 ### Slash commands
 

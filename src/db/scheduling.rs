@@ -745,6 +745,14 @@ impl Database {
                 run.error
             ],
         )?;
+        if error.is_none() {
+            // The count is of failures in a row.
+            self.conn.execute(
+                "UPDATE agent_scheduled_tasks SET failure_count = 0, last_error = NULL
+                 WHERE id = ?1 AND failure_count > 0 AND disabled_reason IS NULL",
+                params![task_id],
+            )?;
+        }
         self.conn.execute(
             "DELETE FROM agent_scheduled_task_runs
              WHERE task_id = ?1
@@ -1567,6 +1575,38 @@ mod tests {
         let due = db.due_agent_scheduled_tasks(Utc::now()).unwrap();
         assert_eq!(due.len(), 1);
         assert!(due[0].create_new_session);
+    }
+
+    #[test]
+    fn a_run_that_went_well_ends_a_streak_of_failures() {
+        let db = Database::open_in_memory().unwrap();
+        db.insert_repository(&make_repo("repo", "/tmp/repo", "repo"))
+            .unwrap();
+        let target = ScheduleTarget::NewWorkspaceInRepository("repo".into());
+        let task = db
+            .create_agent_cron_task(&target, None, "0 9 * * *", "check", true, None, None)
+            .unwrap();
+        let run = |error: Option<&str>| {
+            if let Some(error) = error {
+                db.record_agent_scheduled_task_failure(&task.id, Utc::now(), error)
+                    .unwrap();
+            }
+            db.record_agent_scheduled_task_run(
+                &task.id,
+                None,
+                None,
+                "scheduled",
+                Utc::now(),
+                error,
+            )
+            .unwrap();
+            let task = db.get_agent_scheduled_task(&task.id).unwrap().unwrap();
+            (task.failure_count, task.last_error)
+        };
+        assert_eq!(run(Some("busy")).0, 1);
+        assert_eq!(run(Some("busy")).0, 2);
+        assert_eq!(run(None), (0, None));
+        assert_eq!(run(Some("busy")).0, 1);
     }
 
     #[test]

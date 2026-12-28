@@ -33,6 +33,32 @@ function topmostModalId(): number | null {
   return modalStack[modalStack.length - 1] ?? null;
 }
 
+/** While `onEscape` is given, Escape goes to it and not to the dialog around:
+ *  for a panel that opens inside a dialog. */
+export function useEscapeFirst(onEscape: (() => void) | null): void {
+  const latest = useRef(onEscape);
+  useEffect(() => {
+    latest.current = onEscape;
+  });
+  const active = onEscape !== null;
+  useEffect(() => {
+    if (!active) return;
+    const id = nextModalId++;
+    modalStack.push(id);
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || topmostModalId() !== id) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      latest.current?.();
+    }
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      modalStack.splice(modalStack.lastIndexOf(id), 1);
+      window.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, [active]);
+}
+
 export function Modal({
   title,
   onClose,

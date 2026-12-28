@@ -1,0 +1,47 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* As high as one line also while it is empty, so that nothing jumps. */
+.summary {
+  min-height: var(--type-body-lh);
+  margin-top: var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  font-variant-numeric: tabular-nums;
+}
+
+.cron {
+  font-family: var(--font-mono);
+}
+
+.time {
+  height: 32px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The system's own clock can't be styled. The time is typed, or stepped with
+   the arrow keys. */
+.time::-webkit-calendar-picker-indicator {
+  display: none;
+}

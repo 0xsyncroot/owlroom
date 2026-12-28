@@ -1,24 +1,25 @@
-.typeRow {
-  display: flex;
-  gap: 16px;
+/* Two fields side by side; each fills its half. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
-.typeOption {
-  display: inline-flex;
+.target {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text-primary);
-  cursor: pointer;
+  gap: var(--space-3);
 }
 
-/* Repo + workspace selects sit side by side; each field flexes to fill. */
-.targetRow {
-  display: flex;
-  gap: 12px;
-}
-
-.targetRow > * {
+.chat {
   flex: 1;
-  min-width: 0;
+}
+
+/* What goes with the prompt: where it starts from, and who gets it. */
+.below {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
 }
