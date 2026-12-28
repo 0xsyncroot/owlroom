@@ -136,6 +136,7 @@ impl Flow {
     /// Send `text` in parts. Others can use `writer` in between. When this is
     /// dropped before its end, a part of the message stays at the other end
     /// for as long as the connection lasts.
+    #[allow(clippy::result_large_err)]
     pub async fn send<W>(
         &self,
         writer: &tokio::sync::Mutex<W>,

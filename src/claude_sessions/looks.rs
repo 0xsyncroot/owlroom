@@ -78,7 +78,7 @@ impl Looks {
         let is_due = |id: &String, one: &One| {
             let due = one.due.load(SeqCst);
             // More may have been asked for meanwhile.
-            let _ = one.due.fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1));
+            let _ = one.due.try_update(SeqCst, SeqCst, |n| n.checked_sub(1));
             let works = || working.iter().any(|(working, _)| working == id);
             one.asked.load(SeqCst) && (due > 0 || one.busy.load(SeqCst) || works())
         };
