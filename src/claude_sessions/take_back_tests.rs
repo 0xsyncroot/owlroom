@@ -136,6 +136,11 @@ impl Room {
         let (out, chat) = out_channel();
         let opened = rig.sessions.open_chat(&id, &mai, Default::default(), out);
         opened.await.unwrap();
+        let both = ["screen", "input"];
+        until("the program", || {
+            both.iter().all(|name| rig.file(name).exists())
+        })
+        .await;
         let busy = Arc::new(Mutex::new(Busy::new(&rig, &transcript)));
         let working = Arc::downgrade(&busy);
         std::thread::spawn(move || {
