@@ -2,7 +2,20 @@
 
 ## Unreleased
 
+## 0.3.5 - 2026-12-29
+
 - **Claude and Codex know who is talking.** While Remote is on for a session, each message comes with a note for the agent: who sent it, their role, whether they sit at your computer or another one, and when. The same goes for whoever approves a plan, answers a question or says no in the chat. You can ask later who decided what, also after the conversation was compacted or went from Claude to Codex and back. The chat shows only what was typed. Names and roles now go to Anthropic or OpenAI with the messages. While Remote is off, nothing is added.
+- **The model menu says which version.** It lists the models that Claude Code, Codex or Antigravity itself offers to your account, such as Opus 5.6 or Sonnet 5.6, each with its own effort levels. The older ones are under **More models**. `/model` without a name opens this menu. When Claude Code asks whether to switch, the question comes up in the chat at once; before, nothing happened for ten seconds and then the terminal opened. The name under the message box changes right away, not with the next answer.
+- **Another model for Codex and Antigravity without the terminal.** Choose it in the same menu. Owlroom starts the program again in the same conversation, and the session keeps the choice.
+- **A lead starts with one message.** **New lead session** opens the session at once, and you write what you want done. The dialog that asked who takes part and showed the first message is gone; tag people with `@` in the chat instead.
+- **A lead really shares the work out.** Nothing told Claude that it was the lead, so it often did all of the work itself. Now it opens a session for each task, five at most, and does a single small task itself.
+- **`/mcp` and `/skills` show lists in the app.** The MCP servers of the session stand by where they come from (this project, all projects, your claude.ai account, plugins), each with its tools, its error or a button to sign in. The skills stand in the same groups, with a search; click one to use it. Both open while the agent works. They are also under **+**, and **Connectors** is in the right panel.
+- **Dropdowns look like the app on Windows.** Their lists had the square look of the system. Typing the start of a name still finds it.
+- **Add a project while you schedule a task.** The list of projects ends with **Add project…**. What you wrote stays, and the new project is chosen.
+- **Artifacts no longer disappear without a word.** On a Windows computer with a WebView2 older than 152 the entry was missing from the sidebar. It is there now, and says which version the computer has and what to install.
+- **A new version says when the old one is still open.** On Windows, an older Owlroom that still ran next to the clock came back in place of the new one. Now the new one asks you to quit it first.
+- **You can stop the usage data that Claude Code sends to Anthropic.** Claude Code reports how it is used and its own errors, also when your conversation goes to your own gateway. Turn off **Settings → Claude → Send usage data to Anthropic**. A few commands of Claude Code need it, like `/ultrareview`, so it is on at first. The [Privacy page](https://github.com/0xsyncroot/owlroom/blob/main/site/src/content/docs/privacy.mdx#which-data-goes-where) now lists which data goes where, for Claude Code, Codex and Antigravity.
+- **The right panel says what Claude's commands run in on Windows**: Git Bash, or PowerShell where Git for Windows is missing.
 - **The history can tell two people with the same name apart.** On the host, a short code beside each person from another computer says through which pairing they came. It stays the same when they change their name, and you can search for it. Paired machines don't see it.
 - **An approved plan stands in the history as approved.** After an approval, Claude Code no longer says which plan it was about. So the history said that the plan was sent back, and Claude was not told who approved it. Both are right now.
 
