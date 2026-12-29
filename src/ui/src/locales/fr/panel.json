@@ -126,6 +126,8 @@
   "remote_scope_claude_sees": "Dans une session partagée, Claude peut voir les noms de vos autres sessions Claude sur cet ordinateur et leur écrire.",
   "remote_scope_on": "Activer",
   "lead_failed": "La session n’a pas démarré : {{error}}",
+  "lead_template_request": "[Écrivez ici ce qu’il y a à faire]",
+  "lead_template_how": "Comment travailler, si c’est plus qu’une petite tâche :\n1. Regarde d’abord le projet, puis divise la demande en tâches séparées, cinq au plus.\n2. Ouvre une session pour chaque tâche. Donne-lui le but, les fichiers qu’elle peut modifier et comment vérifier qu’elle est terminée.\n3. Deux sessions ne modifient jamais le même fichier. Une tâche qui a besoin du résultat d’une autre commence après elle.\n4. Vérifie toi-même chaque résultat. S’il manque quelque chose, renvoie-le à cette session.\n5. À la fin, dis-moi ce qui est fait, comment cela a été vérifié et ce qui reste.",
   "lead_back": "Retour à {{name}}",
   "lead_stop_all": "Tout arrêter",
   "lead_stop_only": "Seulement celle-ci",

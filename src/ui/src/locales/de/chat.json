@@ -861,7 +861,7 @@
   "claude_chat_new": "Neu",
   "claude_chat_to_end": "Zum Neuesten",
   "claude_chat_empty": "Sende eine Nachricht, um zu beginnen.",
-  "claude_chat_empty_lead": "Schreibe, was zu tun ist. Claude teilt die Arbeit auf und öffnet die Sitzungen, die es braucht.",
+  "claude_chat_empty_lead": "Schreibe an die markierte Stelle, was zu tun ist. Der Rest sagt Claude, wie es die Arbeit aufteilt. Ändere ihn, wie du magst.",
   "claude_chat_label": "Unterhaltung",
   "claude_chat_placeholder": "Nachricht an {{agent}}",
   "claude_chat_load_failed": "Die Unterhaltung wurde nicht geladen.",

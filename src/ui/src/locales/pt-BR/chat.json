@@ -851,7 +851,7 @@
   "claude_chat_new": "Novo",
   "claude_chat_to_end": "Ir para o mais recente",
   "claude_chat_empty": "Envie uma mensagem para começar.",
-  "claude_chat_empty_lead": "Escreva o que precisa ser feito. O Claude divide o trabalho e abre as sessões de que precisa.",
+  "claude_chat_empty_lead": "Escreva no lugar marcado o que precisa ser feito. O resto diz ao Claude como dividir o trabalho. Mude como quiser.",
   "claude_chat_label": "Conversa",
   "claude_chat_placeholder": "Mensagem para {{agent}}",
   "claude_chat_load_failed": "A conversa não carregou.",

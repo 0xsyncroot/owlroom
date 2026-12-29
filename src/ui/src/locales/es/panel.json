@@ -126,6 +126,8 @@
   "remote_scope_claude_sees": "En una sesión compartida, Claude puede ver los nombres de tus otras sesiones de Claude en este equipo y escribirles.",
   "remote_scope_on": "Activar",
   "lead_failed": "La sesión no se inició: {{error}}",
+  "lead_template_request": "[Escribe aquí qué hay que hacer]",
+  "lead_template_how": "Cómo trabajar, si es más que una tarea pequeña:\n1. Mira primero el proyecto y divide el encargo en tareas separadas, cinco como máximo.\n2. Abre una sesión para cada tarea. Dile el objetivo, qué archivos puede cambiar y cómo comprobar que está terminada.\n3. Dos sesiones no cambian el mismo archivo. Una tarea que necesita el resultado de otra empieza después.\n4. Comprueba tú cada resultado. Si falta algo, devuélvelo a esa sesión.\n5. Al final, dime qué está hecho, cómo se comprobó y qué queda.",
   "lead_back": "Volver a {{name}}",
   "lead_stop_all": "Detener todas",
   "lead_stop_only": "Solo esta",

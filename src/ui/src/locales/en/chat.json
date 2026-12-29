@@ -868,7 +868,7 @@
   "claude_chat_new": "New",
   "claude_chat_to_end": "Go to the newest",
   "claude_chat_empty": "Send a message to start.",
-  "claude_chat_empty_lead": "Write what you want done. Claude splits the work and opens the sessions it needs.",
+  "claude_chat_empty_lead": "Write what you want done in the marked place. The rest tells Claude how to share the work out. Change it as you like.",
   "claude_chat_label": "Conversation",
   "claude_chat_placeholder": "Message {{agent}}",
   "claude_chat_load_failed": "The conversation did not load.",

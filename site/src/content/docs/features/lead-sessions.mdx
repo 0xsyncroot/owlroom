@@ -10,21 +10,31 @@ Claude Code does this work itself. Owlroom shows you the sessions and brings peo
 ## Start a lead
 
 1. Right-click a project, or click **…** next to its name, and choose **New lead session**. The menu of a session has it too.
-2. Write what you want done and send it, as in any other session.
+2. The message box has a first message ready. The place for your request is marked, so just type what you want done. **Shift+Enter** starts a new line.
+3. Send it.
 
-There is nothing else to fill in. One task, a list or a whole feature will do:
+One task, a list or a whole feature will do as a request. This is the message with one filled in:
 
 ```text
 Round the prices to two digits, close the hole in the sign-in, and write a README for both.
+
+How to work, when this is more than one small task:
+1. Look at the project first, then split the request into at most five separate tasks.
+2. Open a session for each task. Tell it the goal, which files it may change and how to check the result.
+3. No two sessions change the same file. A task that needs the result of another starts after it.
+4. Check each result yourself. When something is missing, send it back to that session.
+5. At the end, tell me what is done, how it was checked and what is left.
 ```
 
-Owlroom tells Claude that it is the lead and how to share the work out:
+Claude gets exactly what stands in the box. Change or delete any line before you send it.
+
+Owlroom also tells Claude that it is the lead, so that it shares the work out when you delete these lines too:
 
 - Two or more tasks get a session each, also when they are small. A big task is split into parts.
 - Claude opens five sessions at most and gives one session several tasks when there are more. Ask for another number if you want one.
 - One small task or a question Claude does itself.
 
-You can still say how to split the work, which sessions to open or whom to ask. Claude follows your message.
+You can also say how to split the work, which sessions to open or whom to ask. Claude follows your message.
 
 A lead works in the project's folder. When you start it from a session that has its own copy of the code, it works on the files of that session. You can start a lead only on your own computer, and only with Claude.
 

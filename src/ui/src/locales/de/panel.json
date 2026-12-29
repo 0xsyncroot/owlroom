@@ -126,6 +126,8 @@
   "remote_scope_claude_sees": "Claude kann in einer geteilten Sitzung die Namen deiner anderen Claude-Sitzungen auf diesem Computer sehen und ihnen schreiben.",
   "remote_scope_on": "Einschalten",
   "lead_failed": "Die Sitzung ist nicht gestartet: {{error}}",
+  "lead_template_request": "[Schreibe hier, was zu tun ist]",
+  "lead_template_how": "So gehst du vor, wenn es mehr als eine kleine Aufgabe ist:\n1. Sieh dir zuerst das Projekt an und teile den Auftrag in getrennte Aufgaben auf, höchstens fünf.\n2. Öffne für jede Aufgabe eine Sitzung. Nenne ihr das Ziel, welche Dateien sie ändern darf und woran man prüft, dass sie fertig ist.\n3. Keine zwei Sitzungen ändern dieselbe Datei. Eine Aufgabe, die das Ergebnis einer anderen braucht, beginnt erst danach.\n4. Prüfe jedes Ergebnis selbst. Fehlt etwas, gib es an die Sitzung zurück.\n5. Sag mir am Ende, was fertig ist, wie es geprüft wurde und was noch offen ist.",
   "lead_back": "Zurück zu {{name}}",
   "lead_stop_all": "Alle stoppen",
   "lead_stop_only": "Nur diese",

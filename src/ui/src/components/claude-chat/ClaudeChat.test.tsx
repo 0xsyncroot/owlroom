@@ -54,7 +54,7 @@ it("says what a lead does before its first message", () => {
   const chat = (id: string, is_lead: boolean) => ({ id, workspace_id: "w1", is_lead }) as ChatSession;
   useAppStore.setState({ sessionsByWorkspace: { w1: [chat("s1", true), chat("s2", false)] } });
   show([]);
-  expect(box.textContent).toContain("Claude splits the work and opens the sessions it needs.");
+  expect(box.textContent).toContain("The rest tells Claude how to share the work out.");
   act(() => useAppStore.setState({ sessionsByWorkspace: { w1: [chat("s1", false)] } }));
   expect(box.textContent).toContain("Send a message to start.");
 });

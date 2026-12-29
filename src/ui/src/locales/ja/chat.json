@@ -851,7 +851,7 @@
   "claude_chat_new": "新着",
   "claude_chat_to_end": "最新へ移動",
   "claude_chat_empty": "メッセージを送って開始します。",
-  "claude_chat_empty_lead": "やってほしいことを書いてください。Claude が作業を分け、必要なセッションを開きます。",
+  "claude_chat_empty_lead": "選択されている場所に、やってほしいことを書いてください。残りの文は作業の分け方を Claude に伝えます。自由に変更できます。",
   "claude_chat_label": "会話",
   "claude_chat_placeholder": "{{agent}} へのメッセージ",
   "claude_chat_load_failed": "会話を読み込めませんでした。",

@@ -872,7 +872,7 @@
   "claude_chat_new": "Nouveau",
   "claude_chat_to_end": "Aller au plus récent",
   "claude_chat_empty": "Envoyez un message pour commencer.",
-  "claude_chat_empty_lead": "Écrivez ce qu’il y a à faire. Claude répartit le travail et ouvre les sessions nécessaires.",
+  "claude_chat_empty_lead": "Écrivez à l’endroit marqué ce qu’il y a à faire. Le reste dit à Claude comment répartir le travail. Modifiez-le à votre guise.",
   "claude_chat_label": "Conversation",
   "claude_chat_placeholder": "Message à {{agent}}",
   "claude_chat_load_failed": "La conversation n'a pas été chargée.",

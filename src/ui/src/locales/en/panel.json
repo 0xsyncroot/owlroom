@@ -126,6 +126,8 @@
   "remote_scope_claude_sees": "Claude in a shared session can see the names of your other Claude sessions on this computer and write to them.",
   "remote_scope_on": "Turn on",
   "lead_failed": "The session did not start: {{error}}",
+  "lead_template_request": "[Write what you want done here]",
+  "lead_template_how": "How to work, when this is more than one small task:\n1. Look at the project first, then split the request into at most five separate tasks.\n2. Open a session for each task. Tell it the goal, which files it may change and how to check the result.\n3. No two sessions change the same file. A task that needs the result of another starts after it.\n4. Check each result yourself. When something is missing, send it back to that session.\n5. At the end, tell me what is done, how it was checked and what is left.",
   "lead_back": "Back to {{name}}",
   "lead_stop_all": "Stop all",
   "lead_stop_only": "Only this one",

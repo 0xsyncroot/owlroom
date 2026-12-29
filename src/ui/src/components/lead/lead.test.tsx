@@ -55,6 +55,8 @@ beforeEach(() => {
     selectedSessionIdByWorkspaceId: {},
     selectedModelProvider: {},
     pendingChatPrompts: [],
+    chatDrafts: {},
+    claudePlaces: {},
     activeModal: null,
     toasts: [],
   });
@@ -62,7 +64,7 @@ beforeEach(() => {
 afterEach(cleanupUi);
 
 describe("startLead", () => {
-  it("opens in a project at once, in place of the empty session, and asks for nothing", async () => {
+  it("opens in a project at once, in place of the empty session, and sends nothing", async () => {
     newRow();
     await startLead({ repoId: "r1" });
     expect(host.create.mock.calls[0][0]).toBe("r1");
@@ -71,10 +73,23 @@ describe("startLead", () => {
     expect(await host.create.mock.results[0].value).toEqual({ workspaceId: "w2", sessionId: "lead" });
     const s = useAppStore.getState();
     expect(s.activeModal).toBeNull();
-    // The person writes the first message in the chat.
+    // The person sends the first message.
     expect(s.pendingChatPrompts).toEqual([]);
     expect(s.selectedModelProvider.lead).toBe("anthropic");
     expect(calls("set_app_setting")).toEqual([{ key: "model_provider:lead", value: "anthropic" }]);
+  });
+
+  it("has the first message ready, with the place for the request marked", async () => {
+    newRow(() => expect(useAppStore.getState().chatDrafts).toEqual({}));
+    await startLead({ repoId: "r1" });
+    await startLead({ workspaceId: "w1" });
+    const s = useAppStore.getState();
+    expect(Object.keys(s.chatDrafts)).toEqual(["lead"]);
+    const text = s.chatDrafts.lead;
+    // Typing replaces what is marked: the first line, and nothing of the rest.
+    const [from, to] = s.claudePlaces.lead.selection;
+    expect(text.slice(from, to)).toBe("[Write what you want done here]");
+    expect(text.slice(0, from) + "Fix the login" + text.slice(to)).toMatch(/^Fix the login\n\nHow to work, .+:\n1\. /);
   });
 
   it("shows the lead when the list was loaded with the empty session first", async () => {

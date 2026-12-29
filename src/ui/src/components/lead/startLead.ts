@@ -7,6 +7,7 @@ import type { ChatSession } from "../../types/chat";
 import { createSerialGate } from "../../utils/serialGate";
 import { projectForNew } from "../sessions/projectForNew";
 import { openSession } from "../sessions/sessionActions";
+import { fillInLeadTemplate } from "./leadTemplate";
 
 /** Where a lead works: beside a session that is there, or in a project. */
 export type LeadPlace = { workspaceId: string } | { repoId: string };
@@ -22,6 +23,7 @@ async function createLeadIn(workspaceId: string): Promise<ChatSession> {
   await setAppSetting(`model_provider:${lead.id}`, CLAUDE).catch((error: unknown) =>
     console.error("[lead] could not save its agent:", error),
   );
+  fillInLeadTemplate(lead.id);
   return lead;
 }
 
@@ -53,9 +55,9 @@ async function leadBeside(workspaceId: string): Promise<void> {
   openSession(workspaceId, lead.id);
 }
 
-/** Open a session whose Claude splits the work and opens others for it. There
- *  is nothing to fill in: like in any new session, the first message says what
- *  to do. Clicks while one is on its way don't make more. */
+/** Open a session whose Claude splits the work and opens others for it. Its
+ *  message box has the first message ready, but for the request. Clicks while
+ *  one is on its way don't make more. */
 export async function startLead(place: LeadPlace): Promise<void> {
   try {
     await gate.run(() => {

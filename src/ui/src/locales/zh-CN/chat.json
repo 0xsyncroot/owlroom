@@ -851,7 +851,7 @@
   "claude_chat_new": "新消息",
   "claude_chat_to_end": "跳到最新",
   "claude_chat_empty": "发送消息即可开始。",
-  "claude_chat_empty_lead": "写下要做的事。Claude 会拆分工作并打开所需的会话。",
+  "claude_chat_empty_lead": "在选中的位置写下要做的事。其余内容告诉 Claude 如何分配工作,你可以随意修改。",
   "claude_chat_label": "对话",
   "claude_chat_placeholder": "给 {{agent}} 发消息",
   "claude_chat_load_failed": "对话未加载。",
