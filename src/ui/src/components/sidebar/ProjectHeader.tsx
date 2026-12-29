@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { usePacedStore } from "../../hooks/usePacedStore";
 import { useAppStore, type AppState } from "../../stores/useAppStore";
 import type { Repository } from "../../types/repository";
-import { ProjectMarks } from "../human-team/SessionMarks";
+import { ProjectMarks } from "../human-team/ProjectMarks";
 import { LevelsAbove } from "../machines/levels";
 import { wslSystem } from "../right-sidebar/overview/overviewModel";
 import { mayOpenSessions } from "../sessions/mayOpenSessions";

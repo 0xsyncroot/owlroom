@@ -1,10 +1,7 @@
 import { useMemo } from "react";
-import { useTranslation } from "react-i18next";
 import type { TrackedTask } from "../../hooks/useTaskTracker";
 import { selectClaudeSession } from "../../stores/slices/claudeSessionsSlice";
 import { useAppStore } from "../../stores/useAppStore";
-import { anyPersonLabel } from "../claude-session/people";
-import { peopleOf, waitingKey } from "../human-team/waitingFor";
 import { nowOf } from "./now";
 import { TaskCard } from "./TaskCard";
 import type { Turn } from "./turns";
@@ -15,8 +12,7 @@ interface TaskList {
   tasks: TrackedTask[];
 }
 
-/** The end of the conversation: Claude's tasks and what it does right now, or
- *  whose answer it waits for. */
+/** The end of the conversation: Claude's tasks and what it does right now. */
 export function RightNow({
   sessionId,
   turn,
@@ -33,9 +29,7 @@ export function RightNow({
   /** Its words are coming in above. */
   writing: boolean;
 }) {
-  const waitsFor = useAppStore((s) => waitingKey(s, [sessionId]));
-  if (working) return <AtWork sessionId={sessionId} turn={turn} tasks={tasks} writing={writing} />;
-  return waitsFor ? <Waits sessionId={sessionId} people={waitsFor} /> : null;
+  return working ? <AtWork sessionId={sessionId} turn={turn} tasks={tasks} writing={writing} /> : null;
 }
 
 function AtWork({
@@ -57,12 +51,4 @@ function AtWork({
       <NowLine now={now} retry={retry} />
     </>
   );
-}
-
-function Waits({ sessionId, people }: { sessionId: string; people: string }) {
-  const { t } = useTranslation(["panel", "chat"]);
-  const { t: tChat } = useTranslation("chat");
-  const since = useAppStore((s) => selectClaudeSession(sessionId)(s)?.state_since_ms ?? null);
-  const names = peopleOf(people).map((person) => anyPersonLabel(tChat, person));
-  return <NowLine waits={t("panel:waiting_for", { people: names.join(", ") })} since={since} />;
 }

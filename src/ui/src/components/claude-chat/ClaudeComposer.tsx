@@ -30,6 +30,8 @@ import { ComposerDocRefStrip, useComposerDocRefs } from "../chat/documents/Compo
 import { useDocumentMentionPicker } from "../chat/documents/useDocumentMentionPicker";
 import { FileMentionPicker, matchFiles } from "../chat/FileMentionPicker";
 import { SlashCommandPicker } from "../chat/SlashCommandPicker";
+import { LeadPeople } from "../lead/LeadPeople";
+import { isLeadSession } from "../sessions/sessionGroup";
 import { Icon } from "../ui";
 import { giveBack, openBox } from "./draftBox";
 import { pastedFiles } from "./files/chatFiles";
@@ -390,6 +392,10 @@ export function ClaudeComposer({
   // One row until there is more. Back to one only when all is gone, so that
   // nothing jumps while a person types.
   const [tall, setTall] = useState(false);
+  // Its first message says who can help.
+  const isLead = useAppStore((s) => isLeadSession(s, workspaceId, sessionId));
+  const beginsLead = isLead && !isRemote && sent.length === 0 && !working && purpose.kind === "message";
+
   const empty = text === "" && files.list.length === 0;
   if (tall && empty) setTall(false);
   else if (!tall && (files.list.length > 0 || text.includes("\n"))) setTall(true);
@@ -485,6 +491,15 @@ export function ClaudeComposer({
           <div className={styles.purpose} role="status">
             {answering ? purpose.sendLabel : purpose.reason}
           </div>
+        )}
+        {beginsLead && (
+          <LeadPeople
+            workspaceId={workspaceId}
+            team={team}
+            text={text}
+            setText={setText}
+            textareaRef={textareaRef}
+          />
         )}
         <ComposerDocRefStrip sessionId={sessionId} heldBack={docRefs.heldBack} />
         <ComposerFiles files={files.list} notAdded={files.notAdded} onRemove={removeFile} />

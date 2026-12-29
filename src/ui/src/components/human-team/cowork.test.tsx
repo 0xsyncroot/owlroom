@@ -10,8 +10,8 @@ import { actUi, cleanupUi, renderUi } from "../ui/test-render";
 import { RemoteScopeSwitches } from "./RemoteScopeSwitches";
 import { sessionsToOpen, setScopeRemote } from "./remoteScopes";
 import { projectSignal } from "../sessions/sessionRowState";
-import { SignalDot } from "../sessions/SessionDot";
-import { ProjectMarks, SessionMarks } from "./SessionMarks";
+import { SessionDot, SignalDot } from "../sessions/SessionDot";
+import { ProjectMarks } from "./ProjectMarks";
 import { TagNotices } from "./TagNotices";
 import { useCoworkSync } from "./useCoworkSync";
 
@@ -32,7 +32,6 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 
-const mai = { name: "Mai", role: "BA", color: 2 };
 const chat = (id: string, workspace_id: string, over: Partial<ChatSession> = {}) =>
   ({ id, workspace_id, name: id, name_edited: true, status: "Active", ...over }) as ChatSession;
 const workspace = (id: string, repository_id: string) =>
@@ -44,7 +43,7 @@ function App() {
   useCoworkSync();
   return (
     <>
-      <SessionMarks sessionIds="s1,s2" />
+      <SessionDot sessionIds="s1,s2" />
       <SignalDot select={projectDot} />
       <ProjectMarks repoId="r1" />
       <TagNotices />
@@ -99,23 +98,6 @@ beforeEach(() => {
 afterEach(async () => {
   await cleanupUi();
   vi.restoreAllMocks();
-});
-
-describe("waiting for people", () => {
-  it("shows everybody who a session waits for, and nothing when nobody", async () => {
-    const { container } = await renderUi(<SessionMarks sessionIds="s1,s2" />);
-    expect(container.innerHTML).toBe("");
-    await actUi(() =>
-      useAppStore.getState().replaceClaudeSessions(null, [
-        makeEntry({ chat_session_id: "s1", waiting_for: [mai] }),
-        makeEntry({ chat_session_id: "s2", waiting_for: [mai, { name: "Hieu", role: "" }] }),
-      ]),
-    );
-    await vi.waitFor(() =>
-      expect(container.querySelector('[aria-label="Waiting for Mai - BA, Hieu"]')).not.toBeNull(),
-    );
-    expect(dots(container)).toBe(0);
-  });
 });
 
 describe("tags", () => {

@@ -53,7 +53,7 @@ it("folds a long list to its current task, and remembers that it was opened", ()
   expect(box.querySelectorAll("li")).toHaveLength(7);
 });
 
-it("says what runs while Claude works, and whom it waits for after that", () => {
+it("says what runs while Claude works, and nothing after that, also when somebody is tagged", () => {
   const turns = groupTurns([
     prompt("p", "Go"),
     tool("a", "Bash", { command: "x", description: "Building the app" }, { status: "running" }),
@@ -71,7 +71,7 @@ it("says what runs while Claude works, and whom it waits for after that", () => 
       },
     }),
   );
-  expect(box.textContent).toContain("Waiting for Mai - BA");
+  expect(box.textContent).toBe("");
 });
 
 it("says that the model service fails, and that Claude goes on trying", () => {

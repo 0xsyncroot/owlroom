@@ -5,8 +5,11 @@ import type { CreateWorkspaceOptions } from "../../hooks/useCreateWorkspace";
 import { useAppStore } from "../../stores/useAppStore";
 import type { Repository, Workspace } from "../../types";
 import type { ChatSession } from "../../types/chat";
+import type { TeamMember } from "../../types/claudeTeam";
 import { actUi, cleanupUi, renderUi } from "../ui/test-render";
 import { LeadLink } from "./LeadLink";
+import { LeadPeople } from "./LeadPeople";
+import { askPerson, isAsked } from "./leadTemplate";
 import { startLead } from "./startLead";
 
 const host = vi.hoisted(() => ({
@@ -136,6 +139,86 @@ describe("startLead", () => {
   it("makes one for two clicks", async () => {
     await Promise.all([startLead({ workspaceId: "w1" }), startLead({ workspaceId: "w1" })]);
     expect(calls("create_chat_session")).toHaveLength(1);
+  });
+});
+
+describe("askPerson", () => {
+  const mai = { name: "Mai", role: "business\nrules" };
+  const maiAnh = { name: "Mai Anh", role: "" };
+  const HOW = "How to work, when this is more than one small task:\n1. Look";
+  const ASK =
+    "Who to ask. When a question is theirs, tag them and wait for the answer. Tell the sessions to do so too:";
+
+  it("puts people between the request and how to work, and takes them out again", () => {
+    const before = `Fix the login\n\n${HOW}`;
+    const one = askPerson(before, mai, true);
+    expect(one).toBe(`Fix the login\n\n${ASK}\n- Mai: business rules\n\n${HOW}`);
+    const two = askPerson(one, maiAnh, true);
+    expect(two).toBe(`Fix the login\n\n${ASK}\n- Mai: business rules\n- Mai Anh\n\n${HOW}`);
+    expect([isAsked(two, mai), isAsked(two, maiAnh)]).toEqual([true, true]);
+    expect(askPerson(two, mai, true)).toBe(two);
+    const other = askPerson(two, mai, false);
+    expect([isAsked(other, mai), isAsked(other, maiAnh)]).toEqual([false, true]);
+    expect(askPerson(other, maiAnh, false)).toBe(before);
+  });
+
+  it("works when the rest of the message is gone, and leaves the person's own words alone", () => {
+    const own = "- Mai: look at this\nFix the login";
+    expect(isAsked(own, mai)).toBe(false);
+    expect(askPerson(own, mai, false)).toBe(own);
+    const asked = askPerson(own, mai, true);
+    expect(asked).toBe(`${own}\n\n${ASK}\n- Mai: business rules`);
+    expect(askPerson(asked, mai, false)).toBe(own);
+    expect(askPerson("", mai, true)).toBe(`${ASK}\n- Mai: business rules`);
+    // What was written behind the name goes with the line, nothing else does.
+    expect(askPerson(`${ASK}\n- Mai: rates, be brief\n\nThanks`, mai, false)).toBe("Thanks");
+  });
+});
+
+describe("LeadPeople", () => {
+  const member = (name: string, over: Partial<TeamMember> = {}): TeamMember => ({
+    id: name, name, role: "", color: 1, is_host: false, is_you: false, sessions: [], ...over,
+  });
+  const you = member("Hiep", { is_you: true, is_host: true });
+  let text: string;
+  const show = async (team: TeamMember[]) => {
+    const ref = { current: null };
+    const draw = () => (
+      <LeadPeople workspaceId="w1" team={team} text={text} setText={(next) => (text = next)} textareaRef={ref} />
+    );
+    const { container, rerender } = await renderUi(draw());
+    const chip = (name: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>("[aria-pressed]")].find((b) => b.textContent?.includes(name))!;
+    const click = async (button: HTMLButtonElement) => {
+      await actUi(() => button.click());
+      await rerender(draw());
+    };
+    return { container, chip, click };
+  };
+  beforeEach(() => {
+    text = "Fix the login";
+    useAppStore.setState({ remoteScopes: { workspaces: [], projects: [] }, localServerRunning: true });
+  });
+
+  it("asks for nothing when nobody else is there", async () => {
+    const { container } = await show([you]);
+    expect(container.textContent).toBe("Nobody else is connected now. You can tag people later with @ in a message.");
+    expect(container.querySelector("button")).toBeNull();
+  });
+
+  it("writes who is chosen into the message, and says when they can't see it", async () => {
+    const { container, chip, click } = await show([you, member("Mai", { role: "BA" }), member("Lan")]);
+    expect(container.querySelectorAll("[aria-pressed]")).toHaveLength(2);
+    expect(container.textContent).not.toContain("They can’t answer");
+    await click(chip("Mai"));
+    expect(text).toContain("tag them and wait for the answer");
+    expect(text).toMatch(/\n- Mai: BA$/);
+    expect(chip("Mai").getAttribute("aria-pressed")).toBe("true");
+    expect(container.textContent).toContain("They can’t answer until they see all sessions here.");
+    await actUi(() => useAppStore.setState({ remoteScopes: { workspaces: ["w1"], projects: [] } }));
+    expect(container.textContent).not.toContain("They can’t answer");
+    await click(chip("Mai"));
+    expect(text).toBe("Fix the login");
   });
 });
 

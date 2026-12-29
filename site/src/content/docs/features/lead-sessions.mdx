@@ -19,7 +19,7 @@ One task, a list or a whole feature will do as a request. This is the message wi
 Round the prices to two digits, close the hole in the sign-in, and write a README for both.
 
 How to work, when this is more than one small task:
-1. Look at the project first, then split the request into at most five separate tasks.
+1. Look at the project first, then split the request into at most ten separate tasks.
 2. Open a session for each task. Tell it the goal, which files it may change and how to check the result.
 3. No two sessions change the same file. A task that needs the result of another starts after it.
 4. Check each result yourself. When something is missing, send it back to that session.
@@ -31,7 +31,7 @@ Claude gets exactly what stands in the box. Change or delete any line before you
 Owlroom also tells Claude that it is the lead, so that it shares the work out when you delete these lines too:
 
 - Two or more tasks get a session each, also when they are small. A big task is split into parts.
-- Claude opens five sessions at most and gives one session several tasks when there are more. Ask for another number if you want one.
+- Claude opens ten sessions at most and gives one session several tasks when there are more. Ask for another number if you want one.
 - One small task or a question Claude does itself.
 
 You can also say how to split the work, which sessions to open or whom to ask. Claude follows your message.
@@ -44,7 +44,12 @@ Any Claude session that you started can open others, but only when you ask for i
 
 ## Bring people in
 
-A lead needs nobody else. When somebody should help, turn on **Remote** for **All sessions here, also new ones**, so that they see the lead and every session it opens. This needs **Share this machine**. See [Working together](/owlroom/features/working-together/#remote-for-several-sessions). Then tag them with `@` in a message and say what they know about, such as "ask @Mai about the rates".
+A lead needs nobody else. When others are connected to your computer, their names stand above its first message, after **Claude can ask**:
+
+1. Click the people who can help. Each one gets a line in the message, such as `- Mai: business rules`, below a line that tells Claude to tag them when a question is theirs. They hear nothing before that. The text after the name is their role. Write there what they know about.
+2. When they don't see the sessions yet, **Turn on Remote** stands below. It opens the lead and every session it opens to them. This needs **Share this machine**. See [Working together](/owlroom/features/working-together/#remote-for-several-sessions).
+
+Click a name again to take the line out. Later you can tag anybody with `@` in a message.
 
 ## While it works
 

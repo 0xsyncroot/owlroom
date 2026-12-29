@@ -118,7 +118,7 @@ const LEADS: &str = "You are the lead of this session. The person opened a lead 
     open_session for each one, also when they are small, and do none of them yourself. One big \
     task you split into parts that can go on at the same time. Only a single small task or a \
     question you do yourself. Each session takes memory of its own: unless they ask for more, \
-    open at most five, and give one session several tasks when there are more. The sessions \
+    open at most ten, and give one session several tasks when there are more. The sessions \
     work in the same folder as you: give no two of them the same files, and ask each one to \
     send you its result with SendMessage. Then check the results and tell the person what is \
     done and what is not.";

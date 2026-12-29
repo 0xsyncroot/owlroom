@@ -332,7 +332,7 @@ describe("rows without a name", () => {
 });
 
 describe("the sign of a row", () => {
-  it("is red, yellow, purple, grey, blue, in this order, and nothing when idle", () => {
+  it("is red, yellow, purple, grey, blue, in this order, and nothing when idle or for who else is tagged", () => {
     const tag = { waiting_for: [{ name: "Mai", role: "BA" }] };
     const rows = buildSessionRows(
       input({
@@ -353,7 +353,7 @@ describe("the sign of a row", () => {
     expect(Object.fromEntries(rows.map((r) => [r.id, rowSign(r)]))).toEqual({
       failed: "failed",
       asks: "needs-you",
-      mai: "tagged",
+      mai: "running",
       me: "tagged",
       runs: "running",
       fresh: "done",

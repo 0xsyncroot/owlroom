@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { selectClaudeSession } from "../../stores/slices/claudeSessionsSlice";
 import { useAppStore } from "../../stores/useAppStore";
 import { LOCAL_VIEWER } from "../../types/claudeSession";
+import { isLeadSession } from "../sessions/sessionGroup";
 import { Button, Icon, LoadingLabel, Mascot, WorkingSign } from "../ui";
 import { claudeNeedsYou, claudeStatusState } from "../claude-session/claudeStatus";
 import { anyPersonLabel, ownViewerId, personLabel } from "../claude-session/people";
@@ -59,9 +60,7 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
   const { t } = useTranslation(["chat", "common"]);
   const session = useAppStore(selectClaudeSession(sessionId));
   const pending = useAppStore((s) => s.claudePendingPrompts[sessionId] ?? NO_PENDING);
-  const isLead = useAppStore(
-    (s) => s.sessionsByWorkspace[workspaceId]?.find((c) => c.id === sessionId)?.is_lead === true,
-  );
+  const isLead = useAppStore((s) => isLeadSession(s, workspaceId, sessionId));
   const { entries, live, status, hasMore, queued, coming } = chat;
   const ownId = useAppStore((s) => {
     const entry = selectClaudeSession(sessionId)(s);

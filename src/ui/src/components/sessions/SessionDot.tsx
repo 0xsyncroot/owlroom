@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { usePacedStore } from "../../hooks/usePacedStore";
 import type { AppState } from "../../stores/useAppStore";
 import { claudeStatusLabel } from "../claude-session/claudeStatus";
-import { anyPersonLabel } from "../claude-session/people";
 import { agentName } from "../claude-session/sessionAgent";
 import { cx } from "../ui/cx";
 import {
@@ -77,13 +76,7 @@ function signalTexts(
       );
     }
     case "tagged":
-      return say(
-        signal.people.length > 0
-          ? t("panel:waiting_for", {
-              people: signal.people.map((person) => anyPersonLabel(tChat, person)).join(", "),
-            })
-          : t("panel:tagged_here"),
-      );
+      return say(t("panel:tagged_here"));
     case "running":
       return say(signal.compacting ? t("sidebar:status_compacting") : t("chat:rich_status_running"));
     case "done":

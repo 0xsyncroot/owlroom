@@ -1,6 +1,6 @@
 import type { AppState } from "../../stores/useAppStore";
 import type { ChatSession } from "../../types/chat";
-import type { ClaudePerson, ClaudeWaiting, SessionAgent } from "../../types/claudeSession";
+import type { ClaudeWaiting, SessionAgent } from "../../types/claudeSession";
 import type { AgentStatus } from "../../types/workspace";
 import { isAgentBusy } from "../../utils/agentStatus";
 import { sessionHasLiveAgents } from "../../utils/liveAgentTasks";
@@ -15,8 +15,8 @@ export type SessionSignal =
   /** `agent`: which one ended, unless it was Claude. */
   | { sign: "failed"; reason: string | null; code?: number; agent?: SessionAgent }
   | { sign: "needs-you"; ask: Pick<ClaudeWaiting, "reason" | "detail"> }
-  /** Nobody in `people`: it is this person who is tagged. */
-  | { sign: "tagged"; people: Pick<ClaudePerson, "name" | "role">[] }
+  /** This person is tagged there. Who else is tagged is no news for them. */
+  | { sign: "tagged" }
   | { sign: "running"; compacting?: true }
   | { sign: "done" };
 
@@ -63,8 +63,7 @@ export function sessionSignal(s: Known, id: string, session?: SessionOf): Sessio
     return { sign: "needs-you", ask: { reason, detail: null } };
   }
 
-  const people = (live?.waiting_for ?? []).map(({ name, role }) => ({ name, role }));
-  if (id in s.claudeTagged || people.length > 0) return { sign: "tagged", people };
+  if (id in s.claudeTagged) return { sign: "tagged" };
 
   const busy = live
     ? live.state === "running"

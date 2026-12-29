@@ -43,13 +43,13 @@ function hasBackground(s: AppState, id: string): boolean {
   );
 }
 
-/** Somebody else looks at it, or a lead has it or waits for it. */
+/** Somebody else looks at it or is asked there, or a lead has it or waits for it. */
 function isOthers(s: AppState, session: ChatSession): boolean {
   const live = s.claudeSessions[session.id];
   return (
     session.is_lead === true ||
     !!session.parent_session_id ||
-    (!!live && otherViewers(live, LOCAL_VIEWER).length > 0)
+    (!!live && (otherViewers(live, LOCAL_VIEWER).length > 0 || !!live.waiting_for?.length))
   );
 }
 

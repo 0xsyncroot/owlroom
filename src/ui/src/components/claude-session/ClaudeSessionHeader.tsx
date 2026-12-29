@@ -8,7 +8,6 @@ import type { ClaudeSessionEnd, ClaudeSessionEntry } from "../../types/claudeSes
 import { DangerousFlagBadge } from "../chat/DangerousFlagBadge";
 import { WorkspaceActions } from "../chat/WorkspaceActions";
 import type { ClaudeView } from "../claude-chat/sessionView";
-import { WaitingFor } from "../human-team/SessionMarks";
 import { LeadLink } from "../lead/LeadLink";
 import { SessionHeading, SessionPlaceText } from "../sessions/SessionHeading";
 import { MachineChip } from "../machines/MachineChip";
@@ -94,7 +93,6 @@ export function ClaudeSessionHeader({
 
   const right = (
     <>
-      <WaitingFor sessionIds={sessionId} max={3} named />
       {session && (
         <Company
           session={session}

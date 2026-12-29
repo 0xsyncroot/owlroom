@@ -64,10 +64,8 @@ describe("the dot of a session", () => {
       "needs-you",
       "Needs you: Which rate?",
     ]);
-    expect(await say({ state: "idle", waiting: null, waiting_for: [mai] })).toEqual([
-      "tagged",
-      "Waiting for Mai - BA",
-    ]);
+    // Somebody else is tagged: they are told, and here is no news.
+    expect(await say({ state: "idle", waiting: null, waiting_for: [mai] })).toBeNull();
     expect(await say({ state: "idle", waiting: waiting("failed", "Rate limit") })).toEqual([
       "failed",
       "Failed: Rate limit",
@@ -79,13 +77,13 @@ describe("the dot of a session", () => {
     const all = live(
       { state: "idle", waiting: waiting("done") },
       { state: "running", waiting: null },
-      { state: "running", waiting: null, waiting_for: [mai] },
+      { state: "running", waiting: null },
       { state: "idle", waiting: waiting("plan"), waiting_for: [mai] },
       { state: "idle", waiting: waiting("failed") },
     );
     const signs = [];
     for (const ids of ["s1", "s1,s2", "s1,s2,s3", "s1,s2,s3,s4", "s1,s2,s3,s4,s5"]) {
-      signs.push((await dotOf({ claudeSessions: all }, ids))?.[0]);
+      signs.push((await dotOf({ claudeSessions: all, claudeTagged: { s3: "w1" } }, ids))?.[0]);
       await cleanupUi();
     }
     expect(signs).toEqual(["done", "running", "tagged", "needs-you", "failed"]);

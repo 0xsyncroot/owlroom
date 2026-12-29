@@ -12,6 +12,15 @@ const UNTITLED = "New chat";
 
 type GroupSession = Pick<ChatSession, "id" | "status" | "parent_session_id" | "is_lead">;
 
+/** A session that was opened to share work out. */
+export function isLeadSession(
+  s: { sessionsByWorkspace: Record<string, readonly Pick<ChatSession, "id" | "is_lead">[]> },
+  workspaceId: string,
+  sessionId: string,
+): boolean {
+  return s.sessionsByWorkspace[workspaceId]?.find((c) => c.id === sessionId)?.is_lead === true;
+}
+
 export interface NestedSession<T> {
   session: T;
   /** 1 for a session right under the row. */

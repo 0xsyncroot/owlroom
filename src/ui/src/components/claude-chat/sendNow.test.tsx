@@ -200,7 +200,7 @@ it("doesn't name the only person there is", async () => {
   expect(shown()).toEqual(["Mai - BATypedSend nowEditCancel", "YouGo onWaiting for Claude"]);
 });
 
-it("lets everybody write while it waits for one person", async () => {
+it("lets everybody write while one person is tagged", async () => {
   await show(false);
   await act(async () =>
     useAppStore.setState({
@@ -209,7 +209,7 @@ it("lets everybody write while it waits for one person", async () => {
       },
     }),
   );
-  expect(box.textContent).toContain("Waiting for Mai - BA");
+  expect(box.textContent).not.toContain("Waiting for");
   expect(input().disabled || input().readOnly).toBe(false);
   await type("Go on without the table");
   await ctrlEnter();

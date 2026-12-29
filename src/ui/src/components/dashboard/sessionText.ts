@@ -32,14 +32,13 @@ export function stateWord(
   }
 }
 
-/** The word beside the dot of a row: its state, or who it waits for. */
+/** The word beside the dot of a row: its state, or that this person is tagged. */
 export function rowWord(
   t: TFunction<["dashboard", "panel"]>,
   tDashboard: TFunction<"dashboard">,
-  row: Pick<SessionRow, "state" | "stopped" | "need" | "taggedMe" | "waitingFor">,
+  row: Pick<SessionRow, "state" | "stopped" | "need" | "taggedMe">,
 ): string {
-  if (rowSign(row) !== "tagged") return stateWord(tDashboard, row);
-  return row.taggedMe ? t("panel:tagged_here") : t("panel:waiting_for", { people: row.waitingFor });
+  return rowSign(row) === "tagged" ? t("panel:tagged_here") : stateWord(tDashboard, row);
 }
 
 /** The agent's product name; "" until the session's agent is known. */

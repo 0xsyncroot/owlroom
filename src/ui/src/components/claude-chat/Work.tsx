@@ -97,19 +97,16 @@ function Elapsed({ since }: { since: number }) {
   return <span className={styles.time}>{formatElapsedSeconds(seconds)}</span>;
 }
 
-/** The last line while Claude works or waits for somebody: always one line
- *  high, whatever it says. */
-export function NowLine(props: { now: Now; retry?: ClaudeRetry | null } | { waits: string; since: number | null }) {
+/** The last line while Claude works: always one line high, whatever it says. */
+export function NowLine({ now, retry }: { now: Now; retry?: ClaudeRetry | null }) {
   const { t } = useTranslation("chat");
   const agent = useHolderName();
-  const now = "now" in props ? props.now : null;
-  const retry = "now" in props ? props.retry : null;
-  const doing = "now" in props ? runningText(t, props.now.running) : { text: props.waits, more: 0 };
+  const doing = runningText(t, now.running);
   const { text, more } = retry ? { text: retryText(t, agent, retry), more: 0 } : doing;
-  const since = "now" in props ? props.now.since : props.since;
+  const { since } = now;
   const line = (
     <>
-      {now ? <WorkingSign /> : <Icon name="clock" size={14} className={styles.rowGlyph} />}
+      <WorkingSign />
       <span className={styles.summaryText} data-cut data-retry={!!retry || undefined} title={text}>
         {text}
       </span>
@@ -117,7 +114,7 @@ export function NowLine(props: { now: Now; retry?: ClaudeRetry | null } | { wait
       {since !== null && <Elapsed key={since} since={since} />}
     </>
   );
-  if (now && now.steps.length > 0) {
+  if (now.steps.length > 0) {
     return (
       <Folded entries={now.steps} last>
         {line}

@@ -52,8 +52,6 @@ export interface SessionRow {
   need: SessionNeed | null;
   /** This person is tagged there and hasn't been there since. */
   taggedMe: boolean;
-  /** The people it waits for, comma-joined. */
-  waitingFor: string;
   /** When the state began, or null when nobody recorded it. */
   sinceMs: number | null;
   /** A live process or a turn in progress. */
@@ -207,7 +205,6 @@ export function buildSessionRows(input: SessionRowsInput): SessionRow[] {
       stopped: false,
       need: null,
       taggedMe: false,
-      waitingFor: "",
       sinceMs: null,
       open: false,
       claude: false,
@@ -260,7 +257,6 @@ export function buildSessionRows(input: SessionRowsInput): SessionRow[] {
         }),
         need,
         taggedMe,
-        waitingFor: (entry.waiting_for ?? []).map((person) => person.name).join(", "),
         sinceMs:
           need || (entry.state !== "running" && entry.waiting)
             ? (entry.waiting?.since_ms ?? null)
@@ -534,8 +530,8 @@ export function stateSign(state: SessionState): SessionSign | null {
 
 /** The dot of a row. */
 export function rowSign(
-  row: Pick<SessionRow, "state" | "need" | "taggedMe" | "waitingFor">,
+  row: Pick<SessionRow, "state" | "need" | "taggedMe">,
 ): SessionSign | null {
   if (row.state === "failed" || row.need) return stateSign(row.state);
-  return row.taggedMe || row.waitingFor ? "tagged" : stateSign(row.state);
+  return row.taggedMe ? "tagged" : stateSign(row.state);
 }
