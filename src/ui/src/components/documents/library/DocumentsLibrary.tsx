@@ -12,6 +12,7 @@ import { DocumentReview } from "../review/DocumentReview";
 import { DocumentCard } from "./DocumentCard";
 import { rememberLibraryScroll, takeLibraryReturn } from "./libraryReturn";
 import { DecisionsView } from "./DecisionsView";
+import { DocumentsUnavailable } from "./DocumentsUnavailable";
 import { currentRepositoryId } from "./decisionsModel";
 import { LibraryFilters } from "./LibraryFilters";
 import { gridColumns, hasActiveFilters, nextItemIndex } from "./libraryModel";
@@ -26,6 +27,8 @@ const GRID_GAP_PX = 16;
  *  library otherwise. */
 export function DocumentsLibrary() {
   const open = useAppStore((s) => s.openDocument);
+  const availability = useAppStore((s) => s.documentsAvailability);
+  if (availability?.available === false) return <DocumentsUnavailable availability={availability} />;
   return open ? <DocumentReview open={open} /> : <LibraryBrowser />;
 }
 

@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::super::hook::{self, HOOK_FLAG};
 use super::super::launch::{NativeClaudeParams, changed_env, mode_for_others};
+use super::super::offers::ModelChoice;
 use super::super::{NativeCommand, PermissionMode, command_line, shim};
 use super::{Seat, SessionAgent};
 use crate::agent::environment::build_agent_command;
@@ -65,12 +66,7 @@ pub async fn build(
         return Err(why.into());
     }
     let permission_mode = mode_for_others(&p).ok_or(LIMITED)?;
-    let missing = || crate::missing_cli::format_err(agent.program());
-    let program = program(agent).await.ok_or_else(missing)?;
-    let program = shim::resolve(program.as_os_str()).map_err(|_| {
-        let (name, path) = (agent.name(), program.display());
-        format!("{name} is installed as a script that can't be started here: {path}")
-    })?;
+    let program = installed(agent).await?;
     crate::missing_cli::precheck_cwd(&p.working_dir)?;
     let start = Start {
         program: &program.program,
@@ -83,7 +79,10 @@ pub async fn build(
     let own = seat.own.as_ref().map(|(id, _)| id.as_str());
     let args = match agent {
         SessionAgent::Claude => return Err("not another agent".into()),
-        SessionAgent::Codex => codex(&start, hook, own, asks_nothing, &seat.handover_path()).await,
+        SessionAgent::Codex => {
+            let handover = seat.handover_path();
+            codex(&start, hook, own, asks_nothing, &handover, &seat.model).await
+        }
         SessionAgent::Antigravity => {
             let texts = [
                 p.custom_instructions.clone(),
@@ -93,7 +92,7 @@ pub async fn build(
             let folder = seat.own_folder();
             antigravity_folder(&folder, &texts.join("\n\n"), hook, own.is_some())
                 .map_err(|e| e.to_string())?;
-            antigravity(&p, &folder, own, asks_nothing)
+            antigravity(&p, &folder, own, asks_nothing, &seat.model)
         }
     };
     let mut cmd = start.command(&args).await;
@@ -121,6 +120,60 @@ pub async fn build(
         env_remove,
         paste_prompt: p.initial_prompt,
         permission_mode,
+        signs_in: false,
+        other: None,
+        cwd: p.working_dir,
+    })
+}
+
+async fn installed(agent: SessionAgent) -> Result<shim::Program, String> {
+    let missing = || crate::missing_cli::format_err(agent.program());
+    let program = program(agent).await.ok_or_else(missing)?;
+    shim::resolve(program.as_os_str()).map_err(|_| {
+        let (name, path) = (agent.name(), program.display());
+        format!("{name} is installed as a script that can't be started here: {path}")
+    })
+}
+
+/// The program that a session of `agent` runs, in the same folder and with
+/// the same environment, to be asked about itself. See
+/// [`offers`](super::super::offers).
+pub async fn question(
+    agent: SessionAgent,
+    p: NativeClaudeParams,
+    env: &ResolvedEnv,
+) -> Result<NativeCommand, String> {
+    let trust = crate::code_trust::for_spawn(&p.working_dir, Some(env));
+    if !trust.is_trusted() {
+        return Err(UNTRUSTED.into());
+    }
+    let program = installed(agent).await?;
+    crate::missing_cli::precheck_cwd(&p.working_dir)?;
+    let start = Start {
+        program: &program.program,
+        leading: &program.leading_args,
+        p: &p,
+        env,
+    };
+    let args = match agent {
+        SessionAgent::Claude => return Err("not another agent".into()),
+        SessionAgent::Codex => vec!["app-server".to_string()],
+        SessionAgent::Antigravity => Vec::new(),
+    };
+    let mut cmd = start.command(&args).await;
+    if let Some(env) = &p.ws_env {
+        env.apply(&mut cmd);
+    }
+    crate::process::remove_claude_session_stamps(&mut cmd);
+    cmd.env("AGY_CLI_DISABLE_AUTO_UPDATE", "true");
+    let (env, env_remove) = changed_env(cmd.as_std());
+    Ok(NativeCommand {
+        program: cmd.as_std().get_program().to_os_string(),
+        args: cmd.as_std().get_args().map(OsStr::to_os_string).collect(),
+        env,
+        env_remove,
+        paste_prompt: None,
+        permission_mode: PermissionMode::Cli,
         signs_in: false,
         other: None,
         cwd: p.working_dir,
@@ -188,6 +241,7 @@ async fn codex(
     own: Option<&str>,
     asks_nothing: bool,
     handover: &Path,
+    chosen: &ModelChoice,
 ) -> Vec<String> {
     let hook = hook.map(|command| {
         let command = json!(command);
@@ -230,6 +284,15 @@ async fn codex(
             args.extend(flag("--ask-for-approval", "on-request"));
             args.extend(flag("--sandbox", "workspace-write"));
         }
+    }
+    if let Some(model) = &chosen.model {
+        args.extend(flag("--model", model));
+        let effort = chosen.effort.as_ref();
+        args.extend(
+            effort
+                .into_iter()
+                .flat_map(|level| setting("model_reasoning_effort", json!(level))),
+        );
     }
     args.extend(extra_dirs(start.p));
     // After its own flags, which count for all of Codex.
@@ -285,8 +348,17 @@ fn antigravity(
     folder: &Path,
     own: Option<&str>,
     asks_nothing: bool,
+    chosen: &ModelChoice,
 ) -> Vec<String> {
     let mut args = Vec::new();
+    if let Some(model) = &chosen.model {
+        // It has a model for each level.
+        let model = match &chosen.effort {
+            Some(level) => format!("{model}-{level}"),
+            None => model.clone(),
+        };
+        args.extend(flag("--model", model));
+    }
     if let Some(id) = own {
         args.extend(flag("--conversation", id));
     }
@@ -353,6 +425,7 @@ mod tests {
             agent_identity: None,
             name: None,
             opens_sessions: false,
+            is_lead: false,
             initial_prompt: None,
             sign_in: Default::default(),
         };
@@ -383,11 +456,29 @@ mod tests {
             mode(|p| p.open_mode = OpenMode::Cli),
             Some(PermissionMode::Cli)
         );
-        let args = |asks_nothing| antigravity(&params(|_| {}), Path::new("/f"), None, asks_nothing);
+        let own = ModelChoice::default();
+        let args =
+            |asks_nothing| antigravity(&params(|_| {}), Path::new("/f"), None, asks_nothing, &own);
         // Its hooks and what was said before are in there.
         assert_eq!(args(false), ["--add-dir", "/f"]);
         let skips = "--dangerously-skip-permissions".to_string();
         assert!(args(true).contains(&skips) && !args(false).contains(&skips));
+    }
+
+    #[test]
+    fn antigravity_has_a_model_for_each_level() {
+        let args = |model: &str, effort: Option<&str>| {
+            let chosen = ModelChoice {
+                model: Some(model.into()),
+                effort: effort.map(str::to_string),
+            };
+            antigravity(&params(|_| {}), Path::new("/f"), None, false, &chosen)[..2].join(" ")
+        };
+        assert_eq!(
+            args("gemini-4-neon", Some("low")),
+            "--model gemini-4-neon-low"
+        );
+        assert_eq!(args("orchestrator", None), "--model orchestrator");
     }
 
     #[tokio::test]
@@ -401,10 +492,13 @@ mod tests {
             env: &env,
         };
         let handover = Path::new("/c/handover.md");
-        let args = async |own, asks_nothing| {
-            let args = codex(&start, Some("run it".into()), own, asks_nothing, handover).await;
+        let args_with = async |own, asks_nothing, chosen: ModelChoice| {
+            let hook = Some("run it".into());
+            let args = codex(&start, hook, own, asks_nothing, handover, &chosen).await;
             args.join(" ")
         };
+        let args =
+            async |own, asks_nothing| args_with(own, asks_nothing, ModelChoice::default()).await;
         let bypass = "--dangerously-bypass-approvals-and-sandbox";
         let free = args(None, true).await;
         assert!(free.contains(bypass) && !free.contains("hooks."), "{free}");
@@ -412,6 +506,14 @@ mod tests {
         let asking = args(Some("c0de"), false).await;
         assert!(!asking.contains(bypass) && asking.contains("--sandbox workspace-write"));
         assert!(asking.ends_with("resume c0de"), "{asking}");
+        assert!(!asking.contains("--model"));
+        let chosen = ModelChoice {
+            model: Some("gpt-6-luna".into()),
+            effort: Some("high".into()),
+        };
+        let chosen = args_with(Some("c0de"), true, chosen).await;
+        let model = "--model gpt-6-luna -c model_reasoning_effort=\"high\" resume c0de";
+        assert!(chosen.ends_with(model), "{chosen}");
     }
 
     #[test]

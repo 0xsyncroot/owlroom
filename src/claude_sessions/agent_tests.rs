@@ -7,6 +7,7 @@ use crate::agent::naming::claude_transcript_path_in;
 use crate::claude_sessions::agents::switch::{BUSY, SessionAgents};
 use crate::claude_sessions::agents::{OtherRun, Seat, SessionAgent};
 use crate::claude_sessions::chat::{Body, ChatPage, Limit, NoteKind, Opening};
+use crate::claude_sessions::offers::ModelChoice;
 use crate::claude_sessions::{SessionStart, WaitReason};
 use serde_json::{Value, json};
 
@@ -266,6 +267,56 @@ async fn codex_goes_on_and_claude_reads_what_it_did() {
     for said in ["Claude knows it", "Which word?", "And then?", "Nothing"] {
         assert_eq!(record.matches(said).count(), 1, "{said}");
     }
+}
+
+/// A model of Codex is a flag of its next start. What it says about the old
+/// one at its end must not count, and what a person changes in its terminal
+/// must.
+#[tokio::test(flavor = "multi_thread")]
+async fn codex_goes_on_with_the_model_that_was_chosen_last() {
+    let room = Room::new().await;
+    let sessions = &room.rig.sessions;
+    let chosen = || {
+        let known = room.rig.host.open_db().unwrap().session_agents(&room.id);
+        let codex = known.unwrap().into_iter().find(|row| row.agent == "codex");
+        codex.map(|row| (row.model, row.effort)).unwrap_or_default()
+    };
+    let change = async |agent, model: &str, effort: Option<&str>| {
+        let choice = ModelChoice {
+            model: Some(model.into()),
+            effort: effort.map(str::to_string),
+        };
+        sessions.change_model(&room.id, agent, choice).await
+    };
+    // Claude has it, and changes its model by a command.
+    assert!(change(Codex, "luna", None).await.is_err());
+    assert!(change(SessionAgent::Claude, "opus", None).await.is_err());
+    room.stops().await;
+    room.switch(Codex, false).await.unwrap();
+    let _seen = room.opens().await;
+    let settings = |model: &str| {
+        json!({"type": "thread_settings_applied",
+        "thread_settings": {"model": model, "reasoning_effort": "low"}})
+    };
+    room.codex_writes(&[
+        settings("astra"),
+        json!({"type": "user_message", "message": "Which word?"}),
+    ]);
+    until("its work", || room.live().state == ActivityState::Running).await;
+    let busy = change(Codex, "luna", Some("high")).await;
+    assert_eq!(busy, Err(format!("{BUSY}:working")));
+    assert_eq!(chosen(), (None, None));
+    room.codex_writes(&[json!({"type": "task_complete", "duration_ms": 5})]);
+    until("its end", || room.live().state == ActivityState::Idle).await;
+
+    room.codex_writes(&[settings("astra")]);
+    change(Codex, "luna", Some("high")).await.unwrap();
+    assert!(!room.runs());
+    assert_eq!(chosen(), (Some("luna".into()), Some("high".into())));
+    let _seen = room.opens().await;
+    room.codex_writes(&[settings("sol")]);
+    let sol = (Some("sol".into()), Some("low".into()));
+    until("the change in its terminal", || chosen() == sol).await;
 }
 
 /// Codex hears it from its own hook, before it writes the message down.

@@ -193,5 +193,7 @@
   "template_notes_prompt": "Escribe notas de la versión para quienes usan este proyecto a partir de todo lo fusionado desde la última etiqueta. Usa palabras sencillas y di qué cambia para ellos. Muestra el texto aquí. No hagas ningún commit.",
   "template_lead_title": "Trabajar una lista",
   "template_lead_body": "Un líder abre sesiones para las tareas de TODO.md.",
-  "template_lead_prompt": "Eres el líder. Lee las tareas abiertas de TODO.md. Abre una sesión para cada tarea que no dependa de otra, como máximo tres a la vez. Revisa el resultado de cada sesión antes de darla por terminada. Al final escribe aquí qué está hecho, qué no y qué necesitas de mí."
+  "template_lead_prompt": "Eres el líder. Lee las tareas abiertas de TODO.md. Abre una sesión para cada tarea que no dependa de otra, como máximo tres a la vez. Revisa el resultado de cada sesión antes de darla por terminada. Al final escribe aquí qué está hecho, qué no y qué necesitas de mí.",
+  "add_project_option": "Añadir proyecto…",
+  "session_chat": "Chat: {{name}}"
 }

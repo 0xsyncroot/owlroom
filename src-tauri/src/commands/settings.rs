@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
+use owlroom::agent::usage_data;
 use owlroom::db::Database;
 
 use crate::state::AppState;
@@ -50,6 +51,10 @@ pub async fn set_app_setting(
     db.set_app_setting(&key, &value)
         .map_err(|e| e.to_string())?;
 
+    if key == usage_data::SETTING {
+        usage_data::choose(Some(&value));
+    }
+
     // If updating worktree base dir, also update in-memory state.
     if key == "worktree_base_dir" {
         let mut dir = state.worktree_base_dir.write().await;
@@ -91,7 +96,11 @@ pub async fn set_app_setting(
 #[tauri::command]
 pub async fn delete_app_setting(key: String, state: State<'_, AppState>) -> Result<(), String> {
     let db = Database::open(&state.db_path).map_err(|e| e.to_string())?;
-    db.delete_app_setting(&key).map_err(|e| e.to_string())
+    db.delete_app_setting(&key).map_err(|e| e.to_string())?;
+    if key == usage_data::SETTING {
+        usage_data::choose(None);
+    }
+    Ok(())
 }
 
 #[tauri::command]

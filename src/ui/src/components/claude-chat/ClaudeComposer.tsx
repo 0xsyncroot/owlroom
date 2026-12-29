@@ -38,7 +38,8 @@ import { useTextMenu } from "./files/TextMenu";
 import type { ClaudeFiles } from "./files/useClaudeFiles";
 import { matchPeople, PeopleOptions } from "./PeopleOptions";
 import { PlusMenu } from "./PlusMenu";
-import { opensPanel } from "./sessionView";
+import { openSessionTool } from "../session-tools/sessionTools";
+import { opensPanel, ownPanel } from "./sessionView";
 import { forPeople } from "./teamTags";
 import { holdHeightWhileReplacing, revealCaret, showFullLines } from "./caret";
 import { useFreshGuard } from "./useFreshGuard";
@@ -75,6 +76,8 @@ interface ClaudeComposerProps {
   /** False while something lies over it. */
   onScreen: boolean;
   onSend: SendToClaude;
+  /** Show the models to choose from. */
+  onModels: () => void;
   onFailed: (error: unknown) => void;
   onStop: () => void;
   /** The own messages of this conversation, for the Up key. */
@@ -110,6 +113,7 @@ export function ClaudeComposer({
   working,
   onScreen,
   onSend,
+  onModels,
   onFailed,
   onStop,
   sent,
@@ -272,6 +276,15 @@ export function ClaudeComposer({
       recalled.current = null;
       // The card says why it failed.
       await purpose.answer(answer.trim()).catch(() => giveBack(sessionId, answer));
+      return;
+    }
+    const panel = isRemote ? null : ownPanel(typed);
+    // Antigravity doesn't say which skills it has.
+    if (panel && !(panel === "skills" && holder === "antigravity")) {
+      setText("");
+      recalled.current = null;
+      if (panel === "model") onModels();
+      else openSessionTool(panel, { sessionId, workspaceId });
       return;
     }
     const message = docRefs.consume(pasted.expandAndClear(typed));
@@ -457,7 +470,9 @@ export function ClaudeComposer({
           commands={slash.slashResults}
           query={slash.slashToken}
           opensTerminal={(command) =>
-            holder === "claude" && (command.terminal ?? opensPanel(`/${command.name}`))
+            holder === "claude" &&
+            (isRemote || !ownPanel(`/${command.name}`)) &&
+            (command.terminal ?? opensPanel(`/${command.name}`))
           }
           selectedIndex={slash.selectedIndex}
           onSelect={slash.selectCommand}

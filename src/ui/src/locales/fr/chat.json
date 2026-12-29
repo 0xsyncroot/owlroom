@@ -872,6 +872,7 @@
   "claude_chat_new": "Nouveau",
   "claude_chat_to_end": "Aller au plus récent",
   "claude_chat_empty": "Envoyez un message pour commencer.",
+  "claude_chat_empty_lead": "Écrivez ce qu’il y a à faire. Claude répartit le travail et ouvre les sessions nécessaires.",
   "claude_chat_label": "Conversation",
   "claude_chat_placeholder": "Message à {{agent}}",
   "claude_chat_load_failed": "La conversation n'a pas été chargée.",
@@ -1143,5 +1144,9 @@
   "agent_exit_code": "Code de sortie {{code}}",
   "agent_ended_hint": "Réessayez ou revenez à {{agent}}.",
   "agent_error": "L’agent a signalé une erreur",
-  "agent_asks_here": "{{agent}} demande quelque chose ici"
+  "agent_asks_here": "{{agent}} demande quelque chose ici",
+  "models_loading": "Demande des modèles à {{agent}}…",
+  "model_off_working": "Possible quand {{agent}} aura terminé.",
+  "model_off_asks": "Répondez d’abord à la question de {{agent}}.",
+  "model_not_changed": "{{agent}} garde son modèle : {{why}}"
 }

@@ -215,7 +215,7 @@
   "nav_scheduled_armed_other": "有効 {{count}} 件",
   "nav_row_name": "{{label}}、{{status}}",
   "session_new_nested": "同じファイルで新規セッション",
-  "session_new_lead": "新規リードセッション…",
+  "session_new_lead": "新規リードセッション",
   "session_new_with": "新規セッションの種類",
   "session_new_in": "新規セッションの場所",
   "session_new_in_none": "先にプロジェクトを追加してください",

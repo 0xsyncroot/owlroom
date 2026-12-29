@@ -851,6 +851,7 @@
   "claude_chat_new": "新消息",
   "claude_chat_to_end": "跳到最新",
   "claude_chat_empty": "发送消息即可开始。",
+  "claude_chat_empty_lead": "写下要做的事。Claude 会拆分工作并打开所需的会话。",
   "claude_chat_label": "对话",
   "claude_chat_placeholder": "给 {{agent}} 发消息",
   "claude_chat_load_failed": "对话未加载。",
@@ -1122,5 +1123,9 @@
   "agent_exit_code": "退出代码 {{code}}",
   "agent_ended_hint": "请重试，或回到 {{agent}}。",
   "agent_error": "智能体报告了错误",
-  "agent_asks_here": "{{agent}} 在这里提问"
+  "agent_asks_here": "{{agent}} 在这里提问",
+  "models_loading": "正在向 {{agent}} 查询模型…",
+  "model_off_working": "{{agent}} 完成后即可使用。",
+  "model_off_asks": "请先回答 {{agent}} 的问题。",
+  "model_not_changed": "{{agent}} 的模型没有更改：{{why}}"
 }

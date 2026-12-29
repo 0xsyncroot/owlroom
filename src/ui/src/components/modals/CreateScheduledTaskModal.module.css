@@ -12,7 +12,7 @@
 }
 
 .chat {
-  flex: 1;
+  min-width: 0;
 }
 
 /* What goes with the prompt: where it starts from, and who gets it. */

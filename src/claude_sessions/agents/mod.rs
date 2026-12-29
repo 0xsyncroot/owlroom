@@ -23,7 +23,7 @@
 #[cfg_attr(not(feature = "native-pty"), allow(dead_code))]
 pub(super) mod antigravity;
 #[cfg(feature = "native-pty")]
-mod ask;
+pub(super) mod ask;
 #[cfg(feature = "native-pty")]
 mod chain;
 #[cfg(feature = "native-pty")]

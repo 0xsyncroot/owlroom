@@ -193,5 +193,7 @@
   "template_notes_prompt": "Schreibe Versionshinweise für die Menschen, die dieses Projekt benutzen, aus allem, was seit dem letzten Tag gemergt wurde. Verwende einfache Worte und sag, was sich für sie ändert. Zeig den Text hier. Committe nichts.",
   "template_lead_title": "Eine Liste abarbeiten",
   "template_lead_body": "Eine Leitung öffnet Sitzungen für die Aufgaben in TODO.md.",
-  "template_lead_prompt": "Du bist die Leitung. Lies die offenen Aufgaben in TODO.md. Öffne für jede Aufgabe, die von keiner anderen abhängt, eine Sitzung, höchstens drei gleichzeitig. Prüfe das Ergebnis jeder Sitzung, bevor du sie für erledigt erklärst. Schreib am Ende hier, was fertig ist, was nicht und was du von mir brauchst."
+  "template_lead_prompt": "Du bist die Leitung. Lies die offenen Aufgaben in TODO.md. Öffne für jede Aufgabe, die von keiner anderen abhängt, eine Sitzung, höchstens drei gleichzeitig. Prüfe das Ergebnis jeder Sitzung, bevor du sie für erledigt erklärst. Schreib am Ende hier, was fertig ist, was nicht und was du von mir brauchst.",
+  "add_project_option": "Projekt hinzufügen…",
+  "session_chat": "Chat: {{name}}"
 }

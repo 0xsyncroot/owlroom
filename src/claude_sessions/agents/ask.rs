@@ -7,13 +7,15 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
+use super::super::offers;
+
 /// It answers within a second, and much later on a busy computer.
 const ANSWER_WAIT: Duration = Duration::from_secs(20);
 
 /// The answers to `asks`, each a method and its parameters. Null for one that
 /// this version of Codex doesn't know. `cmd` is its `app-server`, which ends
 /// with this.
-pub(super) async fn codex<const N: usize>(
+pub(in super::super) async fn codex<const N: usize>(
     mut cmd: Command,
     asks: [(&str, Value); N],
 ) -> Result<[Value; N], String> {
@@ -60,8 +62,9 @@ pub(super) async fn codex<const N: usize>(
         }
         Some(answers)
     };
+    // What it was asked with closes here, which ends it. Nobody waits for that.
     let answers = tokio::time::timeout(ANSWER_WAIT, asked).await;
-    let _ = child.kill().await;
+    tokio::spawn(offers::end(child));
     answers
         .map_err(|_| "no answer in time".to_string())?
         .ok_or_else(|| "it ended".to_string())

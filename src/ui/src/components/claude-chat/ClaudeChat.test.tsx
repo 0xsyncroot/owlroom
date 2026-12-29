@@ -8,6 +8,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import "../../i18n";
 import { useAppStore } from "../../stores/useAppStore";
+import type { ChatSession } from "../../types/chat";
 import type { ClaudeChatEntry } from "../../types/claudeChat";
 import { makeEntry } from "../claude-session/testing";
 import { EMPTY_CHAT } from "./chatState";
@@ -47,6 +48,15 @@ const names = () => Array.from(box.querySelectorAll('[class*="senderName"]'), (e
 it.each([null, "machine"])("doesn't pass off a message of nobody known as someone's own (%s)", (connection) => {
   show([prompt("p", "Delete it", { unknown_sender: true })], connection);
   expect(names()).toEqual(["Unknown"]);
+});
+
+it("says what a lead does before its first message", () => {
+  const chat = (id: string, is_lead: boolean) => ({ id, workspace_id: "w1", is_lead }) as ChatSession;
+  useAppStore.setState({ sessionsByWorkspace: { w1: [chat("s1", true), chat("s2", false)] } });
+  show([]);
+  expect(box.textContent).toContain("Claude splits the work and opens the sessions it needs.");
+  act(() => useAppStore.setState({ sessionsByWorkspace: { w1: [chat("s1", false)] } }));
+  expect(box.textContent).toContain("Send a message to start.");
 });
 
 it("needs no name on the person's own", () => {

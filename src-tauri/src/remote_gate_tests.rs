@@ -206,7 +206,15 @@ fn every_routable_method_has_a_rule() {
 #[test]
 fn nobody_else_hands_a_session_to_another_agent() {
     let w = world();
-    for method in ["get_session_agents", "switch_session_agent"] {
+    let methods = [
+        "get_session_agents",
+        "switch_session_agent",
+        "get_session_models",
+        "change_session_model",
+        "get_session_servers",
+        "get_session_shell",
+    ];
+    for method in methods {
         assert!(matches!(method_rule(method), Some(MethodRule::HostOnly)));
         let asked = json!({"chat_session_id": w.shared, "agent": "codex", "stop_work": true});
         assert!(w.admit(method, asked).is_err(), "{method}");

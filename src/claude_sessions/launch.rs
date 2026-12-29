@@ -100,11 +100,41 @@ pub struct NativeClaudeParams {
     pub name: Option<String>,
     /// It gets the tool to open other sessions, see [`may_open_sessions`].
     pub opens_sessions: bool,
+    /// Somebody opened it to have work shared out. Claude is told so.
+    pub is_lead: bool,
     /// First message. Travels as an argument when that is safe, else in
     /// [`NativeCommand::paste_prompt`].
     pub initial_prompt: Option<String>,
     /// What is chosen on this machine. The project may have its own way.
     pub sign_in: SignIn,
+}
+
+/// Told to a session that somebody opened as a lead. They only type what they
+/// want, and without this Claude does all of it alone.
+#[cfg(feature = "native-pty")]
+const LEADS: &str = "You are the lead of this session. The person opened a lead to have work \
+    shared out: they only say what they want, and you decide how to split it, without asking \
+    them who does what. When there are two or more separate tasks, open a session with \
+    open_session for each one, also when they are small, and do none of them yourself. One big \
+    task you split into parts that can go on at the same time. Only a single small task or a \
+    question you do yourself. Each session takes memory of its own: unless they ask for more, \
+    open at most five, and give one session several tasks when there are more. The sessions \
+    work in the same folder as you: give no two of them the same files, and ask each one to \
+    send you its result with SendMessage. Then check the results and tell the person what is \
+    done and what is not.";
+
+/// Add to the instructions that Claude gets. It only reads the last flag, which
+/// may be one of the person's own.
+#[cfg(feature = "native-pty")]
+fn instruct(args: &mut Vec<String>, text: &str) {
+    const FLAG: &str = "--append-system-prompt";
+    match args.iter().rposition(|arg| arg == FLAG) {
+        Some(at) if at + 1 < args.len() => {
+            args[at + 1].push_str("\n\n");
+            args[at + 1].push_str(text);
+        }
+        _ => args.extend([FLAG.to_string(), text.to_string()]),
+    }
 }
 
 /// Whether Claude can open other sessions from this one: from any that nobody
@@ -183,15 +213,76 @@ pub fn claude_config_dir(
 }
 
 pub async fn build_native_claude(p: NativeClaudeParams) -> Result<NativeCommand, String> {
+    let claude = found(&p).await?;
+    build_with(p, claude, Machine::here()).await
+}
+
+async fn found(p: &NativeClaudeParams) -> Result<shim::Program, String> {
     let claude = resolve_claude_path().await;
     let claude = shim::installed(claude, &p.working_dir, p.resolved_env.as_ref())?;
-    let machine = Machine {
-        root: is_root(),
-        command_line: cfg!(windows).then_some(command_line::WINDOWS_LIMIT),
-        is_set_up: None,
-        windows: cfg!(windows).then(Windows::here),
+    shim::resolve(&claude)
+}
+
+/// What the program of a session is asked about itself, see
+/// [`offers`](super::offers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum About {
+    Models,
+    Servers,
+}
+
+/// The `claude` that [`build_native_claude`] would start, with the same
+/// folder, environment, sign-in and limits, to be asked instead of opened. It
+/// has no conversation and runs no hook.
+pub async fn question(p: NativeClaudeParams, about: About) -> Result<NativeCommand, String> {
+    let claude = found(&p).await?;
+    build_for(p, claude, Machine::here(), Some(about)).await
+}
+
+/// Only what it is asked with. Of the person's own flags those stay that say
+/// where servers and settings come from.
+fn asking(mut p: NativeClaudeParams, about: About) -> NativeClaudeParams {
+    const SOURCES: &[&str] = &[
+        "--mcp-config",
+        "--strict-mcp-config",
+        "--plugin-dir",
+        "--setting-sources",
+        "--settings",
+    ];
+    let has_servers = about == About::Servers;
+    let stays = |name: &str| {
+        let name = name.trim();
+        let flag = name.split_once('=').map_or(name, |(flag, _)| flag);
+        SOURCES.contains(&flag) && (has_servers || !flag.ends_with("mcp-config"))
     };
-    build_with(p, shim::resolve(&claude)?, machine).await
+    p.settings
+        .extra_claude_flags
+        .retain(|(name, _)| stays(name));
+    p.settings.mcp_config = p.settings.mcp_config.filter(|_| has_servers);
+    p.custom_instructions = None;
+    p.name = None;
+    p.opens_sessions = false;
+    p.is_lead = false;
+    p.initial_prompt = None;
+    p.agent_identity = None;
+    p.sign_in.ask = false;
+    p.sign_in.in_terminal = false;
+    p
+}
+
+fn asking_args(args: Vec<String>, about: About) -> Vec<String> {
+    const DRIVEN: [&str; 6] = [
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+    ];
+    // Without a server it answers at once.
+    let alone = (about == About::Models).then_some("--strict-mcp-config");
+    let more = DRIVEN.into_iter().chain(alone).map(str::to_string);
+    hook::without_hooks(args).into_iter().chain(more).collect()
 }
 
 /// What the operating system allows.
@@ -204,6 +295,17 @@ struct Machine {
     /// Whether Claude Code was used here before, for tests.
     is_set_up: Option<bool>,
     windows: Option<Windows>,
+}
+
+impl Machine {
+    fn here() -> Self {
+        Self {
+            root: is_root(),
+            command_line: cfg!(windows).then_some(command_line::WINDOWS_LIMIT),
+            is_set_up: None,
+            windows: cfg!(windows).then(Windows::here),
+        }
+    }
 }
 
 fn session_args(session: SessionStart) -> Vec<String> {
@@ -242,6 +344,20 @@ async fn build_with(
     claude: shim::Program,
     machine: Machine,
 ) -> Result<NativeCommand, String> {
+    build_for(p, claude, machine, None).await
+}
+
+/// `about`: it is only asked, see [`question`].
+async fn build_for(
+    p: NativeClaudeParams,
+    claude: shim::Program,
+    machine: Machine,
+    about: Option<About>,
+) -> Result<NativeCommand, String> {
+    let p = match about {
+        Some(about) => asking(p, about),
+        None => p,
+    };
     let shell_env;
     let resolved_env = match &p.resolved_env {
         Some(env) => env,
@@ -305,7 +421,7 @@ async fn build_with(
         None => args,
     };
     #[cfg(feature = "native-pty")]
-    let reaches_us = {
+    let reaches_us = about.is_none() && {
         let config_dir = config_dir.as_deref();
         super::chat::avoids_proxies(config_dir, dir, &claude, &args, resolved_env).await
     };
@@ -313,9 +429,8 @@ async fn build_with(
     let http_hooks = reaches_us.then(super::chat::hooks).unwrap_or_default();
     #[cfg(not(feature = "native-pty"))]
     let http_hooks: Vec<hook::Hook> = Vec::new();
-    let program = hook::own_program();
+    let program = hook::own_program().filter(|_| about.is_none());
     let args = hook::add_to_settings(args, program.as_deref(), !http_hooks.is_empty());
-    #[cfg_attr(not(feature = "native-pty"), allow(unused_mut))]
     let mut args = hook::add_hooks(args, &http_hooks);
     #[cfg_attr(not(feature = "native-pty"), allow(unused_mut))]
     let mut has_tool = false;
@@ -324,9 +439,19 @@ async fn build_with(
         let config = p.opens_sessions.then(super::lead::mcp_config).flatten();
         has_tool = config.is_some();
         args.extend(config.into_iter().flat_map(|c| ["--mcp-config".into(), c]));
+        // Without the tool it would look for one that is not there.
+        if has_tool && p.is_lead {
+            instruct(&mut args, LEADS);
+        }
     }
     // The session flag takes one value, so the prompt can follow it.
-    let session = session_args(p.session);
+    let session = match about {
+        Some(about) => {
+            args = asking_args(args, about);
+            Vec::new()
+        }
+        None => session_args(p.session),
+    };
     let leading = claude.leading_args.into_iter();
     let mut args: Vec<String> = leading.chain(args).chain(session).collect();
     let room = match machine.command_line {
@@ -370,6 +495,7 @@ async fn build_with(
     }
     crate::child_run::apply_agent_identity(&mut cmd, p.agent_identity.as_ref());
     crate::process::remove_claude_session_stamps(&mut cmd);
+    crate::agent::usage_data::apply(&mut cmd);
     if let Some(windows) = &machine.windows {
         windows.prepare(&mut cmd, config_dir.as_deref());
     }

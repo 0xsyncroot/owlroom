@@ -161,7 +161,15 @@ describe("SidebarNav", () => {
       expect(documents.getAttribute("aria-label")).toBe(name);
     });
 
-    it("is hidden when documents are unavailable", async () => {
+    it("stays where this computer only lacks something for them", async () => {
+      useAppStore.setState({
+        documentsAvailability: { available: false, reason: "webrtc_not_disabled" },
+      });
+      await mount();
+      expect(row("Artifacts")).toBeDefined();
+    });
+
+    it("is hidden on a platform without them", async () => {
       useAppStore.setState({
         documentsAvailability: { available: false, reason: "unsupported_platform" },
         documentsTotalCount: 4,

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   listScheduledRoutines: vi.fn(),
   listScheduledTaskRuns: vi.fn(),
   previewCronRuns: vi.fn(),
+  addRepository: vi.fn(),
 }));
 
 vi.mock("../../services/tauri", async (importOriginal) => {
@@ -28,6 +29,8 @@ vi.mock("../../services/tauri", async (importOriginal) => {
     listScheduledRoutines: mocks.listScheduledRoutines,
     listScheduledTaskRuns: mocks.listScheduledTaskRuns,
     previewCronRuns: mocks.previewCronRuns,
+    addRepository: mocks.addRepository,
+    getDefaultBranch: async () => null,
   };
 });
 
@@ -367,5 +370,31 @@ describe("CreateScheduledTaskModal", () => {
     await actUi(() => [...document.body.querySelectorAll("button")].at(-1)!.click());
     const at = new Date(now.getFullYear(), now.getMonth() + 1, 1, 8, 5);
     expect(mocks.scheduleWakeup).toHaveBeenCalledWith(expect.objectContaining({ fireAt: at.toISOString() }));
+  });
+
+  it("adds a project without losing what was written", async () => {
+    mocks.addRepository.mockResolvedValue(makeRepo("repo-2", "Shop"));
+    await renderUi(<CreateScheduledTaskModal />);
+    const prompt = document.body.querySelector("textarea")!;
+    await actUi(() => setControlValue(prompt, "Check the tests"));
+    await actUi(() => setControlValue(field("Project"), "__add_project__"));
+    const dialogs = () => document.body.querySelectorAll('[role="dialog"]');
+    expect(dialogs()).toHaveLength(2);
+    const path = dialogs()[1].querySelector("input")!;
+    await actUi(() => setControlValue(path, "/home/me/shop"));
+    const buttons = [...dialogs()[1].querySelectorAll("button")];
+    await actUi(() => buttons.at(-1)!.click());
+    expect(mocks.addRepository).toHaveBeenCalledWith("/home/me/shop");
+    expect(dialogs()).toHaveLength(1);
+    expect(field("Project").value).toBe("repo-2");
+    expect(document.body.querySelector("textarea")!.value).toBe("Check the tests");
+  });
+
+  it("can add the first project", async () => {
+    useAppStore.setState({ repositories: [] });
+    await renderUi(<CreateScheduledTaskModal />);
+    expect(field("Project").disabled).toBe(false);
+    await actUi(() => setControlValue(field("Project"), "__add_project__"));
+    expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(2);
   });
 });

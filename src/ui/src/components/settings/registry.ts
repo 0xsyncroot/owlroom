@@ -430,6 +430,15 @@ export const SETTINGS: readonly SettingDef[] = [
     keys: [{ key: "claude_rest_after_minutes", default: "15" }],
     optionLabelKeys: { "0": "claude_rest_never" },
   },
+  {
+    id: "claude-usage-data",
+    section: "claude",
+    labelKey: "claude_usage_data",
+    descKey: "claude_usage_data_desc",
+    keywords: ["telemetry", "privacy", "tracking", "analytics", "error reports", "metrics", "anthropic"],
+    kind: "bool",
+    keys: bool("claude_usage_data_enabled", "true"),
+  },
   // Agents and providers
   {
     id: "default-model",

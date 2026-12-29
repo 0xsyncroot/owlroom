@@ -344,6 +344,11 @@ pub fn standalone_host() -> Arc<StandaloneHost> {
         .unwrap_or_default();
     owlroom::env::prewarm_shell_env(shell_env_denylist);
 
+    if let Ok(db) = owlroom::db::Database::open(&db_path) {
+        let saved = db.get_app_setting(owlroom::agent::usage_data::SETTING);
+        owlroom::agent::usage_data::choose(saved.ok().flatten().as_deref());
+    }
+
     let worktree_base_dir = {
         let default = owlroom::path::owlroom_home().join("workspaces");
         if let Ok(db) = owlroom::db::Database::open(&db_path) {

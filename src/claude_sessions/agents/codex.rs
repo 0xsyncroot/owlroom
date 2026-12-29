@@ -26,6 +26,7 @@ const HEAD_LINES: usize = 20;
 #[derive(Default, Clone)]
 pub(super) struct Reader {
     pub model: Option<String>,
+    pub effort: Option<String>,
     /// When the windows end that are used up, in seconds.
     used_up: Option<i64>,
     /// Calls that were read, so that a second line about one adds nothing.
@@ -38,7 +39,7 @@ impl Reader {
         let payload = &row["payload"];
         let said = match row["type"].as_str() {
             Some("turn_context") => {
-                self.is_model(&payload["model"]);
+                self.is_model(&payload["model"], &payload["effort"]);
                 Vec::new()
             }
             Some("event_msg") => self.event(payload),
@@ -52,8 +53,10 @@ impl Reader {
         said.into_iter().map(line).collect()
     }
 
-    fn is_model(&mut self, name: &Value) {
-        self.model = name.as_str().map(str::to_string).or(self.model.take());
+    fn is_model(&mut self, name: &Value, effort: &Value) {
+        let text = |value: &Value| value.as_str().map(str::to_string);
+        self.model = text(name).or(self.model.take());
+        self.effort = text(effort).or(self.effort.take());
     }
 
     fn event(&mut self, event: &Value) -> Vec<Said> {
@@ -68,7 +71,8 @@ impl Reader {
             "item_completed" => self.completed(&event["item"]),
             "agent_message" => vec![Said::Text(text("message"))],
             "thread_settings_applied" => {
-                self.is_model(&event["thread_settings"]["model"]);
+                let settings = &event["thread_settings"];
+                self.is_model(&settings["model"], &settings["reasoning_effort"]);
                 Vec::new()
             }
             "token_count" => {

@@ -16,6 +16,7 @@ import { TASK_TEMPLATES } from "../scheduler/templates";
 import { groupSessions } from "../sessions/sessionGroup";
 import { sessionNameIn } from "../sessions/sessionName";
 import { SegmentedControl, Select } from "../ui";
+import { AddRepoModal } from "./AddRepoModal";
 import { Modal } from "./Modal";
 import shared from "./shared.module.css";
 import styles from "./CreateScheduledTaskModal.module.css";
@@ -29,6 +30,9 @@ const NEW_WORKSPACE = "__new_workspace__";
 /** Sentinel for the session dropdown's "create a fresh session each run"
  *  choice. Distinct from any real session id. */
 const NEW_SESSION = "__new_session__";
+
+/** The choice in the project dropdown that opens the dialog for a new one. */
+const ADD_PROJECT = "__add_project__";
 
 /** Sentinel for the model dropdown's "use global default provider/model" choice. */
 const DEFAULT_MODEL = "__default_model__";
@@ -296,6 +300,7 @@ export function CreateScheduledTaskModal() {
   }, [workspaceId, usesNewWorkspace, workspaceSessions, mainSessionId, sessionsLoadedByWorkspace]);
 
   const repoWorkspaces = workspacesForRepo(repoId);
+  const [addsProject, setAddsProject] = useState(false);
   const usesNewSession = usesNewWorkspace || sessionTarget === NEW_SESSION;
   const names = { workspaces, sessionsByWorkspace };
   // Whoever picks a session by its name means that one.
@@ -403,198 +408,216 @@ export function CreateScheduledTaskModal() {
     }
   };
 
+  const chatName = workspaceSessions.find((s) => s.id === sessionTarget)?.name ?? "";
+
   return (
-    <Modal title={editTask ? t("modal_edit_title") : t("modal_title")} onClose={closeModal} wide>
-      <div className={shared.field}>
-        <label className={shared.label} htmlFor={`${ids}-prompt`}>{t("prompt_label")}</label>
-        <textarea
-          id={`${ids}-prompt`}
-          className={shared.input}
-          rows={4}
-          autoFocus
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          placeholder={t("prompt_placeholder")}
-        />
-        <div className={styles.below}>
-          {/* Not over a prompt that somebody wrote. */}
-          {(!prompt.trim() || template) && !editTask ? (
-            <Select
-              quiet={template ? t(`template_${template.id}_title`) : t("template_pick")}
-              aria-label={t("templates_label")}
-              value={template?.id ?? ""}
-              onChange={(e) => pickTemplate(e.target.value)}
-            >
-              <option value="" disabled>{t("template_pick")}</option>
-              {TASK_TEMPLATES.map(({ id }) => (
-                <option key={id} value={id}>{t(`template_${id}_title`)}</option>
-              ))}
-            </Select>
-          ) : (
-            <span />
-          )}
-          <Select
-            quiet={
-              matchedModel?.label ??
-              (selectedModel ? t("model_unavailable_option", { model: selectedModel }) : t("model_default_option"))
-            }
-            aria-label={t("model_label")}
-            title={
-              !selectedModel
-                ? t("model_default_hint")
-                : staleModelValue
-                  ? t("model_unavailable_hint")
-                  : t("model_pinned_hint")
-            }
-            value={modelSelectValue}
-            onChange={(e) => handleModelChange(e.target.value)}
-          >
-            <option value={DEFAULT_MODEL}>{t("model_default_option")}</option>
-            {staleModelValue && selectedModel && (
-              <option value={staleModelValue}>
-                {t("model_unavailable_option", { model: selectedModel })}
-              </option>
-            )}
-            {groupedModels.map(([group, models]) => (
-              <optgroup key={group} label={group}>
-                {models.map((entry) => (
-                  <option key={entryOptionValue(entry)} value={entryOptionValue(entry)}>
-                    {entry.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
-        </div>
-        {staleModelValue && <div className={shared.smallHint}>{t("model_unavailable_hint")}</div>}
-      </div>
-
-      <WhenField
-        repeats={type === "cron"}
-        onRepeatsChange={(repeats) => setType(repeats ? "cron" : "wakeup")}
-        at={fireAt}
-        onAtChange={setFireAt}
-        repeat={repeat}
-        onRepeatChange={setRepeat}
-      />
-      {type === "cron" && repeat.kind === "custom" && (
-        <label className={`${shared.checkboxRow} ${shared.field}`}>
-          <input
-            type="checkbox"
-            checked={recurring}
-            onChange={(e) => setRecurring(e.target.checked)}
+    <>
+      <Modal title={editTask ? t("modal_edit_title") : t("modal_title")} onClose={closeModal} wide>
+        <div className={shared.field}>
+          <label className={shared.label} htmlFor={`${ids}-prompt`}>{t("prompt_label")}</label>
+          <textarea
+            id={`${ids}-prompt`}
+            className={shared.input}
+            rows={4}
+            autoFocus
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder={t("prompt_placeholder")}
           />
-          <span>{t("recurring_label")}</span>
-        </label>
-      )}
-
-      <div className={styles.pair}>
-        <div className={shared.field}>
-          <label className={shared.label} htmlFor={`${ids}-project`}>{t("target_repo")}</label>
-          <Select
-            id={`${ids}-project`}
-            value={repoId}
-            onChange={(e) => setRepoId(e.target.value)}
-            disabled={repositories.length === 0}
-          >
-            {repositories.length === 0 && (
-              <option value="">{t("no_repos")}</option>
-            )}
-            {repositories.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className={shared.field}>
-          <label className={shared.label} htmlFor={`${ids}-session`}>{t("target_workspace")}</label>
-          <Select
-            id={`${ids}-session`}
-            value={workspaceId}
-            onChange={(e) => pickWorkspace(e.target.value)}
-            disabled={!repoId}
-          >
-            <option value={NEW_WORKSPACE}>{t("new_workspace_option")}</option>
-            {repoWorkspaces.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.id === selectedWorkspaceId
-                  ? `${sessionNameIn(names, w.id, null)} (${t("session_current")})`
-                  : sessionNameIn(names, w.id, null)}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-
-      <div className={shared.field}>
-        {!usesNewWorkspace && (
-          <div className={styles.target}>
-            <SegmentedControl
-              aria-label={t("each_run_label")}
-              value={usesNewSession ? "new" : "same"}
-              onChange={(value) => setSessionTarget(value === "new" ? NEW_SESSION : mainSessionId)}
-              options={[
-                { value: "same", label: t("each_run_same"), disabled: workspaceSessions.length === 0 },
-                { value: "new", label: t("each_run_new") },
-              ]}
-            />
-            {!usesNewSession && workspaceSessions.length > 1 && (
+          <div className={styles.below}>
+            {/* Not over a prompt that somebody wrote. */}
+            {(!prompt.trim() || template) && !editTask ? (
               <Select
-                className={styles.chat}
-                aria-label={t("session_label")}
-                value={sessionTarget}
-                onChange={(e) => setSessionTarget(e.target.value)}
+                quiet={template ? t(`template_${template.id}_title`) : t("template_pick")}
+                aria-label={t("templates_label")}
+                value={template?.id ?? ""}
+                onChange={(e) => pickTemplate(e.target.value)}
               >
-                {workspaceSessions.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.id === activeSessionId ? `${s.name} (${t("session_current")})` : s.name}
-                  </option>
+                <option value="" disabled>{t("template_pick")}</option>
+                {TASK_TEMPLATES.map(({ id }) => (
+                  <option key={id} value={id}>{t(`template_${id}_title`)}</option>
                 ))}
               </Select>
+            ) : (
+              <span />
             )}
+            <Select
+              quiet={
+                matchedModel?.label ??
+                (selectedModel ? t("model_unavailable_option", { model: selectedModel }) : t("model_default_option"))
+              }
+              aria-label={t("model_label")}
+              title={
+                !selectedModel
+                  ? t("model_default_hint")
+                  : staleModelValue
+                    ? t("model_unavailable_hint")
+                    : t("model_pinned_hint")
+              }
+              value={modelSelectValue}
+              onChange={(e) => handleModelChange(e.target.value)}
+            >
+              <option value={DEFAULT_MODEL}>{t("model_default_option")}</option>
+              {staleModelValue && selectedModel && (
+                <option value={staleModelValue}>
+                  {t("model_unavailable_option", { model: selectedModel })}
+                </option>
+              )}
+              {groupedModels.map(([group, models]) => (
+                <optgroup key={group} label={group}>
+                  {models.map((entry) => (
+                    <option key={entryOptionValue(entry)} value={entryOptionValue(entry)}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </Select>
           </div>
-        )}
-        {(usesNewSession || loadingSessions) && (
-          <div className={shared.smallHint}>
-            {usesNewWorkspace
-              ? t("new_workspace_hint")
-              : loadingSessions
-                ? t("loading_sessions")
-                : t("new_session_hint")}
-          </div>
-        )}
-      </div>
-
-      {type === "cron" && (
-        <div className={shared.field}>
-          <label className={shared.label} htmlFor={`${ids}-name`}>{t("name_label")}</label>
-          <input
-            id={`${ids}-name`}
-            className={shared.input}
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+          {staleModelValue && <div className={shared.smallHint}>{t("model_unavailable_hint")}</div>}
         </div>
+
+        <WhenField
+          repeats={type === "cron"}
+          onRepeatsChange={(repeats) => setType(repeats ? "cron" : "wakeup")}
+          at={fireAt}
+          onAtChange={setFireAt}
+          repeat={repeat}
+          onRepeatChange={setRepeat}
+        />
+        {type === "cron" && repeat.kind === "custom" && (
+          <label className={`${shared.checkboxRow} ${shared.field}`}>
+            <input
+              type="checkbox"
+              checked={recurring}
+              onChange={(e) => setRecurring(e.target.checked)}
+            />
+            <span>{t("recurring_label")}</span>
+          </label>
+        )}
+
+        <div className={styles.pair}>
+          <div className={shared.field}>
+            <label className={shared.label} htmlFor={`${ids}-project`}>{t("target_repo")}</label>
+            <Select
+              id={`${ids}-project`}
+              value={repoId}
+              onChange={(e) => {
+                if (e.target.value === ADD_PROJECT) setAddsProject(true);
+                else setRepoId(e.target.value);
+              }}
+            >
+              {repositories.length === 0 && (
+                <option value="" disabled>{t("no_repos")}</option>
+              )}
+              {repositories.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+              <hr />
+              <option value={ADD_PROJECT}>{t("add_project_option")}</option>
+            </Select>
+          </div>
+          <div className={shared.field}>
+            <label className={shared.label} htmlFor={`${ids}-session`}>{t("target_workspace")}</label>
+            <Select
+              id={`${ids}-session`}
+              value={workspaceId}
+              onChange={(e) => pickWorkspace(e.target.value)}
+              disabled={!repoId}
+            >
+              <option value={NEW_WORKSPACE}>{t("new_workspace_option")}</option>
+              {repoWorkspaces.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.id === selectedWorkspaceId
+                    ? `${sessionNameIn(names, w.id, null)} (${t("session_current")})`
+                    : sessionNameIn(names, w.id, null)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+
+        <div className={shared.field}>
+          {!usesNewWorkspace && (
+            <div className={styles.target}>
+              <SegmentedControl
+                aria-label={t("each_run_label")}
+                value={usesNewSession ? "new" : "same"}
+                onChange={(value) => setSessionTarget(value === "new" ? NEW_SESSION : mainSessionId)}
+                options={[
+                  { value: "same", label: t("each_run_same"), disabled: workspaceSessions.length === 0 },
+                  { value: "new", label: t("each_run_new") },
+                ]}
+              />
+              {!usesNewSession && workspaceSessions.length > 1 && (
+                <Select
+                  className={styles.chat}
+                  quiet={t("session_chat", { name: chatName })}
+                  aria-label={t("session_label")}
+                  value={sessionTarget}
+                  onChange={(e) => setSessionTarget(e.target.value)}
+                >
+                  {workspaceSessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.id === activeSessionId ? `${s.name} (${t("session_current")})` : s.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+          )}
+          {(usesNewSession || loadingSessions) && (
+            <div className={shared.smallHint}>
+              {usesNewWorkspace
+                ? t("new_workspace_hint")
+                : loadingSessions
+                  ? t("loading_sessions")
+                  : t("new_session_hint")}
+            </div>
+          )}
+        </div>
+
+        {type === "cron" && (
+          <div className={shared.field}>
+            <label className={shared.label} htmlFor={`${ids}-name`}>{t("name_label")}</label>
+            <input
+              id={`${ids}-name`}
+              className={shared.input}
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+        )}
+
+        {error && <div className={shared.error}>{error}</div>}
+
+        <div className={shared.actions}>
+          <button className={shared.btn} onClick={closeModal}>
+            {tCommon("cancel")}
+          </button>
+          <button className={shared.btnPrimary} onClick={handleSubmit} disabled={!canSubmit}>
+            {editTask
+              ? submitting
+                ? t("saving")
+                : t("save_btn")
+              : submitting
+                ? t("creating")
+                : t("create_btn")}
+          </button>
+        </div>
+      </Modal>
+      {addsProject && (
+        <AddRepoModal
+          onClose={() => setAddsProject(false)}
+          onAdded={(id) => {
+            setAddsProject(false);
+            setRepoId(id);
+          }}
+        />
       )}
-
-      {error && <div className={shared.error}>{error}</div>}
-
-      <div className={shared.actions}>
-        <button className={shared.btn} onClick={closeModal}>
-          {tCommon("cancel")}
-        </button>
-        <button className={shared.btnPrimary} onClick={handleSubmit} disabled={!canSubmit}>
-          {editTask
-            ? submitting
-              ? t("saving")
-              : t("save_btn")
-            : submitting
-              ? t("creating")
-              : t("create_btn")}
-        </button>
-      </div>
-    </Modal>
+    </>
   );
 }

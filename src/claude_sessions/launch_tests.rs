@@ -43,6 +43,7 @@ fn params(dir: &Path, env: &[(&str, &str)]) -> NativeClaudeParams {
         agent_identity: None,
         name: None,
         opens_sessions: false,
+        is_lead: false,
         initial_prompt: None,
         sign_in: SignIn::default(),
     }
@@ -252,6 +253,43 @@ async fn a_session_may_have_a_name_and_one_tool() {
         let configs = other.iter().filter(|arg| *arg == "--mcp-config");
         assert_eq!(configs.count(), 1);
     }
+}
+
+/// Who opens a lead only types what they want. Nothing else tells Claude that
+/// it is there to share the work out.
+#[cfg(feature = "native-pty")]
+#[tokio::test]
+async fn only_a_lead_is_told_that_it_leads() {
+    let dir = tempfile::tempdir().unwrap();
+    let told = async |change: &dyn Fn(&mut NativeClaudeParams)| {
+        let mut p = params(dir.path(), &[]);
+        p.settings = app_defaults();
+        p.is_lead = true;
+        p.opens_sessions = true;
+        change(&mut p);
+        let args = args(&build(p).await);
+        let flag = "--append-system-prompt";
+        let last = args.iter().rposition(|arg| arg == flag);
+        last.map(|at| args[at + 1].clone())
+    };
+    assert!(LEADS.contains(crate::claude_sessions::lead_tool::TOOL));
+    let after = |own: &str| Some(format!("{own}\n\n{LEADS}"));
+    assert_eq!(told(&|_| {}).await.as_deref(), Some(LEADS));
+    let kind = |p: &mut NativeClaudeParams| p.custom_instructions = Some("Be kind".into());
+    assert_eq!(told(&kind).await, after("Be kind"));
+    let again = |p: &mut NativeClaudeParams| p.session.resume = true;
+    assert_eq!(told(&again).await.as_deref(), Some(LEADS));
+    // Claude reads the last of two flags.
+    let own_flag = |p: &mut NativeClaudeParams| {
+        kind(p);
+        let flag = ("--append-system-prompt".to_string(), Some("Mine".into()));
+        p.settings.extra_claude_flags = vec![flag];
+    };
+    assert_eq!(told(&own_flag).await, after("Mine"));
+    // Any other session can open some, but only when it is asked to.
+    assert_eq!(told(&|p| p.is_lead = false).await, None);
+    // Without the tool it would look for one that is not there.
+    assert_eq!(told(&|p| p.opens_sessions = false).await, None);
 }
 
 /// Opening a session is typing `claude` in the folder.
@@ -848,5 +886,63 @@ async fn the_terminal_opens_at_the_sign_in_of_claude() {
     assert_eq!(
         start(true, |p| p.initial_prompt = Some("say hi".into()), "").await,
         NO
+    );
+}
+
+/// It answers from the same place as the session, and does nothing there.
+#[tokio::test]
+async fn one_that_is_only_asked_has_no_conversation_and_no_hooks() {
+    let dir = tempfile::tempdir().unwrap();
+    let asked = async |about| {
+        let mut p = params(dir.path(), &[("FROM_ENV", "yes")]);
+        p.open_mode = OpenMode::Bypass;
+        p.name = Some("Its name".into());
+        p.custom_instructions = Some("Be kind".into());
+        p.initial_prompt = Some("Do it".into());
+        p.settings.mcp_config = Some("{}".into());
+        p.settings.extra_claude_flags = [
+            ("--plugin-dir", "/p"),
+            ("--mcp-config", "/m"),
+            ("--worktree", "w"),
+        ]
+        .map(|(flag, value)| (flag.to_string(), Some(value.to_string())))
+        .into();
+        let claude = shim::Program {
+            program: "/opt/claude".into(),
+            leading_args: vec!["cli.js".into()],
+        };
+        build_for(p, claude, Machine::default(), Some(about))
+            .await
+            .unwrap()
+    };
+    let cmd = asked(About::Models).await;
+    let models = args(&cmd);
+    assert_eq!(models[0], "cli.js");
+    let settings: Value = serde_json::from_str(after(&models, "--settings").unwrap()).unwrap();
+    assert_eq!(settings["disableAllHooks"], true);
+    assert!(settings["hooks"].is_null(), "{settings}");
+    let flag = |args: &[String], flag: &str| args.iter().any(|arg| arg == flag);
+    for gone in [
+        "--session-id",
+        "--resume",
+        "--name",
+        "--worktree",
+        "Do it",
+        "Be kind",
+        "--mcp-config",
+        "-p",
+        "--print",
+    ] {
+        assert!(!flag(&models, gone), "{gone}: {models:?}");
+    }
+    assert_eq!(after(&models, "--input-format"), Some("stream-json"));
+    assert_eq!(after(&models, "--plugin-dir"), Some("/p"));
+    assert!(flag(&models, "--no-session-persistence") && flag(&models, "--strict-mcp-config"));
+    assert!(cmd.paste_prompt.is_none() && cmd.cwd == dir.path());
+    let servers = args(&asked(About::Servers).await);
+    assert!(!flag(&servers, "--strict-mcp-config"));
+    assert_eq!(
+        servers.iter().filter(|arg| *arg == "--mcp-config").count(),
+        2
     );
 }

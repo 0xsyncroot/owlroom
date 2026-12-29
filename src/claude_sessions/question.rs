@@ -34,6 +34,9 @@ const MAX_OPTIONS: usize = 20;
 /// A message that Claude Code holds until a person allows it. It has keys of
 /// its own under it.
 const HELD_MESSAGE: &str = "Held message from another session";
+/// After `/model <name>`, when Claude has to read the conversation again with
+/// the other model. It has the name of that one in it.
+const SWITCH_MODEL: &str = "Switch model?";
 /// Words of questions about what Claude may do on the host's computer.
 const ABOUT_TRUST: [&str; 3] = ["trust", "bypass permissions", "browser"];
 
@@ -60,10 +63,10 @@ pub struct ClaudeQuestion {
 }
 
 impl ClaudeQuestion {
-    /// Later in a session, too: about a folder, or a message that another
-    /// session sent. Nobody opened it.
+    /// Later in a session, too: about a folder, a message that another
+    /// session sent, or a model that somebody chose. Nobody opened it.
     pub(super) fn comes_by_itself(&self) -> bool {
-        self.path.is_some() || self.title == HELD_MESSAGE
+        self.path.is_some() || [HELD_MESSAGE, SWITCH_MODEL].contains(&self.title.as_str())
     }
 }
 
@@ -106,7 +109,10 @@ impl Shown {
         };
         let (hint, choices) = choices.split_at(before_options(choices)?);
         let (options, at) = options_in(choices, width)?;
-        let title = joined(title, width).join(" ");
+        let options = without_numbers(options);
+        // What stands right under the title is no part of it.
+        let mut under = joined(title, width).into_iter();
+        let title = under.next()?;
         let as_known = if confirms {
             hint.is_empty()
         } else {
@@ -115,7 +121,7 @@ impl Shown {
         if !as_known {
             return None;
         }
-        let (mut path, mut lines) = (None, Vec::new());
+        let (mut path, mut lines) = (None, under.collect::<Vec<_>>());
         for rows in texts
             .iter()
             .copied()
@@ -196,6 +202,15 @@ fn before_options(rows: &[String]) -> Option<usize> {
     let mark = indent(marked);
     let is_option = |row: &String| indent(row) > mark || std::ptr::eq(row, marked);
     rows.iter().position(is_option)
+}
+
+/// Some lists are numbered, for the keys of the terminal.
+fn without_numbers(options: Vec<String>) -> Vec<String> {
+    let texts = options.iter().zip(1..).map(|(option, nth): (_, usize)| {
+        let text = option.strip_prefix(&format!("{nth}. "))?.trim();
+        (!text.is_empty()).then(|| text.to_string())
+    });
+    texts.collect::<Option<_>>().unwrap_or(options)
 }
 
 /// The options, and which one is marked. All start in the same column.

@@ -15,7 +15,7 @@ When Claude's usage limit is reached, the same session can go on with Codex or A
 
 - **+** next to a project starts a session in the project's folder, on the branch that is checked out there. Start as many as you like.
 - Right-click a session and choose **New session** for another one. For a session with its own copy of the files, the entry is **New session on the same files**.
-- Right-click a project or a session and choose [**New lead session…**](/owlroom/features/lead-sessions/) to let one session open others.
+- Right-click a project or a session and choose [**New lead session**](/owlroom/features/lead-sessions/) for a bigger piece of work. Claude splits it and opens the sessions it needs.
 
 The first time in a folder, Claude Code asks whether you trust it. Owlroom shows this as a dialog, **Trust this folder?**, with the folder and the computer. **Trust folder** goes on and **Cancel** doesn't open the session. `Escape` puts the dialog away; **Show question** brings it back. Only the person at the computer that runs the session can answer.
 
@@ -119,19 +119,32 @@ A long text that you paste is folded in the box. Claude gets all of it.
 | **Add files or photos** | Attaches files to the message (`Ctrl + U`, `⌘U` on macOS). |
 | **Add folder** | Lets Claude use another folder too, with `/add-dir`. Claude Code's question about it comes up in the chat. Not for sessions on another machine. |
 | **Slash commands** | Opens the list of commands. The box must be empty. |
-| **Connectors** | Opens Claude Code's `/mcp`. |
+| **Connectors** | Shows the session's [MCP servers](#mcp-servers-and-skills). |
+| **Skills** | Shows the session's [skills](#mcp-servers-and-skills). |
 | **Plugins** | Opens Claude Code's `/plugin`. |
 | **Permission mode** | Changes how much Claude asks in this session: **Auto**, **Manual**, **Accept edits**, **Plan** or **Bypass permissions**. **Bypass permissions** is there only when the session started with it. It is the same as `Shift + Tab` in the terminal. |
 
 While the mode isn't the one the session was started with, it stands beside the model under the message box. Click it there to change it back.
 
-The entries that run a command, and the permission mode, wait until Claude is done. When Claude Code doesn't offer a mode, Owlroom says "Claude doesn't offer this mode here."
+**Plugins**, **Add folder** and the permission mode wait until Claude is done. When Claude Code doesn't offer a mode, Owlroom says "Claude doesn't offer this mode here."
 
 ### Commands and names
 
 - `/` lists Claude Code's commands and your skills. The ones that open the terminal are marked.
 - `@` lists people first, then files and [artifacts](/owlroom/features/documents/). A file name tells Claude which file you mean. For a session on another machine only people are listed. A person's name [tags that person](/owlroom/features/working-together/#tag-people).
 - The microphone writes what you say. See [Voice input](/owlroom/features/voice-input/).
+
+### MCP servers and skills
+
+Type `/mcp` to see which MCP servers the session has, in a list like that of the Claude app. The ones of this project come first, then those of all projects, of your claude.ai account and of plugins. Each line says whether the server is on the web or on this computer, which program or site it is, and how it does: the number of its tools, an error, or a button to sign in.
+
+Type `/skills` for the skills, in the same groups. Search them by name or description, and click one to write it into the message box.
+
+Both open at once, also while Claude works, and send nothing to it. They are under **+** and, for the servers, in the right panel too. They work for Codex as well; Antigravity lists its servers but not its skills. For a session on another machine, `/mcp` and `/skills` open Claude Code's own pages in the terminal.
+
+:::note
+Claude Code tells nobody how the servers of a running session do. So Owlroom starts it a second time for a few seconds, with the same folder and settings, and asks that one. A server that failed there usually fails in the session too. After you change a server, Claude's own page is the place to connect it again: **Manage in the terminal**.
+:::
 
 ### Under the message box
 
@@ -140,7 +153,7 @@ Under the box you see where Claude works, the model with its effort, and how ful
 - **Folder**: show it in Explorer, Finder or Files, open the repository's page, copy the path, or open a terminal there. **Change folder…** sends Claude to another folder with `/cd`. **Add folder…** lets it use one more, with `/add-dir`. Claude Code may ask whether you trust the folder; you answer in the chat. After a change the folder and branch here are the new ones.
 - **Computer**, for a session on another machine or in WSL: start a session here or in another project.
 - **Branch**: **Switch branch** lists the branches in the repository. When you choose one, Claude gets the message "Switch to the branch …" and does it, so that it can take care of changes you have not committed. You can also copy the name.
-- **Agent, model and effort**: the group **Agent** hands the session to [Codex or Antigravity](/owlroom/features/switch-agents/) and back. For the model and effort, Owlroom types `/model` or `/effort`.
+- **Agent, model and effort**: the group **Agent** hands the session to [Codex or Antigravity](/owlroom/features/switch-agents/) and back. The list of models comes from the program that has the session, so it has the names, versions and effort levels that your account gets. For Claude, Owlroom types `/model` or `/effort`. Type `/model` without a name to open this menu. In a conversation that has begun, Claude Code asks whether you want to switch, because the other model has to read everything again. Owlroom shows that question in the chat.
 
 For a session on another machine you can copy the path and the branch name. The rest is for the person at that computer.
 
@@ -277,6 +290,8 @@ Claude Code can run its commands in Git Bash or in PowerShell. For most accounts
 - **Git Bash.** When [Git for Windows](https://git-scm.com/downloads/win) is installed, Claude runs its commands there (`CLAUDE_CODE_USE_POWERSHELL_TOOL=0`, and `CLAUDE_CODE_GIT_BASH_PATH` when you have not set it). It can still start `powershell.exe` from there. Without Git for Windows, everything runs in PowerShell, so installing it is worth it.
 - **Python writes UTF-8** (`PYTHONUTF8=1`), so it doesn't stop at letters such as "ệ" or "→". `python -I` ignores this; it needs `-X utf8` as well.
 - **Tools are found.** The folders of `cargo`, `dotnet`, `npm`, `bun` and WinGet come at the end of the `PATH` when they are not on it.
+
+The right panel says under **Environment** which of the two Claude's commands run in.
 
 What you have set yourself stays. To use PowerShell, set `CLAUDE_CODE_USE_POWERSHELL_TOOL` to `1` in your user environment variables or under `env` in Claude Code's `settings.json`. Owlroom also leaves PowerShell on when `defaultShell` in that file is `powershell`. Do this when you use skills that are written for PowerShell. A change applies to sessions that start after it.
 

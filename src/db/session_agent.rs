@@ -16,6 +16,10 @@ pub struct SessionAgentRow {
     pub read_to: u64,
     pub limited_at_ms: Option<i64>,
     pub limited_until_ms: Option<i64>,
+    /// What a person chose for this session. `None`: as the agent's own
+    /// settings say.
+    pub model: Option<String>,
+    pub effort: Option<String>,
 }
 
 impl Database {
@@ -89,10 +93,45 @@ impl Database {
         Ok(())
     }
 
+    /// A person chose `model` for this session.
+    pub fn choose_agent_model(
+        &self,
+        id: &str,
+        agent: &str,
+        model: &str,
+        effort: Option<&str>,
+    ) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT INTO session_agents (chat_session_id, agent, model, effort)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(chat_session_id, agent) DO UPDATE SET
+                 model = excluded.model, effort = excluded.effort",
+            params![id, agent, model, effort],
+        )?;
+        Ok(())
+    }
+
+    /// `agent` uses `model` now. That counts where a person chose one before:
+    /// they changed it in its own terminal since.
+    pub fn agent_uses_model(
+        &self,
+        id: &str,
+        agent: &str,
+        model: &str,
+        effort: Option<&str>,
+    ) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "UPDATE session_agents SET model = ?3, effort = COALESCE(?4, effort)
+             WHERE chat_session_id = ?1 AND agent = ?2 AND model IS NOT NULL",
+            params![id, agent, model, effort],
+        )?;
+        Ok(())
+    }
+
     pub fn session_agents(&self, id: &str) -> Result<Vec<SessionAgentRow>, rusqlite::Error> {
         let mut query = self.conn.prepare(
             "SELECT agent, is_current, conversation_id, transcript_path, read_to,
-                    limited_at_ms, limited_until_ms
+                    limited_at_ms, limited_until_ms, model, effort
              FROM session_agents WHERE chat_session_id = ?1",
         )?;
         let rows = query.query_map([id], |row| {
@@ -104,6 +143,8 @@ impl Database {
                 read_to: row.get::<_, i64>(4)?.max(0) as u64,
                 limited_at_ms: row.get(5)?,
                 limited_until_ms: row.get(6)?,
+                model: row.get(7)?,
+                effort: row.get(8)?,
             })
         })?;
         rows.collect()
@@ -124,6 +165,29 @@ impl Database {
 mod tests {
     use super::super::test_support::{make_repo, make_workspace};
     use super::*;
+
+    #[test]
+    fn a_model_is_kept_only_where_somebody_chose_one() {
+        let db = Database::open_in_memory().unwrap();
+        db.insert_repository(&make_repo("r1", "/repo", "repo"))
+            .unwrap();
+        db.insert_workspace(&make_workspace("w1", "r1", "one"))
+            .unwrap();
+        let id = db.create_chat_session("w1").unwrap().id;
+        db.set_session_agent(&id, "codex").unwrap();
+        let chosen = || {
+            let row = db.session_agents(&id).unwrap().remove(0);
+            (row.model, row.effort)
+        };
+        db.agent_uses_model(&id, "codex", "a", Some("low")).unwrap();
+        assert_eq!(chosen(), (None, None));
+        db.choose_agent_model(&id, "codex", "b", Some("high"))
+            .unwrap();
+        assert_eq!(chosen(), (Some("b".into()), Some("high".into())));
+        db.agent_uses_model(&id, "codex", "c", None).unwrap();
+        assert_eq!(chosen(), (Some("c".into()), Some("high".into())));
+        assert_eq!(db.session_agent(&id).unwrap().as_deref(), Some("codex"));
+    }
 
     #[test]
     fn a_session_is_claudes_until_another_agent_holds_it() {

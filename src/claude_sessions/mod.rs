@@ -55,6 +55,8 @@ pub mod mode;
 #[cfg(feature = "native-pty")]
 pub mod notes;
 #[cfg(feature = "native-pty")]
+pub mod offers;
+#[cfg(feature = "native-pty")]
 mod outbox;
 pub mod overview;
 #[cfg(feature = "native-pty")]
@@ -121,6 +123,7 @@ pub use outbox::until_in_line;
 #[cfg(feature = "native-pty")]
 pub use prompt::{NOT_CONFIRMED, NOT_TAKEN, SOMEONE_IS_TYPING, STILL_STARTING, WAITING_FOR_ANSWER};
 pub use reader::{Typing, spawn_reader};
+pub use windows::{CommandShell, command_shell};
 
 /// Viewer id of this machine's own window. Every other id is a paired
 /// machine, which only gets in while the session is shared.

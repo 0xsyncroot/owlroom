@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io;
 use std::sync::Arc;
 
+use super::chosen::Chosen;
 use super::context::{ContextReport, Told};
 use super::lines::{Forward, Line, complete_end, is_written, read_at};
 use super::place::{Shown, Transcript};
@@ -45,6 +46,7 @@ pub(super) struct Follower {
     pub queue: Queue,
     pub model: Option<String>,
     pub effort: Option<String>,
+    pub chosen: Chosen,
     /// See [`Row::used`].
     pub used: Option<u64>,
     pub told: Option<Told>,
@@ -77,6 +79,7 @@ impl Follower {
             queue: Queue::default(),
             model: None,
             effort: None,
+            chosen: Chosen::default(),
             used: None,
             told: None,
             report: None,
@@ -103,6 +106,7 @@ impl Follower {
         }
         new.model = page.model.clone();
         new.effort = page.effort.clone();
+        new.chosen = std::mem::take(&mut page.chosen);
         new.used = page.used;
         new.told = page.told.take();
         new.report = page.report.take();
@@ -226,11 +230,13 @@ impl Follower {
         });
         if row.handed_over {
             (self.model, self.effort, self.limit) = (None, None, None);
+            self.chosen = Chosen::default();
             (self.used, self.told, self.report) = (None, None, None);
         }
         self.limit = row.limit.unwrap_or(self.limit);
         self.model = row.model.or(self.model.take());
         self.effort = row.effort.or(self.effort.take());
+        self.chosen = std::mem::take(&mut self.chosen).then(row.chosen);
         self.used = row.used.or(self.used);
         let report = row.told.as_ref().and_then(Told::report).cloned();
         self.report = report.or(self.report.take());

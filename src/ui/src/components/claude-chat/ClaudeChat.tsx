@@ -59,6 +59,9 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
   const { t } = useTranslation(["chat", "common"]);
   const session = useAppStore(selectClaudeSession(sessionId));
   const pending = useAppStore((s) => s.claudePendingPrompts[sessionId] ?? NO_PENDING);
+  const isLead = useAppStore(
+    (s) => s.sessionsByWorkspace[workspaceId]?.find((c) => c.id === sessionId)?.is_lead === true,
+  );
   const { entries, live, status, hasMore, queued, coming } = chat;
   const ownId = useAppStore((s) => {
     const entry = selectClaudeSession(sessionId)(s);
@@ -245,7 +248,7 @@ export function ClaudeChat({ sessionId, workspaceId, chat, onReload, onSendNow =
           {status === "ready" && entries.length === 0 && waiting.length === 0 && !working && (
             <div className={styles.middle}>
               <Mascot pose="idle" size={64} />
-              <p>{t("claude_chat_empty")}</p>
+              <p>{t(isLead ? "claude_chat_empty_lead" : "claude_chat_empty")}</p>
             </div>
           )}
           <div className={styles.dock}>

@@ -193,5 +193,7 @@
   "template_notes_prompt": "Write release notes for the people who use this project from everything that was merged since the last tag. Use plain words and say what changes for them. Show the text here. Do not commit anything.",
   "template_lead_title": "Work through a list",
   "template_lead_body": "A lead opens sessions for the tasks in TODO.md.",
-  "template_lead_prompt": "You are the lead. Read the open tasks in TODO.md. Open a session for each task that does not depend on another one, at most three at the same time. Check the result of each session before you call it done. At the end, write here what is finished, what is not, and what you need from me."
+  "template_lead_prompt": "You are the lead. Read the open tasks in TODO.md. Open a session for each task that does not depend on another one, at most three at the same time. Check the result of each session before you call it done. At the end, write here what is finished, what is not, and what you need from me.",
+  "add_project_option": "Add project…",
+  "session_chat": "Chat: {{name}}"
 }

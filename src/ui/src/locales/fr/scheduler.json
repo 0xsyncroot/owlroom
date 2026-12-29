@@ -193,5 +193,7 @@
   "template_notes_prompt": "Écris des notes de version pour les personnes qui utilisent ce projet, à partir de tout ce qui a été fusionné depuis le dernier tag. Emploie des mots simples et dis ce qui change pour elles. Montre le texte ici. Ne fais aucun commit.",
   "template_lead_title": "Traiter une liste",
   "template_lead_body": "Un responsable ouvre des sessions pour les tâches de TODO.md.",
-  "template_lead_prompt": "Tu es le responsable. Lis les tâches ouvertes de TODO.md. Ouvre une session pour chaque tâche qui ne dépend d’aucune autre, trois au plus en même temps. Vérifie le résultat de chaque session avant de la dire terminée. À la fin, écris ici ce qui est fini, ce qui ne l’est pas et ce dont tu as besoin de ma part."
+  "template_lead_prompt": "Tu es le responsable. Lis les tâches ouvertes de TODO.md. Ouvre une session pour chaque tâche qui ne dépend d’aucune autre, trois au plus en même temps. Vérifie le résultat de chaque session avant de la dire terminée. À la fin, écris ici ce qui est fini, ce qui ne l’est pas et ce dont tu as besoin de ma part.",
+  "add_project_option": "Ajouter un projet…",
+  "session_chat": "Conversation : {{name}}"
 }

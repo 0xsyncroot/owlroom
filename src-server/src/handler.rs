@@ -2213,6 +2213,9 @@ async fn handle_set_app_setting(
 ) -> Result<serde_json::Value, String> {
     let db = open_db(state)?;
     db.set_app_setting(key, value).map_err(|e| e.to_string())?;
+    if key == owlroom::agent::usage_data::SETTING {
+        owlroom::agent::usage_data::choose(Some(value));
+    }
     if key == "worktree_base_dir" {
         let mut dir = state.worktree_base_dir.write().await;
         *dir = std::path::PathBuf::from(value);

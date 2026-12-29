@@ -10,10 +10,18 @@ import styles from "./AddRepoModal.module.css";
 
 type Mode = "open" | "create";
 
-export function AddRepoModal() {
+interface AddRepoModalProps {
+  /** For another dialog that needs a project: it stays open below, and gets
+   *  the new one. */
+  onAdded?: (repoId: string) => void;
+  onClose?: () => void;
+}
+
+export function AddRepoModal({ onAdded, onClose }: AddRepoModalProps = {}) {
   const { t } = useTranslation("modals");
   const { t: tCommon } = useTranslation("common");
-  const closeModal = useAppStore((s) => s.closeModal);
+  const closeOpenModal = useAppStore((s) => s.closeModal);
+  const closeModal = onClose ?? closeOpenModal;
   const openModal = useAppStore((s) => s.openModal);
   const addRepo = useAppStore((s) => s.addRepository);
   const setDefaultBranches = useAppStore((s) => s.setDefaultBranches);
@@ -66,6 +74,10 @@ export function AddRepoModal() {
           setDefaultBranches({ ...defaultBranches, [repo.id]: branch });
         }
       });
+      if (onAdded) {
+        onAdded(repo.id);
+        return;
+      }
       let mcps: Awaited<ReturnType<typeof detectMcpServers>> = [];
       try {
         mcps = await detectMcpServers(repo.id);
@@ -92,7 +104,8 @@ export function AddRepoModal() {
     try {
       const repo = await initRepository(parentPath.trim(), projectName.trim());
       addRepo(repo);
-      closeModal();
+      if (onAdded) onAdded(repo.id);
+      else closeModal();
     } catch (e) {
       setError(String(e));
     } finally {

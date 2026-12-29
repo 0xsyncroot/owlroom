@@ -11,7 +11,7 @@ import { chooseView } from "../claude-chat/sessionView";
 import { agentName } from "../claude-session/sessionAgent";
 import { useSessionSurface } from "../claude-session/useSessionSurface";
 import { hasSeveralSessions, isScopeOn, setScopeRemote } from "../human-team/remoteScopes";
-import { askForLead } from "../lead/startLead";
+import { startLead } from "../lead/startLead";
 import { isScmLinkShown } from "../project/workspaceScmLink";
 import type { ContextMenuItem } from "../shared/ContextMenu";
 import { useArchiveDeletesBranch } from "../sidebar/useArchiveDeletesBranch";
@@ -108,7 +108,7 @@ export function useSessionMenu(
     {
       newNested: awake && mayAdd ? () => createNestedSession(workspaceId) : undefined,
       newWith: awake && here ? newWith : undefined,
-      newLead: awake && here && scopesKnown ? () => askForLead({ workspaceId }) : undefined,
+      newLead: awake && here && scopesKnown ? () => startLead({ workspaceId }) : undefined,
       remoteForAll:
         // While the whole project is open, its own switch decides.
         here && scopesKnown && !projectOpen && (several || allOpen)

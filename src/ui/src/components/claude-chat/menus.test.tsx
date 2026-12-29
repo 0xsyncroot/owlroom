@@ -102,7 +102,7 @@ afterEach(() => {
 });
 
 describe("the + menu", () => {
-  it("has files, folder, commands, connectors and plugins", async () => {
+  it("has files, folder, commands, connectors, skills and plugins", async () => {
     show();
     await openPlus();
     expect(labels()).toEqual([
@@ -110,10 +110,11 @@ describe("the + menu", () => {
       "Add folder",
       "Slash commands",
       "Connectors",
+      "Skills",
       "Plugins",
     ]);
-    await choose("Connectors");
-    expect(calls.run).toHaveBeenCalledWith("a", "/mcp");
+    await choose("Plugins");
+    expect(calls.run).toHaveBeenCalledWith("a", "/plugin");
     expect(rows()).toEqual([]);
   });
 
@@ -224,10 +225,25 @@ describe("the + menu", () => {
     session({ state: "running" });
     show();
     await openPlus();
-    const connectors = rows().find((row) => row.textContent === "Connectors")!;
-    expect(connectors.disabled).toBe(true);
-    expect(connectors.title).toBe("Possible once Claude is done.");
+    const plugins = rows().find((row) => row.textContent === "Plugins")!;
+    expect(plugins.disabled).toBe(true);
+    expect(plugins.title).toBe("Possible once Claude is done.");
     expect(rows()[0].disabled).toBe(false);
+  });
+
+  it("shows the servers and skills in the app, also while it works", async () => {
+    session({ state: "running" });
+    show();
+    for (const [name, modal] of [
+      ["Connectors", "sessionServers"],
+      ["Skills", "sessionSkills"],
+    ]) {
+      await openPlus();
+      await choose(name);
+      expect(useAppStore.getState().activeModal).toBe(modal);
+      expect(useAppStore.getState().modalData).toMatchObject({ sessionId: "a" });
+    }
+    expect(calls.run).not.toHaveBeenCalled();
   });
 
   it("puts / into an empty box and never touches a draft", async () => {

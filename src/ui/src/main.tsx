@@ -31,6 +31,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ErrorBoundary } from "./components/layout/ErrorBoundary";
 import { bootstrapGrammarRegistry } from "./utils/grammarRegistry";
 import { applySavedLanguage } from "./utils/savedLanguage";
+import { installDropdownEscape } from "./utils/dropdownEscape";
 import { installSteppedLoops } from "./utils/steppedLoops";
 // Dev-only: registers window.__OWLROOM_THEME_PROOF__ so theme authors can
 // audit every token from the devtools console. No effect in release builds.
@@ -45,6 +46,7 @@ document.documentElement.dataset.platform = platform.includes("mac")
     : "linux";
 
 installSteppedLoops();
+installDropdownEscape();
 
 // Phase 2 of the log bridge: console mirroring. The early listeners
 // were already armed at `./utils/log` import time above; this call

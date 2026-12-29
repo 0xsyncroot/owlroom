@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use owlroom::agent::AgentSettings;
 use owlroom::claude_sessions::activity::{ACTIVITY_EVENT, Activity};
 use owlroom::claude_sessions::agents::{Seat, SessionAgent, launch};
-use owlroom::claude_sessions::launch::{OPEN_MODE_SETTING, OpenMode};
+use owlroom::claude_sessions::launch::{self as claude_launch, About, OPEN_MODE_SETTING, OpenMode};
 use owlroom::claude_sessions::{
     self, ActivityState, ClaudeHost, LiveSession, NOT_CLAUDE, NOT_FOUND, NativeClaudeParams,
     NativeCommand, SessionStart,
@@ -208,6 +208,7 @@ pub(crate) struct Plan {
     /// What other sessions call this one.
     name: Option<String>,
     opens_sessions: bool,
+    is_lead: bool,
 }
 
 impl Plan {
@@ -307,6 +308,7 @@ impl Plan {
             turn_count: session.turn_count,
             name: session.claude_name,
             opens_sessions,
+            is_lead: session.is_lead,
             factory,
             backend_id,
             backend_model,
@@ -332,6 +334,7 @@ impl Plan {
             agent_identity: None,
             name: self.name,
             opens_sessions: self.opens_sessions,
+            is_lead: self.is_lead,
             initial_prompt: None,
             sign_in: SignIn::default(),
         }
@@ -472,14 +475,22 @@ pub(crate) struct Opening {
     pub seat: Option<Seat>,
 }
 
-/// The command of a session and the conversation it opens. Changes nothing.
-async fn build(
+/// All that a program needs which runs for this session.
+struct Prepared {
+    agent: SessionAgent,
+    start: SessionStart,
+    params: NativeClaudeParams,
+    env: ResolvedEnv,
+    config_dir: Option<PathBuf>,
+}
+
+async fn prepare(
     app: &AppHandle,
     id: &str,
     mut plan: Plan,
     initial_prompt: Option<String>,
     sign_in: SignIn,
-) -> Result<Opening, String> {
+) -> Result<Prepared, String> {
     let state = app.state::<AppState>();
     owlroom::missing_cli::precheck_cwd(&plan.worktree)?;
 
@@ -503,9 +514,9 @@ async fn build(
     plan.settings.extra_claude_flags = extra_flags(&state, &plan.workspace.repository_id).await;
     plan.settings.backend_runtime = runtime;
 
-    let resolved_env = resolve_env(app, &state, &plan).await?;
+    let env = resolve_env(app, &state, &plan).await?;
     let agent = SessionAgent::of(&open_db(&state)?, id)?;
-    if agent.is_claude() && !claude_is_installed(&plan.worktree, &resolved_env).await {
+    if agent.is_claude() && !claude_is_installed(&plan.worktree, &env).await {
         return Err(owlroom::missing_cli::format_err("claude"));
     }
     let start = claude_sessions::fork::start_for(
@@ -514,12 +525,10 @@ async fn build(
         &plan.worktree,
         plan.saved.as_deref(),
         &plan.settings.backend_runtime,
-        Some(&resolved_env),
+        Some(&env),
     )?;
     let ws_env = workspace_env(&plan, id).await;
-    let worktree = plan.worktree.clone();
-    let config_dir =
-        claude_sessions::claude_config_dir(&plan.settings.backend_runtime, Some(&resolved_env));
+    let config_dir = claude_sessions::claude_config_dir(&plan.settings.backend_runtime, Some(&env));
     let params = NativeClaudeParams {
         ws_env: Some(ws_env),
         resolved_env: None,
@@ -528,16 +537,42 @@ async fn build(
         sign_in,
         ..plan.params(start.clone())
     };
+    Ok(Prepared {
+        agent,
+        start,
+        params,
+        env,
+        config_dir,
+    })
+}
+
+/// The command of a session and the conversation it opens. Changes nothing.
+async fn build(
+    app: &AppHandle,
+    id: &str,
+    plan: Plan,
+    initial_prompt: Option<String>,
+    sign_in: SignIn,
+) -> Result<Opening, String> {
+    let worktree = plan.worktree.clone();
+    let Prepared {
+        agent,
+        start,
+        params,
+        env,
+        config_dir,
+    } = prepare(app, id, plan, initial_prompt, sign_in).await?;
     let (command, seat) = if agent.is_claude() {
-        let resolved_env = Some(resolved_env);
+        let resolved_env = Some(env);
         let params = NativeClaudeParams {
             resolved_env,
             ..params
         };
         (claude_sessions::build_native_claude(params).await?, None)
     } else {
+        let state = app.state::<AppState>();
         let seat = session_agents::seat(&state, id, agent, &start, &worktree, config_dir.clone())?;
-        let built = launch::build(agent, params, &resolved_env, &seat).await?;
+        let built = launch::build(agent, params, &env, &seat).await?;
         (built, Some(seat))
     };
     Ok(Opening {
@@ -547,6 +582,44 @@ async fn build(
         config_dir,
         seat,
     })
+}
+
+/// The program of a session of this machine, to be asked about itself, and
+/// which one it is. It has the folder, the environment and the limits of the
+/// session.
+pub(crate) async fn question(
+    app: &AppHandle,
+    id: &str,
+    about: About,
+) -> Result<(SessionAgent, NativeCommand), String> {
+    let plan = {
+        let state = app.state::<AppState>();
+        // Asked like that, Claude doesn't ask back whether the folder is
+        // trusted. So not before somebody has said so to the session itself.
+        let live = state.claude_sessions.get(id);
+        let has_begun = live.is_some_and(|live| !live.waiting.is_some_and(|w| w.at_start));
+        if !has_begun {
+            return Err("the session has not started yet".into());
+        }
+        plan_of(&open_db(&state)?, id, None)?
+    };
+    if plan.workspace.sleeping {
+        return Err("the workspace sleeps".into());
+    }
+    let Prepared {
+        agent, params, env, ..
+    } = prepare(app, id, plan, None, SignIn::here(false)).await?;
+    let command = if agent.is_claude() {
+        let resolved_env = Some(env);
+        let params = NativeClaudeParams {
+            resolved_env,
+            ..params
+        };
+        claude_launch::question(params, about).await?
+    } else {
+        launch::question(agent, params, &env).await?
+    };
+    Ok((agent, command))
 }
 
 fn open_db(state: &AppState) -> Result<Database, String> {

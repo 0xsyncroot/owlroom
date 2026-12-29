@@ -51,6 +51,13 @@ pub fn app_info_path() -> PathBuf {
     base.join(STATE_SUBDIR).join(APP_INFO_FILENAME)
 }
 
+/// The version of the app that runs, as it says itself. A crash can leave the
+/// file behind, so ask only when an app is known to run.
+pub fn running_version() -> Option<String> {
+    let info = std::fs::read(app_info_path()).ok()?;
+    Some(serde_json::from_slice::<AppInfo>(&info).ok()?.app_version)
+}
+
 /// RAII guard around the discovery file. Writes on construction, removes
 /// on `Drop`. The GUI holds one of these for its full lifetime; if the
 /// process panics, `Drop` still runs and the file goes away.

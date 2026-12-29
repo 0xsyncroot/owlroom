@@ -562,6 +562,11 @@ pub struct DocumentsAvailabilityInfo {
     /// `unsupported_platform`, `webrtc_not_disabled`, `ping_not_blocked` or
     /// `not_initialized`.
     pub reason: Option<&'static str>,
+    /// Only while unavailable: which webview this computer has now.
+    pub webview_version: Option<String>,
+    /// WebView2 was updated since the app started, which still uses the old
+    /// one: a restart is all it takes.
+    pub restart_helps: bool,
 }
 
 /// Whether this machine can show documents, and why not.
@@ -573,11 +578,23 @@ pub fn documents_availability(
         Ok(()) => DocumentsAvailabilityInfo {
             available: true,
             reason: None,
+            webview_version: None,
+            restart_helps: false,
         },
-        Err(reason) => DocumentsAvailabilityInfo {
-            available: false,
-            reason: Some(reason.reason()),
-        },
+        Err(reason) => {
+            let webview_version = tauri::webview_version().ok();
+            let is_hardening = storage_reason(reason).is_some();
+            DocumentsAvailabilityInfo {
+                available: false,
+                reason: Some(reason.reason()),
+                restart_helps: cfg!(windows)
+                    && is_hardening
+                    && webview_version
+                        .as_deref()
+                        .is_some_and(|v| WebviewHardening::of_webview2(v).pings_blocked),
+                webview_version,
+            }
+        }
     }
 }
 

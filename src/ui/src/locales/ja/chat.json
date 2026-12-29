@@ -851,6 +851,7 @@
   "claude_chat_new": "新着",
   "claude_chat_to_end": "最新へ移動",
   "claude_chat_empty": "メッセージを送って開始します。",
+  "claude_chat_empty_lead": "やってほしいことを書いてください。Claude が作業を分け、必要なセッションを開きます。",
   "claude_chat_label": "会話",
   "claude_chat_placeholder": "{{agent}} へのメッセージ",
   "claude_chat_load_failed": "会話を読み込めませんでした。",
@@ -1122,5 +1123,9 @@
   "agent_exit_code": "終了コード {{code}}",
   "agent_ended_hint": "もう一度試すか、{{agent}} に戻ってください。",
   "agent_error": "エージェントがエラーを報告しました",
-  "agent_asks_here": "{{agent}} がここで質問しています"
+  "agent_asks_here": "{{agent}} がここで質問しています",
+  "models_loading": "{{agent}} にモデルを問い合わせています…",
+  "model_off_working": "{{agent}} の作業が終わると使えます。",
+  "model_off_asks": "先に {{agent}} の質問に答えてください。",
+  "model_not_changed": "{{agent}} のモデルは変わっていません: {{why}}"
 }

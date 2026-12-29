@@ -20,6 +20,7 @@ mod session;
 pub mod subagent_model;
 pub mod subagent_tracking;
 mod types;
+pub mod usage_data;
 pub mod workflow_progress;
 
 use serde::{Deserialize, Serialize};

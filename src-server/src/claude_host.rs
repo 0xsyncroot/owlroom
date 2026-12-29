@@ -519,6 +519,7 @@ async fn command(
         agent_identity: None,
         name: plan.session.claude_name,
         opens_sessions,
+        is_lead: plan.session.is_lead,
         initial_prompt: prompt.map(str::to_string),
         // Whoever is connected can sign in in the session's terminal.
         sign_in: SignIn::here(false),

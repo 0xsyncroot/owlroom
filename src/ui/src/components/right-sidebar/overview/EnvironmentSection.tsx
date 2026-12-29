@@ -1,13 +1,18 @@
-import { memo, useId, useState, type ReactNode } from "react";
+import { memo, useEffect, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { getHotkeyPlatform } from "../../../hotkeys/platform";
 import { openWorkspaceInApp } from "../../../services/tauri";
+import { getSessionShell } from "../../../services/tauri/sessionOffers";
 import { selectClaudeSession } from "../../../stores/slices/claudeSessionsSlice";
 import { useAppStore } from "../../../stores/useAppStore";
 import type { Workspace } from "../../../types";
 import type { ClaudeSessionEntry } from "../../../types/claudeSession";
+import type { CommandShell } from "../../../types/sessionOffers";
 import { NotesRows } from "../../claude-notes/NotesRows";
+import { useWhyNotInClaude } from "../../claude-session/runInClaude";
 import { useSessionAgent } from "../../claude-session/sessionAgent";
 import { useMachine } from "../../machines/machine";
+import { openSessionTool } from "../../session-tools/sessionTools";
 import { setSessionRemote } from "../../sessions/sessionActions";
 import { Icon, Switch, type IconName } from "../../ui";
 import { OverviewRow, OverviewSection, PathText } from "./OverviewParts";
@@ -45,8 +50,15 @@ export const EnvironmentSection = memo(function EnvironmentSection({
       {claude && (
         <>
           <NotesRows session={claude} workspace={workspace} />
-          {holder === "claude" && (
-            <CommandRow session={claude} icon="connector" label={t("connectors")} command="/mcp" />
+          {claude.connectionId === null ? (
+            <ServersRow session={claude} />
+          ) : (
+            holder === "claude" && (
+              <CommandRow session={claude} icon="connector" label={t("connectors")} command="/mcp" />
+            )
+          )}
+          {claude.connectionId === null && holder === "claude" && getHotkeyPlatform() === "windows" && (
+            <ShellRow sessionId={claude.chat_session_id} />
           )}
           {claude.connectionId === null && <RemoteRow session={claude} />}
         </>
@@ -127,6 +139,51 @@ function BranchRow({ workspace }: { workspace: Workspace }) {
       }
     >
       <span className={styles.main}>{workspace.branch_name}</span>
+    </OverviewRow>
+  );
+}
+
+/** What Claude's commands run in on Windows: nothing else says so. */
+function ShellRow({ sessionId }: { sessionId: string }) {
+  const { t } = useTranslation("panel");
+  const isThere = useWhyNotInClaude(sessionId) !== "not-running";
+  const [shell, setShell] = useState<CommandShell | null>(null);
+  useEffect(() => {
+    if (!isThere) return;
+    let isOver = false;
+    getSessionShell(sessionId).then(
+      (now) => !isOver && setShell(now),
+      (error) => console.debug("[overview] the shell is not known:", error),
+    );
+    return () => {
+      isOver = true;
+    };
+  }, [sessionId, isThere]);
+  if (!shell) return null;
+  const { is_git_bash: isGitBash, program, git_is_missing: isMissing } = shell;
+  return (
+    <OverviewRow
+      icon={<Icon name="terminal" size={16} />}
+      title={isGitBash ? (program ?? undefined) : isMissing ? t("shell_no_git") : undefined}
+    >
+      <span className={styles.main}>{t(isGitBash ? "shell_git_bash" : "shell_powershell")}</span>
+    </OverviewRow>
+  );
+}
+
+/** The MCP servers of a session of this machine. */
+function ServersRow({ session }: { session: ClaudeSessionEntry }) {
+  const { t } = useTranslation("panel");
+  const sessionId = session.chat_session_id;
+  const isThere = useWhyNotInClaude(sessionId) !== "not-running";
+  return (
+    <OverviewRow
+      icon={<Icon name="connector" size={16} />}
+      title={t("servers_title")}
+      off={isThere ? null : t("tools_off")}
+      onClick={() => openSessionTool("mcp", { sessionId, workspaceId: session.workspace_id })}
+    >
+      <span className={styles.main}>{t("connectors")}</span>
     </OverviewRow>
   );
 }

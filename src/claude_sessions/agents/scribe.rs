@@ -454,6 +454,11 @@ impl Scribe {
         let agent = self.run.agent.id();
         let saved = host.open_db().and_then(|db| {
             db.save_agent_conversation(&self.session, agent, conversation, place)
+                .map_err(|e| e.to_string())?;
+            let Some((model, effort)) = native.choice() else {
+                return Ok(());
+            };
+            db.agent_uses_model(&self.session, agent, model, effort)
                 .map_err(|e| e.to_string())
         });
         if let Err(e) = saved {

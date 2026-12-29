@@ -40,16 +40,19 @@ export function DashboardNavRow() {
   );
 }
 
-/** Hidden where documents are unavailable. */
+/** Hidden on a platform without documents. Where this computer lacks something
+ *  for them, the page says what. */
 export function DocumentsNavRow() {
   const { t } = useTranslation("sidebar");
-  const available = useAppStore((s) => s.documentsAvailability?.available === true);
+  const shown = useAppStore(
+    ({ documentsAvailability: is }) => !!is && (is.available || is.reason !== "unsupported_platform"),
+  );
   const documentsOpen = useAppStore((s) => s.documentsOpen);
   const openDocuments = useAppStore((s) => s.openDocuments);
   const closeDocuments = useAppStore((s) => s.closeDocuments);
   const closeDocumentInLibrary = useAppStore((s) => s.closeDocumentInLibrary);
   const total = useAppStore((s) => s.documentsTotalCount);
-  if (!available) return null;
+  if (!shown) return null;
 
   const count = documentsCountText(total);
   return (

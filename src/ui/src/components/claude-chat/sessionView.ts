@@ -67,6 +67,16 @@ export function opensPanel(command: string): boolean {
   return PANELS.has(name) && !argument;
 }
 
+/** What the app shows of a session of this machine by itself, in the place of
+ *  the page that the command has in the terminal. */
+export type OwnPanel = "model" | "mcp" | "skills";
+
+const OWN_PANEL = /^\/(model|mcp|skills)$/;
+
+export function ownPanel(command: string): OwnPanel | null {
+  return (OWN_PANEL.exec(command.trim())?.[1] as OwnPanel | undefined) ?? null;
+}
+
 /** They do the thing themselves when they are told what to do. The panel of
  *  `/btw` shows in the chat. */
 const DOES_IT = /^\/((cd|add-dir|model|effort|autocompact)\s+\S|btw(\s|$))/;

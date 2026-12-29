@@ -14,6 +14,7 @@ import { BackgroundLine } from "./BackgroundLine";
 import { ClaudeChat } from "./ClaudeChat";
 import { ClaudeComposer, type ClaudeComposerHandle, type ComposerPurpose } from "./ClaudeComposer";
 import { ComposerFooter } from "./ComposerFooter";
+import type { FooterMenuHandle } from "./FooterMenu";
 import { DockNote } from "./DockNote";
 import { DropPlace } from "./files/DropPlace";
 import { PictureNames } from "./files/PictureNames";
@@ -121,6 +122,7 @@ export function ClaudeChatView({
   const files = useClaudeFiles(sessionId, onScreen);
   const viewRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<ClaudeComposerHandle>(null);
+  const modelMenu = useRef<FooterMenuHandle>(null);
   const sent = useSent(chat.entries);
   const team = useTeam(session?.connectionId ?? null);
   const people = usePeopleOf(team, chat.entries);
@@ -215,6 +217,7 @@ export function ClaudeChatView({
                   working={working}
                   onScreen={onScreen}
                   onSend={onSend}
+                  onModels={() => modelMenu.current?.open()}
                   onFailed={onSendFailed}
                   onStop={onStop}
                   sent={sent}
@@ -232,6 +235,7 @@ export function ClaudeChatView({
                 workspaceId={workspaceId}
                 model={chat.model}
                 effort={chat.effort}
+                modelMenu={modelMenu}
               />
             </ClaudeChat>
             {messageMenu.menu}

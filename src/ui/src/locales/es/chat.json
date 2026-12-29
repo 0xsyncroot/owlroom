@@ -851,6 +851,7 @@
   "claude_chat_new": "Nuevo",
   "claude_chat_to_end": "Ir a lo más reciente",
   "claude_chat_empty": "Envía un mensaje para empezar.",
+  "claude_chat_empty_lead": "Escribe qué hay que hacer. Claude reparte el trabajo y abre las sesiones que necesita.",
   "claude_chat_label": "Conversación",
   "claude_chat_placeholder": "Mensaje para {{agent}}",
   "claude_chat_load_failed": "La conversación no se cargó.",
@@ -1122,5 +1123,9 @@
   "agent_exit_code": "Código de salida {{code}}",
   "agent_ended_hint": "Inténtalo de nuevo o vuelve a {{agent}}.",
   "agent_error": "El agente informó de un error",
-  "agent_asks_here": "{{agent}} pregunta algo aquí"
+  "agent_asks_here": "{{agent}} pregunta algo aquí",
+  "models_loading": "Preguntando a {{agent}} por sus modelos…",
+  "model_off_working": "Disponible cuando {{agent}} termine.",
+  "model_off_asks": "Responde primero a la pregunta de {{agent}}.",
+  "model_not_changed": "{{agent}} sigue con su modelo: {{why}}"
 }

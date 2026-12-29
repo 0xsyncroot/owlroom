@@ -26,6 +26,7 @@ const skill = (name: string): SlashCommand => ({
   source: "user",
   group: "skill",
 });
+const sent = vi.fn();
 let answers: (() => Promise<SlashCommand[]>)[];
 const asked = () =>
   host.invoke.mock.calls.filter(([command]) => command === "list_slash_commands").length;
@@ -54,7 +55,7 @@ const show = () => {
       ready
       working={false}
       onReload={() => {}}
-      onSend={async () => {}}
+      onSend={async (...args) => void sent(...args)}
       onSendFailed={() => {}}
       onStop={() => {}}
       onOpenTerminal={() => {}}
@@ -64,6 +65,7 @@ const show = () => {
 
 beforeEach(() => {
   answers = [];
+  sent.mockReset();
   host.invoke.mockReset().mockImplementation(async (command) => {
     if (command === "get_session_agents") return null;
     if (command !== "list_slash_commands") return [];
@@ -106,5 +108,30 @@ describe("the list behind /", () => {
     await type("");
     await type("/");
     expect(offered()).toEqual(["newest"]);
+  });
+
+  it("shows its own pages for what the terminal has one, and sends nothing", async () => {
+    await show();
+    const enter = () =>
+      act(async () => {
+        box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+    await type("/mcp");
+    await enter();
+    expect(useAppStore.getState().activeModal).toBe("sessionServers");
+    expect(box().value).toBe("");
+    await type("/skills");
+    await enter();
+    expect(useAppStore.getState().activeModal).toBe("sessionSkills");
+    useAppStore.getState().closeModal();
+    await type("/model");
+    await enter();
+    expect(document.querySelector('[role="menu"]')?.textContent).toContain("Model");
+    expect(sent).not.toHaveBeenCalled();
+    // With a name it is a command like any other.
+    await type("/model opus");
+    await enter();
+    expect(sent).toHaveBeenCalledWith(expect.stringContaining("/model opus"), expect.anything());
   });
 });

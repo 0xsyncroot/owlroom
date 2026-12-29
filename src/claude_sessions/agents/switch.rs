@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use super::super::chat::Limit;
 use super::super::manager::ClaudeSessions;
+use super::super::offers::ModelChoice;
 use super::super::overview::TaskStatus;
 use super::super::{ActivityState, ClaudeHost, Moment, NOT_FOUND};
 use super::SessionAgent;
@@ -141,6 +142,38 @@ impl ClaudeSessions {
         };
         let done = tokio::task::spawn_blocking(switch).await;
         done.map_err(|e| e.to_string())?
+    }
+
+    /// The session goes on with another model of `agent`, which has it, from
+    /// its next start on. Not for Claude, which changes it while it runs.
+    /// Fails with [`BUSY`] when the end of this run would lose something.
+    pub async fn change_model(
+        self: &Arc<Self>,
+        id: &str,
+        agent: SessionAgent,
+        choice: ModelChoice,
+    ) -> Result<(), String> {
+        let host = self.host().ok_or(NOT_FOUND)?;
+        let model = choice.model.ok_or("no model")?;
+        let other = || format!("{} no longer has this session", agent.name());
+        if agent.is_claude() || self.holder(id)? != agent {
+            return Err(other());
+        }
+        if let Some(busy) = self.what_it_does(id).await {
+            return Err(busy.error());
+        }
+        self.stop(id).await;
+        let _start = self.start_turn(id).await;
+        self.stop(id).await;
+        // What it writes at its end names the model it had.
+        self.is_written_down(id).await;
+        if self.holder(id)? != agent {
+            return Err(other());
+        }
+        let effort = choice.effort.as_deref();
+        host.open_db()?
+            .choose_agent_model(id, agent.id(), &model, effort)
+            .map_err(|e| e.to_string())
     }
 
     /// Who has the session, whether it runs or not. Reads the database.

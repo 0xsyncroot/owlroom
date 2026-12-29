@@ -10,7 +10,10 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use tokio::process::Command;
+
+use super::NativeCommand;
 
 /// Python reads and writes UTF-8 instead of the code page of this Windows.
 const PYTHON_UTF8: &str = "PYTHONUTF8";
@@ -92,6 +95,50 @@ impl Windows {
     }
 }
 
+/// What the commands of a session run in, for a person to see.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CommandShell {
+    pub is_git_bash: bool,
+    /// The `bash.exe`, where it is known.
+    pub program: Option<String>,
+    /// There is no Git for Windows that could be used.
+    pub git_is_missing: bool,
+}
+
+/// `None` where there is no choice: everywhere but on Windows.
+pub fn command_shell(claude: &NativeCommand) -> Option<CommandShell> {
+    let windows = cfg!(windows).then(Windows::here)?;
+    let set = |key: &str| {
+        let own = claude
+            .env
+            .iter()
+            .find(|(own, _)| own.eq_ignore_ascii_case(key));
+        let own = own.map(|(_, value)| value.clone());
+        own.or_else(|| std::env::var_os(key))
+    };
+    let config_dir = set("CLAUDE_CONFIG_DIR").map(PathBuf::from);
+    let config_dir = config_dir.or_else(|| Some(dirs::home_dir()?.join(".claude")));
+    Some(shell_of(set, &windows, &settings_in(config_dir.as_deref())))
+}
+
+fn shell_of(
+    set: impl Fn(&str) -> Option<OsString>,
+    windows: &Windows,
+    settings: &serde_json::Value,
+) -> CommandShell {
+    // `env` in the settings wins over what the session starts with.
+    let value = |key: &str| {
+        let own = settings["env"][key].as_str().map(str::to_string);
+        own.or_else(|| Some(set(key)?.to_string_lossy().into_owned()))
+    };
+    let is_git_bash = value(USE_POWERSHELL).is_some_and(|on| on == "0" || on == "false");
+    CommandShell {
+        is_git_bash,
+        program: is_git_bash.then(|| value(BASH_PATH)).flatten(),
+        git_is_missing: windows.bash.is_none(),
+    }
+}
+
 /// What `cmd` will see, set on it or inherited.
 fn value(cmd: &Command, key: &str) -> Option<OsString> {
     let mut set = cmd.as_std().get_envs();
@@ -104,10 +151,15 @@ fn value(cmd: &Command, key: &str) -> Option<OsString> {
 /// Whether the person chose PowerShell for the commands they type themself.
 /// It needs the tool, too.
 fn wants_powershell(config_dir: Option<&Path>) -> bool {
+    settings_in(config_dir)["defaultShell"] == "powershell"
+}
+
+/// Claude Code's own settings of the person, `null` without any.
+fn settings_in(config_dir: Option<&Path>) -> serde_json::Value {
     let settings = config_dir.map(|dir| dir.join("settings.json"));
     let text = settings.and_then(|file| std::fs::read_to_string(file).ok());
-    let settings = text.and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
-    settings.is_some_and(|settings| settings["defaultShell"] == "powershell")
+    let settings = text.and_then(|text| serde_json::from_str(&text).ok());
+    settings.unwrap_or_default()
 }
 
 /// Claude Code looks elsewhere when the file has another name.
@@ -279,6 +331,28 @@ mod tests {
             settings(other);
             let cmd = prepared(&windows, &[], Some(dir.path()));
             assert_eq!(set(&cmd, USE_POWERSHELL).as_deref(), Some("0"), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_person_sees_what_commands_run_in() {
+        let windows = Windows::default();
+        let started = |key: &str| match key {
+            USE_POWERSHELL => Some(OsString::from("0")),
+            BASH_PATH => Some(OsString::from("C:/Git/bin/bash.exe")),
+            _ => None,
+        };
+        let none = serde_json::Value::Null;
+        let bash = shell_of(started, &windows, &none);
+        assert!(bash.is_git_bash && bash.git_is_missing);
+        assert_eq!(bash.program.as_deref(), Some("C:/Git/bin/bash.exe"));
+        let own = serde_json::json!({ "env": { USE_POWERSHELL: "1" } });
+        for powershell in [
+            shell_of(started, &windows, &own),
+            shell_of(|_| None, &windows, &none),
+        ] {
+            assert!(!powershell.is_git_bash);
+            assert_eq!(powershell.program, None);
         }
     }
 

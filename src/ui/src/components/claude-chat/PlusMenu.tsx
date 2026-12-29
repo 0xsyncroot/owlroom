@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import { isMacHotkeyPlatform } from "../../hotkeys/platform";
 import { useAppStore } from "../../stores/useAppStore";
+import { useWhyNotInClaude } from "../claude-session/runInClaude";
 import { useSessionAgent } from "../claude-session/sessionAgent";
 import { useClaudeCommand } from "../right-sidebar/overview/useClaudeCommand";
+import { openSessionTool, type SessionTool } from "../session-tools/sessionTools";
 import { ContextMenu, type ContextMenuItem } from "../shared/ContextMenu";
 import { Icon } from "../ui";
 import { usePermissionMode } from "./usePermissionMode";
@@ -25,9 +27,11 @@ export function PlusMenu({ sessionId, workspaceId, isRemote, onPickFiles, onSlas
   const { t } = useTranslation(["chat", "panel"]);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const { off, run } = useClaudeCommand(workspaceId, sessionId);
+  const isThere = useWhyNotInClaude(sessionId) !== "not-running";
   const mode = usePermissionMode(sessionId, off);
+  const holder = useSessionAgent(sessionId);
   // The rest is Claude Code's own.
-  const isClaude = useSessionAgent(sessionId) === "claude";
+  const isClaude = holder === "claude";
   // Without a dialog of the system files still come by drop and paste.
   const canBrowse = useAppStore((s) => s.fileDialogAvailable !== false);
 
@@ -42,6 +46,13 @@ export function PlusMenu({ sessionId, workspaceId, isRemote, onPickFiles, onSlas
     const folder = await open({ directory: true, multiple: false });
     if (typeof folder === "string") run(`/add-dir ${folder}`);
   };
+  const tool = (label: string, which: SessionTool, icon: "connector" | "skill"): ContextMenuItem => ({
+    label,
+    icon: <Icon name={icon} />,
+    disabled: !isThere,
+    disabledReason: t("panel:tools_off"),
+    onSelect: () => openSessionTool(which, { sessionId, workspaceId }),
+  });
   const items: ContextMenuItem[] = [
     ...(canBrowse
       ? [
@@ -73,10 +84,18 @@ export function PlusMenu({ sessionId, workspaceId, isRemote, onPickFiles, onSlas
             disabledReason: t("plus_commands_off"),
             onSelect: () => onSlash?.(),
           },
-          command(t("panel:connectors"), "connector", "/mcp"),
-          command(t("plus_plugins"), "plugin", "/plugin"),
-          ...(mode ? [mode] : []),
+          ...(isRemote ? [command(t("panel:connectors"), "connector", "/mcp")] : []),
         ]
+      : []),
+    ...(isRemote
+      ? []
+      : [
+          tool(t("panel:connectors"), "mcp", "connector"),
+          // Antigravity doesn't say which ones it has.
+          ...(holder === "antigravity" ? [] : [tool(t("panel:skills"), "skills", "skill")]),
+        ]),
+    ...(isClaude
+      ? [command(t("plus_plugins"), "plugin", "/plugin"), ...(mode ? [mode] : [])]
       : []),
   ];
 

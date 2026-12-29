@@ -215,7 +215,7 @@
   "nav_scheduled_armed_other": "{{count}} ativas",
   "nav_row_name": "{{label}}, {{status}}",
   "session_new_nested": "Nova sessão nos mesmos arquivos",
-  "session_new_lead": "Nova sessão líder…",
+  "session_new_lead": "Nova sessão líder",
   "session_new_with": "Nova sessão com",
   "session_new_in": "Nova sessão em",
   "session_new_in_none": "Adicione um projeto primeiro",

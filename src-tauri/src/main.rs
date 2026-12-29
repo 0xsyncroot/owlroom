@@ -17,6 +17,8 @@ mod document_events;
 mod ipc;
 mod ipc_documents;
 mod mdns;
+#[cfg(windows)]
+mod message_box;
 mod missing_cli;
 mod notice_click;
 #[cfg(target_os = "macos")]
@@ -43,6 +45,7 @@ mod remote_pty;
 #[cfg(feature = "server")]
 mod remote_share;
 mod session_agents;
+mod session_offers;
 mod share_again;
 mod single_instance;
 #[cfg(windows)]
@@ -594,6 +597,11 @@ fn main() {
             "skipped resolving orphaned workflow activities — a peer instance \
              is alive and may own runs that are still in flight"
         );
+    }
+
+    if let Ok(db) = Database::open(&db_path) {
+        let saved = db.get_app_setting(owlroom::agent::usage_data::SETTING);
+        owlroom::agent::usage_data::choose(saved.ok().flatten().as_deref());
     }
 
     // Load worktree base dir from settings, or use default.
@@ -1295,6 +1303,10 @@ fn main() {
             commands::claude_session::stop_claude_session,
             session_agents::get_session_agents,
             session_agents::switch_session_agent,
+            session_offers::get_session_models,
+            session_offers::change_session_model,
+            session_offers::get_session_servers,
+            session_offers::get_session_shell,
             commands::claude_session::list_claude_sessions,
             commands::claude_session::list_claude_session_prompts,
             commands::claude_session::list_claude_session_activity,

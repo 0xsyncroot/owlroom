@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use super::record::Record;
 use super::talk::{self, Line};
 use super::{SessionAgent, antigravity, codex};
+use crate::agent::acp::split_level_suffix;
 use crate::db::Database;
 
 /// At most so much at once.
@@ -48,6 +49,19 @@ impl Native {
             Reader::Antigravity(reader) => &reader.model,
         };
         model.as_deref()
+    }
+
+    /// The model in use as a person would choose it, and how much it thinks.
+    pub(super) fn choice(&self) -> Option<(&str, Option<&str>)> {
+        let model = self.model()?;
+        match &self.reader {
+            Reader::Codex(reader) => Some((model, reader.effort.as_deref())),
+            // It has a model for each level.
+            Reader::Antigravity(_) => Some(match split_level_suffix(model) {
+                Some((model, level)) => (model, Some(level)),
+                None => (model, None),
+            }),
+        }
     }
 
     /// What was said since the last time. May block.

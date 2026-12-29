@@ -366,6 +366,7 @@ async fn claude_is_opened_as_a_person_would_open_it() {
                 agent_identity: None,
                 name: None,
                 opens_sessions: false,
+                is_lead: false,
                 initial_prompt: initial_prompt.map(str::to_string),
                 sign_in: Default::default(),
             };

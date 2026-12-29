@@ -20,12 +20,16 @@ export function waitForEnd(sessionId: string): Promise<void> {
   });
 }
 
-/** End Claude, then let the session open again. */
-export async function restartClaudeSession(sessionId: string): Promise<void> {
+/** End Claude, then let the session open again. `end` ends it and changes what
+ *  it starts with. */
+export async function restartClaudeSession(
+  sessionId: string,
+  end: () => Promise<unknown> = () => stopClaudeSession(sessionId),
+): Promise<void> {
   const { setClaudeRestarting } = useAppStore.getState();
   setClaudeRestarting(sessionId, true);
   try {
-    await stopClaudeSession(sessionId);
+    await end();
     await waitForEnd(sessionId);
     useAppStore.getState().clearClaudeSessionEnd(sessionId);
   } finally {

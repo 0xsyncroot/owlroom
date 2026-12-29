@@ -147,8 +147,9 @@ pub(super) struct Run {
     pub started: bool,
     pub live: Live,
     pub asks: Asks,
-    pub model: Option<String>,
-    pub effort: Option<String>,
+    /// From hooks, and when.
+    pub model: Option<(i64, String)>,
+    pub effort: Option<(i64, String)>,
     /// The last one that Claude named.
     pub mode: Option<&'static str>,
     /// What it had running in the background at the end of its last turn.
@@ -577,8 +578,10 @@ impl Run {
         if event.subagent {
             return None;
         }
-        let newer = |new: &Option<String>, old: &mut Option<String>| {
-            new.as_deref().map(short).or(old.take())
+        let now = Moment::now().ms as i64;
+        let newer = |new: &Option<String>, old: &mut Option<(i64, String)>| {
+            let new = new.as_deref().map(|name| (now, short(name)));
+            new.or(old.take())
         };
         self.model = newer(&event.model, &mut self.model);
         self.effort = newer(&event.effort, &mut self.effort);

@@ -7,7 +7,7 @@ import { useAppStore } from "../../stores/useAppStore";
 import { isManualWorkspaceOrder, workspaceOrderModeKey } from "../../utils/workspaceOrdering";
 import { launchPinnedPromptInNewWorkspace } from "../chat/pinnedPromptLaunch";
 import { isScopeOn, setScopeRemote } from "../human-team/remoteScopes";
-import { askForLead } from "../lead/startLead";
+import { startLead } from "../lead/startLead";
 import { ContextMenu, type ContextMenuItem } from "../shared/ContextMenu";
 import { buildListMenu, buildProjectMenu, buildRemoteProjectMenu } from "../sidebar/projectContextMenu";
 import { createProjectSession } from "../sidebar/workspaceActions";
@@ -107,7 +107,7 @@ function ProjectRowMenu({ menu }: { menu: MenuOf<"project"> }) {
         {
           newSession,
           newWith,
-          newLead: scopesKnown ? () => askForLead({ repoId }) : undefined,
+          newLead: scopesKnown ? () => startLead({ repoId }) : undefined,
           remoteForAll:
             scopesKnown
               ? {

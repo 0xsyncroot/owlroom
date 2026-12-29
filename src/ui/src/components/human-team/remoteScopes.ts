@@ -75,19 +75,13 @@ async function agrees(scope: RemoteScope): Promise<boolean> {
  *  first. Turning it off works at once. */
 export async function setScopeRemote(scope: RemoteScope, on: boolean): Promise<void> {
   if (on && !(await agrees(scope))) return;
-  await setScopeRemoteNow(scope, on);
-}
-
-/** The same where the screen has said it already. Whether it worked. */
-export async function setScopeRemoteNow({ kind, id }: RemoteScope, on: boolean): Promise<boolean> {
+  const { kind, id } = scope;
   const store = useAppStore.getState();
   try {
     await (kind === "workspaces" ? setWorkspaceShared(id, on) : setProjectShared(id, on));
     store.setRemoteScope(kind, id, on);
-    return true;
   } catch (error) {
     console.error("[remote] failed for", kind, error);
     store.addToast(i18n.t("chat:claude_share_failed"));
-    return false;
   }
 }

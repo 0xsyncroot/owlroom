@@ -242,8 +242,9 @@ async fn the_host_learns_who_the_other_person_is() {
     let later = server.connect().await;
     later.authenticate_session(&token).await.unwrap();
     assert_eq!(person(&list(&later).await), ("Bách", "BA"));
-    let saved = std::fs::read_to_string(&server.config_path).unwrap();
-    assert!(saved.contains("role = \"BA\""));
+    // Written down while the server goes on.
+    let saved = || std::fs::read_to_string(&server.config_path).unwrap_or_default();
+    until("the role is saved", || saved().contains("role = \"BA\"")).await;
 
     // Prompts are sent in the person's name too.
     call(&later, "send_chat_message", json!({"chat_session_id": "a"})).await;

@@ -21,8 +21,17 @@ import {
   wslSystem,
 } from "./overviewModel";
 
-const host = vi.hoisted(() => ({ send: vi.fn(async () => {}) }));
+const host = vi.hoisted(() => ({
+  send: vi.fn(async () => {}),
+  shell: vi.fn(),
+  platform: vi.fn(() => "linux"),
+}));
 vi.mock("../../claude-session/sendClaudePrompt", () => ({ sendClaudePrompt: host.send }));
+vi.mock("../../../services/tauri/sessionOffers", () => ({ getSessionShell: host.shell }));
+vi.mock("../../../hotkeys/platform", async (original) => ({
+  ...(await original<typeof import("../../../hotkeys/platform")>()),
+  getHotkeyPlatform: host.platform,
+}));
 
 const task = (id: string, over: Partial<ClaudeTask> = {}): ClaudeTask => ({
   id,
@@ -127,8 +136,34 @@ describe("the path of a file", () => {
 });
 
 describe("environment", () => {
-  it("says why a command can't run while Claude works", async () => {
+  it("shows the MCP servers in the app, also while Claude works", async () => {
     useAppStore.setState({ claudeSessions: { s1: makeEntry({ state: "running" }) } });
+    const { container } = await renderUi(
+      <EnvironmentSection workspace={workspace} sessionId="s1" />,
+    );
+    await actUi(() => byText(container, "Connectors")?.click());
+    expect(useAppStore.getState().activeModal).toBe("sessionServers");
+    expect(host.send).not.toHaveBeenCalled();
+    useAppStore.getState().closeModal();
+  });
+
+  it("says on Windows what Claude's commands run in", async () => {
+    const text = async () =>
+      (await renderUi(<EnvironmentSection workspace={workspace} sessionId="s1" />)).container.textContent;
+    useAppStore.setState({ claudeSessions: { s1: makeEntry() } });
+    host.shell.mockResolvedValue({ is_git_bash: true, program: "C:/Git/bin/bash.exe", git_is_missing: false });
+    expect(await text()).not.toContain("Commands run in");
+    expect(host.shell).not.toHaveBeenCalled();
+    host.platform.mockReturnValue("windows");
+    expect(await text()).toContain("Commands run in Git Bash");
+    host.shell.mockResolvedValue({ is_git_bash: false, program: null, git_is_missing: true });
+    expect(await text()).toContain("Commands run in PowerShell");
+    host.platform.mockReturnValue("linux");
+  });
+
+  it("says why a command can't run while Claude works on another machine", async () => {
+    const far = { connectionId: "far" };
+    useAppStore.setState({ claudeSessions: { s1: makeEntry({ ...far, state: "running" }) } });
     const { container } = await renderUi(
       <EnvironmentSection workspace={workspace} sessionId="s1" />,
     );
@@ -136,7 +171,7 @@ describe("environment", () => {
     expect(row?.title).toBe("Possible once Claude is done.");
     await actUi(() => row?.click());
     expect(host.send).not.toHaveBeenCalled();
-    await actUi(() => useAppStore.setState({ claudeSessions: { s1: makeEntry() } }));
+    await actUi(() => useAppStore.setState({ claudeSessions: { s1: makeEntry(far) } }));
     await actUi(() => byText(container, "Connectors")?.click());
     expect(host.send).toHaveBeenCalledWith("s1", "/mcp");
   });

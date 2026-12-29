@@ -1,11 +1,12 @@
 import { useAppStore } from "../../stores/useAppStore";
-import { StartLeadModal } from "../lead/StartLeadModal";
-import { START_LEAD_MODAL } from "../lead/startLead";
 import { PersonModal } from "../human-team/PersonModal";
 import { PERSON_MODAL } from "../human-team/editPerson";
 import { InstructionsModal } from "../claude-notes/InstructionsModal";
 import { MemoryModal } from "../claude-notes/MemoryModal";
 import { INSTRUCTIONS_MODAL, MEMORY_MODAL } from "../claude-notes/notesModel";
+import { ServersModal } from "../session-tools/ServersModal";
+import { SkillsModal } from "../session-tools/SkillsModal";
+import { SERVERS_MODAL, SKILLS_MODAL } from "../session-tools/sessionTools";
 import { AddRepoModal } from "./AddRepoModal";
 import { AddRemoteModal } from "./AddRemoteModal";
 import { PairRemoteModal } from "./PairRemoteModal";
@@ -77,14 +78,16 @@ export function OpenModal() {
       return <RequiredInputsModal />;
     case "createScheduledTask":
       return <CreateScheduledTaskModal />;
-    case START_LEAD_MODAL:
-      return <StartLeadModal />;
     case PERSON_MODAL:
       return <PersonModal />;
     case INSTRUCTIONS_MODAL:
       return <InstructionsModal />;
     case MEMORY_MODAL:
       return <MemoryModal />;
+    case SERVERS_MODAL:
+      return <ServersModal />;
+    case SKILLS_MODAL:
+      return <SkillsModal />;
     case METRIC_DETAIL_MODAL:
       return <MetricDetailModal />;
     case "createFactory":

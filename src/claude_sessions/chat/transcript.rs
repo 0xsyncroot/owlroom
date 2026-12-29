@@ -10,6 +10,7 @@ use std::fs::File;
 use std::io;
 use std::sync::Arc;
 
+use super::chosen::Chosen;
 use super::context::{ContextReport, Told};
 use super::lines::{Backward, Forward, Line, complete_end, is_written, read_at};
 use super::row::{self, Item, QueueChange, Row, ToolResult};
@@ -44,6 +45,7 @@ pub(super) struct Page {
     pub queue: Vec<QueueChange>,
     pub model: Option<String>,
     pub effort: Option<String>,
+    pub chosen: Chosen,
     pub used: Option<u64>,
     pub told: Option<Told>,
     pub report: Option<Arc<ContextReport>>,
@@ -303,6 +305,8 @@ impl Walk {
         if !self.page.handed_over {
             self.page.model = self.page.model.take().or(row.model);
             self.page.effort = self.page.effort.take().or(row.effort);
+            let newer = std::mem::take(&mut self.page.chosen);
+            self.page.chosen = row.chosen.then(newer);
             self.page.used = self.page.used.or(row.used);
             let report = row.told.as_ref().and_then(Told::report).cloned();
             self.page.report = self.page.report.take().or(report);

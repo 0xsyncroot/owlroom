@@ -362,6 +362,7 @@ pub async fn is_signed_in_here() -> Option<bool> {
     let built = build_agent_command(&claude, &args, &home, Some(&env)).await;
     let mut status = built.command;
     crate::process::remove_claude_session_stamps(&mut status);
+    crate::agent::usage_data::apply(&mut status);
     let signed_in = is_signed_in(status).await;
     // Its no may be wrong then, its yes is not.
     signed_in.filter(|yes| *yes || can_tell(config_dir.as_deref(), &env))

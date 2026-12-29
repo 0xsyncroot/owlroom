@@ -10,10 +10,11 @@ use super::super::manager::ClaudeSessions;
 use super::super::prompt::shown_text;
 use super::super::{ActivityState, ClaudeHost, Moment, NOT_FOUND, OutSink, PtyOut, Viewer};
 use super::ask::Open;
+use super::chosen::newest;
 use super::follow::{Follower, News};
 use super::live::may_wait;
 use super::place::Shown;
-use super::state::{Chat, ChatOut, State, Sub, View, lock};
+use super::state::{Chat, ChatOut, Run, State, Sub, View, lock};
 use super::transcript::{Page, give_up_before};
 use super::{
     ASK_OVER, AskAnswer, CHAT_CHANGED, ChatEntry, ChatEvent, ChatPage, ContextUse, Current,
@@ -575,11 +576,22 @@ impl Chat {
 
     fn current(&self, sessions: &ClaudeSessions, state: &mut State, view: &View) -> Current {
         let follower = view.follower.as_ref();
-        let known = follower.map(|f| (f.model.clone(), f.effort.clone()));
-        let (model, effort) = known.unwrap_or_default();
-        let live = state.run.as_ref().and_then(|run| run.model.as_deref());
+        let named = |hook: fn(&Run) -> &Option<(i64, String)>| {
+            let (at_ms, name) = hook(state.run.as_ref()?).as_ref()?;
+            Some((*at_ms, name))
+        };
+        let model = newest(
+            follower.and_then(|f| f.chosen.model.as_ref()),
+            named(|run| &run.model),
+            follower.and_then(|f| f.model.as_ref()),
+        );
+        let effort = newest(
+            follower.and_then(|f| f.chosen.effort.as_ref()),
+            named(|run| &run.effort),
+            follower.and_then(|f| f.effort.as_ref()),
+        );
         let context = follower.map_or_else(ContextUse::default, |follower| {
-            sessions.chats.context(follower, live.or(model.as_deref()))
+            sessions.chats.context(follower, model.as_deref())
         });
         let since_ms = state.run.as_ref().map(|run| run.since_ms);
         let queue = follower.zip(since_ms);
@@ -619,8 +631,8 @@ impl Chat {
             queued,
             coming,
             started: run.started,
-            model: run.model.clone().or(model),
-            effort: run.effort.clone().or(effort),
+            model,
+            effort,
             permission_mode: run.mode.map(str::to_string),
             context,
         }

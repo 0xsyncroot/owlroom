@@ -403,10 +403,34 @@ pub(super) struct Hook {
 }
 
 /// Add hooks to the `--settings` JSON in `args`.
-pub(super) fn add_hooks(mut args: Vec<String>, hooks: &[Hook]) -> Vec<String> {
+pub(super) fn add_hooks(args: Vec<String>, hooks: &[Hook]) -> Vec<String> {
     if hooks.is_empty() {
         return args;
     }
+    change_settings(args, |settings| {
+        if !settings["hooks"].is_object() {
+            settings["hooks"] = json!({});
+        }
+        for Hook { event, tools, run } in hooks {
+            let mut hook = json!({ "hooks": [run] });
+            if let Some(tools) = tools {
+                hook["matcher"] = json!(tools);
+            }
+            match &mut settings["hooks"][*event] {
+                Value::Array(hooks) => hooks.push(hook),
+                none => *none = json!([hook]),
+            }
+        }
+    })
+}
+
+/// Without any hook, of the person or of a project.
+pub(super) fn without_hooks(args: Vec<String>) -> Vec<String> {
+    change_settings(args, |settings| settings["disableAllHooks"] = json!(true))
+}
+
+/// Change the `--settings` JSON in `args`. One that is a file stays as it is.
+fn change_settings(mut args: Vec<String>, change: impl FnOnce(&mut Value)) -> Vec<String> {
     // The last one wins in Claude Code.
     let at = args.iter().rposition(|arg| arg == "--settings");
     let mut settings = match at {
@@ -416,19 +440,7 @@ pub(super) fn add_hooks(mut args: Vec<String>, hooks: &[Hook]) -> Vec<String> {
         },
         None => json!({}),
     };
-    if !settings["hooks"].is_object() {
-        settings["hooks"] = json!({});
-    }
-    for Hook { event, tools, run } in hooks {
-        let mut hook = json!({ "hooks": [run] });
-        if let Some(tools) = tools {
-            hook["matcher"] = json!(tools);
-        }
-        match &mut settings["hooks"][*event] {
-            Value::Array(hooks) => hooks.push(hook),
-            none => *none = json!([hook]),
-        }
-    }
+    change(&mut settings);
     let settings = settings.to_string();
     match at {
         Some(at) => args[at + 1] = settings,

@@ -388,7 +388,9 @@ pub async fn run_claude_plugin_command(
     }
     let current_dir = plugin_command_cwd(repo_path);
 
-    let output = crate::process::command(&claude_path)
+    let mut command = crate::process::command(&claude_path);
+    crate::agent::usage_data::apply(&mut command);
+    let output = command
         .args(args)
         .current_dir(current_dir)
         .stdout(std::process::Stdio::piped())

@@ -11,6 +11,7 @@ use super::super::history::{
     agent_message, clean_prompt, clean_text, is_from_a_person, peer_message,
 };
 use super::background::{Note, note_of};
+use super::chosen::{Chosen, chosen};
 use super::context::{self, Told};
 use super::teammates::{self, Report};
 use super::text::{
@@ -42,6 +43,8 @@ pub(super) struct Row {
     pub ends_tools: bool,
     pub model: Option<String>,
     pub effort: Option<String>,
+    /// Both stand above, too.
+    pub chosen: Chosen,
     /// The tokens in the context. 0 where the conversation was compacted.
     pub used: Option<u64>,
     pub told: Option<Told>,
@@ -354,6 +357,7 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
     let message = &row["message"];
     let (mut model, mut effort) = (None, None);
     let (mut used, mut told, mut limit) = (None, None, None);
+    let mut picked = Chosen::default();
     let holder = marked(row);
     match text("type")? {
         "user" if let Some(agent) = holder => {
@@ -363,6 +367,7 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
         "user" => {
             starts_turn = made.user(row);
             told = context::told(row, made.at_ms);
+            picked = chosen(row, made.at_ms);
             ends_tools = starts_turn || made.was_interrupted();
         }
         "assistant" => {
@@ -377,6 +382,7 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
             starts_turn = text("subtype") == Some("compact_boundary");
             used = starts_turn.then_some(0);
             told = context::told(row, made.at_ms);
+            picked = chosen(row, made.at_ms);
             ends_tools = made.system(row);
         }
         "attachment" => made.attachment(&row["attachment"]),
@@ -419,8 +425,9 @@ pub(super) fn read(row: &Value, offset: u64) -> Option<Row> {
         starts_turn,
         known,
         ends_tools,
-        model,
-        effort,
+        model: model.or_else(|| Some(picked.model.clone()?.1)),
+        effort: effort.or_else(|| Some(picked.effort.clone()?.1)),
+        chosen: picked,
     })
 }
 

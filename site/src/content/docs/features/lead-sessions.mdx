@@ -1,25 +1,40 @@
 ---
 title: Lead sessions
-description: Give one Claude session a list of work. It splits the work and opens the sessions it needs.
+description: Say what you want done. One Claude session splits the work and opens the sessions it needs.
 ---
 
-A lead session is a Claude session that can open other sessions. You give it a list of work. Claude decides how to split it, opens a session for each part and talks to them.
+A lead session is a Claude session that shares work out. You say what you want done. Claude decides how to split it, opens a session for each part, talks to them and checks what they did.
 
 Claude Code does this work itself. Owlroom shows you the sessions and brings people to the questions they are asked.
 
-You don't need a lead for that. In any Claude session you started, write what you want, such as "open a session for each of these three tasks". The new sessions stand below it in the sidebar.
-
 ## Start a lead
 
-1. Right-click a project and choose **New lead session…** to work in a new copy of its code. Right-click a session instead to work on the same files.
-2. Under **What there is to do**, write one task on each line.
-3. Under **Who takes part**, choose the people who can help and write what each one is responsible for. The list shows who is connected to your computer; from 12 people on it has a search. You can also tag people later.
-4. Read the **First message to Claude**. Claude gets exactly this text.
-5. Click **Start**.
+1. Right-click a project, or click **…** next to its name, and choose **New lead session**. The menu of a session has it too.
+2. Write what you want done and send it, as in any other session.
 
-When you choose somebody, **Remote for all sessions here** turns on, because people can only answer in a session they can see. It needs **Share this machine**. You can turn it off again. See [Working together](/owlroom/features/working-together/#remote-for-several-sessions).
+There is nothing else to fill in. One task, a list or a whole feature will do:
 
-You can start a lead only on your own computer, and only with Claude.
+```text
+Round the prices to two digits, close the hole in the sign-in, and write a README for both.
+```
+
+Owlroom tells Claude that it is the lead and how to share the work out:
+
+- Two or more tasks get a session each, also when they are small. A big task is split into parts.
+- Claude opens five sessions at most and gives one session several tasks when there are more. Ask for another number if you want one.
+- One small task or a question Claude does itself.
+
+You can still say how to split the work, which sessions to open or whom to ask. Claude follows your message.
+
+A lead works in the project's folder. When you start it from a session that has its own copy of the code, it works on the files of that session. You can start a lead only on your own computer, and only with Claude.
+
+### Without a lead
+
+Any Claude session that you started can open others, but only when you ask for it. Write what you want, such as "open a session for each of these three tasks". The new sessions stand below it in the sidebar.
+
+## Bring people in
+
+A lead needs nobody else. When somebody should help, turn on **Remote** for **All sessions here, also new ones**, so that they see the lead and every session it opens. This needs **Share this machine**. See [Working together](/owlroom/features/working-together/#remote-for-several-sessions). Then tag them with `@` in a message and say what they know about, such as "ask @Mai about the rates".
 
 ## While it works
 

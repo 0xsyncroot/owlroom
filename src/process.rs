@@ -137,8 +137,10 @@ pub fn remove_claude_credentials(cmd: &mut tokio::process::Command) {
 /// Remote Control or nested session detection). Real Anthropic API keys are
 /// preserved, and so is every credential when the command talks to a gateway
 /// (`ANTHROPIC_BASE_URL`): the gateway has no other way to know the user.
+/// Adds what the person chose about [usage data](crate::agent::usage_data).
 pub fn sanitize_claude_subprocess_env(cmd: &mut tokio::process::Command) {
     remove_claude_session_stamps(cmd);
+    crate::agent::usage_data::apply(cmd);
     if !uses_claude_gateway(cmd) {
         remove_claude_credentials(cmd);
     }

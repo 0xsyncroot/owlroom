@@ -1,66 +1,35 @@
 import { createWorkspaceOrchestrated } from "../../hooks/useCreateWorkspace";
+import i18n from "../../i18n";
 import { archiveChatSession, setAppSetting } from "../../services/tauri";
 import { createLeadSession } from "../../services/tauri/chatSessions";
 import { useAppStore } from "../../stores/useAppStore";
 import type { ChatSession } from "../../types/chat";
-import { setScopeRemoteNow } from "../human-team/remoteScopes";
+import { createSerialGate } from "../../utils/serialGate";
+import { projectForNew } from "../sessions/projectForNew";
 import { openSession } from "../sessions/sessionActions";
 
-/** Where a lead works: on the files of a session that is there, or on a new
- *  copy of a project's code. */
+/** Where a lead works: beside a session that is there, or in a project. */
 export type LeadPlace = { workspaceId: string } | { repoId: string };
 
-export interface LeadStart {
-  place: LeadPlace;
-  /** Sent as its first message, exactly like this. */
-  text: string;
-  /** Open every session there to people on other machines. */
-  remote: boolean;
-}
-
 const CLAUDE = "anthropic";
-export const START_LEAD_MODAL = "startLead";
+const gate = createSerialGate();
 
-/** Open the dialog that describes a lead session. */
-export function askForLead(place: LeadPlace, error?: string): void {
-  useAppStore.getState().openModal(START_LEAD_MODAL, { ...place, error });
-}
-
-/** Only Claude can lead, whatever agent new sessions have by default. */
-async function setClaudeAsAgent(sessionId: string): Promise<void> {
-  useAppStore.getState().setSelectedModelProvider(sessionId, CLAUDE);
-  await setAppSetting(`model_provider:${sessionId}`, CLAUDE).catch((error: unknown) =>
+/** Only Claude can lead, whatever agent new sessions have by default. Before
+ *  anything shows the session, so that Claude starts once. */
+async function createLeadIn(workspaceId: string): Promise<ChatSession> {
+  const lead = await createLeadSession(workspaceId);
+  useAppStore.getState().setSelectedModelProvider(lead.id, CLAUDE);
+  await setAppSetting(`model_provider:${lead.id}`, CLAUDE).catch((error: unknown) =>
     console.error("[lead] could not save its agent:", error),
   );
+  return lead;
 }
 
-/** Before anything shows it, so that Claude starts once, open to others and
- *  with its message. */
-async function prepare(lead: ChatSession, { text, remote }: LeadStart): Promise<void> {
-  await setClaudeAsAgent(lead.id);
-  if (remote) {
-    await setScopeRemoteNow({ kind: "workspaces", id: lead.workspace_id }, true);
-  }
-  const store = useAppStore.getState();
-  store.addChatSession(lead);
-  // It is sent once Claude has started. A failure gives it back to the box.
-  if (text.trim()) store.enqueueChatPrompt(lead.id, text);
-}
-
-/** Start a lead session and show it. False when nothing was started and the
- *  person knows why; rejects when it failed. */
-export async function startLead(start: LeadStart): Promise<boolean> {
-  const { place } = start;
-  if ("workspaceId" in place) {
-    const lead = await createLeadSession(place.workspaceId);
-    await prepare(lead, start);
-    openSession(place.workspaceId, lead.id);
-    return true;
-  }
-  const created = await createWorkspaceOrchestrated(place.repoId, {
+async function leadInProject(repoId: string): Promise<void> {
+  await createWorkspaceOrchestrated(repoId, {
     beforeOpen: async ({ workspaceId, sessionId }) => {
-      const lead = await createLeadSession(workspaceId);
-      // The one that every new copy comes with has nothing to do.
+      const lead = await createLeadIn(workspaceId);
+      // The one that every new row comes with has nothing to do.
       const closed = await archiveChatSession(sessionId, false).then(
         () => true,
         (error: unknown) => {
@@ -68,13 +37,35 @@ export async function startLead(start: LeadStart): Promise<boolean> {
           return false;
         },
       );
-      await prepare(lead, start);
-      // The row of the copy may have listed and selected it already.
       const store = useAppStore.getState();
+      store.addChatSession(lead);
+      // The row may have listed and selected it already.
       if (closed) store.removeChatSession(sessionId);
       store.selectSession(workspaceId, lead.id);
       return lead.id;
     },
   });
-  return created !== null;
+}
+
+async function leadBeside(workspaceId: string): Promise<void> {
+  const lead = await createLeadIn(workspaceId);
+  useAppStore.getState().addChatSession(lead);
+  openSession(workspaceId, lead.id);
+}
+
+/** Open a session whose Claude splits the work and opens others for it. There
+ *  is nothing to fill in: like in any new session, the first message says what
+ *  to do. Clicks while one is on its way don't make more. */
+export async function startLead(place: LeadPlace): Promise<void> {
+  try {
+    await gate.run(() => {
+      if ("repoId" in place) return leadInProject(place.repoId);
+      const project = projectForNew(place.workspaceId);
+      return project ? leadInProject(project) : leadBeside(place.workspaceId);
+    });
+  } catch (error) {
+    console.error("[lead] did not start:", error);
+    const text = error instanceof Error ? error.message : String(error);
+    useAppStore.getState().addToast(i18n.t("panel:lead_failed", { error: text }));
+  }
 }

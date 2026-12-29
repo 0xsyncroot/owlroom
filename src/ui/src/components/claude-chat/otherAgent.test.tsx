@@ -110,7 +110,7 @@ describe("while another agent holds the session", () => {
   it("adds files, and none of Claude Code's commands", async () => {
     await show("codex");
     await openPlus();
-    expect(rows()).toEqual(["Add files or photosCtrl+U"]);
+    expect(rows()).toEqual(["Add files or photosCtrl+U", "Connectors", "Skills"]);
   });
 
   it("offers none of Claude Code's commands", async () => {

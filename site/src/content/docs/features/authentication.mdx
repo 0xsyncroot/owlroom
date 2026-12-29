@@ -29,6 +29,7 @@ What to know:
 - **Who can use it.** Claude Code gets the key from Owlroom through an `apiKeyHelper` in the session's own settings. A command that runs in the session can read it too, like any sign-in of yours. That includes the commands of people you share a session or a terminal with, and the hooks of a project you trust.
 - **Where it goes.** Only to the address you saved it for. A session that started with another address does not get it. A session with the key ignores the certificate variables that a project sets in its environment or its Claude settings, and with an `http://` address also its proxy variables. With an `https://` address a project's proxy still applies: it sees the name of the host, not the key. What your own shell sets always applies. A Nix shell can still set its own variables.
 - **Claude Code's version.** With a gateway, use Claude Code 2.1.246 or newer. Older versions also send the key to Anthropic with their usage reports.
+- **Usage data.** Your conversation goes only to the gateway, but Claude Code still sends usage data to Anthropic. You can [stop it](/owlroom/privacy/#stop-the-usage-data).
 - **Use `https`.** Over `http://`, others on the network can read the key.
 - **What stops.** Claude Code's [Remote Control](/owlroom/features/claude-remote-control/) and its voice input do not work with an API key.
 - **Changed or removed key.** An open session stops working within about five minutes after you remove the key or change its address, and says so. Restart it.

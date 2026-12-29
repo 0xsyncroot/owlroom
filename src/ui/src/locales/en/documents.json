@@ -285,5 +285,18 @@
     "load_failed": "Couldn't load decisions: {{message}}",
     "showing_first": "Showing the newest {{count}} decisions",
     "stale": "The list may be out of date: the last refresh failed."
+  },
+  "unavailable": {
+    "not_ready_title": "Artifacts are getting ready",
+    "not_ready_body": "This takes a moment after the start.",
+    "restart_title": "Restart Owlroom to use artifacts",
+    "restart_body": "Microsoft Edge WebView2 was updated, and Owlroom still uses the old one. Quit it from its icon next to the clock, then open it again.",
+    "webview_title": "Artifacts are off",
+    "webview_body": "Owlroom could not secure its artifact viewer on this computer.",
+    "webview2_title": "Update WebView2 to use artifacts",
+    "webview2_body": "Artifacts need Microsoft Edge WebView2 152 or newer. Install it, then quit Owlroom from its icon next to the clock and open it again.",
+    "webview2_now": "This computer has version {{version}}.",
+    "webview2_get": "Get it from Microsoft",
+    "webview2_offline": "No internet here? The Owlroom download with “offline” in its name has the installer in its webview2 folder."
   }
 }

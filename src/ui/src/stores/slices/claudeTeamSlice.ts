@@ -29,15 +29,6 @@ export interface SentMessage {
   atMs: number;
 }
 
-/** A lead session that somebody was describing. */
-export interface LeadDraft {
-  work: string;
-  /** Who takes part, by viewer id, and what each one is asked about. */
-  people: Record<string, { asked: boolean; about: string }>;
-  /** Null: it follows whether somebody takes part. */
-  remote: boolean | null;
-}
-
 /** What is shared as a whole, new sessions included. */
 export interface RemoteScopes {
   workspaces: string[];
@@ -68,8 +59,6 @@ export interface ClaudeTeamSlice {
   claudeTagNotices: SessionTagged[];
   /** Null when this machine can't share more than single sessions. */
   remoteScopes: RemoteScopes | null;
-  /** Kept while its dialog is closed, until the session starts. */
-  leadDraft: LeadDraft;
 
   setClaudeTeam: (connectionId: string | null, members: TeamMember[] | null) => void;
   setClaudeOverview: (sessionId: string, overview: ClaudeOverview | null) => void;
@@ -78,12 +67,9 @@ export interface ClaudeTeamSlice {
   setClaudeTagged: (sessionId: string, workspaceId: string | null) => void;
   addTagNotice: (notice: SessionTagged) => void;
   removeTagNotice: (sessionId: string) => void;
-  updateLeadDraft: (change: Partial<LeadDraft>) => void;
   setRemoteScopes: (scopes: RemoteScopes | null) => void;
   setRemoteScope: (kind: keyof RemoteScopes, id: string, on: boolean) => void;
 }
-
-export const NEW_LEAD_DRAFT: LeadDraft = { work: "", people: {}, remote: null };
 
 export const NEW_ACTIVITY_VIEW: ActivityView = {
   query: "",
@@ -130,7 +116,6 @@ export const createClaudeTeamSlice: StateCreator<AppState, [], [], ClaudeTeamSli
   claudeTagged: {},
   claudeTagNotices: [],
   remoteScopes: null,
-  leadDraft: NEW_LEAD_DRAFT,
 
   setClaudeTeam: (connectionId, members) =>
     set((s) => ({
@@ -165,7 +150,6 @@ export const createClaudeTeamSlice: StateCreator<AppState, [], [], ClaudeTeamSli
         ? { claudeTagNotices: s.claudeTagNotices.filter((n) => n.chat_session_id !== sessionId) }
         : s,
     ),
-  updateLeadDraft: (change) => set((s) => ({ leadDraft: { ...s.leadDraft, ...change } })),
   setRemoteScopes: (remoteScopes) => set({ remoteScopes }),
   setRemoteScope: (kind, id, on) =>
     set((s) => {

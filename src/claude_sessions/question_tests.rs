@@ -100,6 +100,37 @@ fn other_words_and_other_lines_are_read_too() {
     assert_eq!(shown.lines, ["Is this one you trust?"]);
 }
 
+/// From Claude Code 2.1.358, after `/model sonnet` in a conversation.
+#[test]
+fn another_model_is_a_question_in_the_middle_of_a_session() {
+    let switch = "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Switch model?
+  Your next response will be slower and use more tokens
+
+  This conversation is cached for the current model. Switching to Sonnet 5.6 means the full history gets
+  re-read.
+
+  ❯ 1. Yes, switch to Sonnet 5.6
+    2. No, go back
+
+  enter to confirm · esc to cancel";
+    let shown = read(switch).unwrap();
+    assert_eq!(shown.at, 0);
+    assert!(shown.question.comes_by_itself());
+    assert_eq!(shown.question.kind, QuestionKind::Other);
+    assert_eq!(shown.question.title, "Switch model?");
+    let told = "Your next response will be slower and use more tokens";
+    assert_eq!(shown.question.lines[0], told);
+    assert!(shown.question.lines[1].ends_with("history gets re-read."));
+    assert_eq!(
+        shown.question.options,
+        ["Yes, switch to Sonnet 5.6", "No, go back"]
+    );
+    // The list that `/model` alone opens stays in the terminal.
+    let list = read(&switch.replace("Switch model?", "Select model"));
+    assert!(!list.is_some_and(|list| list.question.comes_by_itself()));
+}
+
 /// It comes in the middle of a session, and everything for Claude waits.
 #[test]
 fn a_message_that_claude_code_holds_is_a_question() {

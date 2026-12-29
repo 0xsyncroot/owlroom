@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use super::super::fork;
 use super::super::launch::{self, SessionStart};
+use super::super::offers::ModelChoice;
 use super::record::{Record, private};
 use super::{OtherRun, SessionAgent, handover, native};
 use crate::agent::naming::claude_transcript_path_in;
@@ -27,6 +28,8 @@ pub struct Seat {
     from: Option<Option<PathBuf>>,
     /// Its own conversation in this session so far, and the file of it.
     pub(super) own: Option<(String, PathBuf)>,
+    /// What a person chose for it in this session.
+    pub(super) model: ModelChoice,
     folder: String,
 }
 
@@ -66,12 +69,17 @@ impl Seat {
             let id = row.conversation_id.clone().filter(|_| path.is_file())?;
             Some((id, path))
         });
+        let model = row(agent.id()).map(|row| ModelChoice {
+            model: row.model.clone(),
+            effort: row.effort.clone(),
+        });
         Ok(Self {
             agent,
             record,
             config_dir,
             from,
             own,
+            model: model.unwrap_or_default(),
             folder,
         })
     }

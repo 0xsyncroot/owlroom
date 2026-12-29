@@ -38,12 +38,10 @@ pub fn ensure_installed() {
 
 #[cfg(windows)]
 mod imp {
-    use std::ffi::OsStr;
-    use std::os::windows::ffi::OsStrExt;
+    use crate::message_box;
     use std::path::Path;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        IDOK, MB_ICONERROR, MB_ICONINFORMATION, MB_OKCANCEL, MB_SETFOREGROUND, MB_SYSTEMMODAL,
-        MESSAGEBOX_STYLE, MessageBoxW,
+        MB_ICONERROR, MB_ICONINFORMATION, MESSAGEBOX_STYLE,
     };
     use winreg::RegKey;
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
@@ -145,39 +143,13 @@ mod imp {
         std::process::exit(1);
     }
 
-    /// Asks with OK and Cancel. True for OK.
     fn ask(text: &str, icon: MESSAGEBOX_STYLE) -> bool {
-        let title = to_wide("Owlroom — WebView2 Runtime required");
-        let body = to_wide(text);
-        // SAFETY: MessageBoxW with null hWnd is always safe; the pointers are
-        // to local, NUL-terminated UTF-16 buffers that outlive the call.
-        let result = unsafe {
-            MessageBoxW(
-                std::ptr::null_mut(),
-                body.as_ptr(),
-                title.as_ptr(),
-                MB_OKCANCEL | icon | MB_SYSTEMMODAL | MB_SETFOREGROUND,
-            )
-        };
-        result == IDOK
-    }
-
-    fn to_wide(s: &str) -> Vec<u16> {
-        OsStr::new(s)
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect()
+        message_box::confirm("Owlroom — WebView2 Runtime required", text, icon)
     }
 
     #[cfg(test)]
     mod tests {
         use super::*;
-
-        #[test]
-        fn to_wide_is_nul_terminated() {
-            let w = to_wide("abc");
-            assert_eq!(w, vec![b'a' as u16, b'b' as u16, b'c' as u16, 0]);
-        }
 
         #[test]
         fn evergreen_guid_is_well_formed() {

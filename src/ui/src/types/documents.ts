@@ -305,6 +305,10 @@ export type DocumentsUnavailableReason =
 export interface DocumentsAvailability {
   available: boolean;
   reason: DocumentsUnavailableReason | null;
+  /** The webview of this computer, while unavailable. */
+  webviewVersion?: string | null;
+  /** The webview was updated since the app started: a restart is enough. */
+  restartHelps?: boolean;
 }
 
 export type DocumentChangeKind =

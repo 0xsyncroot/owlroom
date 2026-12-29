@@ -4,6 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../i18n";
 import type { SessionAgentChoice, SessionAgents } from "../../types/claudeSession";
+import type { ModelOffer, SessionModels } from "../../types/sessionOffers";
 import { makeEntry } from "../claude-session/testing";
 import { useAppStore } from "../../stores/useAppStore";
 import type { RemoteConnectionInfo } from "../../types/remote";
@@ -57,12 +58,30 @@ const show = async (
   return container.textContent;
 };
 
+const offer = (id: string, name: string, over: Partial<ModelOffer> = {}): ModelOffer => ({
+  value: id,
+  id,
+  name,
+  description: null,
+  is_default: false,
+  older: false,
+  efforts: [],
+  ...over,
+});
+
 let agents: SessionAgents;
+/** Null: the program gives no answer. */
+let models: SessionModels | null;
 beforeEach(() => {
   agents = agentsWith();
-  host.invoke.mockReset().mockImplementation(async (command) =>
-    command === "get_session_agents" ? agents : undefined,
-  );
+  models = null;
+  host.invoke.mockReset().mockImplementation(async (command) => {
+    if (command === "get_session_models") {
+      if (!models) throw new Error("no answer");
+      return models;
+    }
+    return command === "get_session_agents" ? agents : undefined;
+  });
   useAppStore.setState({
     claudeSessions: {},
     claudeSessionEnds: {},
@@ -73,6 +92,8 @@ beforeEach(() => {
     sessionHolders: {},
     sessionHandOvers: {},
     sessionSwitchAsked: {},
+    sessionModels: {},
+    sessionModelChoices: {},
   });
 });
 afterEach(cleanupUi);
@@ -170,5 +191,89 @@ describe("the menu with who holds the session", () => {
     await open("Codex");
     expect(items()).toEqual(["Change model in the terminal"]);
     expect(host.invoke.mock.calls.filter(([name]) => name === "get_session_agents")).toEqual([]);
+  });
+
+  const running = (agent: "claude" | "codex" | "antigravity", state: "idle" | "running" = "idle") =>
+    useAppStore.setState({
+      claudeSessions: {
+        s1: makeEntry({ chat_session_id: "s1", workspace_id: "w1", agent, state, waiting: null }),
+      },
+    });
+  const calls = (command: string) =>
+    host.invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
+
+  it("lists Claude's models by the names and versions that it gives", async () => {
+    models = {
+      agent: "claude",
+      models: [
+        offer("claude-opus-5-6", "Opus 5.6", { value: "opus", efforts: ["low", "high", "max"] }),
+        offer("claude-sonnet-5-6", "Sonnet 5.6", { value: "sonnet" }),
+        offer("claude-opus-4-8", "Opus 4.8", { older: true }),
+      ],
+      usual: { model: null, effort: null },
+      chosen: { model: null, effort: null },
+    };
+    running("claude");
+    await show({}, { model: "claude-opus-5-6[1m]", effort: "high" });
+    await open("Opus 5.6High");
+    expect(items().slice(3)).toEqual([
+      "Opus 5.6",
+      "Sonnet 5.6",
+      "More models",
+      "Auto",
+      "Low",
+      "High",
+      "Max",
+    ]);
+    expect(item("Opus 5.6").getAttribute("aria-checked")).toBe("true");
+    expect(item("Sonnet 5.6").getAttribute("aria-checked")).toBe("false");
+    await pick("Sonnet 5.6");
+    expect(JSON.stringify(host.invoke.mock.calls)).toContain("/model sonnet");
+    // Known now: the next look at the menu asks nobody.
+    await open("Opus 5.6High");
+    expect(calls("get_session_models")).toHaveLength(1);
+  });
+
+  it("starts Codex again with the model that is chosen", async () => {
+    models = {
+      agent: "codex",
+      models: [
+        offer("gpt-6", "GPT-6", { efforts: ["medium", "high"] }),
+        offer("gpt-6-mini", "GPT-6 mini", { efforts: ["low", "medium"] }),
+      ],
+      usual: { model: "gpt-6", effort: "medium" },
+      chosen: { model: null, effort: null },
+    };
+    running("codex");
+    await show({}, { model: "gpt-6", effort: "high" });
+    await open("Codexgpt-6high");
+    expect(items().slice(3)).toEqual([
+      "GPT-6",
+      "GPT-6 mini",
+      "Medium",
+      "High",
+      "Change model in the terminal",
+    ]);
+    expect(item("High").getAttribute("aria-checked")).toBe("true");
+    // It can't think as much as the one before: its own level then.
+    await pick("GPT-6 mini");
+    expect(calls("change_session_model")).toEqual([
+      { chatSessionId: "s1", agent: "codex", model: "gpt-6-mini", effort: null },
+    ]);
+  });
+
+  it("does not change the model of one that works", async () => {
+    models = {
+      agent: "antigravity",
+      models: [offer("gemini-4-neon", "Gemini 4 Neon", { efforts: ["low", "high"] })],
+      usual: { model: null, effort: null },
+      chosen: { model: null, effort: null },
+    };
+    running("antigravity", "running");
+    await show({}, { model: "gemini-4-neon-high", effort: null });
+    await open("Antigravitygemini-4-neon-high");
+    expect(item("Low").disabled).toBe(true);
+    expect(item("Low").title).toBe("Possible once Antigravity is done.");
+    expect(item("High").getAttribute("aria-checked")).toBe("true");
   });
 });

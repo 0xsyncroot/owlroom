@@ -109,7 +109,7 @@ describe("ClaudePage", () => {
 
   it("has how a session opens and with which permissions once each", async () => {
     const container = await renderClaudePage();
-    for (const id of ["claude-session-view", "claude-open-mode", "claude-rest"]) {
+    for (const id of ["claude-session-view", "claude-open-mode", "claude-rest", "claude-usage-data"]) {
       expect(container.querySelectorAll(`[data-setting-id='${id}']`), id).toHaveLength(1);
     }
   });

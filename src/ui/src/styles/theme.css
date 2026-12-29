@@ -1737,6 +1737,108 @@ select:disabled {
   cursor: not-allowed;
 }
 
+/* The list of a dropdown. Windows draws it as a square white-edged box of its
+   own; Chromium can let the page draw it instead, like the app's menus. macOS
+   and Linux have no such switch here and keep the system's menu. The selectors
+   are heavier than a component's one class, which says `appearance: none`. */
+option,
+optgroup {
+  background-color: var(--sidebar-bg);
+  color: var(--text-primary);
+}
+
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([multiple]):not([size]) {
+    align-items: center;
+    min-width: 0;
+    min-height: 0;
+    /* A long name ends before the arrow. */
+    overflow: clip;
+    overflow-clip-margin: content-box;
+    white-space: nowrap;
+  }
+
+  select:not([multiple]):not([size])::picker-icon {
+    display: none;
+  }
+
+  select:not([multiple]):not([size])::picker(select) {
+    box-sizing: border-box;
+    width: max-content;
+    min-width: anchor-size(self-inline);
+    max-width: min(460px, 92vw);
+    max-height: min(360px, 60vh);
+    margin: 4px 0;
+    padding: 4px;
+    overflow-y: auto;
+    border: 1px solid var(--sidebar-border);
+    border-radius: 8px;
+    background: var(--sidebar-bg);
+    box-shadow: var(--shadow-lg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: var(--type-body-size);
+    line-height: var(--type-body-lh);
+  }
+
+  select:not([multiple]):not([size]) option {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  select:not([multiple]):not([size]) option::checkmark {
+    order: 1;
+    margin-left: auto;
+    padding-left: 8px;
+    color: var(--text-muted);
+  }
+
+  select:not([multiple]):not([size]) option:hover:not(:disabled),
+  select:not([multiple]):not([size]) option:focus-visible {
+    outline: none;
+    background-color: var(--hover-bg);
+  }
+
+  select:not([multiple]):not([size]) option:disabled {
+    color: var(--text-dim);
+    cursor: default;
+  }
+
+  select:not([multiple]):not([size]) optgroup {
+    padding: 8px 2px 0;
+    background-color: transparent;
+    color: var(--text-muted);
+    font-size: var(--type-caption-size);
+    font-weight: 400;
+    line-height: var(--type-caption-lh);
+  }
+
+  select:not([multiple]):not([size]) optgroup option {
+    margin: 0 -2px;
+    color: var(--text-primary);
+    font-size: var(--type-body-size);
+    line-height: var(--type-body-lh);
+  }
+
+  select:not([multiple]):not([size]) hr {
+    margin: 4px 0;
+    border: none;
+    border-top: 1px solid var(--sidebar-border);
+  }
+}
+
 ::selection {
   background: rgba(var(--accent-primary-rgb), 0.3);
   color: var(--text-primary);
