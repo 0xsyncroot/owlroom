@@ -20,6 +20,7 @@ const CLASS: Record<SessionSign, string> = {
   tagged: styles.tagged,
   running: styles.running,
   done: styles.done,
+  background: styles.background,
 };
 
 /** The dot alone, for a place that knows the state. `label` says it in words;
@@ -78,9 +79,14 @@ function signalTexts(
     case "tagged":
       return say(t("panel:tagged_here"));
     case "running":
-      return say(signal.compacting ? t("sidebar:status_compacting") : t("chat:rich_status_running"));
+      return say(
+        signal.compacting ? t("sidebar:status_compacting") : t("chat:rich_status_running"),
+        signal.helpers ? t("chat:claude_bg_agents", { count: signal.helpers }) : null,
+      );
     case "done":
       return say(t("chat:rich_status_done"));
+    case "background":
+      return say(t("chat:claude_bg_commands", { count: signal.commands }));
   }
 }
 

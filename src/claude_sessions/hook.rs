@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 
 use super::history::{clean_prompt, clean_text, is_from_a_person};
-use super::{KeyTrouble, WaitReason};
+use super::{KeyTrouble, StillRuns, WaitReason};
 use crate::agent_mcp::protocol::{BridgePayload, BridgeRequest};
 
 /// First argument of the hook process.
@@ -93,6 +93,9 @@ pub(super) struct HookEvent {
     /// For a `Stop`: the ids of all that runs in the background now.
     #[serde(default)]
     pub running: Option<Vec<String>>,
+    /// The same with what each of them is.
+    #[serde(default)]
+    pub still_runs: Vec<StillRuns>,
     /// Why an `Interrupt` came: `stop` or `permission_denied`.
     #[serde(default)]
     pub stopped_for: Option<String>,
@@ -226,6 +229,7 @@ fn read_event(input: &Value) -> Option<HookEvent> {
     let running = (event == "Stop").then(|| &input["background_tasks"]);
     Some(HookEvent {
         running: running.and_then(ids_of),
+        still_runs: running.map(still_runs).unwrap_or_default(),
         gist: gist.and_then(super::gist::of),
         said: said.map(|said| clean_text(&said)),
         call: call.map(|tool| call_of(tool, &input["tool_input"])),
@@ -248,6 +252,21 @@ fn read_event(input: &Value) -> Option<HookEvent> {
 }
 
 const MAX_TASKS: usize = 1_000;
+
+/// Nothing when Claude Code is too old to say.
+fn still_runs(tasks: &Value) -> Vec<StillRuns> {
+    let tasks = tasks.as_array().map(Vec::as_slice).unwrap_or_default();
+    let tasks = tasks.iter().take(MAX_TASKS).map(|task| StillRuns {
+        id: short(task["id"].as_str().unwrap_or_default()),
+        // It names more kinds than these with every version. What only waits,
+        // like a server, must not look like work.
+        helps: matches!(
+            task["type"].as_str(),
+            Some("subagent" | "teammate" | "workflow")
+        ),
+    });
+    tasks.collect()
+}
 
 /// `None` when the list is not whole: what is missing in it counts as over.
 fn ids_of(tasks: &Value) -> Option<Vec<String>> {
@@ -579,6 +598,29 @@ mod tests {
         // Nor does an older hook of this app.
         let old: HookEvent = serde_json::from_value(json!({"event": "Stop"})).unwrap();
         assert_eq!(old.running, None);
+    }
+
+    #[test]
+    fn helpers_are_told_from_commands() {
+        let left = |name: &str, tasks: Value| {
+            let input = json!({"hook_event_name": name, "background_tasks": tasks});
+            let left = event(input).still_runs.into_iter();
+            left.map(|one| (one.id, one.helps)).collect::<Vec<_>>()
+        };
+        let tasks = json!([
+            {"id": "a", "type": "subagent", "status": "running", "agent_type": "Explore"},
+            {"id": "b", "type": "shell", "status": "running", "command": "x"},
+            {"id": "c", "type": "monitor", "status": "running"},
+            {"id": "d", "type": "something new", "status": "running"},
+        ]);
+        let known = [("a", true), ("b", false), ("c", false), ("d", false)];
+        assert_eq!(
+            left("Stop", tasks.clone()),
+            known.map(|(id, helps)| (id.into(), helps))
+        );
+        assert_eq!(left("Stop", json!([])), []);
+        assert_eq!(left("Stop", Value::Null), []);
+        assert_eq!(left("UserPromptSubmit", tasks), []);
     }
 
     #[test]

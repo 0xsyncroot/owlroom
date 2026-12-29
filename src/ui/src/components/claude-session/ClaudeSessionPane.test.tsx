@@ -689,6 +689,19 @@ describe("ClaudeSessionPane", () => {
     expect(box.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it("tells in its header what still runs when the turn is over", async () => {
+    await show();
+    const sign = () => box.querySelector("header [data-sign]")?.getAttribute("data-sign");
+    const over = { state: "idle", waiting: { reason: "done", detail: null, since_ms: 1 } } as const;
+    await change({ ...over, in_background: { helpers: 2, commands: 1 } });
+    expect(sign()).toBe("running");
+    expect(box.querySelector("header")?.textContent).toContain("2 subagents working");
+    await change({ ...over, in_background: { helpers: 0, commands: 1 } });
+    expect(sign()).toBe("background");
+    await change({ ...over, in_background: undefined });
+    expect(sign()).toBeUndefined();
+  });
+
   it("says who else stopped Claude", async () => {
     await show();
     await act(async () => output.onmessage(frame(3, -1)));

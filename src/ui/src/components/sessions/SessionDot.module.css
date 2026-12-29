@@ -25,6 +25,14 @@
   animation: sessionBeat 2s step-end infinite;
 }
 
+/* A ring: it runs, but nobody works. */
+.background { color: var(--session-running); }
+.background .dot {
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  background: none;
+}
+
 @keyframes sessionBeat {
   0% { opacity: 1; }
   50% { opacity: var(--session-beat-low); }

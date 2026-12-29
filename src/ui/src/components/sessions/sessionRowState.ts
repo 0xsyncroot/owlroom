@@ -7,7 +7,14 @@ import { sessionHasLiveAgents } from "../../utils/liveAgentTasks";
 import { claudeNeedsYou } from "../claude-session/claudeStatus";
 
 /** The dots a session can have, the most urgent first. */
-export const SESSION_SIGNS = ["failed", "needs-you", "tagged", "running", "done"] as const;
+export const SESSION_SIGNS = [
+  "failed",
+  "needs-you",
+  "tagged",
+  "running",
+  "done",
+  "background",
+] as const;
 export type SessionSign = (typeof SESSION_SIGNS)[number];
 
 /** What the dot of a session says. Plain data, so that a row can compare it. */
@@ -17,8 +24,11 @@ export type SessionSignal =
   | { sign: "needs-you"; ask: Pick<ClaudeWaiting, "reason" | "detail"> }
   /** This person is tagged there. Who else is tagged is no news for them. */
   | { sign: "tagged" }
-  | { sign: "running"; compacting?: true }
-  | { sign: "done" };
+  /** `helpers`: the turn is over, and only that many helpers still work. */
+  | { sign: "running"; compacting?: true; helpers?: number }
+  | { sign: "done" }
+  /** Nobody works, but this many commands were left running. */
+  | { sign: "background"; commands: number };
 
 type Known = Pick<
   AppState,
@@ -69,9 +79,12 @@ export function sessionSignal(s: Known, id: string, session?: SessionOf): Sessio
     ? live.state === "running"
     : !!session && (isAgentBusy(session.agent_status) || sessionHasLiveAgents(s, id));
   if (busy) return { sign: "running" };
+  const { helpers = 0, commands = 0 } = live?.in_background ?? {};
+  if (helpers > 0) return { sign: "running", helpers };
   // Claude says "done" until it works again. It is news until it was read.
   const unread = waiting?.reason === "done" && s.claudeSeenDone[id] !== waiting.since_ms;
-  return unread ? { sign: "done" } : null;
+  if (unread) return { sign: "done" };
+  return commands > 0 ? { sign: "background", commands } : null;
 }
 
 /** The signal that matters most, for a row that stands for several sessions. */

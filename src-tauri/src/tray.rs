@@ -619,17 +619,13 @@ fn with_native_sessions(
     sessions: &[owlroom::claude_sessions::LiveSession],
     is_quiet: impl Fn(&str) -> bool,
 ) -> TrayState {
-    use owlroom::claude_sessions::ActivityState;
     let waiting = sessions
         .iter()
         .filter(|s| {
             crate::claude_attention::needs_you(s).is_some() && !is_quiet(&s.chat_session_id)
         })
         .count();
-    let running = sessions
-        .iter()
-        .filter(|s| s.state == ActivityState::Running)
-        .count();
+    let running = sessions.iter().filter(|s| s.works()).count();
     match agents {
         TrayState::NeedsAttention(count) => TrayState::NeedsAttention(count + waiting),
         _ if waiting > 0 => TrayState::NeedsAttention(waiting),

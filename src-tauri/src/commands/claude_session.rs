@@ -3,10 +3,11 @@
 
 use owlroom::claude_sessions::activity::HostActivityPage;
 use owlroom::claude_sessions::chat::{
-    AskAnswer, CHAT_EVENT, ChatPage, OlderEntries, Opening, Picture,
+    AskAnswer, CHAT_EVENT, ChatPage, Conversations, OlderEntries, Opening, Picture, Points,
 };
 use owlroom::claude_sessions::notes::{InstructionFile, Instructions, Notes, Whose};
 use owlroom::claude_sessions::overview::Overview;
+use owlroom::claude_sessions::rewind::{Restore, WentBack};
 use owlroom::claude_sessions::take_back::TakenBack;
 use owlroom::claude_sessions::{
     ClaudeSessions, LOCAL_VIEWER, LiveSession, NOT_FOUND, OpenReply, PtyOut, Viewer, clean_emoji,
@@ -260,6 +261,39 @@ pub async fn list_claude_notes(
     state: State<'_, AppState>,
 ) -> Result<Notes, String> {
     state.claude_sessions.notes(&chat_session_id).await
+}
+
+/// The conversations that `/resume` can go on with in the folder of a session.
+#[tauri::command]
+pub async fn list_claude_conversations(
+    chat_session_id: String,
+    state: State<'_, AppState>,
+) -> Result<Conversations, String> {
+    state.claude_sessions.conversations(&chat_session_id).await
+}
+
+/// The messages that a session can go back to.
+#[tauri::command]
+pub async fn list_claude_rewind_points(
+    chat_session_id: String,
+    state: State<'_, AppState>,
+) -> Result<Points, String> {
+    state.claude_sessions.rewind_points(&chat_session_id).await
+}
+
+/// Go back to before the message `point`, with Claude's own `/rewind`.
+#[tauri::command]
+pub async fn rewind_claude_session(
+    chat_session_id: String,
+    point: String,
+    restore: Restore,
+    state: State<'_, AppState>,
+) -> Result<WentBack, String> {
+    let me = local_viewer(&state);
+    state
+        .claude_sessions
+        .rewind(&chat_session_id, &me, &point, restore)
+        .await
 }
 
 /// A new session that goes on from the conversation of this one, which goes on

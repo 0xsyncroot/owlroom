@@ -134,6 +134,15 @@ impl ClaudeSessions {
         let is_running = |status| status == TaskStatus::Running;
         let busy = seen.last.tasks.iter().any(|task| is_running(task.status));
         one.busy.store(runs && busy, SeqCst);
+        let over = seen
+            .last
+            .tasks
+            .iter()
+            .filter(|task| !is_running(task.status));
+        let over: Vec<_> = over.map(|task| task.id.as_str()).collect();
+        if self.hub.no_longer_runs(id, &over) {
+            self.touched(id);
+        }
         Ok(())
     }
 

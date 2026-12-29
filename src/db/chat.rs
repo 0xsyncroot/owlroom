@@ -541,6 +541,16 @@ impl Database {
         rows.collect()
     }
 
+    /// The sessions that have a conversation, archived ones too.
+    pub fn sessions_with_conversation(&self) -> Result<Vec<ChatSession>, rusqlite::Error> {
+        let sql = format!(
+            "SELECT {} FROM chat_sessions WHERE session_id IS NOT NULL",
+            Self::CHAT_SESSION_COLS
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        stmt.query_map([], Self::parse_chat_session_row)?.collect()
+    }
+
     /// Every session there is, archived ones too.
     pub fn chat_session_ids(&self) -> Result<std::collections::HashSet<String>, rusqlite::Error> {
         let mut stmt = self.conn.prepare("SELECT id FROM chat_sessions")?;

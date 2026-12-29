@@ -30,6 +30,7 @@ use super::http::{self, Pass, Receiver, Reply};
 use super::lines::complete_end;
 use super::live::Live;
 use super::place::{Folder, Shown, Transcript};
+use super::rewound::Rewound;
 use super::text::short;
 use super::{ChatEntry, ChatEvent, Current, Limit, place};
 
@@ -88,7 +89,7 @@ impl Chat {
         };
         match past {
             Some(past) if !path.as_ref().is_some_and(Transcript::is_there) => Some(past),
-            _ => path.map(Shown::from),
+            _ => path.map(|path| self.without_rewound(path)),
         }
     }
 
@@ -144,6 +145,8 @@ pub(super) struct Run {
     pub path: Option<Transcript>,
     /// Until it has a transcript of its own.
     pub fork: Option<Fork>,
+    /// Until the conversation goes on from there.
+    pub rewound: Option<Rewound>,
     pub started: bool,
     pub live: Live,
     pub asks: Asks,
@@ -406,6 +409,7 @@ impl Chats {
                 Transcript::named(&other.record.to_string_lossy(), &other.config_dir)
             }),
             fork,
+            rewound: None,
             started: false,
             live: Live::since(since_ms),
             asks: Asks::default(),

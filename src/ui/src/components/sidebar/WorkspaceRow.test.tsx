@@ -11,6 +11,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
 import { useAppStore } from "../../stores/useAppStore";
 import type { Workspace } from "../../types/workspace";
 import type { ChatSession } from "../../types/chat";
+import { makeEntry } from "../claude-session/testing";
 import { actUi, cleanupUi, renderUi } from "../ui/test-render";
 import { WorkspaceRow, type WorkspaceRowActions } from "./WorkspaceRow";
 import { formatElapsedCompact } from "../../utils/format";
@@ -56,7 +57,7 @@ function makeSession(id: string, wsId: string, overrides: Partial<ChatSession> =
 
 const actions: WorkspaceRowActions = { onPointer: vi.fn(), justDragged: () => false };
 
-function row(id: string, renders: Record<string, number>): ReactNode {
+function row(id: string, renders: Record<string, number>, selected = false): ReactNode {
   return (
     <Profiler
       key={id}
@@ -67,7 +68,7 @@ function row(id: string, renders: Record<string, number>): ReactNode {
     >
       <WorkspaceRow
         workspaceId={id}
-        selected={false}
+        selected={selected}
         dragEnabled={false}
         isDragging={false}
         dropPlacement={null}
@@ -265,6 +266,35 @@ describe("WorkspaceRow", () => {
     // No detail yet for b: the glyph shows alone.
     expect(tags[1].textContent).toBe("");
     expect(tags[1].hasAttribute("data-failing")).toBe(false);
+  });
+
+  it("keeps the dot of the session that is on screen", async () => {
+    const entry = (over: object) => ({
+      a1: makeEntry({ chat_session_id: "a1", workspace_id: "a", state: "running", waiting: null, ...over }),
+    });
+    useAppStore.setState({
+      selectedWorkspaceId: "a",
+      selectedSessionIdByWorkspaceId: { a: "a1" },
+      sessionsByWorkspace: { a: [makeSession("a1", "a")] },
+      claudeSessions: entry({}),
+    });
+    const renders: Record<string, number> = {};
+    const { container } = await renderUi(<>{row("a", renders, true)}</>);
+    const sign = () => container.querySelector("[data-sign]")?.getAttribute("data-sign") ?? null;
+    expect(container.querySelector('[aria-selected="true"]')).not.toBeNull();
+    expect(sign()).toBe("running");
+
+    const waiting = { reason: "done", detail: null, since_ms: 5 } as const;
+    const over = { state: "idle", waiting } as const;
+    await actUi(() =>
+      useAppStore.setState({
+        claudeSeenDone: { a1: 5 },
+        claudeSessions: entry({ ...over, in_background: { helpers: 0, commands: 2 } }),
+      }),
+    );
+    expect(sign()).toBe("background");
+    await actUi(() => useAppStore.setState({ claudeSessions: entry(over) }));
+    await vi.waitFor(() => expect(sign()).toBeNull());
   });
 
   it("has no dot while a workspace sleeps", async () => {

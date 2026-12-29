@@ -14,7 +14,7 @@ use super::{ActivityState, NOT_FOUND, Viewer};
 pub const MODE_NOT_AVAILABLE: &str = "MODE_NOT_AVAILABLE";
 /// The terminal does not say which mode is on.
 pub const MODE_UNKNOWN: &str = "MODE_UNKNOWN";
-const STILL_WORKING: &str = "Claude is still working. Try again when it is done.";
+pub(super) const STILL_WORKING: &str = "Claude is still working. Try again when it is done.";
 
 /// Claude's names, and how its terminal shows them.
 const MODES: [(&str, &str); 5] = [

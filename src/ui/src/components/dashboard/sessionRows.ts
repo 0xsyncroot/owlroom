@@ -49,6 +49,8 @@ export interface SessionRow {
   state: SessionState;
   /** Idle because the agent was stopped: no error, but worth a word. */
   stopped: boolean;
+  /** Nobody works there, but commands of it still run. */
+  inBackground: boolean;
   need: SessionNeed | null;
   /** This person is tagged there and hasn't been there since. */
   taggedMe: boolean;
@@ -178,6 +180,7 @@ function claudeState(
 ): SessionState {
   if (needed) return "needs-you";
   if (entry.state === "running") return "running";
+  if (entry.in_background?.helpers) return "running";
   if (entry.waiting?.reason === "failed") return "failed";
   // Claude says "done" until it works again; it is news until it was read.
   if (entry.waiting?.reason === "done") return entry.waiting.since_ms === seen ? "idle" : "done";
@@ -203,6 +206,7 @@ export function buildSessionRows(input: SessionRowsInput): SessionRow[] {
       repoId: ws.repository_id,
       repoName: input.repoName(ws.repository_id),
       stopped: false,
+      inBackground: false,
       need: null,
       taggedMe: false,
       sinceMs: null,
@@ -255,6 +259,7 @@ export function buildSessionRows(input: SessionRowsInput): SessionRow[] {
           needed: !!need || taggedMe,
           seen: input.claudeSeenDone[entry.chat_session_id],
         }),
+        inBackground: !!entry.in_background?.commands,
         need,
         taggedMe,
         sinceMs:
@@ -530,8 +535,9 @@ export function stateSign(state: SessionState): SessionSign | null {
 
 /** The dot of a row. */
 export function rowSign(
-  row: Pick<SessionRow, "state" | "need" | "taggedMe">,
+  row: Pick<SessionRow, "state" | "need" | "taggedMe" | "inBackground">,
 ): SessionSign | null {
   if (row.state === "failed" || row.need) return stateSign(row.state);
-  return row.taggedMe ? "tagged" : stateSign(row.state);
+  if (row.taggedMe) return "tagged";
+  return stateSign(row.state) ?? (row.inBackground ? "background" : null);
 }

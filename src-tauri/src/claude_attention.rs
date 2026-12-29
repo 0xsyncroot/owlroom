@@ -106,6 +106,7 @@ struct Last {
     since_ms: u64,
     /// A turn began, and nothing said yet how it ended.
     in_turn: bool,
+    shown: Shown,
 }
 
 impl Seen {
@@ -117,6 +118,8 @@ impl Seen {
         );
         let last = self.0.remove(id);
         let was_in_turn = last.as_ref().is_some_and(|last| last.in_turn);
+        let shown = Shown::of(session);
+        let shown_before = last.as_ref().map_or(Shown::Idle, |last| last.shown);
         let before = last.map(|last| last.doing);
         let in_turn = match now {
             (ActivityState::Exited, _) => false,
@@ -130,6 +133,7 @@ impl Seen {
                 doing: now,
                 since_ms: session.state_since_ms,
                 in_turn,
+                shown,
             };
             self.0.insert(id.clone(), last);
         }
@@ -143,7 +147,7 @@ impl Seen {
             _ => None,
         };
         Step {
-            tray: Shown::of(before) != Shown::of(Some(now)),
+            tray: shown_before != shown,
             announce: announce.filter(|_| now.0 != ActivityState::Exited),
             turn_over,
             went_quiet: in_turn && now == (ActivityState::Idle, None) && before != Some(now),
@@ -162,7 +166,7 @@ impl Seen {
 }
 
 /// What the tray says about a session.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Shown {
     Idle,
     Running,
@@ -170,12 +174,13 @@ enum Shown {
 }
 
 impl Shown {
-    fn of(state: Option<Doing>) -> Self {
-        match state {
-            Some((ActivityState::Exited, _)) | None => Self::Idle,
-            Some((_, Some((reason, _)))) if reason.needs_answer() => Self::NeedsYou(reason),
-            Some((ActivityState::Running, _)) => Self::Running,
-            Some((ActivityState::Idle, _)) => Self::Idle,
+    fn of(session: &LiveSession) -> Self {
+        let asks = session.waiting.as_ref().map(|w| w.reason);
+        match asks.filter(|reason| reason.needs_answer()) {
+            _ if session.state == ActivityState::Exited => Self::Idle,
+            Some(reason) => Self::NeedsYou(reason),
+            None if session.works() => Self::Running,
+            None => Self::Idle,
         }
     }
 }
@@ -343,7 +348,7 @@ pub(crate) fn overlay(row: &mut ChatSession, live: Option<&LiveSession>) {
     let Some(live) = live.filter(|live| live.state != ActivityState::Exited) else {
         return;
     };
-    row.agent_status = if live.state == ActivityState::Running {
+    row.agent_status = if live.works() {
         AgentStatus::Running
     } else {
         AgentStatus::Idle
@@ -356,14 +361,10 @@ pub(crate) fn overlay(row: &mut ChatSession, live: Option<&LiveSession>) {
     });
 }
 
-/// Claude works, or stands still in the middle of a turn until someone
-/// answers it.
+/// Claude or a helper of it works, or it stands still in the middle of a turn
+/// until someone answers it.
 pub(crate) fn is_busy(session: &LiveSession) -> bool {
-    match session.state {
-        ActivityState::Running => true,
-        ActivityState::Idle => needs_you(session).is_some(),
-        ActivityState::Exited => false,
-    }
+    session.works() || session.state == ActivityState::Idle && needs_you(session).is_some()
 }
 
 /// The workspaces Claude works in.
@@ -388,7 +389,7 @@ pub(crate) fn needs_you(session: &LiveSession) -> Option<AttentionKind> {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use owlroom::claude_sessions::{FIRST_PTY_ID, Waiting};
+    use owlroom::claude_sessions::{FIRST_PTY_ID, InBackground, Waiting};
 
     use super::*;
 
@@ -427,12 +428,17 @@ pub(crate) mod tests {
             claude_name: None,
             step: None,
             retry: None,
+            in_background: None,
             resting: false,
             gist: None,
         }
     }
 
     use ActivityState::{Exited, Idle, Running};
+
+    fn left(helpers: usize, commands: usize) -> Option<InBackground> {
+        Some(InBackground { helpers, commands })
+    }
 
     #[test]
     fn a_notice_says_what_claude_said_or_needs() {
@@ -604,5 +610,25 @@ pub(crate) mod tests {
         overlay(&mut row, Some(&live("s", Idle, Some(WaitReason::Done))));
         assert!(!row.needs_attention && !is_busy(&live("s", Idle, Some(WaitReason::Done))));
         assert!(is_busy(&live("s", Idle, Some(WaitReason::Question))));
+
+        // One that goes on with its helpers is not through.
+        let mut helped = live("s", Idle, Some(WaitReason::Done));
+        helped.in_background = left(1, 2);
+        overlay(&mut row, Some(&helped));
+        assert_eq!(row.agent_status, AgentStatus::Running);
+        assert!(is_busy(&helped));
+        helped.in_background = left(0, 2);
+        assert!(!is_busy(&helped), "a server that only waits");
+    }
+
+    #[test]
+    fn the_tray_counts_a_session_until_its_helpers_are_through() {
+        let mut seen = Seen::default();
+        seen.step(&live("s", Running, None));
+        let mut helped = live("s", Idle, Some(WaitReason::Done));
+        helped.in_background = left(1, 0);
+        assert!(!seen.step(&helped).tray);
+        helped.in_background = None;
+        assert!(seen.step(&helped).tray);
     }
 }

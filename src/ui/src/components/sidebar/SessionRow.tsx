@@ -100,7 +100,7 @@ export const SessionRow = memo(function SessionRow({
       </div>
       <NotSentSign sessionId={id} />
       <SessionShareSign sessionId={id} />
-      <RowGlyph signal={signal} openId={selected ? id : null} />
+      <RowGlyph signal={signal} />
       <div className={styles.wsActions}>
         <RowButtons
           name={title}

@@ -115,9 +115,19 @@ export interface LiveClaudeSession {
   step?: ClaudeStep | null;
   /** Its model service fails, and Claude Code tries again. */
   retry?: ClaudeRetry | null;
+  /** What Claude left running at the end of its last turn. Missing when that
+   *  is nothing, and from an older host. */
+  in_background?: ClaudeInBackground | null;
   /** Its process was ended because nobody used it. It goes on where it was as
    *  soon as somebody opens it or writes to it. */
   resting?: boolean;
+}
+
+export interface ClaudeInBackground {
+  /** They work, and Claude goes on when they are through. */
+  helpers: number;
+  /** Such as a development server, which may run for days. */
+  commands: number;
 }
 
 export interface ClaudeRetry {

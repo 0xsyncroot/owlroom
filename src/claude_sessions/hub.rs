@@ -27,8 +27,8 @@ use super::side_question::{LeftOpen, Side};
 use super::step::ClaudeStep;
 use super::team::Place;
 use super::{
-    ActivityState, Asked, LOCAL_VIEWER, LastPrompt, LastSend, LiveSession, Moment, NOT_FOUND,
-    OutSink, PermissionMode, PtyOut, STOPPED, Viewer, WaitReason, Waiting,
+    ActivityState, Asked, InBackground, LOCAL_VIEWER, LastPrompt, LastSend, LiveSession, Moment,
+    NOT_FOUND, OutSink, PermissionMode, PtyOut, STOPPED, StillRuns, Viewer, WaitReason, Waiting,
 };
 
 /// How long Claude may take to go on after an answer.
@@ -122,6 +122,7 @@ struct Session {
     waiting_for: Vec<Asked>,
     step: Option<ClaudeStep>,
     retry: Option<Retry>,
+    still_runs: Vec<StillRuns>,
     /// How Claude's last answer began.
     gist: Option<String>,
     /// Someone, or the app itself (`None`), told the process to end.
@@ -276,6 +277,7 @@ impl Session {
             claude_name: None,
             step: self.step.clone().filter(|_| self.running),
             retry: self.retry.clone().filter(|_| self.running),
+            in_background: InBackground::of(&self.still_runs),
             resting: false,
             gist: self.gist.clone(),
             agent: self.agent,
@@ -477,7 +479,8 @@ impl Session {
             "Notification" => !must_answer && self.wait_for(event.reason, detail, now),
             "Stop" => {
                 self.gist = event.gist.clone();
-                self.wait_for(Some(WaitReason::Done), None, now)
+                let left = std::mem::replace(&mut self.still_runs, event.still_runs.clone());
+                self.wait_for(Some(WaitReason::Done), None, now) || left != event.still_runs
             }
             "StopFailure" => {
                 let before = self.waiting.as_ref().and_then(|w| w.key);
@@ -488,7 +491,11 @@ impl Session {
                 }
                 changed || key != before
             }
-            "Interrupt" | "SessionEnd" => self.wait_for(None, None, now),
+            "Interrupt" => self.wait_for(None, None, now),
+            "SessionEnd" => {
+                let left = std::mem::take(&mut self.still_runs);
+                self.wait_for(None, None, now) || !left.is_empty()
+            }
             // A prompt queued behind an open question does not answer it.
             "UserPromptSubmit" => {
                 self.asked = true;
@@ -603,6 +610,7 @@ impl Hub {
                 waiting_for: Vec::new(),
                 step: None,
                 retry: None,
+                still_runs: Vec::new(),
                 gist: None,
                 look_again: None,
                 stopped: None,
@@ -1027,6 +1035,20 @@ impl Hub {
             }
         }
         working
+    }
+
+    /// These are over. Claude says so only at the end of its next turn, and
+    /// there is none when a person stopped them. True when that is news.
+    pub(super) fn no_longer_runs(&self, id: &str, over: &[&str]) -> bool {
+        let mut state = self.lock();
+        let Some(session) = state.sessions.get_mut(id) else {
+            return false;
+        };
+        let before = session.still_runs.len();
+        session
+            .still_runs
+            .retain(|one| !over.contains(&one.id.as_str()));
+        session.still_runs.len() < before
     }
 
     /// True when that is something else.

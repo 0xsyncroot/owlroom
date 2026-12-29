@@ -164,6 +164,11 @@ function headerStatus(
     const state = claudeStatusState(session);
     if (state === "stopped") return { sign: "failed", label };
     if (state === "running") return { sign: "running", label };
+    const { helpers = 0, commands = 0 } = session.in_background ?? {};
+    if (helpers > 0) return { sign: "running", label: t("claude_bg_agents", { count: helpers }) };
+    if (commands > 0) {
+      return { sign: "background", label: t("claude_bg_commands", { count: commands }) };
+    }
     // Finished or idle: the person sees it in the session itself.
     return { sign: null, label, quiet: true };
   }

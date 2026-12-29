@@ -60,10 +60,11 @@ In the sidebar, a dot at the right end of a session's row says how it stands. Po
 | Red | It ended with an error. |
 | Yellow | The agent needs a decision from you: a permission, a plan or a question. |
 | Purple | You were tagged there. |
-| Grey, blinking slowly | The agent works. |
+| Grey, blinking slowly | The agent works, or a helper that it started still does. |
+| Grey ring | The agent is through, but a command that it started still runs, like a server. |
 | Blue | The agent finished, and you haven't opened the session since. |
 
-A session with nothing new has no dot, and neither has the one that is open: its state is in the session itself. When several apply, the first in the table shows. A folded project shows the most urgent dot of its sessions.
+A session with nothing new has no dot. The open one has a dot while something runs in it or it needs you. When several apply, the first in the table shows. A folded project shows the most urgent dot of its sessions.
 
 Each chat tab shows the session's status glyph, its name and, once known, the model it uses.
 

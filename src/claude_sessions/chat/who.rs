@@ -40,10 +40,11 @@ pub(super) fn fill_in(
             *unknown_sender = true;
         }
     }
-    let mut known = host
-        .open_db()?
+    let db = host.open_db()?;
+    let mut known = db
         .claude_prompt_senders(id, around, MAX_PROMPTS)
         .map_err(|e| e.to_string())?;
+    let made_ms = db.chat_session_made_ms(id).map_err(|e| e.to_string())?;
     // The version before didn't store on which machine a prompt was sent.
     let is_old = |one: &&mut ClaudePromptSender| one.prompt_id.is_none() && !one.from_host;
     let mut old = known.iter_mut().filter(is_old).peekable();
@@ -54,16 +55,21 @@ pub(super) fn fill_in(
     let mut unknown = Vec::new();
     for entry in &mut prompts {
         let found = sender_of(entry, &known);
-        if found.is_none() {
+        // The session goes on with a conversation from a terminal of this
+        // machine.
+        let is_from_before = made_ms.is_some_and(|made_ms| entry.at_ms < made_ms);
+        if found.is_none() && !is_from_before {
             unknown.push(entry.id.clone());
         }
-        if let Body::Prompt {
+        let Body::Prompt {
             sender,
             unknown_sender,
             ..
         } = &mut entry.body
-            && let Some(found) = found
-        {
+        else {
+            continue;
+        };
+        if let Some(found) = found {
             *unknown_sender = !found.from_host && found.name.is_empty();
             let shown = !found.from_host && !found.name.is_empty();
             *sender = shown.then(|| Sender {
@@ -71,6 +77,8 @@ pub(super) fn fill_in(
                 color: team.color_of(&found.name, false),
                 role: Some(found.role.clone()).filter(|role| !role.is_empty()),
             });
+        } else if is_from_before {
+            *unknown_sender = false;
         }
     }
     Ok(unknown)

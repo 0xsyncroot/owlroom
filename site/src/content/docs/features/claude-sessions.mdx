@@ -146,6 +146,30 @@ Both open at once, also while Claude works, and send nothing to it. They are und
 Claude Code tells nobody how the servers of a running session do. So Owlroom starts it a second time for a few seconds, with the same folder and settings, and asks that one. A server that failed there usually fails in the session too. After you change a server, Claude's own page is the place to connect it again: **Manage in the terminal**.
 :::
 
+### Go on with an earlier conversation
+
+Type `/resume` to see the earlier conversations in the session's folder, the newest first, also those that you had in a terminal without Owlroom. Search them by title or first message, and click one: Claude goes on with it in this session. The chat shows its messages, and a session that you haven't named yourself is called like it. When Claude already runs with that conversation in another session, the click opens that session.
+
+The list has the 100 newest of this folder. **All projects in the terminal** opens Claude Code's own list, which has the others.
+
+### Go back to an earlier message
+
+Type `/rewind` when something went wrong. Choose the message to go back to, and what goes back:
+
+| Choice | What happens |
+|---|---|
+| **Conversation** | Claude forgets that message and all after it. Its text comes back into the message box, so you can change it and send it again. Your files stay as they are. |
+| **Conversation and files** | The files that Claude edited since then go back too. |
+| **Files** | Only the files go back. The conversation stays. |
+
+:::caution
+A file goes back whole. Later changes to it are lost, also yours. What a command changed, like `npm install` or a script, does not go back.
+:::
+
+Claude has to be done first; stop it when it still works. The list has the last 50 messages, and it ends where the conversation was compacted. **Choose in the terminal** opens Claude Code's own menu. That one can also sum up a part of the conversation.
+
+`/continue`, `/checkpoint` and `/undo` are other names for these two. Both lists are for Claude Code in sessions of this computer. Elsewhere the commands open the menu in the terminal.
+
 ### Under the message box
 
 Under the box you see where Claude works, the model with its effort, and how full the conversation is. Click each to change it. Owlroom types the command into Claude for you, behind the chat.
@@ -197,10 +221,11 @@ A dot at the right end of a session's row says how it stands. Point at it to rea
 | Red | Claude stopped with an error. |
 | Yellow | Claude needs you: a question, a plan or a permission. |
 | Purple | You were tagged. |
-| Grey, blinking slowly | Claude works. |
+| Grey, blinking slowly | Claude works, or a helper that it started still does. |
+| Grey ring | Claude is through, but a command that it started still runs, like a server or a long test. |
 | Blue | Claude finished, and you haven't looked yet. |
 
-No dot means that there is nothing new. The session in front of you has no dot in the sidebar; its top line says how it stands. When several apply, the first one in the table shows. A folded project shows the most urgent dot of its sessions. The [Dashboard](/owlroom/features/dashboard/) uses the same colours.
+No dot means that there is nothing new. The session in front of you has a dot too while something runs in it or it needs you. When several apply, the first one in the table shows. A folded project shows the most urgent dot of its sessions. The [Dashboard](/owlroom/features/dashboard/) uses the same colours.
 
 You also get a [notification](/owlroom/features/notifications/) when Claude needs an answer, finishes or fails, unless you are looking at that session.
 
@@ -303,7 +328,7 @@ To see whether such commands work on your computer, run `scripts/check-windows-c
 
 Owlroom also has a chat view of its own for agents such as Codex. Some of its features are not part of Claude sessions:
 
-- [Checkpoints](/owlroom/features/checkpoints-and-forking/) and the cost and tokens of each message. Use Claude Code's own `/rewind` and `/usage`.
+- [Checkpoints](/owlroom/features/checkpoints-and-forking/) and the cost and tokens of each message. Use [`/rewind`](#go-back-to-an-earlier-message) and Claude Code's own `/usage`.
 - The settings under **Settings → Other agents**, and [pinned prompt](/owlroom/features/pinned-prompts/) buttons.
 - Owlroom's own agent tools (scheduling, artifacts, cards and file delivery). The [MCP servers](/owlroom/features/mcp-servers/) that you turned on for the project are connected.
 - [Factories](/owlroom/features/factories/), because they need `claude -p`. They work with other agents.

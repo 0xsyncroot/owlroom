@@ -6,6 +6,7 @@ import {
   isClaudeCommand,
   menuAfterMs,
   opensPanel,
+  ownPanel,
   reasonOver,
   shownView,
 } from "./sessionView";
@@ -56,5 +57,16 @@ it("knows the commands that continue in the terminal", () => {
   // The app shows what these ask.
   expect(["/add-dir /work/my docs", "/cd /work/other"].map(opensPanel)).toEqual([false, false]);
   expect(["/mcp", "/my-own", "/cd /work/other"].map(menuAfterMs)).toEqual([0, 1500, 10_000]);
+  expect(menuAfterMs("/resume 4f0c")).toBe(10_000);
     expect(["/btw why?", "/btw", "/btwice"].map(menuAfterMs)).toEqual([10_000, 10_000, 1500]);
+});
+
+it("shows by itself what the program of a session lets it", () => {
+  const own = (agent: "claude" | "codex" | "antigravity") =>
+    ["/model", "/mcp", "/skills", "/resume ", "/rewind"].map((command) => ownPanel(command, agent));
+  expect(own("claude")).toEqual(["model", "mcp", "skills", "resume", "rewind"]);
+  expect(own("codex")).toEqual(["model", "mcp", "skills", null, null]);
+  expect(own("antigravity")).toEqual(["model", "mcp", null, null, null]);
+  expect(["/continue", "/checkpoint", "/undo"].map((text) => ownPanel(text, "claude"))).toEqual(["resume", "rewind", "rewind"]);
+  expect(["/resume 4f0c", "/tasks", "resume"].map((text) => ownPanel(text, "claude"))).toEqual([null, null, null]);
 });

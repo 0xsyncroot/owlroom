@@ -36,9 +36,16 @@ export function stateWord(
 export function rowWord(
   t: TFunction<["dashboard", "panel"]>,
   tDashboard: TFunction<"dashboard">,
-  row: Pick<SessionRow, "state" | "stopped" | "need" | "taggedMe">,
+  row: Pick<SessionRow, "state" | "stopped" | "need" | "taggedMe" | "inBackground">,
 ): string {
-  return rowSign(row) === "tagged" ? t("panel:tagged_here") : stateWord(tDashboard, row);
+  switch (rowSign(row)) {
+    case "tagged":
+      return t("panel:tagged_here");
+    case "background":
+      return t("panel:in_background");
+    default:
+      return stateWord(tDashboard, row);
+  }
 }
 
 /** The agent's product name; "" until the session's agent is known. */

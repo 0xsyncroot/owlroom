@@ -1,5 +1,5 @@
 use super::*;
-use crate::claude_sessions::{KeyTrouble, LOCAL_VIEWER, out_channel};
+use crate::claude_sessions::{InBackground, KeyTrouble, LOCAL_VIEWER, StillRuns, out_channel};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::mpsc::Receiver;
 
@@ -355,6 +355,45 @@ fn note(event: &str, reason: Option<WaitReason>, detail: &str) -> HookEvent {
         detail: Some(detail.to_string()).filter(|d| !d.is_empty()),
         ..HookEvent::default()
     }
+}
+
+#[test]
+fn what_still_runs_after_a_turn_is_told_until_it_is_over() {
+    let (hub, now) = hub(true);
+    let live = || hub.get(ID).unwrap();
+    let send = |event: &HookEvent, at: u64| hub.hook(ID, PTY, event, later(now, at));
+    let left = |helpers, commands| Some(InBackground { helpers, commands });
+    let stop = |still: &[(&str, bool)]| HookEvent {
+        still_runs: still
+            .iter()
+            .map(|(id, helps)| StillRuns {
+                id: id.to_string(),
+                helps: *helps,
+            })
+            .collect(),
+        ..note("Stop", None, "")
+    };
+    let prompt = note("UserPromptSubmit", None, "");
+    send(&prompt, 1);
+    assert!(send(&stop(&[("a", true), ("b", false), ("c", false)]), 2));
+    assert_eq!(live().in_background, left(1, 2));
+    assert_eq!(live().waiting.unwrap().reason, WaitReason::Done);
+    assert!(live().works());
+    // The helper is through: Claude goes on by itself, and tells anew.
+    send(&prompt, 3);
+    send(&stop(&[("b", false), ("c", false)]), 4);
+    assert!(!live().works());
+    // A person stopped one, and no turn follows.
+    assert!(hub.no_longer_runs(ID, &["b", "x"]));
+    assert!(!hub.no_longer_runs(ID, &["b"]));
+    assert_eq!(live().in_background, left(0, 1));
+    // Two notes with nothing in between.
+    assert!(send(&stop(&[]), 5));
+    assert!(!send(&stop(&[]), 6));
+    assert_eq!(live().in_background, None);
+    send(&stop(&[("d", false)]), 7);
+    assert!(send(&note("SessionEnd", None, ""), 8));
+    assert_eq!(live().in_background, None);
 }
 
 #[test]

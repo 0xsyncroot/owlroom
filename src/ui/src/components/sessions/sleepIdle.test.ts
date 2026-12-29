@@ -77,6 +77,7 @@ describe("what 'Sleep idle sessions' takes", () => {
     ["another of its sessions works", () => ({
       claudeSessions: { s1: idle("s1", "w1"), s2: idle("s2", "w1", { state: "running" }) },
     })],
+    ["a command it left behind still runs", () => s1({ in_background: { helpers: 0, commands: 1 } })],
     ["it waits for a decision", () => s1({ waiting: waiting("confirm") })],
     ["it waits for a person", () => s1({ waiting_for: [mai] })],
     ["it finished and nobody has seen it", () => s1({ waiting: waiting("done") })],

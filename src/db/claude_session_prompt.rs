@@ -43,7 +43,12 @@ impl Database {
             "SELECT prompt_id, sent_at_ms, sender_name, sender_role, from_host, text,
                     sender_pairing
              FROM claude_session_prompts
-             WHERE chat_session_id = ?1 AND sent_at_ms BETWEEN ?2 AND ?3
+             WHERE chat_session_id IN (
+                     SELECT ?1 UNION
+                     SELECT other.id FROM chat_sessions me
+                     JOIN chat_sessions other ON other.session_id = me.session_id
+                     WHERE me.id = ?1)
+                 AND sent_at_ms BETWEEN ?2 AND ?3
              ORDER BY id DESC LIMIT ?4",
         )?;
         let rows = query.query_map(params![chat_session_id, from_ms, to_ms, limit], |row| {
@@ -58,6 +63,15 @@ impl Database {
             })
         })?;
         rows.collect()
+    }
+
+    /// When the session was made. What its conversation has from before that
+    /// was written elsewhere.
+    pub fn chat_session_made_ms(&self, id: &str) -> Result<Option<i64>, rusqlite::Error> {
+        let sql = "SELECT CAST(strftime('%s', created_at) AS INTEGER) * 1000
+                   FROM chat_sessions WHERE id = ?1";
+        let made = self.conn.query_row(sql, params![id], |row| row.get(0));
+        Ok(made.optional()?.flatten())
     }
 
     /// Remember where the transcript of a session's conversation is.
@@ -242,6 +256,29 @@ mod tests {
         assert!(left.is_empty());
         let lost = db.add_claude_session_prompt("gone", &sent(1, ("Mai", ""), "secret words"));
         assert!(!lost.unwrap_err().to_string().contains("secret"));
+    }
+
+    #[test]
+    fn sessions_with_the_same_conversation_know_its_senders() {
+        let db = setup_db_with_workspace();
+        let [old, new, other] = [(); 3].map(|()| db.create_chat_session("w1").unwrap().id);
+        for (id, claude_id) in [(&old, "c1"), (&new, "c1"), (&other, "c2")] {
+            db.save_chat_session_state(id, claude_id, 0).unwrap();
+        }
+        for (id, name) in [(&old, "Mai"), (&new, "An"), (&other, "Lan")] {
+            db.add_claude_session_prompt(id, &sent(2, (name, ""), "x"))
+                .unwrap();
+        }
+        let names = |id: &str| {
+            let found = db.claude_prompt_senders(id, (1, 8), 9).unwrap();
+            found.into_iter().map(|one| one.name).collect::<Vec<_>>()
+        };
+        assert_eq!(names(&new), ["An", "Mai"]);
+        assert_eq!(names(&other), ["Lan"]);
+        let now = chrono::Utc::now().timestamp_millis();
+        let made = db.chat_session_made_ms(&new).unwrap().unwrap();
+        assert!((now - 60_000..=now).contains(&made), "{made} {now}");
+        assert_eq!(db.chat_session_made_ms("gone").unwrap(), None);
     }
 
     #[test]

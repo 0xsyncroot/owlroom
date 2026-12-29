@@ -30,6 +30,8 @@ mod rest_tests;
 #[path = "agent_tests.rs"]
 mod agent_tests;
 
+#[path = "rewind_run_tests.rs"]
+mod rewind_run_tests;
 #[path = "take_back_tests.rs"]
 mod take_back_tests;
 

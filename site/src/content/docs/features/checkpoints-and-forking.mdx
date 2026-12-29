@@ -4,7 +4,7 @@ description: Roll a session back to an earlier state, or fork a workspace from a
 ---
 
 :::note
-Checkpoints are recorded for agents that chat inside the app, such as Codex, and stay available for earlier Claude conversations. [Claude sessions](/owlroom/features/claude-sessions/) run in the CLI and do not record new ones; use `/rewind` there. To go on from a Claude conversation in a second session, use [**Fork**](/owlroom/features/claude-sessions/#fork) in a message's menu.
+Checkpoints are recorded for agents that chat inside the app, such as Codex, and stay available for earlier Claude conversations. [Claude sessions](/owlroom/features/claude-sessions/) run in the CLI and do not record new ones; use [`/rewind`](/owlroom/features/claude-sessions/#go-back-to-an-earlier-message) there. To go on from a Claude conversation in a second session, use [**Fork**](/owlroom/features/claude-sessions/#fork) in a message's menu.
 :::
 
 Long agent sessions accumulate decisions you might want to revisit. Owlroom captures **checkpoints** automatically as the agent works, lets you roll a session back to any of them, and lets you **fork** a workspace at a checkpoint when you want to keep the original alive while exploring an alternate path.

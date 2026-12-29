@@ -345,9 +345,17 @@ describe("the sign of a row", () => {
           runs: claude("runs", "a", { state: "running" }),
           fresh: claude("fresh", "a", waits("done", T0)),
           seen: claude("seen", "a", waits("done", T0)),
+          helped: claude("helped", "a", {
+            ...waits("done", T0),
+            in_background: { helpers: 1, commands: 1 },
+          }),
+          serves: claude("serves", "a", {
+            ...waits("done", T0),
+            in_background: { helpers: 0, commands: 1 },
+          }),
         },
         claudeTagged: { me: "a" },
-        claudeSeenDone: { seen: T0 },
+        claudeSeenDone: { seen: T0, helped: T0, serves: T0 },
       }),
     );
     expect(Object.fromEntries(rows.map((r) => [r.id, rowSign(r)]))).toEqual({
@@ -358,6 +366,8 @@ describe("the sign of a row", () => {
       runs: "running",
       fresh: "done",
       seen: null,
+      helped: "running",
+      serves: "background",
     });
     // Whoever is tagged is needed there.
     expect(rows.filter((r) => r.state === "needs-you").map((r) => r.id).sort()).toEqual(["asks", "me"]);

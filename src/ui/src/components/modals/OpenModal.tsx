@@ -5,8 +5,10 @@ import { InstructionsModal } from "../claude-notes/InstructionsModal";
 import { MemoryModal } from "../claude-notes/MemoryModal";
 import { INSTRUCTIONS_MODAL, MEMORY_MODAL } from "../claude-notes/notesModel";
 import { ServersModal } from "../session-tools/ServersModal";
+import { ResumeModal } from "../session-tools/ResumeModal";
+import { RewindModal } from "../session-tools/RewindModal";
 import { SkillsModal } from "../session-tools/SkillsModal";
-import { SERVERS_MODAL, SKILLS_MODAL } from "../session-tools/sessionTools";
+import { RESUME_MODAL, REWIND_MODAL, SERVERS_MODAL, SKILLS_MODAL } from "../session-tools/sessionTools";
 import { AddRepoModal } from "./AddRepoModal";
 import { AddRemoteModal } from "./AddRemoteModal";
 import { PairRemoteModal } from "./PairRemoteModal";
@@ -88,6 +90,10 @@ export function OpenModal() {
       return <ServersModal />;
     case SKILLS_MODAL:
       return <SkillsModal />;
+    case RESUME_MODAL:
+      return <ResumeModal />;
+    case REWIND_MODAL:
+      return <RewindModal />;
     case METRIC_DETAIL_MODAL:
       return <MetricDetailModal />;
     case "createFactory":

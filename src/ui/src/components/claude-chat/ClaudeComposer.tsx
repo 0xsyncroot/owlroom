@@ -280,9 +280,8 @@ export function ClaudeComposer({
       await purpose.answer(answer.trim()).catch(() => giveBack(sessionId, answer));
       return;
     }
-    const panel = isRemote ? null : ownPanel(typed);
-    // Antigravity doesn't say which skills it has.
-    if (panel && !(panel === "skills" && holder === "antigravity")) {
+    const panel = isRemote ? null : ownPanel(typed, holder);
+    if (panel) {
       setText("");
       recalled.current = null;
       if (panel === "model") onModels();
@@ -477,7 +476,7 @@ export function ClaudeComposer({
           query={slash.slashToken}
           opensTerminal={(command) =>
             holder === "claude" &&
-            (isRemote || !ownPanel(`/${command.name}`)) &&
+            (isRemote || !ownPanel(`/${command.name}`, holder)) &&
             (command.terminal ?? opensPanel(`/${command.name}`))
           }
           selectedIndex={slash.selectedIndex}

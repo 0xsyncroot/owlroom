@@ -7,8 +7,9 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::super::ClaudeHost;
-use super::super::history::short_name;
+use super::super::history::{name_from, short_name};
 use super::super::manager::ClaudeSessions;
+use super::earlier::first_message;
 use super::lines::{Backward, Line, complete_end};
 use super::place::Transcript;
 use crate::ops::workspace_title::rename_after_title;
@@ -55,6 +56,25 @@ async fn rename_workspace(host: &dyn ClaudeHost, id: &str, title: &str) {
         Err(e) => {
             tracing::warn!(target: "owlroom::pty", workspace_id = id, "the workspace keeps its name: {e}");
         }
+    }
+}
+
+/// The session goes on with a conversation from before, and is called like that
+/// one then, unless a person named it. May block.
+pub(in super::super) fn of_resumed(host: &dyn ClaudeHost, id: &str, transcript: &Transcript) {
+    let Some(first) = first_message(transcript) else {
+        return;
+    };
+    let Ok(db) = host.open_db() else { return };
+    let title = db
+        .claude_names()
+        .ok()
+        .and_then(|names| read(transcript, &names));
+    let Some(title) = title.or_else(|| name_from(&first)) else {
+        return;
+    };
+    if let Ok(true) = db.set_session_name_from_haiku(id, &title) {
+        host.renamed(id, &title);
     }
 }
 

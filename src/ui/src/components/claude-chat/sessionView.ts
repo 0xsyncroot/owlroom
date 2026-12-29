@@ -1,3 +1,5 @@
+import type { SessionAgent } from "../../types/claudeSession";
+
 /** Which of its two views a Claude session shows. */
 export type ClaudeView = "chat" | "terminal";
 
@@ -57,7 +59,7 @@ export function isClaudeCommand(text: string): boolean {
 /** Commands of Claude Code that open a menu or page in its terminal. Any other
  *  one that does is found out a moment later. */
 const PANELS = new Set(
-  "add-dir agents bashes config hooks ide install-github-app login mcp memory model output-style permissions plugin plugins resume rewind settings skills status statusline tasks theme usage".split(" "),
+  "add-dir agents allowed-tools bashes checkpoint config continue cost hooks ide install-github-app login mcp memory model output-style permissions plugin plugins resume rewind settings skills stats status statusline tasks theme undo usage".split(" "),
 );
 
 export function opensPanel(command: string): boolean {
@@ -69,17 +71,36 @@ export function opensPanel(command: string): boolean {
 
 /** What the app shows of a session of this machine by itself, in the place of
  *  the page that the command has in the terminal. */
-export type OwnPanel = "model" | "mcp" | "skills";
+export type OwnPanel = "model" | "mcp" | "skills" | "resume" | "rewind";
 
-const OWN_PANEL = /^\/(model|mcp|skills)$/;
+/** With the other names that Claude Code has for them. */
+const OWN_PANELS: ReadonlyMap<string, OwnPanel> = new Map([
+  ["/model", "model"],
+  ["/mcp", "mcp"],
+  ["/skills", "skills"],
+  ["/resume", "resume"],
+  ["/continue", "resume"],
+  ["/rewind", "rewind"],
+  ["/checkpoint", "rewind"],
+  ["/undo", "rewind"],
+]);
 
-export function ownPanel(command: string): OwnPanel | null {
-  return (OWN_PANEL.exec(command.trim())?.[1] as OwnPanel | undefined) ?? null;
+/** Only Claude keeps its conversations where the app can list them, and
+ *  Antigravity doesn't say which skills it has. */
+const LACKS: Record<SessionAgent, readonly OwnPanel[]> = {
+  claude: [],
+  codex: ["resume", "rewind"],
+  antigravity: ["skills", "resume", "rewind"],
+};
+
+export function ownPanel(command: string, agent: SessionAgent): OwnPanel | null {
+  const panel = OWN_PANELS.get(command.trim());
+  return panel && !LACKS[agent].includes(panel) ? panel : null;
 }
 
 /** They do the thing themselves when they are told what to do. The panel of
  *  `/btw` shows in the chat. */
-const DOES_IT = /^\/((cd|add-dir|model|effort|autocompact)\s+\S|btw(\s|$))/;
+const DOES_IT = /^\/((cd|add-dir|model|effort|autocompact|resume|continue)\s+\S|btw(\s|$))/;
 
 /** How long a command may do nothing visible before it must have opened a
  *  menu. A slow computer needs seconds to show what these ask or did, and the

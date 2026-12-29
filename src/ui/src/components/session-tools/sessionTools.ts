@@ -1,20 +1,30 @@
 import { useAppStore } from "../../stores/useAppStore";
+import type { Conversation } from "../../types/claudeConversation";
 import type { ServerScope, ServerSeen } from "../../types/sessionOffers";
 import type { SlashCommand } from "../../services/tauri/slashCommands";
 
 export const SERVERS_MODAL = "sessionServers";
 export const SKILLS_MODAL = "sessionSkills";
+export const RESUME_MODAL = "sessionResume";
+export const REWIND_MODAL = "sessionRewind";
 
-export type SessionTool = "mcp" | "skills";
+const MODALS = {
+  mcp: SERVERS_MODAL,
+  skills: SKILLS_MODAL,
+  resume: RESUME_MODAL,
+  rewind: REWIND_MODAL,
+} as const;
+
+export type SessionTool = keyof typeof MODALS;
 
 export interface ToolSession extends Record<string, unknown> {
   sessionId: string;
   workspaceId: string;
 }
 
-/** What a session of this machine can reach, in a dialog of the app. */
+/** What a session of this machine has, in a dialog of the app. */
 export function openSessionTool(tool: SessionTool, session: ToolSession): void {
-  useAppStore.getState().openModal(tool === "mcp" ? SERVERS_MODAL : SKILLS_MODAL, session);
+  useAppStore.getState().openModal(MODALS[tool], session);
 }
 
 export type ServerGroup = "project" | "everywhere" | "account" | "plugin" | "session";
@@ -38,6 +48,16 @@ export function serverGroups(servers: readonly ServerSeen[]): { group: ServerGro
     group,
     servers: servers.filter((one) => GROUP_OF[one.scope] === group).sort(byName),
   })).filter((one) => one.servers.length > 0);
+}
+
+/** Those that say all words of `query`, in their title or at their start. */
+export function conversationsWith(all: readonly Conversation[], query: string): readonly Conversation[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return all;
+  return all.filter((one) => {
+    const text = `${one.title} ${one.began_with ?? ""}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 }
 
 export type SkillGroup = "project" | "user" | "plugin" | "builtin" | "codex";

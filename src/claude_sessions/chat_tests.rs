@@ -572,6 +572,39 @@ async fn who_sent_a_prompt_is_stored_with_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_session_that_resumes_a_conversation_is_called_like_it() {
+    let (rig, id) = rig(|_| {});
+    let (_, _terminal) = super::history_tests::enter(&rig, &id, "Mai").await;
+    let claude = Claude::of(&rig).await;
+    claude.starts(&claude.transcript("new.jsonl")).await;
+    let called = || {
+        let session = rig.host.open_db().unwrap().get_chat_session(&id);
+        session.unwrap().unwrap().name
+    };
+    assert_eq!(called(), "New chat");
+    // Somebody had it in a terminal, long before there was this session.
+    let old = claude.transcript("old.jsonl");
+    let mut first = line("user", 1, json!("Fix the sale prices"));
+    first["timestamp"] = json!("2026-01-05T10:00:00Z");
+    write_line(&old, first);
+    claude.starts(&old).await;
+    until("the name", || called() == "Fix the sale prices").await;
+    let mai = watch(&rig, &id, "Mai").await.unwrap();
+    assert_eq!(mai.texts(), ["Fix the sale prices"]);
+    assert_ne!(mai.entries[0]["unknown_sender"], true);
+
+    let titled = claude.transcript("titled.jsonl");
+    write_line(&titled, line("user", 1, json!("Hi")));
+    write_line(&titled, json!({"type": "ai-title", "aiTitle": "Tax rules"}));
+    claude.starts(&titled).await;
+    until("the title", || called() == "Tax rules").await;
+    // A new conversation has nothing to be called after.
+    claude.starts(&claude.transcript("cleared.jsonl")).await;
+    assert_eq!(called(), "Tax rules");
+    rig.sessions.stop_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_tool_ends_with_its_claude() {
     let (rig, id) = rig(|_| {});
     let (_, _terminal) = super::history_tests::enter(&rig, &id, "Mai").await;

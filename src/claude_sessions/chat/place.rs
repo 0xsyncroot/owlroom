@@ -310,7 +310,7 @@ pub(super) fn config_dir_in(db: &Database, workspace_id: &str) -> Option<PathBuf
 }
 
 /// It becomes a part of a path.
-fn is_plain_name(id: &str) -> bool {
+pub(super) fn is_plain_name(id: &str) -> bool {
     !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 

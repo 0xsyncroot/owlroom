@@ -23,6 +23,10 @@
   overflow-y: auto;
 }
 
+.body[data-short] {
+  height: min(380px, 40vh);
+}
+
 .more {
   display: flex;
   flex: 1;
@@ -157,7 +161,7 @@
 
 .search:focus-visible {
   outline: 2px solid var(--focus-ring);
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 
 .skill {
@@ -185,6 +189,114 @@
 .skill:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+.talks {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.talk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  text-align: left;
+  cursor: pointer;
+}
+
+.talk:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.talk[aria-checked="true"] {
+  background: var(--selected-bg);
+}
+
+.talk:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.talk:disabled {
+  cursor: default;
+}
+
+/* What Claude forgets together with the chosen message. */
+.talk[data-gone="true"] {
+  color: var(--text-muted);
+}
+
+.talkTitle,
+.began {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.talkTitle {
+  font-weight: var(--type-body-strong-weight);
+}
+
+.message {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.when,
+.began,
+.there {
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.when {
+  white-space: nowrap;
+}
+
+.began,
+.there {
+  grid-column: 1;
+}
+
+.restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--divider);
+  color: var(--text-primary);
+  font-size: var(--type-body-size);
+}
+
+/* Two rows are kept free, so the buttons stay where they are. */
+.hint {
+  flex-basis: 100%;
+  min-height: calc(2 * var(--type-caption-lh));
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.hint[data-failed="true"] {
+  color: color-mix(in srgb, var(--status-stopped) 70%, var(--text-primary));
 }
 
 .command {

@@ -275,9 +275,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         <WorkspaceScmLinkIcon workspaceId={ws.id} />
         {notSentId && <NotSentSign sessionId={notSentId} />}
         {sharedId && <SessionShareSign sessionId={sharedId} />}
-        <RowGlyph signal={signal} openId={isSelected ? (selectedSession ?? main?.id ?? null) : null}>
-          {rest}
-        </RowGlyph>
+        <RowGlyph signal={signal}>{rest}</RowGlyph>
         <div className={styles.wsActions}>
           {archived && !ws.remote_connection_id && (
             <>

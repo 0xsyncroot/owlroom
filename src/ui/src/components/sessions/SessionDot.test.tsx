@@ -48,6 +48,31 @@ async function dotOf(state: Partial<AppState>, ids = "s1") {
 }
 
 describe("the dot of a session", () => {
+  it("tells what Claude left running when its turn is over", async () => {
+    const say = async (over: Parameters<typeof makeEntry>[0], seen: Record<string, number> = {}) => {
+      const found = await dotOf({ claudeSessions: live(over), claudeSeenDone: seen });
+      await cleanupUi();
+      return found;
+    };
+    const done = { state: "idle", waiting: waiting("done") } as const;
+    const servers = { ...done, in_background: { helpers: 0, commands: 3 } };
+    // Its helpers still work, whether or not somebody read the answer.
+    expect(await say({ ...done, in_background: { helpers: 1, commands: 2 } })).toEqual([
+      "running",
+      "Running: 1 subagent working",
+    ]);
+    // Servers may run for days: the answer is news, and after that a ring.
+    expect(await say(servers)).toEqual(["done", "Done"]);
+    expect(await say(servers, { s1: 5 })).toEqual([
+      "background",
+      "3 commands running in the background",
+    ]);
+    const asks = { ...servers, waiting: waiting("question", "Which rate?") };
+    expect((await say(asks))?.[0]).toBe("needs-you");
+    // An older machine doesn't say, and nothing else is told for it.
+    expect(await say(done, { s1: 5 })).toBeNull();
+  });
+
   it("says each state in words", async () => {
     const say = async (entry: Parameters<typeof makeEntry>[0]) => {
       const found = await dotOf({ claudeSessions: live(entry) });

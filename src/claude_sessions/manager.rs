@@ -950,6 +950,10 @@ impl HookNotes {
         {
             let id = self.id.clone();
             let saved = tokio::task::spawn_blocking(move || {
+                let before = host.open_db().ok().and_then(|db| {
+                    let session = db.get_chat_session(&id).ok()??;
+                    Some(session.session_id)
+                });
                 host.claude_session_id(&id, &claude_id);
                 if let Some(transcript) = transcript
                     && transcript.resolve().is_ok()
@@ -958,6 +962,9 @@ impl HookNotes {
                     // Without it the path is worked out again.
                     let path = transcript.path().to_string_lossy();
                     let _ = db.save_claude_transcript(&id, &claude_id, &path);
+                    if before.is_some_and(|before| before.as_ref() != Some(&claude_id)) {
+                        chat::name_resumed(&*host, &id, &transcript);
+                    }
                 }
             });
             // A folder that doesn't answer must not hold up Claude.

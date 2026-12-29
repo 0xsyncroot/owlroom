@@ -75,6 +75,8 @@ pub mod rest;
 #[cfg_attr(not(feature = "native-pty"), allow(dead_code))]
 pub mod retry;
 #[cfg(feature = "native-pty")]
+pub mod rewind;
+#[cfg(feature = "native-pty")]
 mod room;
 #[cfg(feature = "native-pty")]
 mod rpc;
@@ -445,6 +447,34 @@ pub enum KeyTrouble {
     Gone,
 }
 
+/// One of the things that Claude left running at the end of a turn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub(crate) struct StillRuns {
+    pub id: String,
+    /// It works for Claude, which goes on when it is through.
+    pub helps: bool,
+}
+
+/// What still runs of a session whose turn is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct InBackground {
+    /// They work, and Claude goes on when they are through.
+    pub helpers: usize,
+    /// Such as a development server, which may run for days.
+    pub commands: usize,
+}
+
+impl InBackground {
+    #[cfg(feature = "native-pty")]
+    fn of(left: &[StillRuns]) -> Option<Self> {
+        let helpers = left.iter().filter(|one| one.helps).count();
+        (!left.is_empty()).then_some(Self {
+            helpers,
+            commands: left.len() - helpers,
+        })
+    }
+}
+
 /// The permission flag a session was started with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -501,6 +531,9 @@ pub struct LiveSession {
     /// Its model service fails, and it tries again.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retry: Option<retry::Retry>,
+    /// What Claude left running at the end of its last turn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub in_background: Option<InBackground>,
     /// Its process was ended because nobody used it. It starts again, in the
     /// same conversation, when somebody opens it or writes to it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -568,6 +601,14 @@ impl PtyOut {
 /// Where a viewer's output goes. One per window or connection; it may carry
 /// several sessions. Create it with [`OUT_SINK_CAPACITY`].
 pub type OutSink = tokio::sync::mpsc::Sender<PtyOut>;
+
+impl LiveSession {
+    /// Claude works, or helpers that it started still do.
+    pub fn works(&self) -> bool {
+        let helps = || self.in_background.is_some_and(|left| left.helpers > 0);
+        self.state == ActivityState::Running || self.state == ActivityState::Idle && helps()
+    }
+}
 
 /// An [`OutSink`] and its receiving end.
 pub fn out_channel() -> (OutSink, tokio::sync::mpsc::Receiver<PtyOut>) {
@@ -790,6 +831,7 @@ mod identity_tests {
             claude_name: None,
             step: None,
             retry: None,
+            in_background: None,
             resting: false,
             gist: Some("Done.".into()),
         };

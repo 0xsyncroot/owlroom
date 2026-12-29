@@ -480,7 +480,8 @@
 }
 
 /* The dot at the right end, under the middle of the last button, which takes
-   its place under the mouse. It stays there for a screen reader. */
+   its place under the mouse. It stays there for a screen reader. On the open
+   session it stands beside the buttons instead, and never goes away. */
 .rowSign {
   display: flex;
   flex-shrink: 0;
@@ -500,9 +501,9 @@
 .repoHeader:focus-within .rowSign,
 .repoHeader[data-menu-open] .rowSign,
 .repoHeader:has(.shortcutBadgeVisible) .rowSign,
-.wsItem:hover .rowSign,
-.wsItem:focus-within .rowSign,
-.wsItem[data-menu-open] .rowSign,
+.wsItem:not(.wsSelected):hover .rowSign,
+.wsItem:not(.wsSelected):focus-within .rowSign,
+.wsItem:not(.wsSelected)[data-menu-open] .rowSign,
 .wsItem:has(.shortcutBadgeVisible) .rowSign {
   position: absolute;
   opacity: 0;

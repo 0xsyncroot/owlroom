@@ -22,6 +22,12 @@ interface SessionToolDialogProps {
   onReload: () => void;
   /** At the left end of the buttons. */
   more?: ReactNode;
+  /** Between the list and the buttons, once there is a list. */
+  below?: ReactNode;
+  /** In the place of the ones to reload and to close it. */
+  buttons?: ReactNode;
+  /** Without the folder behind `about`. */
+  hidesFolder?: boolean;
   children: ReactNode;
 }
 
@@ -38,6 +44,9 @@ export function SessionToolDialog({
   texts,
   onReload,
   more,
+  below,
+  buttons,
+  hidesFolder,
   children,
 }: SessionToolDialogProps) {
   const { t } = useTranslation(["panel", "common"]);
@@ -67,22 +76,27 @@ export function SessionToolDialog({
       actions={
         <>
           <div className={styles.more}>{more}</div>
-          <Button onClick={onReload} disabled={loading}>
-            {t("tools_reload")}
-          </Button>
-          <Button variant="primary" onClick={closeModal}>
-            {t("common:done")}
-          </Button>
+          {buttons ?? (
+            <>
+              <Button onClick={onReload} disabled={loading}>
+                {t("tools_reload")}
+              </Button>
+              <Button variant="primary" onClick={closeModal}>
+                {t("common:done")}
+              </Button>
+            </>
+          )}
         </>
       }
     >
       <p className={styles.about}>
         {about}
-        {folder && <span className={styles.folder}>{folder}</span>}
+        {folder && !hidesFolder && <span className={styles.folder}>{folder}</span>}
       </p>
-      <div className={styles.body} aria-busy={loading}>
+      <div className={styles.body} data-short={below ? "" : undefined} aria-busy={loading}>
         {body()}
       </div>
+      {!!count && below}
     </NotesDialog>
   );
 }
