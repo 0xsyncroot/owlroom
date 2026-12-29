@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.6 - 2026-12-29
+
+- **The dot stays while something runs.** The session you had open never had a dot in the sidebar, and a helper that Claude had started was forgotten as soon as Claude ended its own turn. So sessions at work looked idle. Now the open session has its dot too, and it beats until the last helper is through. When only a command still runs, like a server, the session has a grey ring. The Dashboard, the top of the session and the tray say the same.
+- **`/resume` shows the earlier conversations.** Type it in the chat of any session, also a new one, and click a conversation of this folder to go on with it there. The chat shows its messages, and the session is called like it. Before, the terminal opened.
+- **`/rewind` goes back from the chat.** Choose an earlier message, and whether the conversation, the files or both go back. The text of the message comes back into the box to change it. `/continue`, `/checkpoint` and `/undo` do the same as in Claude Code.
+
 ## 0.3.5 - 2026-12-29
 
 - **Claude and Codex know who is talking.** While Remote is on for a session, each message comes with a note for the agent: who sent it, their role, whether they sit at your computer or another one, and when. The same goes for whoever approves a plan, answers a question or says no in the chat. You can ask later who decided what, also after the conversation was compacted or went from Claude to Codex and back. The chat shows only what was typed. Names and roles now go to Anthropic or OpenAI with the messages. While Remote is off, nothing is added.
