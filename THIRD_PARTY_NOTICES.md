@@ -1,15 +1,8 @@
 # Third-party notices
 
-Owlroom is under the [Apache License 2.0](LICENSE). It ships work from other people. This page lists that work, first of all the parts whose license is not a plain MIT, Apache-2.0, BSD, ISC, Zlib or Unicode license.
+Owlroom has a [license](LICENSE) of its own. It ships work from other people. This page lists that work, first of all the parts whose license is not a plain MIT, Apache-2.0, BSD, ISC, Zlib or Unicode license.
 
-The full list, with the version, the authors and the license text of every package, is long and changes with every update. This command writes it:
-
-```sh
-(cd src/ui && bun install --frozen-lockfile)
-python3 .github/scripts/third_party_licenses.py > THIRD-PARTY-LICENSES.txt
-```
-
-Every release carries this file. If you give somebody a build that you made yourself, give them the file too.
+The full list, with the version, the authors and the license text of every package, comes with every release as `THIRD-PARTY-LICENSES.txt`.
 
 ## Code from other projects
 

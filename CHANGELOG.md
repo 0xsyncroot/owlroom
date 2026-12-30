@@ -1,7 +1,5 @@
 # Changelog
 
-## Unreleased
-
 ## 0.3.6 - 2026-12-29
 
 - **The dot stays while something runs.** The session you had open never had a dot in the sidebar, and a helper that Claude had started was forgotten as soon as Claude ended its own turn. So sessions at work looked idle. Now the open session has its dot too, and it beats until the last helper is through. When only a command still runs, like a server, the session has a grey ring. The Dashboard, the top of the session and the tray say the same.
