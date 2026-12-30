@@ -109,7 +109,7 @@ Each message to Claude writes the time of its parts to the log, on the `owlroom:
 |------|-------|--------------|
 | `message to another machine` | the machine you write on | `sent_ms` until the message had left, `answered_ms` until the other machine said that Claude has it, `network_ms` for the network there and back |
 | `message from another machine` | the machine that runs Claude | `lane_ms` until the messages before it were in line, `answered_ms` until the answer had left |
-| `message to Claude` | the machine that runs Claude | `waited_ms` in the line in front of Claude, `typed_ms` to type it into the terminal, `tries`, and in `held` why it had to wait. Also for messages from the same machine (`from_here=true`) |
+| `message to Claude` | the machine that runs Claude | `waited_ms` in the line in front of Claude, `typed_ms` to hand it to the program, `tries`, and in `held` why it had to wait. Also for messages from the same machine (`from_here=true`) |
 | `Claude answers` | the machine that runs Claude | `first_words_ms` from the prompt to the first words of the answer, with the tools Claude used before them |
 | `slow send` | the machine that runs Claude | something of `bytes` took half a second or longer to leave: `waited_ms` behind others, `sent_ms` for itself |
 | `sent in parts` | the machine that sends a large file | a file of `bytes` took `sent_ms`, and let others go in between |
@@ -121,7 +121,7 @@ grep owlroom::latency ~/.owlroom/logs/owlroom.*.log
 ```
 
 - **`network_ms` is high:** the network between the machines is slow.
-- **`waited_ms` of `message to Claude` is high:** Claude was busy, asked something, or somebody typed in the terminal.
+- **`waited_ms` of `message to Claude` is high:** Claude was busy or asked something. In a session with a terminal, somebody may have typed there.
 - **`first_words_ms` is high:** Claude itself took the time.
 - **There are `slow send` lines:** much output held up everything else on that connection, or a large file did because the other machine has an older version of Owlroom.
 

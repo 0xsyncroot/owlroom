@@ -1,7 +1,7 @@
 # Voice input
 
 > [!NOTE]
-> The microphone is in the message box of every chat, also in the chat view of a [Claude session](claude-sessions.md#send-messages). The terminal view has none.
+> The microphone is in the message box of every chat, also in that of a [Claude session](claude-sessions.md#send-messages). The terminal view of a session on a machine with an older Owlroom has none.
 
 Owlroom lets you dictate prompts to the composer using your microphone. Four providers are available — the app picks the best one automatically, or you can pin a specific provider in Settings.
 

@@ -9,7 +9,7 @@ Open a session. In place of Claude you see **Sign in to Claude**, with two ways:
 - **Claude subscription** opens Claude's own sign-in page in your browser, for a Pro, Max, Team or Enterprise plan. If the browser cannot reach Owlroom, paste the code from the page.
 - **API key** takes a key from the [Claude Console](https://platform.claude.com/) or from a gateway, and an optional **Base URL**.
 
-The session starts when you are signed in. For a Console account, your company's sign-in, Bedrock, Vertex or Foundry, choose **Use the terminal instead**: Claude Code then asks in the session's terminal. A message that you had already sent waits until you are signed in there.
+The session starts when you are signed in. For a Console account, your company's sign-in, Bedrock, Vertex or Foundry, choose **Open terminal tab**. For a Console account or your company's sign-in, run `claude auth login` there. For Bedrock, Vertex or Foundry, run `claude`, which asks for what it needs. Owlroom notices when you are signed in and starts the session. A message that you had already sent waits until then.
 
 On a machine that belongs to somebody else, only its owner can sign in.
 
@@ -48,7 +48,7 @@ If you sign in or out of Claude Code outside Owlroom, Owlroom picks it up automa
 
 ## Signing in from inside Owlroom
 
-The **Settings > Claude > Claude Code** row checks `claude auth status --json` with the same resolved Claude binary and sanitized subprocess environment used for agent runs, then triggers `claude auth login` from inside Owlroom when you need to sign in again. In a Claude session you can also type `/login`, as usual. In the chat view, `/login` starts the sign-in for the current provider; for Codex it runs `codex login`. The row's refresh button performs a small authenticated Claude CLI request, so it can catch a revoked token that still exists locally. Chat auth failures route you to that row and carry the latest failure message with them, so a revoked token or 401 stays visible even if the CLI still has local credentials. Usage panel credential failures reuse the same sign-in flow. You can also run `claude auth login` in any terminal; a session that waits for a sign-in starts when you come back to Owlroom.
+The **Settings > Claude > Claude Code** row checks `claude auth status --json` with the same resolved Claude binary and sanitized subprocess environment used for agent runs, then triggers `claude auth login` from inside Owlroom when you need to sign in again. In a Claude session, `/login` opens this place in the settings. With other agents, `/login` starts the sign-in for the current provider; for Codex it runs `codex login`. The row's refresh button performs a small authenticated Claude CLI request, so it can catch a revoked token that still exists locally. Chat auth failures route you to that row and carry the latest failure message with them, so a revoked token or 401 stays visible even if the CLI still has local credentials. Usage panel credential failures reuse the same sign-in flow. You can also run `claude auth login` in any terminal; a session that waits for a sign-in starts when you come back to Owlroom.
 
 When Owlroom triggers the Claude Code sign-in flow, the CLI:
 

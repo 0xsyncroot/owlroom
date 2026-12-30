@@ -71,7 +71,7 @@ These fire while a file is open in the editor pane. They mostly mirror Monaco's 
 
 ### Claude sessions
 
-These work in the chat view. In the terminal view, Claude Code's own keys apply.
+These work in the chat. In a [session with a terminal](claude-sessions.md#sessions-that-still-have-a-terminal), the terminal view has the program's own keys.
 
 | Shortcut | Action |
 |----------|--------|

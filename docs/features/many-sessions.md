@@ -5,7 +5,7 @@ Owlroom is made to run many sessions at once, also on a small or virtual machine
 ## What the app does
 
 - **Lists draw only what you see.** Hundreds of sessions in the sidebar or on the Dashboard cost about as much as the rows on your screen.
-- **No hidden terminals.** In the chat view Owlroom does not draw a terminal in the background. It draws one only for the session whose terminal you look at.
+- **No hidden terminals.** A session with Claude, Codex or Antigravity has no terminal that would have to be drawn.
 - **A terminal draws only what changed.** Lines that look the same stay as they are. Output that runs by is drawn at most 30 times a second, and less often when your computer needs long for one drawing. The answer to a key you press never waits.
 - **Moving signs change once a second**, all together, and stop when the window is hidden. Without a graphics card, the processor paints every frame, so fewer frames matter.
 - **No blur or other effects** that need a graphics card.
@@ -74,5 +74,4 @@ Sessions that are nested under another one sleep together with it, so one that i
 ## If it is still slow
 
 - Look at the memory first. When the system starts to swap, everything gets slow. Put sessions to sleep.
-- Use the chat view for sessions that print a lot. Drawing a terminal is more work than showing the chat.
 - Turn on reduced motion in your system's settings. The signs then stand still.

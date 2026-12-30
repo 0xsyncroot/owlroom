@@ -69,6 +69,10 @@ Right-click the lead and choose **Stop Claude**. When sessions that it opened ar
 
 Stopping keeps every conversation. **Restart Claude** continues it.
 
+## After a restart
+
+When Owlroom or the computer was started again, open the lead and tell it to go on. A message of the lead starts the sessions that it had opened, each in its own conversation. One that a person stopped stays so until somebody opens it, and the lead is told.
+
 ## Lead sessions and factories
 
 A [factory](factories.md) also gives work to several agents. It has a board, fixed roles and reviews, and it works with agents other than Claude. A lead session has none of that: it is Claude Code with one more tool, and Claude decides how to work.

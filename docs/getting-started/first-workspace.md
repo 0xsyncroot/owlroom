@@ -43,7 +43,7 @@ Type in the message box and press `Enter`. For example:
 
 You see what Claude does while it works. You can write the next message before it is done. Claude reads it after the current work.
 
-The chat is one view of the session. The two icons at the top right switch between **Chat** and **Terminal**. The terminal shows the same Claude as Claude Code draws it. See [Claude sessions](../features/claude-sessions.md).
+The chat takes Claude Code's commands too: type `/` to see them. See [Claude sessions](../features/claude-sessions.md).
 
 ## 6. Look at the changes
 

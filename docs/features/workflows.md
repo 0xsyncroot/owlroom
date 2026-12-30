@@ -1,7 +1,7 @@
 # Workflows
 
 > [!NOTE]
-> The workflow card shows only in Claude chats made with an earlier version. In a [Claude session](claude-sessions.md#what-claude-sessions-do-not-use), Claude Code shows workflow progress in the terminal view, and `/workflows` controls the runs.
+> The workflow card shows only in Claude chats made with an earlier version. In a [Claude session](claude-sessions.md#what-claude-sessions-do-not-use), the page of `/workflows` is not in Owlroom: run `claude` in a terminal tab to see it.
 
 Claude Code's **Workflow** tool orchestrates many subagents from a script — fan out a review across dimensions, pipeline a migration over dozens of files, run a judge panel over competing designs. Owlroom renders each run as a live tree in the chat transcript: phases, per-agent state, token and tool counts, and elapsed time.
 

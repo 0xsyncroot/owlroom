@@ -13,7 +13,7 @@
   <a href="https://github.com/0xsyncroot/owlroom/issues">Report a problem</a>
 </p>
 
-Owlroom is a desktop app for Windows, macOS and Linux. It runs many [Claude Code](https://code.claude.com/docs/en/overview) sessions side by side. Each session is the real `claude` program that you installed, shown as a chat or as a terminal. People on other computers can join a session, read along, type, and answer Claude's questions.
+Owlroom is a desktop app for Windows, macOS and Linux. It runs many [Claude Code](https://code.claude.com/docs/en/overview) sessions side by side. Each session is the real `claude` program that you installed, shown as a chat. People on other computers can join a session, read along, type, and answer Claude's questions.
 
 It is not an official Anthropic product.
 

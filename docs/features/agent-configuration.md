@@ -114,7 +114,7 @@ In plan mode, the agent runs read-only until it produces a plan you explicitly a
 - **Default**: Set in `Settings > Other agents > Default to plan mode`
 - **Slash command**: `/plan` enables plan mode for the next turn
 
-In a Claude session, choose **+**, **Permission mode**, **Plan**, or press `Shift + Tab` in the terminal view. The plan then appears [as a card](claude-sessions.md#answer-claude) in the chat. Codex sessions use Codex's `collaborationMode: plan` workflow. Codex plan mode allows non-mutating repo inspection while planning; Owlroom shows the completed Codex plan in the normal approval card before sending the implementation turn.
+In a Claude session, choose **+**, **Permission mode**, **Plan**. The plan then appears [as a card](claude-sessions.md#answer-claude) in the chat. Codex sessions use Codex's `collaborationMode: plan` workflow. Codex plan mode allows non-mutating repo inspection while planning; Owlroom shows the completed Codex plan in the normal approval card before sending the implementation turn.
 
 ## Chrome browser mode
 

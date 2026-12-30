@@ -1,7 +1,7 @@
 # Plan mode
 
 > [!NOTE]
-> This page is about agents other than Claude. In a [Claude session](claude-sessions.md#answer-claude) plan mode is Claude Code's own: choose **+**, **Permission mode**, **Plan**, or press `Shift+Tab` in the terminal view. The plan appears as a card in the chat with **Approve** and **Keep planning**. The dashboard and notifications tell you when a plan is waiting.
+> This page is about agents other than Claude. In a [Claude session](claude-sessions.md#answer-claude) plan mode is Claude Code's own: choose **+**, **Permission mode**, **Plan**. The plan appears as a card in the chat with **Approve** and **Keep planning**. The dashboard and notifications tell you when a plan is waiting.
 
 Plan mode runs the agent in a **read-only** state until it produces a plan and you explicitly approve it. The agent can read files and reason out loud; it cannot use tools that modify state until the plan is accepted.
 
@@ -70,7 +70,7 @@ owlroom chat answer <session-id> <tool-use-id> \
 
 ## Resolving from the CLI
 
-Both plan approvals and AskUserQuestion answers can be resolved without opening the GUI — useful for orchestration agents driving Owlroom over the IPC socket. This works for agents other than Claude. Answer a Claude session in its terminal.
+Both plan approvals and AskUserQuestion answers can be resolved without opening the GUI — useful for orchestration agents driving Owlroom over the IPC socket. This works for agents other than Claude. Answer a Claude session in its chat.
 
 ```sh
 # Approve a plan

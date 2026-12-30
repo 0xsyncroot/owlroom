@@ -87,7 +87,7 @@ Each machine is a group with its own header, and each group scrolls by itself. S
 
 | Works | Only on your own computer |
 |---|---|
-| [Claude sessions](claude-sessions.md) with Remote on: chat, terminal, pictures and files, question cards, History | Changing files in the [file editor](file-editor.md), and file names after `@` |
+| [Claude sessions](claude-sessions.md) with Remote on: chat, pictures and files, question cards, History | Changing files in the [file editor](file-editor.md), and file names after `@` |
 | [Files of a project](working-together.md#look-at-the-files), to read | SCM / pull-request panel |
 | Chat with other agents: send, stop, queue, and history | |
 | [Dashboard](dashboard.md): sessions of connected machines | Turning Remote on or off, [lead sessions](lead-sessions.md) and Sleep |

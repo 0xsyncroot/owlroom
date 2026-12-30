@@ -2,10 +2,12 @@
 
 Claude Remote Control is a feature of the `claude` CLI. It lets you follow and continue a session from claude.ai or the Claude mobile app, while Claude keeps running on your computer.
 
-A [Claude session](claude-sessions.md) in Owlroom is that same CLI, so you start it there:
+Its page exists only in Claude Code's own terminal, which a [Claude session](claude-sessions.md) in Owlroom doesn't have. So start it in a terminal tab:
 
-1. Open the Claude session.
-2. Type `/remote-control` and follow what Claude shows.
+1. Open a terminal tab in the project with **+** → **Terminal**.
+2. Type `claude`, then `/remote-control`, and follow what Claude shows.
+
+That Claude has a conversation of its own, beside the sessions in the sidebar.
 
 Owlroom has no button for this and does not show its state. It is not the same as the **Remote** button at the top of a session. For plans, requirements and limits, see [Remote Control](https://code.claude.com/docs/en/remote-control) in the Claude Code documentation.
 

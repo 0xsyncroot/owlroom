@@ -105,15 +105,17 @@ Besides the folders above, that means:
 - Skills and plugins that Claude Code synced from claude.ai, for the account that is signed in. Such a skill is listed as `/anthropic-skills:<name>`.
 - The skills that a plugin's marketplace adds to it.
 
-`/mcp`, `/skills` and `/model` show [lists of the app](claude-sessions.md#mcp-servers-and-skills) instead of Claude Code's pages in the terminal. With something behind them, such as `/model opus`, they go to Claude Code as you typed them.
+`/mcp`, `/skills` and `/model` show [lists of the app](claude-sessions.md#mcp-servers-and-skills) instead of Claude Code's pages. With something behind them, such as `/model opus`, they go to Claude Code as you typed them.
+
+Some commands only have a page in Claude Code's own terminal, such as `/config` or `/hooks`. Owlroom then says so and offers a terminal tab: see [Pages that only the terminal has](claude-sessions.md#pages-that-only-the-terminal-has).
 
 A skill is listed by the `name` in its `SKILL.md` when that name has no spaces and nothing else uses it, otherwise by its directory name. Claude Code does not read `.agents/skills`, and it refuses skills that are `"off"` under `skillOverrides` in its settings, so neither is listed.
 
-If the list misses something, you can still type its name and send it. For a session on another machine only Claude Code's own commands are listed, because your skills are not on that machine.
+If the list misses something, you can still type its name and send it. For a session on another machine only Claude Code's own commands are listed here, because your skills are not on that machine. **Skills** in the **+** menu, or `/skills`, shows the ones of that machine.
 
 ## In a Codex session
 
-When [Codex holds the session](switch-agents.md), `$` or `/` lists the skills that Codex has switched on. Pick one and Owlroom writes it as `$name`, which is how Codex runs a skill. Add what it should do, then press **Enter**. Codex's own commands are not in this list, and neither is anything for a session on another machine.
+When [Codex holds the session](switch-agents.md), `$` or `/` lists the skills that Codex has switched on. Pick one and Owlroom writes it as `$name`, which is how Codex runs a skill. Add what it should do, then press **Enter**. Codex's own commands are not in this list, and neither is anything for a session on another machine. The list stays empty until somebody has said whether Codex may [trust the folder](switch-agents.md).
 
 ## Resolution order
 

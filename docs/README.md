@@ -9,7 +9,7 @@
 ## Core features
 
 - [Sessions side by side](features/parallel-agents.md): Run several agents at the same time in the same project.
-- [Claude sessions](features/claude-sessions.md): Every session runs the real Claude Code. Use it as a chat or as a terminal, and see at a glance which session needs you.
+- [Claude sessions](features/claude-sessions.md): Every session runs the real Claude Code. You use it as a chat, and see at a glance which session needs you.
 - [Claude, Codex and Antigravity in one session](features/switch-agents.md): Hand a session from Claude to Codex or Antigravity and back. The conversation goes with it.
 - [Working together](features/working-together.md): Let people on other machines into a session, tag them when you need an answer, and see who asked and decided what.
 - [Lead sessions](features/lead-sessions.md): Say what you want done. One Claude session splits the work and opens the sessions it needs.
@@ -60,7 +60,7 @@
 - [MCP servers](features/mcp-servers.md): Detect, configure, and supervise Model Context Protocol servers per repository.
 - [Per-repo settings](features/per-repo-settings.md): Custom instructions, setup and archive scripts, and branch preferences for each repository.
 - [Required inputs](features/required-inputs.md): Per-repo declared values that every new workspace must supply — exposed as environment variables to the agent, terminal, and scripts.
-- [Claude Remote Control](features/claude-remote-control.md): Use Claude Code's own remote control from a Claude session in Owlroom.
+- [Claude Remote Control](features/claude-remote-control.md): Use Claude Code's own remote control from a terminal tab in Owlroom.
 
 ## Remote and CLI
 

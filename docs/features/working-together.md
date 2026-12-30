@@ -60,19 +60,21 @@ See [Remote machines](remote-workspaces.md) for connections, servers without a s
 | Look through the project's folder and open its files | Yes | While Remote is on |
 | Change files in the file editor | Yes | No, ask Claude |
 | Start new sessions in the host's projects | Yes | No |
-| Answer **Trust this folder?** when a session starts | Yes | No |
+| Answer **Trust this folder?** and the other questions before a session starts | Yes | No |
+| Go on with an earlier conversation with `/resume` | Yes, with all of the folder | Only with those that shared sessions have now, and earlier ones in which somebody from a paired machine wrote. An earlier one is left out when a session that isn't shared, or that was deleted, ever had it, or when you wrote there last while it wasn't shared. On a [server](remote-workspaces.md) without a person of its own: with all of the folder |
+| Put files back with `/rewind` | Yes | No, only the conversation |
+| See the names and descriptions of the skills that the session has, also of the host's own ones | Yes | While Remote is on |
+| Turn on an MCP server that is off | Yes | No |
 | [Switch to Codex or Antigravity](switch-agents.md) and back | Yes | No |
 | Turn Remote on or off | Yes | No |
 
 Others write in the sessions that you have opened and turned Remote on for. Their app shows no **+** and no **New session** for your projects, so nobody opens one on your computer by mistake. If they need another session, open it yourself and turn Remote on. This is about the buttons only: commands in a terminal, scheduled tasks and Claude itself can still open one. This holds for every device that is paired with your computer, also for your own phone. A [server without a screen](remote-workspaces.md) has nobody who sits at it, so everybody who is paired can start sessions there.
 
-Everybody has their own view: one person can use the chat while another uses the terminal. A terminal has one size, so people who use the terminal view at the same time all get the size of the smallest window.
+A session on a machine with an older Owlroom can have a terminal. Everybody has their own view of it: one person can use the chat while another uses the terminal. A terminal has one size, so people who use the terminal view at the same time all get the size of the smallest window.
 
-When several people send at the same moment, the messages go in one after the other. They wait on the computer where Claude runs, up to 20 for a session, and everybody sees [why](claude-sessions.md#while-claude-works). A message that waits for Claude shows who sent it, also when it was typed in the terminal. Your own says **You** when others are there too.
+When several people send at the same moment, the messages go in one after the other. They wait on the computer where Claude runs, up to 20 for a session, and everybody sees [why](claude-sessions.md#while-claude-works). A message that waits for Claude shows who sent it. Your own says **You** when others are there too.
 
 When the connection breaks while your message waits, Owlroom connects again and sends it again, unless it has arrived. Keep the app open until then. After two minutes without a connection the text comes back into the box.
-
-Text that somebody has typed in the terminal and not sent doesn't stop it: Claude Code puts it aside and brings it back.
 
 ## Look at the files
 
@@ -139,7 +141,7 @@ Type `@` in the message box and choose a name to ask somebody something:
 
 People come first in the list, before files. Claude can tag people too, in its questions and answers. When two people have the same name, the one who comes later gets a number, such as "Mai 2". So a tag always means one person.
 
-In the terminal you see `+Mai` instead of `@Mai`. Claude Code reads `@` as a file, so Owlroom sends the name with `+`. In the terminal view you can type `+Mai` yourself.
+The agent sees `+Mai` instead of `@Mai`: Claude Code reads `@` as a file, so Owlroom sends the name with `+`. In a terminal you can type `+Mai` yourself.
 
 The person who is tagged gets:
 
@@ -168,7 +170,7 @@ While [Remote](#2-turn-on-remote) is on for a session, Claude and Codex are told
 
 So you can ask "who wanted SQLite?" or "who approved this plan?", also later in the conversation. The note stands next to the message, not in it: the chat shows only what was typed. It goes along when the conversation is compacted, when you open the session again, and when you [switch between Claude and Codex](switch-agents.md).
 
-- When Owlroom can't tell who it was, for example because two people pressed Enter in the terminal at the same time, the note says so and names nobody.
+- When Owlroom can't tell who it was, the note says so and names nobody.
 - Names and roles are what people call themselves. The note says that to the agent, too. It doesn't know who may decide what: if only one person may, tell it.
 - While Remote is off, nothing is added to what you type.
 - Antigravity isn't told who wrote a message. After a switch it reads the notes of earlier ones.

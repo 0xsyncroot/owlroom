@@ -72,7 +72,7 @@ A review runs in its own workspace, named `review-<N>` (or `review-<N>-2` and so
 
 A review is **read-only**, with [the exceptions below](#exceptions). The agent can read files and run a few read-only shell commands, such as `gh pr view`, `gh pr diff` and `git log`. Claude reviewers can also search and read the web. It isn't allowed to edit files, commit or push, and you can't raise its permission level. Your extra CLI flags are left out.
 
-**Posting with `gh` needs your approval.** Ask the agent to post, or say so in your prompt. Each `gh pr comment` or `gh pr review` asks for approval with the exact command: Codex on a card, a Claude session in its terminal. It must name this pull request by its full URL. A shell command that posts any other way is refused. Posting works for GitHub pull requests only, and not from a paired remote server.
+**Posting with `gh` needs your approval.** Ask the agent to post, or say so in your prompt. Each `gh pr comment` or `gh pr review` asks for approval with the exact command: Codex and Claude sessions show it on a card. It must name this pull request by its full URL. A shell command that posts any other way is refused. Posting works for GitHub pull requests only, and not from a paired remote server.
 
 ### Exceptions
 

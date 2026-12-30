@@ -27,9 +27,15 @@ The panel shows three things per server:
 
 The first enabled state follows `~/.claude.json`'s `disabledMcpServers` list, so a server you disabled in another tool stays disabled here.
 
+## When a server asks you something
+
+An MCP server can ask you something while one of its tools runs, for example which account to use. The question comes into the chat as a card with the name of the server. Your answer goes to the server. **Skip** or **Deny** tells it that you don't want to answer. When a server wants you to open a page, the card shows the address: open it yourself, then choose **Allow**.
+
+In a shared session everybody can see the question and what was answered, so don't type a password there.
+
 ## Supervision and status
 
-Owlroom doesn't speak MCP protocol directly — it passes `--mcp-config` to the Claude CLI subprocess. For agents other than Claude, it checks the servers before a turn and watches the agent for connection failures. A Claude session gets the enabled servers when it starts; use `/mcp` in the terminal to see their state. Restart the session after you change the list.
+Owlroom doesn't speak MCP protocol directly — it passes `--mcp-config` to the Claude CLI subprocess. For agents other than Claude, it checks the servers before a turn and watches the agent for connection failures. A Claude session gets the enabled servers when it starts; type [`/mcp`](claude-sessions.md#mcp-servers-and-skills) to see their state, to connect one again, or to turn it off. Restart the session after you change the list.
 
 Each server moves through a small state machine:
 
